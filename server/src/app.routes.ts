@@ -158,6 +158,7 @@ import { yardHelp, yardHelps } from "./controllers/yard/yardHelp.js";
 import { workersFeed, workersSacrifice, workersUnsacrifice } from "./controllers/workers/workers.js";
 import { terrainSet } from "./controllers/yard/terrain.js";
 import { daveBuy, daveSet } from "./controllers/yard/dave.js";
+import { jobsGet, jobsSet } from "./controllers/yard/jobs.js";
 import { attackWatchStatus, liveList, liveTicket, liveView, replayChunk, replayDownload, replayFavourite, replayGet, replayImport, replayLive, replayRaid } from "./controllers/replays/replays.js";
 
 import { wildMonsterInvasion } from "./controllers/events/wildMonsterInvasion.js";
@@ -395,6 +396,9 @@ router.post("/yard/helps", verifyUserAuth, verifyAccountStatus, logRequest, yard
 // Inferno-only: the D.A.V.E. Club's other choices (services/yard/dave.ts)
 router.post("/dave/set", verifyUserAuth, verifyAccountStatus, daveLimiter, logRequest, daveSet);
 router.post("/dave/buy", verifyUserAuth, verifyAccountStatus, daveLimiter, logRequest, daveBuy);
+// Inferno-only (28 November): the Jobs window's queue and choices, kept with the account (services/yard/jobs.ts)
+router.post("/jobs/get", verifyUserAuth, verifyAccountStatus, daveLimiter, logRequest, jobsGet);
+router.post("/jobs/set", verifyUserAuth, verifyAccountStatus, daveLimiter, logRequest, jobsSet);
 // Inferno-only: attack replays (config/ReplayConfig.ts, services/replays/replays.ts). The file download needs only
 // the replay's key (it opens in the browser, which sends no session): whoever has the key can watch it anyway.
 router.post("/replays/chunk", verifyUserAuth, verifyAccountStatus, replaysLimiter, replayChunk);

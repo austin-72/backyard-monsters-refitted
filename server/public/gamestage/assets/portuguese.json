@@ -8808,5 +8808,19 @@
     "io_forge_m_chase": "Corrida",
     "io_forge_random": "Me surpreenda",
     "io_forge_back": "Voltar",
-    "io_forge_save": "Salvar e usar"
+    "io_forge_save": "Salvar e usar",
+    "io_jobs_sort": "Ordenar",
+    "io_jobs_sort_ready": "Prontos primeiro",
+    "io_jobs_sort_quick": "Mais rápidos",
+    "io_jobs_sort_cheap": "Mais baratos",
+    "io_jobs_sort_name": "Por construção",
+    "io_jobs_show": "Mostrar",
+    "io_jobs_f_all": "Todos",
+    "io_jobs_f_def": "Defesas",
+    "io_jobs_f_res": "Recursos",
+    "io_jobs_f_other": "Outros",
+    "io_jobs_k_both": "Ambos",
+    "io_jobs_k_up": "Melhorar",
+    "io_jobs_k_calc": "Calcificar",
+    "io_jobs_after_queue": "Depois dos da fila"
 }

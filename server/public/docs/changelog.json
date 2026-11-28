@@ -4,12 +4,22 @@
   "entries": [
     {
       "date": "2026-11-28",
-      "headline": "Shiny top-ups for very large shortfalls fixed",
+      "headline": "A better Jobs queue that stays when you sign out, and Shiny top-ups for very large shortfalls fixed",
       "items": [
+        {
+          "area": "Yard",
+          "title": "A better Jobs queue",
+          "text": "In the Jobs window, a job you queue now leaves the list below, and that building's next job takes its place. You can move queued jobs to the top, up or down. Sort the list ready first, quickest, cheapest or by building, and show only defences, resources or the rest, and only upgrades or only calcifications. Your queue and these choices are kept for each yard."
+        },
         {
           "area": "Fixes",
           "title": "Shiny top-ups for very large shortfalls",
           "text": "When you were short of more than about 2.1 billion resources in all, building a kit offered to make up the difference for 0 Shiny, and then the kit couldn't be built. It now asks the right number of Shiny. The same fix applies to topping up an upgrade, build or finish with Shiny."
+        },
+        {
+          "area": "Fixes",
+          "title": "The Jobs queue lost when signing in again",
+          "text": "Signing out and back in, or playing in another browser, could leave your Jobs queue empty. It's now kept with your account."
         }
       ]
     },

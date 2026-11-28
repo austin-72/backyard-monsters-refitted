@@ -8809,5 +8809,19 @@
     "io_forge_m_chase": "Persecución",
     "io_forge_random": "Sorpréndeme",
     "io_forge_back": "Volver",
-    "io_forge_save": "Guardar y usar"
+    "io_forge_save": "Guardar y usar",
+    "io_jobs_sort": "Ordenar",
+    "io_jobs_sort_ready": "Listos primero",
+    "io_jobs_sort_quick": "Más rápidos",
+    "io_jobs_sort_cheap": "Más baratos",
+    "io_jobs_sort_name": "Por edificio",
+    "io_jobs_show": "Mostrar",
+    "io_jobs_f_all": "Todos",
+    "io_jobs_f_def": "Defensas",
+    "io_jobs_f_res": "Recursos",
+    "io_jobs_f_other": "Otros",
+    "io_jobs_k_both": "Ambos",
+    "io_jobs_k_up": "Mejorar",
+    "io_jobs_k_calc": "Calcificar",
+    "io_jobs_after_queue": "Después de los de la cola"
 }

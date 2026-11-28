@@ -8808,5 +8808,19 @@
     "io_forge_m_chase": "Chase",
     "io_forge_random": "Surprise me",
     "io_forge_back": "Back",
-    "io_forge_save": "Save and wear"
+    "io_forge_save": "Save and wear",
+    "io_jobs_sort": "Sort",
+    "io_jobs_sort_ready": "Ready first",
+    "io_jobs_sort_quick": "Quickest",
+    "io_jobs_sort_cheap": "Cheapest",
+    "io_jobs_sort_name": "By building",
+    "io_jobs_show": "Show",
+    "io_jobs_f_all": "All",
+    "io_jobs_f_def": "Defences",
+    "io_jobs_f_res": "Resources",
+    "io_jobs_f_other": "Other",
+    "io_jobs_k_both": "Both",
+    "io_jobs_k_up": "Upgrade",
+    "io_jobs_k_calc": "Calcify",
+    "io_jobs_after_queue": "After the ones queued"
 }
