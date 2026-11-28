@@ -3,6 +3,17 @@
   "updated": "2026-11-27",
   "entries": [
     {
+      "date": "2026-11-28",
+      "headline": "Shiny top-ups for very large shortfalls fixed",
+      "items": [
+        {
+          "area": "Fixes",
+          "title": "Shiny top-ups for very large shortfalls",
+          "text": "When you were short of more than about 2.1 billion resources in all, building a kit offered to make up the difference for 0 Shiny, and then the kit couldn't be built. It now asks the right number of Shiny. The same fix applies to topping up an upgrade, build or finish with Shiny."
+        }
+      ]
+    },
+    {
       "date": "2026-11-27",
       "headline": "A Jobs list with a queue, helping out friends' yards, feeding workers Spurtz, five new grounds, one monster card everywhere, Rezghul fighting with his side, the wheel on every list, level grounds, new name looks, frog and five more kinds of workers, make your own Hellforge, pets' tricks, the Pit's odds, and fixes",
       "items": [

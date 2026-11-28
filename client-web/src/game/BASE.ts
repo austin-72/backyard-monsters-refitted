@@ -2639,6 +2639,7 @@ export class BASE extends ASObject {
         GLOBAL.CallJS("cc.injectFriendsSwf", null, false);
         BASE.s_processing = false;
         BASE.HideFootprints();
+        IoFreezeWatch.mark("ProcessD: done");
     }
 
     public static repairAllBuildingsToMinimumPercentage(param1: number): void {

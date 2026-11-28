@@ -576,7 +576,8 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
                             break;
                         }
                         if (_loc6_["r" + _loc9_].Get() > _loc8_["r" + _loc9_].Get()) {
-                            _loc3_ = (_loc3_ + (_loc6_["r" + _loc9_].Get() - _loc8_["r" + _loc9_].Get())) | 0;
+                            // (28 November, bug report #105's overflow: shortfalls in plain numbers, not 32-bit: over 2.1 billion wrapped round)
+                            _loc3_ = _loc3_ + (_loc6_["r" + _loc9_].Get() - _loc8_["r" + _loc9_].Get());
                         }
                     }
                     _loc9_++;
@@ -616,7 +617,7 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
                     if (_loc8_["r" + _loc9_].Get() > _loc7_["r" + _loc9_ + "max"]) {
                         _loc2_ = true;
                     } else if (_loc8_["r" + _loc9_].Get() > _loc7_["r" + _loc9_].Get()) {
-                        _loc3_ = (_loc3_ + (_loc8_["r" + _loc9_].Get() - _loc7_["r" + _loc9_].Get())) | 0;
+                        _loc3_ = _loc3_ + (_loc8_["r" + _loc9_].Get() - _loc7_["r" + _loc9_].Get());
                     }
                 }
                 _loc9_++;
@@ -659,7 +660,7 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
                     if (_loc6_["r" + _loc7_].Get() > BASE._resources["r" + _loc7_ + "max"]) {
                         _loc2_ = true;
                     } else if (_loc6_["r" + _loc7_].Get() > BASE._resources["r" + _loc7_].Get()) {
-                        _loc3_ = (_loc3_ + (_loc6_["r" + _loc7_].Get() - BASE._resources["r" + _loc7_].Get())) | 0;
+                        _loc3_ = _loc3_ + (_loc6_["r" + _loc7_].Get() - BASE._resources["r" + _loc7_].Get());
                     }
                 }
                 _loc7_++;
@@ -692,7 +693,7 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
             if ((_loc7_ = _loc6_.time.Get() | 0) <= (GLOBAL.INFERNO_ONLY ? GLOBAL.ioCloseEnough : 300)) {
                 _loc7_ = 0;
             }
-            _loc8_ = (_loc6_.r1.Get() + _loc6_.r2.Get() + _loc6_.r3.Get()) | 0;
+            _loc8_ = Number(_loc6_.r1.Get()) + Number(_loc6_.r2.Get()) + Number(_loc6_.r3.Get());
             _loc9_ = Math.ceil(Math.pow(Math.sqrt(_loc8_ / 2), 0.75)) | 0;
             _loc10_ = STORE.ioBuildingTimeCost(_loc7_);
             _loc11_ = (_loc9_ + _loc10_) | 0;
@@ -762,7 +763,7 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
                 if (_loc7_["r" + _loc8_].Get() > _loc6_["r" + _loc8_ + "max"]) {
                     _loc3_ = true;
                 } else if (_loc7_["r" + _loc8_].Get() > _loc6_["r" + _loc8_].Get()) {
-                    _loc2_ = (_loc2_ + (_loc7_["r" + _loc8_].Get() - _loc6_["r" + _loc8_].Get())) | 0;
+                    _loc2_ = _loc2_ + (_loc7_["r" + _loc8_].Get() - _loc6_["r" + _loc8_].Get());
                 }
             }
             _loc8_++;
@@ -811,7 +812,7 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
                 if (_loc2_["r" + _loc7_].Get() > _loc4_["r" + _loc7_ + "max"]) {
                     _loc6_ = true;
                 } else if (_loc2_["r" + _loc7_].Get() > _loc4_["r" + _loc7_].Get()) {
-                    _loc5_ = (_loc5_ + (_loc2_["r" + _loc7_].Get() - _loc4_["r" + _loc7_].Get())) | 0;
+                    _loc5_ = _loc5_ + (_loc2_["r" + _loc7_].Get() - _loc4_["r" + _loc7_].Get());
                 }
             }
             _loc7_++;
@@ -850,7 +851,7 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
                 if (_loc5_["r" + _loc6_].Get() > BASE._resources["r" + _loc6_ + "max"]) {
                     _loc3_ = true;
                 } else if (_loc5_["r" + _loc6_].Get() > BASE._resources["r" + _loc6_].Get()) {
-                    _loc2_ = (_loc2_ + (_loc5_["r" + _loc6_].Get() - BASE._resources["r" + _loc6_].Get())) | 0;
+                    _loc2_ = _loc2_ + (_loc5_["r" + _loc6_].Get() - BASE._resources["r" + _loc6_].Get());
                 }
             }
             _loc6_++;

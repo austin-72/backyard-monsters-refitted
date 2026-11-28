@@ -203,12 +203,41 @@ const t0 = performance.now();
 export function getTimer(): number { return Math.floor(performance.now() - t0) | 0; }
 
 // Timers run through ../_clock, which keeps them going while the tab is in the background.
+// (Inferno, 28 November: the freeze recorder's steps, IoFreezeWatch: a delayed call of a second or more says, as it
+// runs, who asked for it; Timers do the same)
+function ioOrigin(skip: RegExp): string {
+  try {
+    const lines = String(new Error().stack || "").split("\n");
+    // (a Timer's: past its $ctor and the classes it is made of, "new ASObject" ... "new Timer" (Safari: "Timer@"))
+    let ctor = false;
+    for (const l of lines.slice(1)) {
+      if (/\$ctor/.test(l)) { ctor = true; continue; }
+      if (ctor) { if (/^\s*at new Timer\b|^Timer@/.test(l)) ctor = false; continue; }
+      if (skip.test(l) || /^\s*Error/.test(l)) continue;
+      const m = /^\s*at\s+(?:new\s+)?([^\s(]+)/.exec(l) || /^([^@\s]+)@/.exec(l);
+      // (an anonymous function: where it is in the game's file, its name only)
+      if (m) return m[1].replace(/^.*\/([^/]+:\d+:\d+)\)?$/, "$1");
+    }
+  } catch (e) { /* (no stack: no name) */ }
+  return "?";
+}
+function ioMarked(closure: Function, delay: number, kind: string): Function {
+  if (!(delay >= 1000) || !(globalThis as any).__ioFreezeMark) return closure;
+  const who = ioOrigin(/ioOrigin|ioMarked|setTimeout|setInterval/);
+  return (...a: any[]) => {
+    const mark = (globalThis as any).__ioFreezeMark;
+    if (mark) mark(kind + " " + delay + " ms: " + who, true);
+    return closure(...a);
+  };
+}
 export function setTimeout(closure: Function, delay: number, ...args: any[]): number {
-  return later(() => runtimeHooks.guard(() => closure(...args)), Math.max(0, +delay || 0));
+  const run = ioMarked(closure, +delay, "delayed call");
+  return later(() => runtimeHooks.guard(() => run(...args)), Math.max(0, +delay || 0));
 }
 export function clearTimeout(id: number): void { cancelTimer(id); }
 export function setInterval(closure: Function, delay: number, ...args: any[]): number {
-  return every(() => runtimeHooks.guard(() => closure(...args)), Math.max(1, +delay || 0));
+  const run = ioMarked(closure, +delay, "interval");
+  return every(() => runtimeHooks.guard(() => run(...args)), Math.max(1, +delay || 0));
 }
 export function clearInterval(id: number): void { cancelTimer(id); }
 
@@ -229,7 +258,11 @@ export class Timer extends EventDispatcher {
     this.$repeat = repeatCount | 0;
     this.$count = 0;
     this.$handle = 0;
+    // (Inferno, 28 November: the freeze recorder's steps, IoFreezeWatch: a timer of a second or more says, as it goes
+    // off, who made it: the first function on the stack that isn't the Timer's own)
+    if (delay >= 1000 && (globalThis as any).__ioFreezeMark) this.$origin = ioOrigin(/ioOrigin/);
   }
+  declare $origin: string | undefined;
   get delay(): number { return this.$delay; }
   set delay(v: number) {
     if (!(v >= 0) || !isFinite(v)) throw rangeError(2066, "The Timer delay specified is out of range.");
@@ -250,6 +283,10 @@ export class Timer extends EventDispatcher {
   private $tick(): void {
     this.$handle = 0;
     this.$count++;
+    if (this.$delay >= 1000) {
+      const mark = (globalThis as any).__ioFreezeMark;
+      if (mark) mark("timer " + this.$delay + " ms: " + (this.$origin || "?"), true);
+    }
     const done = this.$repeat > 0 && this.$count >= this.$repeat;
     if (!done) this.$schedule();
     runtimeHooks.guard(() => this.dispatchEvent(new TimerEvent(TimerEvent.TIMER)));

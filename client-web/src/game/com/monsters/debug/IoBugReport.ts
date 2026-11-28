@@ -131,6 +131,8 @@ export class IoBugReport extends ASObject {
         if (path.indexOf("bugreport") != -1 || path.indexOf("recorddebugdata") != -1) {
             return;
         }
+        // (28 November: the freeze recorder's steps: each answer as the game takes it, before its handler runs)
+        IoFreezeWatch.mark("answer: " + line + ms + " ms", true);
         let last: string = as3.str(IoBugReport._requests.length ? IoBugReport._requests[IoBugReport._requests.length - 1] : "");
         let at: int = last.indexOf(" ", 0);
         if (last && last.substr(at + 1, line.length) == line) {

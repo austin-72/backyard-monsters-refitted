@@ -613,26 +613,28 @@ export class popup_prefab extends popup_prefab_CLIP {
     public Select(param1: int): void {
         let _loc2_: any[] = null;
         let _loc3_: int = 0;
-        let _loc6_: int = 0;
+        let _loc6_: number = 0;
         let _loc8_: int = 0;
         if (this._triggered) {
             return;
         }
         let _loc4_: any[] = as3.cast(this.GetBuildings(param1).costs, Array);
         let _loc5_: any[] = [];
-        let _loc7_: int = 0;
-        _loc6_ = Math.min(Number(GLOBAL._resources.r1.Get()), Number(_loc4_[0].Get())) | 0;
-        _loc7_ = (_loc7_ + (_loc4_[0].Get() - _loc6_)) | 0;
+        // (28 November, bug report #105: in plain numbers, not 32-bit ones: a shortfall over 2.1 billion wrapped round
+        // below zero and the top-up was "Use 0 Shiny", which the server refused)
+        let _loc7_: number = 0;
+        _loc6_ = Math.min(Number(GLOBAL._resources.r1.Get()), Number(_loc4_[0].Get()));
+        _loc7_ = _loc7_ + (Number(_loc4_[0].Get()) - _loc6_);
         if (_loc6_ != _loc4_[0].Get()) {
             _loc5_.push([_loc4_[0].Get() - _loc6_, KEYS.Get(as3.str(GLOBAL._resourceNames[0]))]);
         }
-        _loc6_ = Math.min(Number(GLOBAL._resources.r2.Get()), Number(_loc4_[1].Get())) | 0;
-        _loc7_ = (_loc7_ + (_loc4_[1].Get() - _loc6_)) | 0;
+        _loc6_ = Math.min(Number(GLOBAL._resources.r2.Get()), Number(_loc4_[1].Get()));
+        _loc7_ = _loc7_ + (Number(_loc4_[1].Get()) - _loc6_);
         if (_loc6_ != _loc4_[1].Get()) {
             _loc5_.push([_loc4_[1].Get() - _loc6_, KEYS.Get(as3.str(GLOBAL._resourceNames[1]))]);
         }
-        _loc6_ = Math.min(Number(GLOBAL._resources.r3.Get()), Number(_loc4_[2].Get())) | 0;
-        _loc7_ = (_loc7_ + (_loc4_[2].Get() - _loc6_)) | 0;
+        _loc6_ = Math.min(Number(GLOBAL._resources.r3.Get()), Number(_loc4_[2].Get()));
+        _loc7_ = _loc7_ + (Number(_loc4_[2].Get()) - _loc6_);
         if (_loc6_ != _loc4_[2].Get()) {
             _loc5_.push([_loc4_[2].Get() - _loc6_, KEYS.Get(as3.str(GLOBAL._resourceNames[2]))]);
         }

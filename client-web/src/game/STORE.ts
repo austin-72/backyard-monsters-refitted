@@ -1071,7 +1071,8 @@ export class STORE extends ASObject {
             }
         }
         if (_loc9_.substr(0, 3) == "BLK") {
-            _loc26_ = GLOBAL.townHall._lvl.Get() | 0;
+            // (28 November, bug report #104: a yard being read has no Town Hall yet; the Store's checked again once it does)
+            _loc26_ = GLOBAL.townHall ? GLOBAL.townHall._lvl.Get() | 0 : 7;
             if (BASE.isOutpost) {
                 _loc26_ = 7;
             }
@@ -1559,7 +1560,8 @@ export class STORE extends ASObject {
                 }
             }
             if (item.substr(0, 3) == "BLK") {
-                _loc36_ = GLOBAL.townHall._lvl.Get() | 0;
+                // (28 November, bug report #104: no Town Hall yet while a yard is read)
+                _loc36_ = GLOBAL.townHall ? GLOBAL.townHall._lvl.Get() | 0 : 7;
                 if (BASE.isOutpost) {
                     _loc36_ = 7;
                 }
