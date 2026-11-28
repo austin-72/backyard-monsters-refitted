@@ -36,6 +36,8 @@ export class IoJobs extends ASObject {
     private static readonly KEY: string = "bymr-jobq-";
     private static readonly ROWS: int = 6;
     private static readonly QROWS: int = 5;
+    /** (28 November) How many jobs a yard's queue holds (the user's choice; it was 40). */
+    public static readonly MAX: int = 200;
     /** How long the warts are waited for before the next job starts anyway. */
     private static readonly WART_WAIT_MS: int = 180000;
 
@@ -93,7 +95,7 @@ export class IoJobs extends ASObject {
         IoJobs._queue = [];
         if (Array.isArray(o.q)) {
             for (let e of o.q) {
-                if (e && (e.kind == "upgrade" || e.kind == "fortify") && Number(e.id) >= 0 && Number(e.lvl) > 0 && IoJobs._queue.length < 40) {
+                if (e && (e.kind == "upgrade" || e.kind == "fortify") && Number(e.id) >= 0 && Number(e.lvl) > 0 && IoJobs._queue.length < IoJobs.MAX) {
                     IoJobs._queue.push({ "id": Number(e.id) | 0, "kind": String(e.kind), "lvl": Number(e.lvl) | 0 });
                 }
             }
@@ -408,7 +410,12 @@ export class IoJobs extends ASObject {
                 lvl = (e.lvl + 1) | 0;
             }
         }
-        if (lvl > max || IoJobs._queue.length >= 40) {
+        // (28 November: up to 200 queued, and a full queue says so, not "as far as it goes")
+        if (IoJobs._queue.length >= IoJobs.MAX) {
+            IoToast.Show(KEYS.Get("io_jobs_queue_limit", { "v1": IoJobs.MAX }), 3500);
+            return;
+        }
+        if (lvl > max) {
             IoToast.Show(KEYS.Get("io_jobs_queue_full"), 3000);
             return;
         }

@@ -8822,5 +8822,6 @@
     "io_jobs_k_both": "Both",
     "io_jobs_k_up": "Upgrade",
     "io_jobs_k_calc": "Calcify",
-    "io_jobs_after_queue": "After the ones queued"
+    "io_jobs_after_queue": "After the ones queued",
+    "io_jobs_queue_limit": "Your queue is full (#v1# jobs). Start or remove some first."
 }

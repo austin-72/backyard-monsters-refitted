@@ -8823,5 +8823,6 @@
     "io_jobs_k_both": "Ambos",
     "io_jobs_k_up": "Mejorar",
     "io_jobs_k_calc": "Calcificar",
-    "io_jobs_after_queue": "Después de los de la cola"
+    "io_jobs_after_queue": "Después de los de la cola",
+    "io_jobs_queue_limit": "Tu cola está llena (#v1# trabajos). Empieza o quita algunos primero."
 }

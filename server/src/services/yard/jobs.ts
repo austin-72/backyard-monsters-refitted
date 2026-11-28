@@ -7,7 +7,7 @@ import { postgres } from "../../server.js";
  * game at another address had none). The game reads them when the yard opens (jobs/get) and sends them when they
  * change (jobs/set); its own copy in the browser stays as the fallback.
  *
- *   q  the queue: up to 40 of { id building, kind "upgrade" | "fortify", lvl the level it leads to }, in order
+ *   q  the queue: up to 200 (the user's choice, 28 November; it was 40) of { id building, kind "upgrade" | "fortify", lvl the level it leads to }, in order
  *   w  pick warts before the next job (0 / 1)
  *   s  the list's sort: 0 ready first, 1 quickest, 2 cheapest, 3 by building
  *   f  the list's buildings: 0 all, 1 defences, 2 resources, 3 the rest
@@ -22,6 +22,9 @@ export const ensureJobs = async (): Promise<void> => {
       userid INTEGER NOT NULL, baseid TEXT NOT NULL, data JSONB NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
       PRIMARY KEY (userid, baseid))`);
 };
+
+/** How many jobs a yard's queue holds (IoJobs.MAX the same). */
+export const JOBS_MAX = 200;
 
 const small = (x: unknown, n: number): number => (typeof x === "number" && Number.isInteger(x) && x >= 0 && x < n ? x : 0);
 
@@ -39,7 +42,7 @@ export const cleanJobs = (raw: unknown): JobsData | null => {
   const o = v as Record<string, unknown>;
   const q: JobsData["q"] = [];
   if (Array.isArray(o.q)) {
-    for (const e of o.q.slice(0, 40)) {
+    for (const e of o.q.slice(0, JOBS_MAX)) {
       const x = e as Record<string, unknown>;
       const id = Number(x?.id), lvl = Number(x?.lvl);
       if ((x?.kind === "upgrade" || x?.kind === "fortify") && Number.isInteger(id) && id >= 0 && id < 1e7 && Number.isInteger(lvl) && lvl > 0 && lvl < 100) {

@@ -9,7 +9,11 @@
         {
           "area": "Yard",
           "title": "A better Jobs queue",
-          "text": "In the Jobs window, a job you queue now leaves the list below, and that building's next job takes its place. You can move queued jobs to the top, up or down. Sort the list ready first, quickest, cheapest or by building, and show only defences, resources or the rest, and only upgrades or only calcifications. Your queue and these choices are kept for each yard."
+          "text": "In the Jobs window, a job you queue now leaves the list below, and that building's next job takes its place. You can move queued jobs to the top, up or down. Sort the list ready first, quickest, cheapest or by building, and show only defences, resources or the rest, and only upgrades or only calcifications. Each yard's queue now holds up to 200 jobs (it was 40), and says so when it's full. Your queue and these choices are kept for each yard.",
+          "later": {
+            "date": "2026-11-28",
+            "note": "up to 200 jobs in a queue"
+          }
         },
         {
           "area": "Fixes",

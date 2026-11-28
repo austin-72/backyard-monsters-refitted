@@ -8822,5 +8822,6 @@
     "io_jobs_k_both": "Ambos",
     "io_jobs_k_up": "Melhorar",
     "io_jobs_k_calc": "Calcificar",
-    "io_jobs_after_queue": "Depois dos da fila"
+    "io_jobs_after_queue": "Depois dos da fila",
+    "io_jobs_queue_limit": "Sua fila está cheia (#v1# tarefas). Inicie ou remova algumas primeiro."
 }

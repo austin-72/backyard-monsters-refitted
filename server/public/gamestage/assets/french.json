@@ -8822,5 +8822,6 @@
     "io_jobs_k_both": "Les deux",
     "io_jobs_k_up": "Améliorer",
     "io_jobs_k_calc": "Calcifier",
-    "io_jobs_after_queue": "Après ceux en file"
+    "io_jobs_after_queue": "Après ceux en file",
+    "io_jobs_queue_limit": "Ta file est pleine (#v1# tâches). Lance ou retire-en d'abord."
 }
