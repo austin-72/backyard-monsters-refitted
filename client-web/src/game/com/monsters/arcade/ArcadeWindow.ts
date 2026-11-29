@@ -1954,7 +1954,8 @@ export class ArcadeWindow extends ASObject {
             ArcadeWindow.ioChipPlace();
         }
         let waiting: boolean = ArcadeWindow.ioWaitingInBackground;
-        ArcadeWindow._ioChipCancel.visible = waiting;
+        // (28 November, 72's suggestions #51, #52: its X always there: on a note it closes the chip)
+        ArcadeWindow._ioChipCancel.visible = true;
         if (ArcadeWindow._ioChipNote) {
             ArcadeWindow._ioChipText.text = ArcadeWindow._ioChipNote;
         } else {

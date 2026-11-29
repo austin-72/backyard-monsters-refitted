@@ -1,10 +1,10 @@
 {
   "title": "Changelog",
-  "updated": "2026-11-27",
+  "updated": "2026-11-28",
   "entries": [
     {
       "date": "2026-11-28",
-      "headline": "A better Jobs queue that stays when you sign out, and Shiny top-ups for very large shortfalls fixed",
+      "headline": "A better Jobs queue that stays when you sign out, an X to close messages, power-up icons and Shiny top-ups fixed",
       "items": [
         {
           "area": "Yard",
@@ -12,7 +12,7 @@
           "text": "In the Jobs window, a job you queue now leaves the list below, and that building's next job takes its place. You can move queued jobs to the top, up or down. Sort the list ready first, quickest, cheapest or by building, and show only defences, resources or the rest, and only upgrades or only calcifications. Each yard's queue now holds up to 200 jobs (it was 40), and says so when it's full. Your queue and these choices are kept for each yard.",
           "later": {
             "date": "2026-11-28",
-            "note": "up to 200 jobs in a queue"
+            "note": "up to 200 jobs in a queue; the main yard only, not outposts"
           }
         },
         {
@@ -24,6 +24,21 @@
           "area": "Fixes",
           "title": "The Jobs queue lost when signing in again",
           "text": "Signing out and back in, or playing in another browser, could leave your Jobs queue empty. It's now kept with your account."
+        },
+        {
+          "area": "Interface",
+          "title": "Close messages with an X",
+          "text": "The messages at the top of the screen now have an X to close them: the short notices, the line to take back a sacrificed worker, the Wart Bloom line, quest notices, Trick or Treat's banner, the Yard Planner's undo line and the Arcade's waiting line. A closed Wart Bloom line stays closed until that bloom ends, and the next bloom shows it again."
+        },
+        {
+          "area": "Yard",
+          "title": "No Jobs button on outposts",
+          "text": "The Jobs button and queue are for your main yard only. Outposts no longer show it."
+        },
+        {
+          "area": "Fixes",
+          "title": "Alliance power-up icons",
+          "text": "The icons of your alliance's running power-ups no longer sit under the switch-account button at the top right. A power-up you start now shows its icon at once, instead of up to half a minute later."
         }
       ]
     },

@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { int } from "as3";
-import { Sprite } from "flash/display";
-import { Event } from "flash/events";
+import { Shape, Sprite } from "flash/display";
+import { Event, MouseEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { getTimer } from "flash/utils";
@@ -10,6 +10,11 @@ import { GLOBAL, IoMapUi } from "@game";
 /**
  * Inferno-only (14 October, QoL #115): a line over the top of the yard for a few seconds, that blocks nothing
  * ("Collected: 25 Shiny, 50k Bone"). One at a time: a new one takes the old one's place.
+ *
+ * (28 November, 72's suggestions #51 and #52: "These types of messages need an x button to dismiss them") Every line
+ * over the top of the yard has an X at its end that closes it at once: this one, and with `closeX` the others (the
+ * plan's Undo line, the worker's take-back line, the Wart Bloom's, a finished quest's, the trick's warning, the
+ * arcade's chip).
  */
 export class IoToast {
     private static _bar: Sprite = null;
@@ -20,7 +25,8 @@ export class IoToast {
         let bar: Sprite = new Sprite();
         bar.name = "ioToast";
         bar.mouseEnabled = false;
-        bar.mouseChildren = button != null;
+        // (28 November: its X is a button too)
+        bar.mouseChildren = true;
         let label: TextField = new TextField();
         label.name = "ioToastText";
         label.defaultTextFormat = new TextFormat("Verdana", 12, 0xFFF4E0, true);
@@ -46,6 +52,14 @@ export class IoToast {
             w += 140;
         }
         let h: number = Math.max(34, Math.ceil(label.textHeight) + 18);
+        let x: Sprite = IoToast.closeX((): void => {
+            IoToast.Hide();
+        });
+        x.name = "ioToastClose";
+        x.x = w + 2;
+        x.y = Math.round((h - 20) / 2);
+        bar.addChild(x);
+        w += 28;
         bar.graphics.lineStyle(1, 0xFFB35A, 0.9);
         bar.graphics.beginFill(0x2A0E04, 0.92);
         bar.graphics.drawRoundRect(0, 0, w, h, 14);
@@ -64,6 +78,49 @@ export class IoToast {
         });
         GLOBAL._layerTop.addChild(bar);
         IoToast._bar = bar;
+    }
+
+    /**
+     * (28 November) A small round X (drawn: the fonts have no good one) that calls `onClose` when clicked; 20 x 20,
+     * for the end of a line over the yard. The click goes no further.
+     */
+    public static closeX(onClose: Function, size: int = 20): Sprite {
+        let b: Sprite = new Sprite();
+        b.buttonMode = true;
+        b.useHandCursor = true;
+        b.mouseChildren = false;
+        let face: Shape = new Shape();
+        let draw: Function = (hot: boolean): void => {
+            let g: any = face.graphics;
+            g.clear();
+            g.lineStyle(1, 0xFFB35A, hot ? 1 : 0.8);
+            g.beginFill(hot ? 0x6A2408 : 0x3A1206, 1);
+            g.drawCircle(size / 2, size / 2, size / 2);
+            g.endFill();
+            let m: number = size * 0.32;
+            g.lineStyle(2, hot ? 0xFFFFFF : 0xFFE0B0, 1);
+            g.moveTo(m, m);
+            g.lineTo(size - m, size - m);
+            g.moveTo(size - m, m);
+            g.lineTo(m, size - m);
+        };
+        draw(false);
+        b.addChild(face);
+        // (a bigger place to tap than it looks)
+        b.graphics.beginFill(0, 0);
+        b.graphics.drawRect(-6, -6, size + 12, size + 12);
+        b.graphics.endFill();
+        b.addEventListener(MouseEvent.ROLL_OVER, (e: MouseEvent): void => {
+            draw(true);
+        });
+        b.addEventListener(MouseEvent.ROLL_OUT, (e: MouseEvent): void => {
+            draw(false);
+        });
+        b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+            e.stopPropagation();
+            onClose();
+        });
+        return b;
     }
 
     public static Hide(): void {

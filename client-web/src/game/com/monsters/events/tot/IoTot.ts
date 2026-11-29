@@ -306,12 +306,16 @@ export class IoTot extends ASObject {
         if (!GLOBAL._layerTop) {
             return;
         }
+        // (28 November, 72's suggestions #51, #52: closed with its X, it stays closed for this trick; the trick still comes)
+        if (IoTot._bannerClosed) {
+            return;
+        }
         let b: Sprite = IoTot._banner;
         if (!b) {
             b = new Sprite();
             b.name = "ioTotBanner";
             b.mouseEnabled = false;
-            b.mouseChildren = false;
+            b.mouseChildren = true;
             IoTot._banner = b;
             GLOBAL._layerTop.addChild(b);
         }
@@ -337,6 +341,18 @@ export class IoTot extends ASObject {
         goal.x = -w / 2 + 15;
         goal.y = 86;
         b.addChild(goal);
+        title.mouseEnabled = line.mouseEnabled = goal.mouseEnabled = false;
+        let x: Sprite = IoToast.closeX((): void => {
+            IoTot._bannerClosed = true;
+            if (IoTot._banner && IoTot._banner.parent) {
+                IoTot._banner.parent.removeChild(IoTot._banner);
+            }
+            IoTot._banner = null;
+        });
+        x.name = "ioTotBannerClose";
+        x.x = w / 2 - 30;
+        x.y = 10;
+        b.addChild(x);
         b.x = GLOBAL._SCREENCENTER.x;
         b.y = GLOBAL._SCREEN.y + 90;
         b.scaleX = b.scaleY = left % 2 == 0 ? 1.03 : 1;
@@ -347,7 +363,11 @@ export class IoTot extends ASObject {
             IoTot._banner.parent.removeChild(IoTot._banner);
         }
         IoTot._banner = null;
+        // (the next trick's shows again)
+        IoTot._bannerClosed = false;
     }
+
+    private static _bannerClosed: boolean = false;
 
     /** The server is told the fight begins; then the Zagnoids, all round the yard. */
     private static launch(key: string, d: any): void {

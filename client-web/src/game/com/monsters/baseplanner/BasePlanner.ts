@@ -6,7 +6,7 @@ import { GlowFilter } from "flash/filters";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
 import { Point, Rectangle } from "flash/geom";
-import { BASE, BFOUNDATION, GRID, BaseTemplateNode, BasePlannerTransferRow, IoMapUi, IoPlanShare, IoTextPrompt, KEYS, BasePlannerEvent, BasePlannerLoadPopup, BasePlannerPopup, BasePlannerSavePopup, BasePlannerService, BasePlannerServiceEvent, BasePlannerTransferEvent, BasePlannerTransferPopup, BaseTemplate, BuildingItem, GLOBAL, InstanceManager, InventoryManager, IoQuests, IoTd, PLANNER, POPUPS, PlannerNode, PlannerTemplate, SOUNDS } from "@game";
+import { BASE, BFOUNDATION, GRID, BaseTemplateNode, BasePlannerTransferRow, IoMapUi, IoPlanShare, IoTextPrompt, KEYS, BasePlannerEvent, BasePlannerLoadPopup, BasePlannerPopup, BasePlannerSavePopup, BasePlannerService, BasePlannerServiceEvent, BasePlannerTransferEvent, BasePlannerTransferPopup, BaseTemplate, BuildingItem, GLOBAL, InstanceManager, InventoryManager, IoQuests, IoTd, PLANNER, POPUPS, PlannerNode, PlannerTemplate, SOUNDS, IoToast } from "@game";
 
 export class BasePlanner extends ASObject {
     static {
@@ -415,6 +415,15 @@ export class BasePlanner extends ASObject {
             bar.addChild(button);
             w += 120;
         }
+        // (28 November, 72's suggestion #52: "These types of messages need an x button to dismiss them") an X closes it
+        let x: Sprite = IoToast.closeX((): void => {
+            BasePlanner.ioHideToast();
+        });
+        x.name = "ioPlannerToastClose";
+        x.x = w;
+        x.y = 8;
+        bar.addChild(x);
+        w += 28;
         bar.graphics.lineStyle(1, 0xFFB35A, 0.9);
         bar.graphics.beginFill(0x2A0E04, 0.92);
         bar.graphics.drawRoundRect(0, 0, w, h, 14);

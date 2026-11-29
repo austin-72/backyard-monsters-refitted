@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { Bitmap, BitmapData, MovieClip } from "flash/display";
-import { ALLIANCES, AllianceArmamentBuff, AllianceBuildersGuildBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, BASE, BaseBuffHandler, Console, GLOBAL, ImageCache, LOGIN, SecNum, ui_buffIcon_CLIP } from "@game";
+import { ALLIANCES, AllianceArmamentBuff, AllianceBuildersGuildBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, BASE, BaseBuffHandler, Console, GLOBAL, ImageCache, LOGIN, SecNum, UI2, ui_buffIcon_CLIP } from "@game";
 
 export class POWERUPS extends ASObject {
     public static _powerups: any = null;
@@ -161,6 +161,28 @@ export class POWERUPS extends ASObject {
         }
         if (GLOBAL.INFERNO_ONLY && Boolean(POWERUPS.CheckPowers(POWERUPS.ALLIANCE_BUILDERSGUILD)) && !BaseBuffHandler.instance.getBuffByID(AllianceBuildersGuildBuff.ID)) {
             BaseBuffHandler.instance.addBuffByID(AllianceBuildersGuildBuff.ID);
+        }
+    }
+
+    /**
+     * Inferno-only (28 November, 72's #50): the alliance window's power-up rows just answered (a start or a plan), put
+     * to the player's own yard straight away: its running ones (active, not run out) become the yard's power-ups, so
+     * the top bar's icon and the buff show at once, not only at the next save's answer (up to half a minute later).
+     */
+    public static ioFromRows(rows: any[]): void {
+        if (!GLOBAL.INFERNO_ONLY || !rows || GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD || BASE.usesInfernoBackend || String(BASE._userID) != String(LOGIN._playerID)) {
+            return;
+        }
+        let now: number = GLOBAL.Timestamp();
+        let list: any[] = [];
+        for (let r of as3.values(rows)) {
+            if (r && r.active && r.type && Number(r.endTime) > now) {
+                list.push({ "id": String(r.type), "endtime": Number(r.endTime) });
+            }
+        }
+        POWERUPS.Setup(list, null, false);
+        if (UI2._top) {
+            UI2._top.DisplayBuffs();
         }
     }
 

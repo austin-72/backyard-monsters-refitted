@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, MovieClip } from "flash/display";
 import { Event, MouseEvent, TimerEvent } from "flash/events";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { Timer } from "flash/utils";
-import { ALLIANCES, AllianceConstants, AllianceTabBase, Button_CLIP, GLOBAL, ImageCache, IoShopPicker, KEYS, PLEASEWAIT, SOUNDS, SpeedUpPopup } from "@game";
+import { ALLIANCES, AllianceConstants, AllianceTabBase, Button_CLIP, GLOBAL, ImageCache, IoShopPicker, KEYS, PLEASEWAIT, POWERUPS, SOUNDS, SpeedUpPopup } from "@game";
 
 /**
  * Alliance Power-Ups tab. Lists the alliance power-ups (Armament, Conquest,
@@ -611,6 +611,7 @@ export class PowerUpsTab extends AllianceTabBase {
             if (response.powerups != null) {
                 this._data = as3.as(response.powerups, Array);
                 this._render();
+                POWERUPS.ioFromRows(this._data); // (28 November, #50: the top bar's icon at once)
             }
         });
     }
@@ -628,6 +629,7 @@ export class PowerUpsTab extends AllianceTabBase {
             if (response.powerups != null) {
                 this._data = as3.as(response.powerups, Array);
                 this._render();
+                POWERUPS.ioFromRows(this._data); // (28 November, #50: the top bar's icon at once)
             }
         }, tier);
     }

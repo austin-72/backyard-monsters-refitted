@@ -8,7 +8,7 @@ import { SharedObject } from "flash/net";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { Mouse, MouseCursor } from "flash/ui";
 import { Timer, getTimer } from "flash/utils";
-import { BASE, BFOUNDATION, CASINO, GLOBAL, GRID, IoMapUi, IoPets, IoWorkerFun, IoYardPick, KEYS, LOGIN, MAP, QUESTS, QUEUE, STORE, TUTORIAL, UI_WORKERS, URLLoaderApi, WORKER, IoFormat } from "@game";
+import { BASE, BFOUNDATION, CASINO, GLOBAL, GRID, IoMapUi, IoPets, IoWorkerFun, IoYardPick, KEYS, LOGIN, MAP, QUESTS, QUEUE, STORE, TUTORIAL, UI_WORKERS, URLLoaderApi, WORKER, IoFormat, IoToast } from "@game";
 
 export class WORKERS extends ASObject {
     public static _workers: any[] = null;
@@ -55,6 +55,8 @@ export class WORKERS extends ASObject {
 
     /** Until when (Unix seconds) the last sacrifice can be taken back. */
     private static _ioUndoUntil: number = 0;
+    /** (28 November) The sacrifice whose take-back line was closed with its X (its _ioUndoUntil). */
+    private static _ioUndoClosed: number = -1;
 
     private static _ioUndoBusy: boolean = false;
 
@@ -374,7 +376,8 @@ export class WORKERS extends ASObject {
     /** The bar while the last sacrifice can still be taken back (the player's own main yard, built), else none. */
     private static ioUndoBar(e: TimerEvent = null): void {
         let left: number = WORKERS._ioUndoUntil - GLOBAL.Timestamp();
-        let here: boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && BASE.isMainYard && !BASE.isOutpost && !GLOBAL.ioDesignMode() && String(BASE._loadedBaseID) == String(GLOBAL._homeBaseID);
+        // (28 November, 72's suggestions #51, #52: closed with its X: gone for this sacrifice; the next one shows it again)
+        let here: boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && BASE.isMainYard && !BASE.isOutpost && !GLOBAL.ioDesignMode() && String(BASE._loadedBaseID) == String(GLOBAL._homeBaseID) && WORKERS._ioUndoClosed != WORKERS._ioUndoUntil;
         if (left <= 0) {
             WORKERS._ioUndoUntil = 0;
         }
@@ -404,7 +407,7 @@ export class WORKERS extends ASObject {
             label.defaultTextFormat = new TextFormat("Verdana", 12, 0xFFF4E0, true);
             label.selectable = false;
             label.mouseEnabled = false;
-            label.width = 330;
+            label.width = 360;
             label.height = 20;
             label.x = 14;
             label.y = 8;
@@ -413,12 +416,20 @@ export class WORKERS extends ASObject {
                 WORKERS.ioUndo();
             }, "gold", 11);
             b.name = "ioYard2UndoButton";
-            b.x = 350;
+            b.x = 380;
             b.y = 5;
             bar.addChild(b);
+            let x: Sprite = IoToast.closeX((): void => {
+                WORKERS._ioUndoClosed = WORKERS._ioUndoUntil;
+                WORKERS.ioUndoBar();
+            });
+            x.name = "ioYard2UndoClose";
+            x.x = 520;
+            x.y = 7;
+            bar.addChild(x);
             bar.graphics.lineStyle(1, 0xFFB35A, 0.9);
             bar.graphics.beginFill(0x2A0E04, 0.92);
-            bar.graphics.drawRoundRect(0, 0, 490, 34, 14);
+            bar.graphics.drawRoundRect(0, 0, 548, 34, 14);
             bar.graphics.endFill();
             bar.filters = [new GlowFilter(0, 0.6, 8, 8, 2)];
             WORKERS._ioUndo = bar;
@@ -428,7 +439,7 @@ export class WORKERS extends ASObject {
             text.text = KEYS.Get("io_yard2_sac_undo", { "v1": GLOBAL.ioDuration(left) });
         }
         // (under the line a toast shows: IoToast)
-        bar.x = Math.round(GLOBAL._SCREENCENTER.x - 245);
+        bar.x = Math.round(GLOBAL._SCREENCENTER.x - 274);
         bar.y = Math.round(GLOBAL._SCREEN.y + 152);
         if (bar.parent != GLOBAL._layerTop) {
             GLOBAL._layerTop.addChild(bar);

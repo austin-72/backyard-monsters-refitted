@@ -6,7 +6,7 @@ import { GlowFilter } from "flash/filters";
 import { Rectangle } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { Timer, getTimer } from "flash/utils";
-import { BASE, BFOUNDATION, BMUSHROOM, GLOBAL, GRID, InstanceManager, IoHfo, IoHfoIce, IoQuests, KEYS, LOGGER, POPUPS, QUESTS, QUEUE, Rndm, SOUNDS, TUTORIAL, UI_WORKERS, WORKERS, popup_mushroomshiny, IoFormat } from "@game";
+import { BASE, BFOUNDATION, BMUSHROOM, GLOBAL, GRID, InstanceManager, IoHfo, IoHfoIce, IoQuests, KEYS, LOGGER, POPUPS, QUESTS, QUEUE, Rndm, SOUNDS, TUTORIAL, UI_WORKERS, WORKERS, popup_mushroomshiny, IoFormat, IoToast } from "@game";
 
 export class MUSHROOMS extends ASObject {
     public static _mushroom: BFOUNDATION = null;
@@ -112,6 +112,11 @@ export class MUSHROOMS extends ASObject {
         let bloom: any = MUSHROOMS.ioBloom();
         let rate: int = Math.max(1, Number(bloom && bloom.rate) || 3) | 0;
         let end: number = Number(on[1]);
+        // (28 November, 72's suggestion #51: "These types of messages need an x button to dismiss them") closed with its
+        // X: gone till this bloom ends (kept in the browser), the next one shows it again
+        if (MUSHROOMS.ioChipClosed() == end) {
+            return;
+        }
         let chip: Sprite = new Sprite();
         chip.name = "ioBloomChip";
         let t: TextField = new TextField();
@@ -127,10 +132,10 @@ export class MUSHROOMS extends ASObject {
         if (warts >= MUSHROOMS.WART_MAX) {
             t.textColor = 0xFFB070;
         }
-        let w: number = Math.max(150, t.textWidth + 30);
-        t.width = w - 10;
+        let w: number = Math.max(150, t.textWidth + 30) + 24;
+        t.width = w - 34;
         t.height = 20;
-        t.x = -t.width / 2;
+        t.x = -w / 2 + 5;
         t.y = 3;
         t.filters = [new GlowFilter(0x3A1A00, 1, 3, 3, 6, 1)];
         chip.graphics.lineStyle(2, 0xE0A040, 1);
@@ -139,7 +144,18 @@ export class MUSHROOMS extends ASObject {
         chip.graphics.endFill();
         chip.addChild(t);
         chip.buttonMode = true;
-        chip.mouseChildren = false;
+        let x: Sprite = IoToast.closeX((): void => {
+            try {
+                window.localStorage.setItem("bymr-bloom-closed", String(end));
+            } catch (err) {
+            }
+            MUSHROOMS._ioClosedEnd = end;
+            MUSHROOMS.ioChip();
+        }, 18);
+        x.name = "ioBloomChipClose";
+        x.x = w / 2 - 22;
+        x.y = 3;
+        chip.addChild(x);
         chip.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
             // (16 October: "Monday 00:00", the game's clock as the events calendar has it; the browser's said "12:00 AM")
             let d: Date = new Date(end * 1000);
@@ -152,6 +168,20 @@ export class MUSHROOMS extends ASObject {
         chip.y = GLOBAL._SCREEN.y + (hfo ? 120 : 84);
         GLOBAL._layerUI.addChild(chip);
         MUSHROOMS._ioChip = chip;
+    }
+
+    private static _ioClosedEnd: number = NaN;
+
+    /** (28 November) The end of the bloom whose line was closed with its X (this browser), or NaN. */
+    private static ioChipClosed(): number {
+        if (isNaN(MUSHROOMS._ioClosedEnd)) {
+            try {
+                MUSHROOMS._ioClosedEnd = Number(window.localStorage.getItem("bymr-bloom-closed") || "0");
+            } catch (err) {
+                MUSHROOMS._ioClosedEnd = 0;
+            }
+        }
+        return MUSHROOMS._ioClosedEnd;
     }
 
     /** The warts in the yard now. */

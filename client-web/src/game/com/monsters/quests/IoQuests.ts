@@ -1122,10 +1122,12 @@ export class IoQuests extends ASObject {
         if (reward) {
             w = 360;
         }
+        // (28 November, 72's suggestions #51, #52: an X closes it; room for it at the right)
+        w = (w + 22) | 0;
         t = new Sprite();
         t.name = "ioQuestToast";
         t.buttonMode = true;
-        t.mouseChildren = reward != "";
+        t.mouseChildren = true;
         let bg: Sprite = as3.as(t.addChild(CasinoUI.panel(w, h, 0.95)), Sprite);
         bg.filters = [new GlowFilter(0xFFB040, 0.8, 12, 12, 2, 2)];
         let icon: Sprite = as3.as(t.addChild(IoQuestArt.glyph(glyph, 30)), Sprite);
@@ -1160,9 +1162,20 @@ export class IoQuests extends ASObject {
                 });
             }, !IoQuests.claiming, 12)), Sprite);
             collect.name = "ioQuestToastCollect";
-            collect.x = w - 96;
+            collect.x = w - 96 - 22;
             collect.y = ((h - 28) / 2) | 0;
         }
+        head.mouseEnabled = false;
+        line.mouseEnabled = false;
+        icon.mouseEnabled = false;
+        icon.mouseChildren = false;
+        let x: Sprite = IoToast.closeX((): void => {
+            IoQuests.hideToast();
+        }, 18);
+        x.name = "ioQuestToastClose";
+        x.x = w - 24;
+        x.y = 5;
+        t.addChild(x);
         t.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
             IoQuests.hideToast();
             IoQuestBook.Show(null, id);

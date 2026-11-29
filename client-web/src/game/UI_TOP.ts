@@ -515,6 +515,7 @@ export class UI_TOP extends UI_TOP_CLIP {
         }
         this.ioSwitchButton();
         this.ioPageGear();
+        this.ioPlaceBuffs();
         if (this.m_creatureContainer) {
             _loc2_ = this._creatureButtons.length;
             if (_loc2_) {
@@ -1584,6 +1585,28 @@ export class UI_TOP extends UI_TOP_CLIP {
         }
     }
 
+    /**
+     * Inferno-only (28 November, 72's #50): the alliance power-ups' icons kept left of the top-right buttons (the
+     * phone's gear, the switch-account button, Save): they were set at a fixed place and went under the switch button.
+     * The icons are laid out leftwards from the holder's 0, each 32 wide.
+     */
+    private ioPlaceBuffs(): void {
+        if (!GLOBAL.INFERNO_ONLY || !this.mcBuffHolder) {
+            return;
+        }
+        let left: number = this.mcSave.x;
+        if (this._ioSwitch && this._ioSwitch.visible && this._ioSwitch.parent == this) {
+            left = Math.min(left, this._ioSwitch.x);
+        }
+        if (this._ioGear && this._ioGear.visible && this._ioGear.parent == this) {
+            left = Math.min(left, this._ioGear.x);
+        }
+        let x: number = left - 32 - 6;
+        if (this.mcBuffHolder.x != x) {
+            this.mcBuffHolder.x = x;
+        }
+    }
+
     /** Where the top bar's next button goes: right of the last shortcut bar showing, or of the Shiny counter. */
     private ioAfterShiny(): number {
         let right: number = this.ioShinyRight();
@@ -2271,6 +2294,7 @@ export class UI_TOP extends UI_TOP_CLIP {
         this.ioShowAdminButton();
         this.ioSwitchButton();
         this.ioPageGear();
+        this.ioPlaceBuffs();
         if (MapRoomManager.instance.isInMapRoom2) {
             this.mc.mcOutposts.visible = true;
             this.mc.mcOutposts.tR.htmlText = GLOBAL._mapOutpost.length;
@@ -2810,6 +2834,7 @@ export class UI_TOP extends UI_TOP_CLIP {
         } else {
             this.BuffHide(null);
         }
+        this.ioPlaceBuffs();
     }
 
     public BuffShow(param1: MouseEvent): void {

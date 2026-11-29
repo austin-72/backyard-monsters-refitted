@@ -65,9 +65,10 @@ export class IoJobs extends ASObject {
         super.$ctor();
     }
 
-    /** The player's own yard (main or outpost), being built. */
+    /** The player's own main yard (or Inferno main yard), being built: not an outpost (28 November, #53). */
     public static ownYard(): boolean {
-        return GLOBAL.INFERNO_ONLY && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !GLOBAL.ioDesignMode() && String(BASE._userID) == String(LOGIN._playerID) && !!BASE._loadedBaseID;
+        // (28 November, 72's #53: the main yard only, not an outpost)
+        return GLOBAL.INFERNO_ONLY && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !GLOBAL.ioDesignMode() && String(BASE._userID) == String(LOGIN._playerID) && !!BASE._loadedBaseID && BASE.isMainYardOrInfernoMainYard;
     }
 
     // ---- the queue, kept with the account for each yard (28 November), and in the browser
