@@ -1514,6 +1514,7 @@ export { TimeUtils } from "./com/monsters/utils/TimeUtils";
 export { VideoUtils } from "./com/monsters/utils/VideoUtils";
 export { IoTrapRearm } from "./com/monsters/walls/IoTrapRearm";
 export { IoWallUpgrade } from "./com/monsters/walls/IoWallUpgrade";
+export { IoWallSkins } from "./com/monsters/walls/IoWallSkins";
 export { WebSocket } from "./com/worlize/websocket/WebSocket";
 export { WebSocketCloseStatus } from "./com/worlize/websocket/WebSocketCloseStatus";
 export { WebSocketConfig } from "./com/worlize/websocket/WebSocketConfig";

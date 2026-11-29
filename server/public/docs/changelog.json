@@ -1,7 +1,23 @@
 {
   "title": "Changelog",
-  "updated": "2026-11-28",
+  "updated": "2026-11-29",
   "entries": [
+    {
+      "date": "2026-11-29",
+      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, and a new look for level 6 walls",
+      "items": [
+        {
+          "area": "Buildings",
+          "title": "A new look for level 6 walls",
+          "text": "Level 6 walls have a new look: a faceted block of white crystal with faint lilac depth and low quartz points on top."
+        },
+        {
+          "area": "D.A.V.E. Club",
+          "title": "Skins: champions and walls",
+          "text": "The Club's Champions tab is now called Skins, with two kinds: Champions (as before) and Walls. Walls has ten looks for your level 6 walls: Rose Quartz, Amethyst, Sapphire, Emerald, Ruby, Peridot, Aquamarine and Topaz for 300 Shiny each, Obsidian for 500 and Gold for 750. Every level 6 wall in all your yards wears the one you pick, and everyone who visits or attacks you sees it. Walls of levels 1 to 5 keep their own look. A skin is yours for good, and you can switch back to the white crystal at any time."
+        }
+      ]
+    },
     {
       "date": "2026-11-28",
       "headline": "A better Jobs queue that stays when you sign out, a sixth wall level, an X to close messages, new places to start on the map, power-up icons and Shiny top-ups fixed",
@@ -48,7 +64,11 @@
         {
           "area": "Buildings",
           "title": "Walls level 6: White Crystal",
-          "text": "Walls have a sixth level, a block of white crystal with a pink tint. It costs 5,000,000 bone, 5,000,000 coal and 2,500,000 sulfur, and needs the Under Hall at level 6. It's only a new look: the wall has the same health as level 5, and monsters treat it the same way."
+          "text": "Walls have a sixth level, a block of white crystal with a pink tint. It costs 5,000,000 bone, 5,000,000 coal and 2,500,000 sulfur, and needs the Under Hall at level 6. It's only a new look: the wall has the same health as level 5, and monsters treat it the same way.",
+          "later": {
+            "date": "2026-11-29",
+            "note": "a new look, and skins for it"
+          }
         }
       ]
     },

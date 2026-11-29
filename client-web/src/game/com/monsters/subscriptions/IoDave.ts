@@ -92,6 +92,11 @@ export class IoDave extends ASObject {
         return GLOBAL.INFERNO_ONLY && IoDave._yard != null && IoDave._yard.forgeGround ? IoDave._yard.forgeGround : null;
     }
 
+    /** (29 November) The loaded yard's owner's level 6 walls' skin (IoWallSkins), or "" (the white crystal). */
+    public static get yardWallSkin(): string {
+        return GLOBAL.INFERNO_ONLY && IoDave._yard != null && IoDave._yard.wallSkin ? String(IoDave._yard.wallSkin) : "";
+    }
+
     /** (27 November) A slug's trail's colour, by its look. */
     public static get workerSkinColor(): number {
         let s: string = GLOBAL.INFERNO_ONLY && IoDave._yard != null ? String(IoDave._yard.workerSkin) : "";
@@ -166,7 +171,7 @@ export class IoDave extends ASObject {
             }
             IoDave.setMine(r.dave);
             if (r.dave) {
-                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround };
+                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround, "wallSkin": r.dave.wallSkin };
             }
             if (r.credits != null) {
                 CASINO.setCredits(r.credits | 0);
@@ -193,7 +198,7 @@ export class IoDave extends ASObject {
             IoDave.setMine(r.dave);
             // (the player's own yard: its looks are theirs)
             if (r.dave) {
-                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround };
+                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround, "wallSkin": r.dave.wallSkin };
             }
             onDone(null);
         }, (e: IOErrorEvent): void => {

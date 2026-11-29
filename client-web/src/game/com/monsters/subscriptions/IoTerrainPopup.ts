@@ -1,12 +1,12 @@
 import * as as3 from "as3";
 import { ASObject, int, uint } from "as3";
-import { Bitmap, BitmapData, DisplayObject, IBitmapDrawable, MovieClip, Sprite } from "flash/display";
+import { Bitmap, BitmapData, DisplayObject, IBitmapDrawable, MovieClip, Shape, Sprite } from "flash/display";
 import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter, GlowFilter } from "flash/filters";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { AntiAliasType, TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
-import { BASE, BUILDINGS, Button_CLIP, GLOBAL, ImageCache, InventoryManager, IoDave, IoEmotes, IoHfo, IoPets, IoPetsPanel, IoSign, IoSkins, IoTrophies, KEYS, LOGIN, UI_WORKERS, MAP, PLEASEWAIT, POPUPSETTINGS, IoWin, SOUNDS, SPRITES, URLLoaderApi, WORKERS, frame_CLIP, hell_land1_1, hell_land2_1, hell_land3_1, hell_land4_1, hell_land5_1, hell_land6_1, hell_sand1_big, hell_sand2_big, hfo_frozen1, inferno_lava1, io_ashfall_big, io_obsidian_big, io_soulfire_big, isocrater1, isograss1, isorock1, isosand1, UI_TOP, BUILDINGSPOPUP, IoChampionStatue, IoShop, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, IoForge, IoGroundFx } from "@game";
+import { BASE, BUILDINGS, Button_CLIP, GLOBAL, ImageCache, InventoryManager, IoDave, IoEmotes, IoHfo, IoPets, IoPetsPanel, IoSign, IoSkins, IoTrophies, KEYS, LOGIN, UI_WORKERS, MAP, PLEASEWAIT, POPUPSETTINGS, IoWin, SOUNDS, SPRITES, URLLoaderApi, WORKERS, frame_CLIP, hell_land1_1, hell_land2_1, hell_land3_1, hell_land4_1, hell_land5_1, hell_land6_1, hell_sand1_big, hell_sand2_big, hfo_frozen1, inferno_lava1, io_ashfall_big, io_obsidian_big, io_soulfire_big, isocrater1, isograss1, isorock1, isosand1, UI_TOP, BUILDINGSPOPUP, IoChampionStatue, IoShop, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, IoForge, IoGroundFx, IoWallSkins } from "@game";
 
 /**
  * Inferno-only (10 October): the D.A.V.E. Club. The button in the resources' column (UI_TOP.ioDaveClub) opens this
@@ -955,7 +955,7 @@ export class IoTerrainPopup extends ASObject {
             let perRow: int = 6;
             let b: Sprite = this.box(-((perRow * bw + (perRow - 1) * 8) / 2) + (i % perRow) * (bw + 8), this._top + 130 + ((i / perRow) | 0) * (bh + 30), bw, bh, String(r[1]), skin == id, true, (): void => {
                 this.choose("workerSkin", id, (): void => {
-                    IoDave.setYard({ "workerSkin": id, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround });
+                    IoDave.setYard({ "workerSkin": id, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin });
                     SPRITES.ioWorkerSprite();
                     // (27 November, admintester's report) the workers' buttons show the look too
                     UI_WORKERS.ioReskinIcons();
@@ -977,12 +977,129 @@ export class IoTerrainPopup extends ASObject {
     /** The champion the Champions tab shows (14 October: five, each with its skins). */
     private static _champ: string = "IC9";
 
+    /** (29 November) The Skins tab's category: "champions" or "walls". */
+    public static skinCat: string = "champions";
+
+    /**
+     * (29 November, the user's: "in DAVE club rename the champions tab to Skins. Add a new category of skins: Walls") The
+     * Skins tab's categories, a row of buttons under its line; the chosen one's skins below.
+     */
+    private skinCategories(): void {
+        let cats: any[] = [["champions", "io_t3m_dc_skins_champions"], ["walls", "io_t3m_dc_skins_walls"]];
+        let cw: int = 150;
+        let cx: int = (-((cats.length * (cw + 10) - 10) / 2)) | 0;
+        for (let c of cats) {
+            let cid: string = String(c[0]);
+            let b: Button_CLIP = as3.as(this._body.addChild(new Button_CLIP()), Button_CLIP);
+            b.name = "ioDaveSkinCat:" + cid;
+            b.Setup(KEYS.Get(String(c[1])), false, cw, 28);
+            b.x = cx;
+            b.y = this._top + 134;
+            b.Highlight = cid == IoTerrainPopup.skinCat;
+            cx += cw + 10;
+            b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                SOUNDS.Play("click1");
+                IoTerrainPopup.skinCat = cid;
+                this.showTab("champions");
+            });
+        }
+        // (a line between the categories and their skins)
+        let rule: Shape = new Shape();
+        rule.graphics.lineStyle(1, 0x7A5A38, 0.6);
+        rule.graphics.moveTo(-this._w / 2 + 60, this._top + 170);
+        rule.graphics.lineTo(this._w / 2 - 60, this._top + 170);
+        this._body.addChild(rule);
+    }
+
+    /**
+     * (29 November) Skins > Walls: the level 6 wall's look, the white crystal or one of ten recolours bought for Shiny
+     * (IoWallSkins; the server's WALL_SKINS), worn by every level 6 wall in all the player's yards, as everyone sees
+     * them. Levels 1 to 5 can't be reskinned.
+     */
+    private wallSkinsTab(): void {
+        let lo: int = 0, hi: int = 0;
+        for (let k of IoWallSkins.LIST) {
+            let p: int = IoWallSkins.priceOf(String(k[0]));
+            lo = lo ? Math.min(lo, p) | 0 : p;
+            hi = Math.max(hi, p) | 0;
+        }
+        this.intro(KEYS.Get("io_t3m_dc_walls_intro", { "v1": lo == hi ? GLOBAL.FormatNumber(lo) : GLOBAL.FormatNumber(lo) + "-" + GLOBAL.FormatNumber(hi) }));
+        this.skinCategories();
+        let now: string = IoWallSkins.mine;
+        let looks: any[] = [""];
+        for (let k of IoWallSkins.LIST) {
+            looks.push(String(k[0]));
+        }
+        let bw: int = 92, bh: int = 112, perRow: int = 6, gap: int = 10;
+        for (let i: int = 0; i < looks.length; i++) {
+            let look: string = String(looks[i]);
+            let inRow: int = Math.min(perRow, looks.length - ((i / perRow) | 0) * perRow) | 0;
+            let x: number = -((inRow * (bw + gap) - gap) / 2) + (i % perRow) * (bw + gap);
+            let y: number = this._top + 184 + ((i / perRow) | 0) * (bh + 34);
+            let owned: boolean = !look || IoWallSkins.owns(look);
+            let cost: int = look ? IoWallSkins.priceOf(look) : 0;
+            let lookName: string = IoWallSkins.nameOf(look);
+            let box: Sprite = this.box(x, y, bw, bh, lookName, now == look, true, (): void => {
+                if (owned) {
+                    this.choose("wallSkin", look, (): void => {
+                        IoDave.setYard({ "workerSkin": IoDave.mine.workerSkin, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin });
+                        IoWallSkins.redraw();
+                    });
+                    return;
+                }
+                GLOBAL.Message(KEYS.Get("io_t3m_dc_spend_wallskin", { "v1": GLOBAL.FormatNumber(cost), "v2": lookName }), KEYS.Get("btn_yes"), (): void => {
+                    this.buy("wallSkin", look, (): void => {
+                        IoWallSkins.redraw();
+                    });
+                }, null, KEYS.Get("btn_no"), (): void => {
+                });
+            });
+            box.name = "ioDaveWallSkin:" + (look || "own");
+            if (!owned) {
+                let tag: TextField = IoTerrainPopup.label(GLOBAL.FormatNumber(cost) + " Shiny", 10, 0xFFFFFF, true, bw - 16, TextFormatAlign.CENTER);
+                tag.background = true;
+                tag.backgroundColor = cost > 300 ? 0x9A7410 : 0x7A3A10;
+                tag.height = 16;
+                tag.x = 8;
+                tag.y = bh - 22;
+                box.addChild(tag);
+            }
+            this.wallPicture(box, look, bw, bh);
+        }
+    }
+
+    /** A level 6 wall's picture in a look (its top, in the skin), on a dark ground, in a box. */
+    private wallPicture(into: Sprite, look: string, w: int, h: int): void {
+        let ground: Sprite = new Sprite();
+        ground.graphics.beginFill(0x2A1D16, 1);
+        ground.graphics.drawRoundRect(5, 5, w - 10, h - 10, 8, 8);
+        ground.graphics.endFill();
+        ground.mouseEnabled = false;
+        into.addChildAt(ground, 0);
+        ImageCache.GetImageWithCallBack("buildings/iwalls/" + IoWallSkins.file("top.6.v2.png", look), (key: string, bmd: BitmapData, args: any[] = null): void => {
+            if (!bmd || !into.parent) {
+                return;
+            }
+            let bm: Bitmap = new Bitmap(bmd);
+            let scale: number = Math.min(2, (w - 24) / bmd.width, (h - 34) / bmd.height);
+            bm.scaleX = bm.scaleY = scale;
+            bm.x = (w - bmd.width * scale) / 2;
+            bm.y = (h - 26 - bmd.height * scale) / 2 + 4;
+            into.addChildAt(bm, 1);
+        });
+    }
+
     /**
      * Champions (14 October, the user's): pick a champion, then its look: its own, frozen (Korath and Drull, from
      * Hell Freezes Over) or one of five skins bought for Shiny (IoSkins; each champion's separately, theirs for
      * good). Theirs at home, in their attacks and to visitors, from the champion's next time out.
      */
     private championsTab(): void {
+        // (29 November) the Skins tab: its categories, Champions and Walls
+        if (GLOBAL.INFERNO_ONLY && IoTerrainPopup.skinCat == "walls") {
+            this.wallSkinsTab();
+            return;
+        }
         let me: any = IoDave.mine;
         let skins: any = me.champSkins || {};
         let price: int = (me.skinPrice | 0) || 400;
@@ -995,6 +1112,11 @@ export class IoTerrainPopup extends ASObject {
             hi = Math.max(hi, priceOf(String(k[0]))) | 0;
         }
         this.intro(KEYS.Get("io_t3m_dc_champs_intro", { "v1": lo == hi ? GLOBAL.FormatNumber(lo) : GLOBAL.FormatNumber(lo) + "-" + GLOBAL.FormatNumber(hi) }));
+        // (29 November: under the Skins tab's categories)
+        let down: int = GLOBAL.INFERNO_ONLY ? 48 : 0;
+        if (down) {
+            this.skinCategories();
+        }
         // the champions
         let champs: any[] = IoSkins.CHAMPIONS;
         let cw: int = 112;
@@ -1005,7 +1127,7 @@ export class IoTerrainPopup extends ASObject {
             b.name = "ioDaveChamp:" + cid;
             b.Setup(String(c[1]), false, cw, 26);
             b.x = cx;
-            b.y = this._top + 134;
+            b.y = this._top + 134 + down;
             b.Highlight = cid == IoTerrainPopup._champ;
             cx += cw + 6;
             b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
@@ -1045,7 +1167,7 @@ export class IoTerrainPopup extends ASObject {
             let look: string = String(looks[i][0]);
             let inRow: int = Math.min(perRow, looks.length - ((i / perRow) | 0) * perRow) | 0;
             let x: number = -((inRow * (bw + gap) - gap) / 2) + (i % perRow) * (bw + gap);
-            let y: number = this._top + 176 + ((i / perRow) | 0) * (bh + 34);
+            let y: number = this._top + 176 + down + ((i / perRow) | 0) * (bh + 34);
             let shiny: boolean = IoSkins.has(look);
             let owned: boolean = !shiny || IoDave.owns(id, look);
             let open: boolean = look == "frozen" ? frozenOpen : true;
@@ -1612,7 +1734,7 @@ export class IoTerrainPopup extends ASObject {
     }
 
     /** A skin bought (dave/buy) and put on. */
-    private buy(key: string, value: string): void {
+    private buy(key: string, value: string, then: Function = null): void {
         PLEASEWAIT.Show(KEYS.Get("io_t3m_dc_buying"));
         IoDave.buy(key, value, (err: string): void => {
             PLEASEWAIT.Hide();
@@ -1621,6 +1743,9 @@ export class IoTerrainPopup extends ASObject {
                 return;
             }
             SOUNDS.Play("purchasepopup");
+            if (then != null) {
+                then();
+            }
             if (this._mc) {
                 this.showTab(this._tab);
             }

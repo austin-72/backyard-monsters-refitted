@@ -20,7 +20,10 @@ import { LEVEL_GROUNDS, outpostsHeld, playerLevel } from "./terrain.js";
  *   champSkins  { IC9: "frozen", IC10: "frozen" }: Korath's and Drull's frozen look, once Hell Freezes Over's last
  *               wave is won: the player's own Korath and Drull, at home, in attacks and to visitors
  *               (14 October) and the five champions' skins bought for Shiny (SHINY_SKINS: { IC24: "void" }...)
- *   ownedSkins  ["IC9.molten", ...]: the Shiny skins the player has bought (each champion's separately), theirs for good
+ *   ownedSkins  ["IC9.molten", ...]: the Shiny skins the player has bought (each champion's separately), theirs for good;
+ *               (29 November) and the walls' ("wall.ruby")
+ *   wallSkin    (29 November, the user's) the look of the player's level 6 walls (one of WALL_SKINS, bought; none: the
+ *               white crystal), in every yard of theirs, as everyone sees them
  *
  * The chat reads the colour at sign-in and when it changes (chatControl's refresh); the yard's choices go out with
  * every load of the player's yards (io_dave), the player's own with the flags (io_dave too).
@@ -161,6 +164,15 @@ export const SKIN_PRICES: Record<string, number> = { crimson: 200, abyss: 200, s
 export const skinPrice = (skin: string) => SKIN_PRICES[skin] ?? SKIN_PRICE;
 const FROZEN_CHAMPIONS = ["IC9", "IC10"];
 const isShinySkin = (s: string) => (SHINY_SKINS as readonly string[]).includes(s);
+/**
+ * (29 November, the user's: "Add a new category of skins: Walls. Add 10 variants (other than default) to recolor the lvl 6
+ * walls. Walls level 1-5 cannot be reskinned. You decide their shiny cost.") The level 6 wall's recolours, bought once
+ * for every level 6 wall in all the player's yards: eight gems at 300 Shiny, Obsidian at 500, Gold at 750.
+ */
+export const WALL_SKINS = ["rose", "amethyst", "sapphire", "emerald", "ruby", "peridot", "aquamarine", "topaz", "obsidian", "gold"] as const;
+export const WALL_SKIN_PRICES: Record<string, number> = { obsidian: 500, gold: 750 };
+export const wallSkinPrice = (skin: string) => WALL_SKIN_PRICES[skin] ?? 300;
+const isWallSkin = (s: string) => (WALL_SKINS as readonly string[]).includes(s);
 
 export interface DaveChoices {
   chatColor?: string | null;
@@ -169,6 +181,7 @@ export interface DaveChoices {
   forgeName?: ForgeName;
   champSkins?: Record<string, string>;
   ownedSkins?: string[];
+  wallSkin?: string | null;
 }
 
 export class DaveError extends Error {}
@@ -195,9 +208,11 @@ const parse = (raw: unknown): DaveChoices => {
     if (Array.isArray(o)) {
       out.ownedSkins = [...new Set(o.map(String).filter((x) => {
         const [c, k] = x.split(".");
-        return (CHAMPIONS as readonly string[]).includes(c) && isShinySkin(k);
+        return ((CHAMPIONS as readonly string[]).includes(c) && isShinySkin(k)) || (c === "wall" && isWallSkin(k));
       }))];
     }
+    const ws = (v as DaveChoices).wallSkin;
+    if (typeof ws === "string" && isWallSkin(ws)) out.wallSkin = ws;
     return out;
   } catch {
     return {};
@@ -233,7 +248,7 @@ export const chatColorsOf = async (userids: number[]): Promise<Map<number, strin
 /** What a yard's visitors see of its owner's choices. */
 export const daveForYard = async (userid: number) => {
   const d = await readDave(userid);
-  return { workerSkin: d.workerSkin ?? "inferno", champSkins: d.champSkins ?? {}, forgeGround: d.forgeGround ?? null };
+  return { workerSkin: d.workerSkin ?? "inferno", champSkins: d.champSkins ?? {}, forgeGround: d.forgeGround ?? null, wallSkin: d.wallSkin ?? null };
 };
 
 /** The player's own, with what the window can offer them. */
@@ -254,6 +269,9 @@ export const daveForOwner = async (userid: number) => {
     skinPrice: SKIN_PRICE,
     // (26 October) each skin's own price
     skinPrices: Object.fromEntries(SHINY_SKINS.map((s) => [s, skinPrice(s)])),
+    // (29 November) the level 6 walls' look, and each wall skin's price (owned: ownedSkins' "wall.<skin>")
+    wallSkin: d.wallSkin ?? null,
+    wallSkinPrices: Object.fromEntries(WALL_SKINS.map((s) => [s, wallSkinPrice(s)])),
     chatColors: CHAT_COLORS,
     frozenUnlocked: frozen,
     // (12 October) the invite-only looks: the name effects, and how many friends have joined through the link
@@ -268,7 +286,7 @@ export const daveForOwner = async (userid: number) => {
   };
 };
 
-/** A choice made: key chatColor (a colour's name, or "" for none), workerSkin, or champSkin.IC9 / champSkin.IC10 ("frozen" or ""). */
+/** A choice made: key chatColor (a colour's name, or "" for none), workerSkin, champSkin.<champion> ("frozen", a skin or ""), or (29 November) wallSkin (a wall skin or ""). */
 export const setDave = async (user: User, key: string, raw: unknown) => {
   if (!infernoOnlyConfig.enabled) throw new DaveError("The D.A.V.E. Club isn't open here.");
   const value = String(raw ?? "");
@@ -314,6 +332,11 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
   } else if (key === "workerSkin") {
     if (!(WORKER_SKINS as readonly string[]).includes(value)) throw new DaveError("There is no such look for workers.");
     now.workerSkin = value;
+  } else if (key === "wallSkin") {
+    // (29 November) the level 6 walls' look: "" the white crystal, or a wall skin bought
+    if (value && !isWallSkin(value)) throw new DaveError("There is no such look for walls.");
+    if (value && !(now.ownedSkins ?? []).includes(`wall.${value}`)) throw new DaveError(`Buy that skin first (${wallSkinPrice(value)} Shiny).`);
+    now.wallSkin = value || null;
   } else if (key.startsWith("champSkin.") && (CHAMPIONS as readonly string[]).includes(key.slice("champSkin.".length))) {
     const id = key.slice("champSkin.".length);
     if (value && !(CHAMP_SKINS as readonly string[]).includes(value)) throw new DaveError("There is no such look.");
@@ -338,7 +361,7 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
       );
     else await conn.execute(`UPDATE bym."user" SET io_dave = COALESCE(io_dave, '{}'::jsonb) #- ARRAY['champSkins', ?::text] WHERE userid = ? RETURNING userid`, [id, user.userid]);
   } else {
-    const patch = key === "chatColor" ? { chatColor: now.chatColor ?? null } : { workerSkin: now.workerSkin };
+    const patch = key === "chatColor" ? { chatColor: now.chatColor ?? null } : key === "wallSkin" ? { wallSkin: now.wallSkin ?? null } : { workerSkin: now.workerSkin };
     await conn.execute(`UPDATE bym."user" SET io_dave = COALESCE(io_dave, '{}'::jsonb) || CAST(? AS jsonb) WHERE userid = ? RETURNING userid`, [JSON.stringify(patch), user.userid]);
   }
   if (key === "chatColor") await refreshChatUser(user.userid).catch(() => undefined);
@@ -352,13 +375,15 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
  */
 export const buyDave = async (user: User, key: string, raw: unknown) => {
   if (!infernoOnlyConfig.enabled) throw new DaveError("The D.A.V.E. Club isn't open here.");
-  const id = key.startsWith("champSkin.") ? key.slice("champSkin.".length) : "";
+  // (29 November) or a level 6 wall's skin: key wallSkin, value one of WALL_SKINS
+  const wall = key === "wallSkin";
+  const id = wall ? "wall" : key.startsWith("champSkin.") ? key.slice("champSkin.".length) : "";
   const skin = String(raw ?? "");
-  if (!(CHAMPIONS as readonly string[]).includes(id) || !isShinySkin(skin)) throw new DaveError("There is no such skin.");
+  if (wall ? !isWallSkin(skin) : !(CHAMPIONS as readonly string[]).includes(id) || !isShinySkin(skin)) throw new DaveError("There is no such skin.");
   const own = `${id}.${skin}`;
   if ((await readDave(user.userid)).ownedSkins?.includes(own)) return { dave: await setDave(user, key, skin), credits: null };
   if (isShinyLocked(user)) throw new DaveError("Shiny is turned off on your account, so you can't buy skins.");
-  const price = skinPrice(skin);
+  const price = wall ? wallSkinPrice(skin) : skinPrice(skin);
   const credits = await postgres.em.fork().transactional(async (em) => {
     const conn = em.getConnection();
     const bal = (await conn.execute(`SELECT credits FROM bym.save WHERE userid = ? AND type = ? FOR UPDATE`, [user.userid, BaseType.MAIN], "all", em.getTransactionContext())) as { credits: number }[];
@@ -372,7 +397,8 @@ export const buyDave = async (user: User, key: string, raw: unknown) => {
       [price, user.userid, BaseType.MAIN, price], "all", em.getTransactionContext())) as { credits: number }[];
     if (paid.length !== 1) throw new DaveError(`That skin costs ${price} Shiny: you don't have enough.`);
     d.ownedSkins = [...(d.ownedSkins ?? []), own];
-    d.champSkins = { ...(d.champSkins ?? {}), [id]: skin };
+    if (wall) d.wallSkin = skin;
+    else d.champSkins = { ...(d.champSkins ?? {}), [id]: skin };
     await conn.execute(`UPDATE bym."user" SET io_dave = CAST(? AS jsonb) WHERE userid = ? RETURNING userid`, [JSON.stringify(d), user.userid], "all", em.getTransactionContext());
     return Number(paid[0].credits);
   });

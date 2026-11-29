@@ -25,10 +25,11 @@ The D.A.V.E. Club's button, under your resources, opens the choices for how your
 
 - Place up to 10 free Signs in your yard and write a message of up to 80 letters on each. Anyone looking at your yard can point at or click a sign to read it.
 
-## Champion skins {#skins}
+## Skins {#skins}
 
-- Five skins for every one of your champions: **Molten**, **Void**, **Gilded**, **Bone** and **Venom**. Pick a champion in the Club's Champions tab to see them walking before you buy.
-- Each is 400 Shiny and yours for good; switch between the looks you own at any time. Your champions wear them at home, in your attacks and for everyone who visits.
+- **Champions:** nine skins for every one of your champions: **Molten**, **Void**, **Gilded**, **Bone** and **Venom** (400 Shiny each), **Crimson**, **Abyss** and **Storm** (200) and **Solid Gold** (600). Pick a champion under Skins, Champions to see them walking before you buy. Your champions wear them at home and in your attacks.
+- **Walls:** ten looks for your level 6 walls: **Rose Quartz**, **Amethyst**, **Sapphire**, **Emerald**, **Ruby**, **Peridot**, **Aquamarine** and **Topaz** (300 Shiny each), **Obsidian** (500) and **Gold** (750). Every level 6 wall in all your yards wears the one you pick; walls of levels 1 to 5 keep their own look.
+- Skins are yours for good; switch between the looks you own at any time. Everyone who visits or attacks you sees them.
 
 ## Emotes {#club-emotes}
 
