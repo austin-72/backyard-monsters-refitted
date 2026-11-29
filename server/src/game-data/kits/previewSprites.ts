@@ -643,6 +643,13 @@ export const previewSprites: Record<number, { base: string; levels: Record<numbe
      -22.0,
      -28.3
     ]
+   },
+   "6": {
+    "top": [
+     "top.6.v2.png",
+     -22.0,
+     -29.3
+    ]
    }
   }
  },

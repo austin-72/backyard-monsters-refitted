@@ -8823,5 +8823,6 @@
     "io_jobs_k_up": "Melhorar",
     "io_jobs_k_calc": "Calcificar",
     "io_jobs_after_queue": "Depois dos da fila",
-    "io_jobs_queue_limit": "Sua fila está cheia (#v1# tarefas). Inicie ou remova algumas primeiro."
+    "io_jobs_queue_limit": "Sua fila está cheia (#v1# tarefas). Inicie ou remova algumas primeiro.",
+    "io_wall_upgrade_look": "Um novo visual: Cristal branco. Os pontos de vida continuam em #v1#."
 }

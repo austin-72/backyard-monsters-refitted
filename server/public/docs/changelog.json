@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-11-28",
-      "headline": "A better Jobs queue that stays when you sign out, an X to close messages, new places to start on the map, power-up icons and Shiny top-ups fixed",
+      "headline": "A better Jobs queue that stays when you sign out, a sixth wall level, an X to close messages, new places to start on the map, power-up icons and Shiny top-ups fixed",
       "items": [
         {
           "area": "Yard",
@@ -44,6 +44,11 @@
           "area": "Map",
           "title": "Where new players start",
           "text": "New players, and players who relocate, now start next to other players: within 10 cells of one of ten players' yards picked at random, on a wild tribe's land. On a world with fewer than 20 players, or when there's no room near anyone, the yard goes anywhere on the map's land instead."
+        },
+        {
+          "area": "Buildings",
+          "title": "Walls level 6: White Crystal",
+          "text": "Walls have a sixth level, a block of white crystal with a pink tint. It costs 5,000,000 bone, 5,000,000 coal and 2,500,000 sulfur, and needs the Under Hall at level 6. It's only a new look: the wall has the same health as level 5, and monsters treat it the same way."
         }
       ]
     },
