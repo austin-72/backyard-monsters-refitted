@@ -508,18 +508,23 @@ export const infernoOnlyConfig = {
   },
 
   /**
-   * Where a new player's main yard goes on the Map Room 2 world (services/maproom/v2/findFreeCell.ts).
-   * Distances in cells, measured like attack range. A spot is rerolled until it is within
-   * `nearPlayers` of some player's main yard or outpost, more than `awayFromMainYards` from every
-   * main yard and more than `awayFromMoloch` from every Moloch stronghold; after `attempts` rolls
-   * (or in a world with no players yet) any free land cell will do.
+   * Where a new player's main yard goes on the Map Room 2 world, and where Relocate puts it
+   * (services/maproom/v2/findFreeCell.ts; the user's rules of 28 November). Distances in cells, measured like attack
+   * range. A spot is always land (not water), a wild tribe's cell (nobody's yard, not Moloch's) and not 0,0.
+   *  - Fewer than `minPlayers` players with a main yard on the world: any such cell, at random.
+   *  - Otherwise: up to `anchors` players' yards (main yards and outposts) picked at random, and a spot rolled within
+   *    `nearAnchor` of one of them, up to `attempts` times; none found: any such cell, at random.
+   * `awayFromMainYards` and `awayFromMoloch` are only for a friend someone invited (placed near the inviter first,
+   * not on top of a main yard nor next to a Moloch stronghold).
    */
   spawn: {
     enabled: true,
-    nearPlayers: 20,
+    minPlayers: 20,
+    anchors: 10,
+    nearAnchor: 10,
+    attempts: 100,
     awayFromMainYards: 5,
     awayFromMoloch: 15,
-    attempts: 100,
   },
 
   /**

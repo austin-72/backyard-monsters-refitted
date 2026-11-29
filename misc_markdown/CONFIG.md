@@ -99,7 +99,7 @@ The main file: almost every rule of the Inferno-only game. The table in `INFERNO
 | `chat`, `chatTransport` | Chat on or off; `"http"` (works through a web-only tunnel) or `"socket"` (needs ports 3010 and 843). |
 | `alliances`, `mapRoom3`, `mushrooms` | Alliances on/off; Map Room 3 (off); mushrooms in the main yard. |
 | `tribeSpawns` | How tribes are laid out on the map. Changing any value re-rolls every tribe cell: reset tribe yards. |
-| `spawn` | Where new players land. |
+| `spawn` | Where new players (and Relocate) land: anywhere on wild land below `minPlayers` (20) players; from 20, within `nearAnchor` (10) cells of one of `anchors` (10) players' yards, `attempts` (100) tries, then anywhere. `awayFromMainYards` and `awayFromMoloch` only for an invited friend. |
 | `gauntlet` | Moloch's Gauntlet: days open, stages, win percent, attempts, rewards. |
 | `fmi` | The schedule of a classified event. Leave it as it is. |
 | `moloch` | Moloch strongholds: how many, levels, which descent bases, loot and loot caps. Changing it re-rolls tribe cells. |

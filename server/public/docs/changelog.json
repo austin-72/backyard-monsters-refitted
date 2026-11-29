@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-11-28",
-      "headline": "A better Jobs queue that stays when you sign out, an X to close messages, power-up icons and Shiny top-ups fixed",
+      "headline": "A better Jobs queue that stays when you sign out, an X to close messages, new places to start on the map, power-up icons and Shiny top-ups fixed",
       "items": [
         {
           "area": "Yard",
@@ -39,6 +39,11 @@
           "area": "Fixes",
           "title": "Alliance power-up icons",
           "text": "The icons of your alliance's running power-ups no longer sit under the switch-account button at the top right. A power-up you start now shows its icon at once, instead of up to half a minute later."
+        },
+        {
+          "area": "Map",
+          "title": "Where new players start",
+          "text": "New players, and players who relocate, now start next to other players: within 10 cells of one of ten players' yards picked at random, on a wild tribe's land. On a world with fewer than 20 players, or when there's no room near anyone, the yard goes anywhere on the map's land instead."
         }
       ]
     },
