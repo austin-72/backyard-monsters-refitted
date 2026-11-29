@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-11-29",
-      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, a new look for level 6 walls, workers in one button on short screens, and map fixes",
+      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, a new look for level 6 walls, workers in one button on short screens, map fixes, and monsters that froze when a Sabnox shot them",
       "items": [
         {
           "area": "Buildings",
@@ -25,6 +25,11 @@
           "area": "Map",
           "title": "Short Hop and Guard buttons",
           "text": "The Short Hop and Guard buttons in your outpost's window on the map now look like the other buttons there."
+        },
+        {
+          "area": "Battles",
+          "title": "Monsters frozen by a Sabnox",
+          "text": "A monster hitting a building that was shot from a distance by a Compound's Sabnox could stand frozen where it was, taking the hits and never fighting back (seen with Drull against high level wild tribes). It now goes for the Sabnox and fights it."
         },
         {
           "area": "Fixes",

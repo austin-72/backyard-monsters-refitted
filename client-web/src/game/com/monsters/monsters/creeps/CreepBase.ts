@@ -826,6 +826,10 @@ export class CreepBase extends MonsterBase {
                         this._atTarget = true;
                     } else {
                         this._waypoints = [this._targetCreep._tmpPoint];
+                        // (Inferno-only, 29 November: heading for the monster, see move)
+                        if (GLOBAL.INFERNO_ONLY) {
+                            this._targetPosition = this._targetCreep._tmpPoint;
+                        }
                     }
                 }
             }
@@ -1506,6 +1510,13 @@ export class CreepBase extends MonsterBase {
                                 } else {
                                     this._atTarget = false;
                                     this._waypoints = [this._targetCreep._tmpPoint];
+                                    // (Inferno-only, 29 November, Goldair1's and the user's: a monster hitting a building, shot by a
+                                    // Compound's Sabnox from range, froze where it stood and never fought back: it was still heading
+                                    // for the spot it had walked to, so this dropped the monster's point as reached, step after step.
+                                    // Now it heads for the monster.)
+                                    if (GLOBAL.INFERNO_ONLY) {
+                                        this._targetPosition = this._targetCreep._tmpPoint;
+                                    }
                                 }
                                 if (this.m_bInfernoCreep && this._atTarget && !growled) {
                                     growled = true;
@@ -1579,6 +1590,10 @@ export class CreepBase extends MonsterBase {
                         this._atTarget = false;
                         if (this._targetCreep) {
                             this._waypoints = [this._targetCreep._tmpPoint];
+                            // (Inferno-only, 29 November: heading for the monster, as above)
+                            if (GLOBAL.INFERNO_ONLY) {
+                                this._targetPosition = this._targetCreep._tmpPoint;
+                            }
                         }
                     }
                     if (this.m_bInfernoCreep && this._atTarget && !growled) {
