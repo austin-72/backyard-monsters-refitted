@@ -28,7 +28,7 @@ The D.A.V.E. Club's button, under your resources, opens the choices for how your
 ## Skins {#skins}
 
 - **Champions:** nine skins for every one of your champions: **Molten**, **Void**, **Gilded**, **Bone** and **Venom** (400 Shiny each), **Crimson**, **Abyss** and **Storm** (200) and **Solid Gold** (600). Pick a champion under Skins, Champions to see them walking before you buy. Your champions wear them at home and in your attacks.
-- **Walls:** ten looks for your level 6 walls: **Rose Quartz**, **Amethyst**, **Sapphire**, **Emerald**, **Ruby**, **Peridot**, **Aquamarine** and **Topaz** (300 Shiny each), **Obsidian** (500) and **Gold** (750). Every level 6 wall in all your yards wears the one you pick; walls of levels 1 to 5 keep their own look.
+- **Walls:** the looks of level 3, 4 and 5 walls (**Forged Steel**, **Studded Iron** and **Fireblack**) for free, and ten more for your level 6 walls: **Rose Quartz**, **Amethyst**, **Sapphire**, **Emerald**, **Ruby**, **Peridot**, **Aquamarine** and **Topaz** (300 Shiny each), **Obsidian** (500) and **Gold** (750). Every level 6 wall in all your yards wears the one you pick; walls of levels 1 to 5 keep their own look.
 - Skins are yours for good; switch between the looks you own at any time. Everyone who visits or attacks you sees them.
 
 ## Emotes {#club-emotes}

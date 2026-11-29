@@ -1488,7 +1488,14 @@ export class ATTACK extends ASObject {
         let fifth: boolean = m == modes.WMATTACK || m == modes.WMVIEW;
         let share: number = wild ? 0.5 : 0.9;
         let out: number[] = [0, 0, 0, 0, 0];
-        for (let s of (InstanceManager.getInstancesByClass(BSTORAGE) ?? [])) {
+        // (29 November, 72's #65 and #66: opening the map from a yard being looked at clears its buildings while it is
+        // still "viewing": the estimate came out nothing, and was kept for the map as "scouted just now: nothing to
+        // take". No storages at all (every yard has its hall): not known, nothing kept.)
+        let storages: any = InstanceManager.getInstancesByClass(BSTORAGE);
+        if (!storages || !storages.length) {
+            return null;
+        }
+        for (let s of storages) {
             let b: BFOUNDATION = as3.as(s, BFOUNDATION);
             if (!b || b._destroyed || !(b.health > 0)) {
                 continue;

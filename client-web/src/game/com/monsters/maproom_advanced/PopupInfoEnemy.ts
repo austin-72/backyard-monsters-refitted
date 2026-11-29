@@ -341,6 +341,22 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
         if (!this._ioRows) {
             this._ioRows = rows.map((t: any): number => t ? Number(t.y) : 0);
         }
+        // (29 November, 72's #56: the card was looked for after the rows had moved down, so with a name of three
+        // lines the bonus was no longer on it, the card never found and never made taller: the bonus lines hung under
+        // it. Looked for at the rows' first places.)
+        if (!this._ioCard) {
+            let bonusY: number = Number(this._ioRows[5]) + 2;
+            for (let k: int = 0; k < this.numChildren; k++) {
+                let c: DisplayObject = this.getChildAt(k);
+                if (c instanceof Shape) {
+                    let r: Rectangle = c.getBounds(this);
+                    if (r.contains(this.tName.x + 2, this.tName.y + 2) && r.contains(this.tBonus.x + 2, bonusY)) {
+                        this._ioCard = c;
+                        this._ioCardH0 = c.height;
+                    }
+                }
+            }
+        }
         let reach: number = this.tName.y + this.tName.textHeight + 4;
         let down: number = Math.max(0, Math.min(40, reach - Number(this._ioRows[0])));
         for (let i: int = 0; i < rows.length; i++) {
@@ -349,18 +365,6 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
             }
         }
         // (and the white card they are on made as much taller)
-        if (!this._ioCard) {
-            for (let k: int = 0; k < this.numChildren; k++) {
-                let c: DisplayObject = this.getChildAt(k);
-                if (c instanceof Shape) {
-                    let r: Rectangle = c.getBounds(this);
-                    if (r.contains(this.tName.x + 2, this.tName.y + 2) && r.contains(this.tBonus.x + 2, this.tBonus.y + 2)) {
-                        this._ioCard = c;
-                        this._ioCardH0 = c.height;
-                    }
-                }
-            }
-        }
         if (this._ioCard) {
             this._ioCard.height = this._ioCardH0 + down;
         }
@@ -408,6 +412,18 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
         // (at the foot of the frame, centred, inside it (23 October: it sat on the frame's edge): the frame is made
         // taller to hold it and the map's buttons under it, MapRoomPopup.ioFitFrame)
         let fr: DisplayObject = this.mcFrame ? as3.as(this.mcFrame, DisplayObject) : null;
+        // (29 November, 72's #57 to #64: the window is used again for the next place, its frame still as tall as the
+        // map made it for the last (MapRoomPopup.ioFitFrame, to hold this and its buttons): this went at that foot, the
+        // frame was made taller again to hold it, and so on: more empty space at every place looked at. The frame at
+        // its own height first.)
+        let fa: any = fr;
+        if (fa && fa.ioH0 != null && Math.abs(fa.height - Number(fa.ioH0)) > 0.5) {
+            if (fa.ioResize) {
+                fa.ioResize(fa.width, Number(fa.ioH0));
+            } else {
+                fa.height = Number(fa.ioH0);
+            }
+        }
         let r: Rectangle = (fr ? fr : this).getBounds(this);
         p.x = Math.round(r.x + (r.width - W) / 2);
         p.y = Math.round(Math.max(r.bottom - 14, this.tBonus ? this.tBonus.y + this.tBonus.textHeight + 10 : r.bottom - 14));

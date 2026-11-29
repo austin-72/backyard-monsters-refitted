@@ -8827,7 +8827,7 @@
     "io_wall_upgrade_look": "A new look: White Crystal. Hit points stay at #v1#.",
     "io_t3m_dc_skins_champions": "Champions",
     "io_t3m_dc_skins_walls": "Walls",
-    "io_t3m_dc_walls_intro": "Your level 6 walls' look, in all your yards, to you and to everyone who visits (levels 1 to 5 keep theirs). Skins are #v1# Shiny each, yours for good.",
+    "io_t3m_dc_walls_intro": "Your level 6 walls' look, in all your yards, to you and to everyone who visits (levels 1 to 5 keep theirs). The older walls' looks are free; skins are #v1# Shiny each, yours for good.",
     "io_t3m_dc_spend_wallskin": "<b>Spend #v1# Shiny</b> on the #v2# skin for your level 6 walls?",
     "io_t3m_ws_default": "White Crystal",
     "io_t3m_ws_rose": "Rose Quartz",
@@ -8839,5 +8839,10 @@
     "io_t3m_ws_aquamarine": "Aquamarine",
     "io_t3m_ws_topaz": "Topaz",
     "io_t3m_ws_obsidian": "Obsidian",
-    "io_t3m_ws_gold": "Gold"
+    "io_t3m_ws_gold": "Gold",
+    "io_t3m_ws_l3": "Forged Steel",
+    "io_t3m_ws_l4": "Studded Iron",
+    "io_t3m_ws_l5": "Fireblack",
+    "io_workers_stack_tip": "Your #v1# workers: click to see them all",
+    "io_workers_stack_title": "Workers (#v1#)"
 }

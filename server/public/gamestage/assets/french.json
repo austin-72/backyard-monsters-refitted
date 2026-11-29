@@ -8827,7 +8827,7 @@
     "io_wall_upgrade_look": "Un nouveau look : Cristal blanc. Les points de vie restent à #v1#.",
     "io_t3m_dc_skins_champions": "Champions",
     "io_t3m_dc_skins_walls": "Murs",
-    "io_t3m_dc_walls_intro": "L'apparence de vos murs de niveau 6, dans toutes vos bases, pour vous et pour tous vos visiteurs (les niveaux 1 à 5 gardent la leur). Chaque apparence coûte #v1# Shiny, à vous pour toujours.",
+    "io_t3m_dc_walls_intro": "L'apparence de vos murs de niveau 6, dans toutes vos bases, pour vous et pour tous vos visiteurs (les niveaux 1 à 5 gardent la leur). Les apparences des anciens murs sont gratuites ; chaque autre coûte #v1# Shiny, à vous pour toujours.",
     "io_t3m_dc_spend_wallskin": "<b>Dépenser #v1# Shiny</b> pour l'apparence #v2# de vos murs de niveau 6 ?",
     "io_t3m_ws_default": "Cristal blanc",
     "io_t3m_ws_rose": "Quartz rose",
@@ -8839,5 +8839,10 @@
     "io_t3m_ws_aquamarine": "Aigue-marine",
     "io_t3m_ws_topaz": "Topaze",
     "io_t3m_ws_obsidian": "Obsidienne",
-    "io_t3m_ws_gold": "Or"
+    "io_t3m_ws_gold": "Or",
+    "io_t3m_ws_l3": "Acier forgé",
+    "io_t3m_ws_l4": "Fer clouté",
+    "io_t3m_ws_l5": "Noir de feu",
+    "io_workers_stack_tip": "Vos #v1# ouvriers : cliquez pour les voir tous",
+    "io_workers_stack_title": "Ouvriers (#v1#)"
 }

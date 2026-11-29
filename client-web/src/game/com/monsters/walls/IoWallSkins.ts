@@ -8,6 +8,9 @@ import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
  * decide their shiny cost."): the level 6 wall's skins, bought in the D.A.V.E. Club's Skins tab (the server:
  * services/yard/dave.ts, WALL_SKINS and their prices; owned as "wall.<skin>" in ownedSkins, worn as wallSkin).
  *
+ * (The same day, the user's: "add wall skins for levels 3,4,5 for free in there before White Crystal") FREE: the level 3,
+ * 4 and 5 walls' looks (Forged Steel, Studded Iron, Fireblack, with its magma variants), free for level 6 walls.
+ *
  * A skin is its own pictures, the white crystal recoloured (art/walls/make_wall_skins.py): top.6.<skin>.v2.png and
  * its damaged and destroyed tops in buildings/iwalls/; the shadows are the white crystal's. The yard's owner's skin is
  * worn by every level 6 wall of their yards, as everyone sees them (IoDave's yard looks); levels 1 to 5 keep theirs.
@@ -33,6 +36,23 @@ export class IoWallSkins extends ASObject {
         ["gold", "Gold"],
     ];
 
+    /** [id, name, the level whose pictures it wears]: free, shown before the white crystal. */
+    public static readonly FREE: any[] = [
+        ["l3", "Forged Steel", 3],
+        ["l4", "Studded Iron", 4],
+        ["l5", "Fireblack", 5],
+    ];
+
+    /** The level whose pictures a free look wears (0: not one). */
+    public static freeLevel(skin: string): int {
+        for (let s of IoWallSkins.FREE) {
+            if (s[0] == skin) {
+                return s[2] | 0;
+            }
+        }
+        return 0;
+    }
+
     /** Each skin's price when the server hasn't said (its wallSkinPrices): eight gems at 300, Obsidian 500, Gold 750. */
     private static readonly PRICES: any = { "obsidian": 500, "gold": 750 };
 
@@ -42,6 +62,9 @@ export class IoWallSkins extends ASObject {
     private static _made: any = {};
 
     public static has(skin: string): boolean {
+        if (IoWallSkins.freeLevel(skin) > 0) {
+            return true;
+        }
         for (let s of IoWallSkins.LIST) {
             if (s[0] == skin) {
                 return true;
@@ -55,7 +78,7 @@ export class IoWallSkins extends ASObject {
         if (!skin) {
             return IoWallSkins.said("io_t3m_ws_default", "White Crystal");
         }
-        for (let s of IoWallSkins.LIST) {
+        for (let s of IoWallSkins.LIST.concat(IoWallSkins.FREE)) {
             if (s[0] == skin) {
                 return IoWallSkins.said("io_t3m_ws_" + s[0], String(s[1]));
             }
@@ -70,6 +93,9 @@ export class IoWallSkins extends ASObject {
 
     /** A skin's price in Shiny (the server's, else the usual). */
     public static priceOf(skin: string): int {
+        if (!skin || IoWallSkins.freeLevel(skin) > 0) {
+            return 0;
+        }
         let p: any = IoDave.mine.wallSkinPrices;
         let v: int = p ? (p[skin] | 0) : 0;
         return v > 0 ? v : ((IoWallSkins.PRICES[skin] | 0) || 300);
@@ -77,6 +103,9 @@ export class IoWallSkins extends ASObject {
 
     /** Has the player bought this wall skin? */
     public static owns(skin: string): boolean {
+        if (!skin || IoWallSkins.freeLevel(skin) > 0) {
+            return true;
+        }
         let o: any[] = IoDave.mine.ownedSkins;
         return o != null && o.indexOf("wall." + skin) >= 0;
     }
@@ -101,10 +130,33 @@ export class IoWallSkins extends ASObject {
         return skin ? String(file).replace(/\.v2\.png$/, "." + skin + ".v2.png") : String(file);
     }
 
-    /** The level 6 wall's picture data in a skin: the tops its own pictures (made once). */
-    public static imageData(own: any, skin: string): any {
+    /** A look's picture for the window (its top). */
+    public static picture(skin: string): string {
+        let n: int = IoWallSkins.freeLevel(skin);
+        return "buildings/iwalls/" + (n > 0 ? "top." + n + ".v2.png" : IoWallSkins.file("top.6.v2.png", skin));
+    }
+
+    /** A free look's variant for a building (the level 5 wall's magma: picked by its id, as BFOUNDATION does), 0 its own. */
+    private static variant(all: any, n: int, id: int): int {
+        let more: any[] = all && all.ioVariants ? as3.as(all.ioVariants[n], Array) : null;
+        if (!more || !more.length) {
+            return 0;
+        }
+        return ((id | 0) % (more.length + 1) + more.length + 1) % (more.length + 1) | 0;
+    }
+
+    /**
+     * The level 6 wall's picture data in a skin: a free look's level's own (and its variant), or the tops a skin's own
+     * pictures (made once). all: the wall's picture data (every level); own: level 6's; id: the building's.
+     */
+    public static imageData(all: any, own: any, skin: string, id: int = 0): any {
         if (!own || !skin) {
             return own;
+        }
+        let n: int = IoWallSkins.freeLevel(skin);
+        if (n > 0) {
+            let v: int = IoWallSkins.variant(all, n, id);
+            return v > 0 ? all.ioVariants[n][v - 1] : (all && all[n] ? all[n] : own);
         }
         let made: any = IoWallSkins._made[skin];
         if (made && made.$own === own) {
@@ -125,9 +177,11 @@ export class IoWallSkins extends ASObject {
     }
 
     /** The image group's tag for a building's pictures in a skin ("" none). */
-    public static groupTag(type: int, level: int): string {
+    public static groupTag(type: int, level: int, all: any = null, id: int = 0): string {
         let s: string = IoWallSkins.of(type, level);
-        return s ? "~ws:" + s : "";
+        let n: int = IoWallSkins.freeLevel(s);
+        let v: int = n > 0 ? IoWallSkins.variant(all, n, id) : 0;
+        return s ? "~ws:" + s + (v > 0 ? "v" + v : "") : "";
     }
 
     /** The yard's level 6 walls drawn again (its owner's skin changed). */

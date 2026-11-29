@@ -4,6 +4,7 @@ import { Bitmap, BitmapData, DisplayObject, MovieClip, Sprite } from "flash/disp
 import { GlowFilter } from "flash/filters";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { MouseEvent } from "flash/events";
+import { getTimer } from "flash/utils";
 import { Point, Rectangle } from "flash/geom";
 import { BASE, BFOUNDATION, BUILDINGINFO, BUILDINGS, Chat, GLOBAL, IoHfoArt, IoWarts, KEYS, MAP, MUSHROOMS, QUEUE, STORE, TUTORIAL, UI2, UI_BOTTOM, bubblepopup, bubblepopupRight, icon_worker, icon_worker_inferno, IoJobs, IoDave, ImageCache } from "@game";
 
@@ -62,6 +63,20 @@ export class UI_WORKERS extends ASObject {
     private static readonly IO_YARD_R: int = 18;
 
     private static readonly IO_YARD_STEP: int = 46;
+
+    /**
+     * (29 November, 72's #54 and #55: "When there is not enough room to display all the workers without pushing
+     * something behind something else, stack them all into one workers button"; "can stack oddly") The column's workers
+     * in one button, while they don't fit 32 apart above the menu: its count and the soonest job's time on it; a click
+     * opens the list of them (each a click away, as its own button was).
+     */
+    public static ioStacked: boolean = false;
+
+    private static _ioStackBtn: MovieClip = null;
+
+    private static _ioStackList: Sprite = null;
+
+    private static _ioStackBuilt: int = 0;
 
     public $ctor(): void {
         super.$ctor();
@@ -125,6 +140,11 @@ export class UI_WORKERS extends ASObject {
             }
         }
         let r: Rectangle = UI_WORKERS._workers && UI_WORKERS._workers.length > last ? as3.cast(UI_WORKERS._workers[last].mc, DisplayObject).getBounds(UI_WORKERS._mc) : new Rectangle(0, 20 + 4 * UI_WORKERS._workerMCOffset, 40, 40);
+        // (29 November: the workers in one button: the rest under it)
+        if (UI_WORKERS.ioStacked && UI_WORKERS._ioStackBtn) {
+            let s0: Rectangle = UI_WORKERS._ioStackBtn.getBounds(UI_WORKERS._mc);
+            r = new Rectangle(r.x, s0.y, r.width, Math.max(36, r.height));
+        }
         // Top to bottom: Hellgate Defense, Moloch's Gauntlet, the Frozen Monster Invasion, Hell Freezes Over; each
         // moves up into the place of one above it that is hidden (the invasion's takes the Gauntlet's: they are
         // a week apart, each hidden until a week before it starts).
@@ -386,6 +406,9 @@ export class UI_WORKERS extends ASObject {
         }
         UI_WORKERS._mc = new MovieClip();
         UI_WORKERS._workers = [];
+        UI_WORKERS._ioStackBtn = null;
+        UI_WORKERS._ioStackList = null;
+        UI_WORKERS.ioStacked = false;
         if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
             UI_WORKERS._maxWorkers = 5;
             if (!BASE.isMainYard) {
@@ -417,6 +440,7 @@ export class UI_WORKERS extends ASObject {
         }
         let step: number = UI_WORKERS._workerMCOffset;
         let n: int = UI_WORKERS._workers.length;
+        let stack: boolean = false;
         if (GLOBAL.INFERNO_ONLY && n > 5) {
             try {
                 let menu: DisplayObject = UI_BOTTOM._mc;
@@ -434,7 +458,9 @@ export class UI_WORKERS extends ASObject {
                         }
                     }
                     let room: number = top - 20 - under - 46;
-                    step = Math.max(32, Math.min(UI_WORKERS._workerMCOffset, Math.floor(room / Math.max(1, n - 1))));
+                    let fit: number = Math.floor(room / Math.max(1, UI_WORKERS.ioShownCount() - 1));
+                    step = Math.max(32, Math.min(UI_WORKERS._workerMCOffset, fit));
+                    stack = fit < 32;
                 }
             } catch (e) {
             }
@@ -444,6 +470,255 @@ export class UI_WORKERS extends ASObject {
             if (UI_WORKERS._workers[i].mc.y != y) {
                 UI_WORKERS._workers[i].mc.y = y;
             }
+        }
+        UI_WORKERS.ioStack(stack);
+    }
+
+    /** The workers with a button shown (a sacrificed worker's slot is hidden). */
+    private static ioShownCount(): int {
+        let c: int = 0;
+        for (let w of as3.values(UI_WORKERS._workers || [])) {
+            if (w && (!GLOBAL.INFERNO_ONLY || w.purchased)) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    /** The column as one button (true) or a button for each worker (false). */
+    private static ioStack(on: boolean): void {
+        if (!UI_WORKERS._mc) {
+            return;
+        }
+        if (on != UI_WORKERS.ioStacked) {
+            UI_WORKERS.ioStacked = on;
+            if (!on) {
+                UI_WORKERS.ioStackListHide();
+            }
+        }
+        for (let w of as3.values(UI_WORKERS._workers || [])) {
+            if (w && w.mc) {
+                let want: boolean = !on && (!GLOBAL.INFERNO_ONLY || Boolean(w.purchased));
+                if (w.mc.visible != want) {
+                    w.mc.visible = want;
+                }
+            }
+        }
+        if (!on) {
+            if (UI_WORKERS._ioStackBtn) {
+                UI_WORKERS._ioStackBtn.visible = false;
+            }
+            return;
+        }
+        let b: MovieClip = UI_WORKERS._ioStackBtn;
+        if (!b) {
+            b = new icon_worker_inferno();
+            b.name = "ioWorkerStack";
+            b.mouseChildren = false;
+            b.buttonMode = true;
+            b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                if (UI_WORKERS._ioStackList && UI_WORKERS._ioStackList.parent) {
+                    UI_WORKERS.ioStackListHide();
+                } else {
+                    UI_WORKERS.ioStackListShow();
+                }
+            });
+            b.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
+                UI_WORKERS.PopupShow((UI_WORKERS._mc.x - 5) | 0, (UI_WORKERS._mc.y + UI_WORKERS._ioStackBtn.y - 20 + UI_WORKERS._workerMCOffset) | 0, KEYS.Get("io_workers_stack_tip", { "v1": UI_WORKERS.ioShownCount() }), -1);
+            });
+            b.addEventListener(MouseEvent.MOUSE_OUT, UI_WORKERS.MouseOut);
+            let count: TextField = new TextField();
+            count.name = "ioWorkerStackCount";
+            let f: TextFormat = new TextFormat("Verdana", 10, 0xFFFFFF, true);
+            f.align = TextFormatAlign.CENTER;
+            count.defaultTextFormat = f;
+            count.selectable = false;
+            count.mouseEnabled = false;
+            count.width = 22;
+            count.height = 16;
+            count.x = 24;
+            count.y = -6;
+            count.background = true;
+            count.backgroundColor = 0xB0201A;
+            b.addChild(count);
+            let time: TextField = new TextField();
+            time.name = "ioWorkerTime";
+            let tf: TextFormat = new TextFormat("Verdana", 9, 0xFFF4E0, true);
+            tf.align = TextFormatAlign.CENTER;
+            time.defaultTextFormat = tf;
+            time.selectable = false;
+            time.mouseEnabled = false;
+            time.width = 48;
+            time.height = 14;
+            time.x = -4;
+            time.y = 29;
+            time.filters = [new GlowFilter(0x000000, 1, 3, 3, 8, 1)];
+            b.addChild(time);
+            UI_WORKERS._ioStackBtn = b;
+        }
+        if (b.parent != UI_WORKERS._mc) {
+            UI_WORKERS._mc.addChild(b);
+        }
+        b.y = 20;
+        b.visible = true;
+        // (busy if any worker is; its count; the soonest job's time)
+        let busy: int = 0;
+        let soon: int = 0;
+        for (let i: int = 0; i < UI_WORKERS._workers.length; i++) {
+            let w: any = UI_WORKERS._workers[i];
+            if (!w.purchased || !w.active) {
+                continue;
+            }
+            busy++;
+            let jb: BFOUNDATION = UI_WORKERS.ioJobBuilding(i);
+            let left: int = jb ? BUILDINGINFO.ioJobLeft(jb) : 0;
+            if (left > 0 && (soon <= 0 || left < soon)) {
+                soon = left;
+            }
+        }
+        b.gotoAndStop(busy > 0 ? 2 : 1);
+        if (b.mcIcon) {
+            b.mcIcon.gotoAndStop(STORE._storeData && STORE._storeData.BST ? 2 : 1);
+        }
+        UI_WORKERS.ioLookIcon(b);
+        let count2: TextField = as3.as(b.getChildByName("ioWorkerStackCount"), TextField);
+        let text: string = String(UI_WORKERS.ioShownCount());
+        if (count2 && count2.text != text) {
+            count2.text = text;
+        }
+        let time2: TextField = as3.as(b.getChildByName("ioWorkerTime"), TextField);
+        if (time2) {
+            let free: boolean = soon > 0 && soon <= GLOBAL.ioCloseEnough;
+            let t: string = soon > 0 ? (free ? KEYS.Get("io_worker_free_label") : GLOBAL.ioDuration(soon)) : "";
+            if (time2.text != t) {
+                time2.text = t;
+            }
+            time2.textColor = (free ? 0x9CFF6A : 0xFFF4E0) >>> 0;
+            time2.visible = soon > 0;
+        }
+        // (the list kept current while it is open, once a second)
+        if (UI_WORKERS._ioStackList && UI_WORKERS._ioStackList.parent && getTimer() - UI_WORKERS._ioStackBuilt > 1000) {
+            UI_WORKERS.ioStackListShow();
+        }
+    }
+
+    /** The stacked workers' list, left of the button: each worker, its job and time; a click as its own button's. */
+    private static ioStackListShow(): void {
+        if (!UI_WORKERS._mc || !UI_WORKERS._ioStackBtn) {
+            return;
+        }
+        UI_WORKERS.PopupHide();
+        let list: Sprite = UI_WORKERS._ioStackList;
+        if (!list) {
+            list = new Sprite();
+            list.name = "ioWorkerStackList";
+            UI_WORKERS._ioStackList = list;
+        }
+        while (list.numChildren > 0) {
+            list.removeChildAt(0);
+        }
+        UI_WORKERS._ioStackBuilt = getTimer();
+        const W: int = 300, H: int = 26;
+        let rows: any[] = [];
+        for (let i: int = 0; i < UI_WORKERS._workers.length; i++) {
+            if (UI_WORKERS._workers[i].purchased) {
+                rows.push(i);
+            }
+        }
+        // (as many a column as the screen takes, more columns to the left)
+        let top: number = UI_WORKERS._mc.y + UI_WORKERS._ioStackBtn.y;
+        let per: int = Math.max(4, Math.floor((GLOBAL._SCREEN.bottom - 70 - top - 30) / H)) | 0;
+        let cols: int = Math.max(1, Math.ceil(rows.length / per)) | 0;
+        let inCol: int = Math.min(per, rows.length) | 0;
+        let w: number = cols * W + 12;
+        let h: number = inCol * H + 34;
+        list.graphics.clear();
+        list.graphics.lineStyle(2, 0x7A5A38, 1, true);
+        list.graphics.beginFill(0x1E1410, 0.94);
+        list.graphics.drawRoundRect(0, 0, w, h, 12, 12);
+        list.graphics.endFill();
+        let title: TextField = new TextField();
+        title.defaultTextFormat = new TextFormat("Verdana", 11, 0xFFD24A, true);
+        title.selectable = false;
+        title.mouseEnabled = false;
+        title.width = w - 40;
+        title.height = 18;
+        title.x = 10;
+        title.y = 6;
+        title.text = KEYS.Get("io_workers_stack_title", { "v1": rows.length });
+        list.addChild(title);
+        let x: Sprite = new Sprite();
+        x.name = "ioWorkerStackClose";
+        x.graphics.beginFill(0x5A3A28, 1);
+        x.graphics.drawCircle(0, 0, 9);
+        x.graphics.endFill();
+        x.graphics.lineStyle(2, 0xFFFFFF, 1);
+        x.graphics.moveTo(-4, -4);
+        x.graphics.lineTo(4, 4);
+        x.graphics.moveTo(4, -4);
+        x.graphics.lineTo(-4, 4);
+        x.x = w - 14;
+        x.y = 14;
+        x.buttonMode = true;
+        x.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+            e.stopPropagation();
+            UI_WORKERS.ioStackListHide();
+        });
+        list.addChild(x);
+        for (let k: int = 0; k < rows.length; k++) {
+            let i: int = rows[k] | 0;
+            let slot: any = UI_WORKERS._workers[i];
+            let row: Sprite = new Sprite();
+            row.name = "ioWorkerStackRow:" + i;
+            row.x = 6 + ((k / per) | 0) * W;
+            row.y = 28 + (k % per) * H;
+            row.graphics.beginFill(k % 2 ? 0x2E2018 : 0x3A2A1E, 1);
+            row.graphics.drawRoundRect(0, 0, W - 4, H - 3, 6, 6);
+            row.graphics.endFill();
+            row.buttonMode = true;
+            row.mouseChildren = false;
+            let jb: BFOUNDATION = slot.active ? UI_WORKERS.ioJobBuilding(i) : null;
+            let left: int = jb ? BUILDINGINFO.ioJobLeft(jb) : 0;
+            let what: TextField = new TextField();
+            what.defaultTextFormat = new TextFormat("Verdana", 10, slot.active ? 0xFFF4E0 : 0x9C8E7A, false);
+            what.selectable = false;
+            what.width = W - 80;
+            what.height = 18;
+            what.x = 6;
+            what.y = 3;
+            what.htmlText = slot.active ? String(slot.message || "") : KEYS.Get("ui_worker_idle");
+            GLOBAL.ioFitText(what, 8);
+            row.addChild(what);
+            if (left > 0) {
+                let t: TextField = new TextField();
+                let free: boolean = left <= GLOBAL.ioCloseEnough;
+                let f: TextFormat = new TextFormat("Verdana", 10, free ? 0x9CFF6A : 0xFFD24A, true);
+                f.align = TextFormatAlign.RIGHT;
+                t.defaultTextFormat = f;
+                t.selectable = false;
+                t.width = 70;
+                t.height = 18;
+                t.x = W - 80;
+                t.y = 3;
+                t.text = free ? KEYS.Get("io_worker_free_label") : GLOBAL.ioDuration(left);
+                row.addChild(t);
+            }
+            row.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                UI_WORKERS.ioStackListHide();
+                UI_WORKERS.MouseClicked(i)();
+            });
+            list.addChild(row);
+        }
+        list.x = -w - 8;
+        list.y = UI_WORKERS._ioStackBtn.y - 6;
+        if (list.parent != UI_WORKERS._mc) {
+            UI_WORKERS._mc.addChild(list);
+        }
+    }
+
+    private static ioStackListHide(): void {
+        if (UI_WORKERS._ioStackList && UI_WORKERS._ioStackList.parent) {
+            UI_WORKERS._ioStackList.parent.removeChild(UI_WORKERS._ioStackList);
         }
     }
 
@@ -676,7 +951,7 @@ export class UI_WORKERS extends ASObject {
             }
             // Inferno-only (10 October): no worker to hire here (every one is there from the start), so a slot
             // left by a sacrificed worker is not shown
-            _loc2_.mc.visible = !GLOBAL.INFERNO_ONLY || Boolean(_loc2_.purchased);
+            _loc2_.mc.visible = !UI_WORKERS.ioStacked && (!GLOBAL.INFERNO_ONLY || Boolean(_loc2_.purchased));
             UI_WORKERS.ioLookIcon(as3.as(_loc2_.mc, MovieClip));
             _loc1_++;
         }
@@ -758,6 +1033,9 @@ export class UI_WORKERS extends ASObject {
             if (w && w.mc) {
                 UI_WORKERS.ioLookIcon(as3.as(w.mc, MovieClip));
             }
+        }
+        if (UI_WORKERS._ioStackBtn) {
+            UI_WORKERS.ioLookIcon(UI_WORKERS._ioStackBtn);
         }
     }
 

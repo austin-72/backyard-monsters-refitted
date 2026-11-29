@@ -788,9 +788,9 @@ export class BFOUNDATION extends GameObject {
             }
             // (Inferno-only, 29 November: a level 6 wall in its yard owner's skin, bought in the D.A.V.E. Club: its tops
             // the skin's own pictures, its own group of pictures)
-            let ioWallSkin: string = imageDataB ? IoWallSkins.groupTag(this._type, imageLevel) : "";
+            let ioWallSkin: string = imageDataB ? IoWallSkins.groupTag(this._type, imageLevel, imageDataA, this._id) : "";
             if (ioWallSkin) {
-                imageDataB = IoWallSkins.imageData(imageDataB, IoWallSkins.of(this._type, imageLevel));
+                imageDataB = IoWallSkins.imageData(imageDataA, imageDataB, IoWallSkins.of(this._type, imageLevel), this._id);
             }
             if (imageDataB) {
                 loadImages = [];

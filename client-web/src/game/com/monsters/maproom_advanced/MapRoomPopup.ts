@@ -2190,9 +2190,11 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
         let row: any[] = share ? [share] : [];
         for (let k: int = 0; k < actions.length; k++) {
             let go: Function = actions[k][1];
+            // (29 November, 72's #59 and #60: "change this button to match style of other buttons": the game's own grey
+            // buttons, as the window's others, not the map's dark ones)
             let button: MovieClip = IoMapUi.button(String(actions[k][0]), 180, 26, (e: MouseEvent): void => {
                 go();
-            }, "dark", 10);
+            }, "grey", 10);
             button.name = k == 0 ? "ioShopAction" : "ioShopAction2";
             popup.addChild(button);
             row.push(button);

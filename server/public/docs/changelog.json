@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-11-29",
-      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, and a new look for level 6 walls",
+      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, a new look for level 6 walls, workers in one button on short screens, and map fixes",
       "items": [
         {
           "area": "Buildings",
@@ -14,7 +14,27 @@
         {
           "area": "D.A.V.E. Club",
           "title": "Skins: champions and walls",
-          "text": "The Club's Champions tab is now called Skins, with two kinds: Champions (as before) and Walls. Walls has ten looks for your level 6 walls: Rose Quartz, Amethyst, Sapphire, Emerald, Ruby, Peridot, Aquamarine and Topaz for 300 Shiny each, Obsidian for 500 and Gold for 750. Every level 6 wall in all your yards wears the one you pick, and everyone who visits or attacks you sees it. Walls of levels 1 to 5 keep their own look. A skin is yours for good, and you can switch back to the white crystal at any time."
+          "text": "The Club's Champions tab is now called Skins, with two kinds: Champions (as before) and Walls. Walls has the looks of level 3, 4 and 5 walls (Forged Steel, Studded Iron and Fireblack) for free, and ten new looks for your level 6 walls: Rose Quartz, Amethyst, Sapphire, Emerald, Ruby, Peridot, Aquamarine and Topaz for 300 Shiny each, Obsidian for 500 and Gold for 750. Every level 6 wall in all your yards wears the one you pick, and everyone who visits or attacks you sees it. Walls of levels 1 to 5 keep their own look. A bought skin is yours for good, and you can switch back to the white crystal at any time."
+        },
+        {
+          "area": "Interface",
+          "title": "All your workers in one button",
+          "text": "When the workers down the right side don't fit on your screen without covering the buttons under them, they're shown as one Workers button with their count and the soonest finish time. Click it for the list of every worker and their job, and click a worker to go to their job as before."
+        },
+        {
+          "area": "Map",
+          "title": "Short Hop and Guard buttons",
+          "text": "The Short Hop and Guard buttons in your outpost's window on the map now look like the other buttons there."
+        },
+        {
+          "area": "Fixes",
+          "title": "The map's yard window",
+          "text": "The window for a place on the map no longer gains more empty space each time you look at another place, and a yard's bonus lines stay on its white card when its name takes three lines."
+        },
+        {
+          "area": "Fixes",
+          "title": "Loot if it all falls",
+          "text": "Opening the map from a yard you were looking at no longer changes its \"Loot if it all falls\" to \"Nothing to take\": it keeps what was worked out while you looked."
         }
       ]
     },

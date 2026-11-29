@@ -1026,7 +1026,12 @@ export class IoTerrainPopup extends ASObject {
         this.intro(KEYS.Get("io_t3m_dc_walls_intro", { "v1": lo == hi ? GLOBAL.FormatNumber(lo) : GLOBAL.FormatNumber(lo) + "-" + GLOBAL.FormatNumber(hi) }));
         this.skinCategories();
         let now: string = IoWallSkins.mine;
-        let looks: any[] = [""];
+        // (the older walls' looks, free, first; then the white crystal; then the skins)
+        let looks: any[] = [];
+        for (let k of IoWallSkins.FREE) {
+            looks.push(String(k[0]));
+        }
+        looks.push("");
         for (let k of IoWallSkins.LIST) {
             looks.push(String(k[0]));
         }
@@ -1076,7 +1081,7 @@ export class IoTerrainPopup extends ASObject {
         ground.graphics.endFill();
         ground.mouseEnabled = false;
         into.addChildAt(ground, 0);
-        ImageCache.GetImageWithCallBack("buildings/iwalls/" + IoWallSkins.file("top.6.v2.png", look), (key: string, bmd: BitmapData, args: any[] = null): void => {
+        ImageCache.GetImageWithCallBack(IoWallSkins.picture(look), (key: string, bmd: BitmapData, args: any[] = null): void => {
             if (!bmd || !into.parent) {
                 return;
             }

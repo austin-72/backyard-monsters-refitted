@@ -22,8 +22,9 @@ import { LEVEL_GROUNDS, outpostsHeld, playerLevel } from "./terrain.js";
  *               (14 October) and the five champions' skins bought for Shiny (SHINY_SKINS: { IC24: "void" }...)
  *   ownedSkins  ["IC9.molten", ...]: the Shiny skins the player has bought (each champion's separately), theirs for good;
  *               (29 November) and the walls' ("wall.ruby")
- *   wallSkin    (29 November, the user's) the look of the player's level 6 walls (one of WALL_SKINS, bought; none: the
- *               white crystal), in every yard of theirs, as everyone sees them
+ *   wallSkin    (29 November, the user's) the look of the player's level 6 walls (one of WALL_SKINS, bought; one of
+ *               FREE_WALL_SKINS, the level 3, 4 and 5 walls' looks; none: the white crystal), in every yard of theirs,
+ *               as everyone sees them
  *
  * The chat reads the colour at sign-in and when it changes (chatControl's refresh); the yard's choices go out with
  * every load of the player's yards (io_dave), the player's own with the flags (io_dave too).
@@ -173,6 +174,9 @@ export const WALL_SKINS = ["rose", "amethyst", "sapphire", "emerald", "ruby", "p
 export const WALL_SKIN_PRICES: Record<string, number> = { obsidian: 500, gold: 750 };
 export const wallSkinPrice = (skin: string) => WALL_SKIN_PRICES[skin] ?? 300;
 const isWallSkin = (s: string) => (WALL_SKINS as readonly string[]).includes(s);
+/** (29 November, the user's: "add wall skins for levels 3,4,5 for free") The older walls' looks, free for level 6 walls. */
+export const FREE_WALL_SKINS = ["l3", "l4", "l5"] as const;
+const isFreeWallSkin = (s: string) => (FREE_WALL_SKINS as readonly string[]).includes(s);
 
 export interface DaveChoices {
   chatColor?: string | null;
@@ -212,7 +216,7 @@ const parse = (raw: unknown): DaveChoices => {
       }))];
     }
     const ws = (v as DaveChoices).wallSkin;
-    if (typeof ws === "string" && isWallSkin(ws)) out.wallSkin = ws;
+    if (typeof ws === "string" && (isWallSkin(ws) || isFreeWallSkin(ws))) out.wallSkin = ws;
     return out;
   } catch {
     return {};
@@ -333,9 +337,9 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
     if (!(WORKER_SKINS as readonly string[]).includes(value)) throw new DaveError("There is no such look for workers.");
     now.workerSkin = value;
   } else if (key === "wallSkin") {
-    // (29 November) the level 6 walls' look: "" the white crystal, or a wall skin bought
-    if (value && !isWallSkin(value)) throw new DaveError("There is no such look for walls.");
-    if (value && !(now.ownedSkins ?? []).includes(`wall.${value}`)) throw new DaveError(`Buy that skin first (${wallSkinPrice(value)} Shiny).`);
+    // (29 November) the level 6 walls' look: "" the white crystal, an older wall's look (free), or a wall skin bought
+    if (value && !isWallSkin(value) && !isFreeWallSkin(value)) throw new DaveError("There is no such look for walls.");
+    if (value && isWallSkin(value) && !(now.ownedSkins ?? []).includes(`wall.${value}`)) throw new DaveError(`Buy that skin first (${wallSkinPrice(value)} Shiny).`);
     now.wallSkin = value || null;
   } else if (key.startsWith("champSkin.") && (CHAMPIONS as readonly string[]).includes(key.slice("champSkin.".length))) {
     const id = key.slice("champSkin.".length);
