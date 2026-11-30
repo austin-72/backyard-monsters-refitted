@@ -6,7 +6,7 @@ import { DropShadowFilter, GlowFilter } from "flash/filters";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { AntiAliasType, TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
-import { BASE, BUILDINGS, Button_CLIP, GLOBAL, ImageCache, InventoryManager, IoDave, IoEmotes, IoHfo, IoPets, IoPetsPanel, IoSign, IoSkins, IoTrophies, KEYS, LOGIN, UI_WORKERS, MAP, PLEASEWAIT, POPUPSETTINGS, IoWin, SOUNDS, SPRITES, URLLoaderApi, WORKERS, frame_CLIP, hell_land1_1, hell_land2_1, hell_land3_1, hell_land4_1, hell_land5_1, hell_land6_1, hell_sand1_big, hell_sand2_big, hfo_frozen1, inferno_lava1, io_ashfall_big, io_obsidian_big, io_soulfire_big, isocrater1, isograss1, isorock1, isosand1, UI_TOP, BUILDINGSPOPUP, IoChampionStatue, IoShop, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, IoForge, IoGroundFx, IoWallSkins } from "@game";
+import { BASE, BUILDINGS, Button_CLIP, GLOBAL, ImageCache, InventoryManager, IoDave, IoEmotes, IoHfo, IoPets, IoPetsPanel, IoSign, IoSkins, IoTrophies, KEYS, LOGIN, UI_WORKERS, MAP, PLEASEWAIT, POPUPSETTINGS, IoWin, SOUNDS, SPRITES, URLLoaderApi, WORKERS, frame_CLIP, hell_land1_1, hell_land2_1, hell_land3_1, hell_land4_1, hell_land5_1, hell_land6_1, hell_sand1_big, hell_sand2_big, hfo_frozen1, inferno_lava1, io_ashfall_big, io_obsidian_big, io_soulfire_big, isocrater1, isograss1, isorock1, isosand1, UI_TOP, BUILDINGSPOPUP, IoChampionStatue, IoShop, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, IoForge, IoGroundFx, IoWallSkins, IoUnderHallSkins } from "@game";
 
 /**
  * Inferno-only (10 October): the D.A.V.E. Club. The button in the resources' column (UI_TOP.ioDaveClub) opens this
@@ -955,7 +955,7 @@ export class IoTerrainPopup extends ASObject {
             let perRow: int = 6;
             let b: Sprite = this.box(-((perRow * bw + (perRow - 1) * 8) / 2) + (i % perRow) * (bw + 8), this._top + 130 + ((i / perRow) | 0) * (bh + 30), bw, bh, String(r[1]), skin == id, true, (): void => {
                 this.choose("workerSkin", id, (): void => {
-                    IoDave.setYard({ "workerSkin": id, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin });
+                    IoDave.setYard({ "workerSkin": id, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin, "uhSkin": IoDave.mine.uhSkin });
                     SPRITES.ioWorkerSprite();
                     // (27 November, admintester's report) the workers' buttons show the look too
                     UI_WORKERS.ioReskinIcons();
@@ -977,7 +977,7 @@ export class IoTerrainPopup extends ASObject {
     /** The champion the Champions tab shows (14 October: five, each with its skins). */
     private static _champ: string = "IC9";
 
-    /** (29 November) The Skins tab's category: "champions" or "walls". */
+    /** (29 November) The Skins tab's category: "champions", "walls" or (30 November) "underhall". */
     public static skinCat: string = "champions";
 
     /**
@@ -985,7 +985,7 @@ export class IoTerrainPopup extends ASObject {
      * Skins tab's categories, a row of buttons under its line; the chosen one's skins below.
      */
     private skinCategories(): void {
-        let cats: any[] = [["champions", "io_t3m_dc_skins_champions"], ["walls", "io_t3m_dc_skins_walls"]];
+        let cats: any[] = [["champions", "io_t3m_dc_skins_champions"], ["walls", "io_t3m_dc_skins_walls"], ["underhall", "io_t3m_dc_skins_underhall"]];
         let cw: int = 150;
         let cx: int = (-((cats.length * (cw + 10) - 10) / 2)) | 0;
         for (let c of cats) {
@@ -1047,7 +1047,7 @@ export class IoTerrainPopup extends ASObject {
             let box: Sprite = this.box(x, y, bw, bh, lookName, now == look, true, (): void => {
                 if (owned) {
                     this.choose("wallSkin", look, (): void => {
-                        IoDave.setYard({ "workerSkin": IoDave.mine.workerSkin, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin });
+                        IoDave.setYard({ "workerSkin": IoDave.mine.workerSkin, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin, "uhSkin": IoDave.mine.uhSkin });
                         IoWallSkins.redraw();
                     });
                     return;
@@ -1071,6 +1071,55 @@ export class IoTerrainPopup extends ASObject {
             }
             this.wallPicture(box, look, bw, bh);
         }
+    }
+
+    /**
+     * (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to the
+     * original design") Skins > Under Hall: its current design or the original one (IoUnderHallSkins), free, worn by the
+     * player's Under Hall in all their yards, as everyone sees it. Each shown at the player's own Under Hall's level.
+     */
+    private underHallSkinsTab(): void {
+        this.intro(KEYS.Get("io_t3m_dc_underhall_intro"));
+        this.skinCategories();
+        let now: string = IoUnderHallSkins.mine;
+        let th: any = GLOBAL.townHall;
+        let level: int = th && th._lvl ? Math.max(1, Math.min(6, th._lvl.Get() | 0)) | 0 : 6;
+        let looks: any[] = IoUnderHallSkins.LIST;
+        let bw: int = 180, bh: int = 200, gap: int = 24;
+        for (let i: int = 0; i < looks.length; i++) {
+            let look: string = String(looks[i][0]);
+            let x: number = -((looks.length * (bw + gap) - gap) / 2) + i * (bw + gap);
+            let box: Sprite = this.box(x, this._top + 184, bw, bh, IoUnderHallSkins.nameOf(look), now == look, true, (): void => {
+                this.choose("uhSkin", look, (): void => {
+                    IoDave.setYard({ "workerSkin": IoDave.mine.workerSkin, "champSkins": IoDave.mine.champSkins, "forgeGround": IoDave.mine.forgeGround, "wallSkin": IoDave.mine.wallSkin, "uhSkin": IoDave.mine.uhSkin });
+                    IoUnderHallSkins.redraw();
+                });
+            });
+            box.name = "ioDaveUhSkin:" + (look || "current");
+            this.boxPicture(box, IoUnderHallSkins.picture(look, level), bw, bh);
+        }
+    }
+
+    /** A building's picture (its top), on a dark ground, in a box. */
+    private boxPicture(into: Sprite, file: string, w: int, h: int): void {
+        let ground: Sprite = new Sprite();
+        ground.graphics.beginFill(0x2A1D16, 1);
+        ground.graphics.drawRoundRect(5, 5, w - 10, h - 10, 8, 8);
+        ground.graphics.endFill();
+        ground.mouseEnabled = false;
+        into.addChildAt(ground, 0);
+        ImageCache.GetImageWithCallBack(file, (key: string, bmd: BitmapData, args: any[] = null): void => {
+            if (!bmd || !into.parent) {
+                return;
+            }
+            let bm: Bitmap = new Bitmap(bmd);
+            let scale: number = Math.min(1.5, (w - 24) / bmd.width, (h - 34) / bmd.height);
+            bm.scaleX = bm.scaleY = scale;
+            bm.smoothing = true;
+            bm.x = (w - bmd.width * scale) / 2;
+            bm.y = (h - 26 - bmd.height * scale) / 2 + 4;
+            into.addChildAt(bm, 1);
+        });
     }
 
     /** A level 6 wall's picture in a look (its top, in the skin), on a dark ground, in a box. */
@@ -1103,6 +1152,10 @@ export class IoTerrainPopup extends ASObject {
         // (29 November) the Skins tab: its categories, Champions and Walls
         if (GLOBAL.INFERNO_ONLY && IoTerrainPopup.skinCat == "walls") {
             this.wallSkinsTab();
+            return;
+        }
+        if (GLOBAL.INFERNO_ONLY && IoTerrainPopup.skinCat == "underhall") {
+            this.underHallSkinsTab();
             return;
         }
         let me: any = IoDave.mine;

@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { getTimer } from "flash/utils";
-import { CASINO, GLOBAL, KEYS, URLLoaderApi } from "@game";
+import { CASINO, GLOBAL, IoUnderHallSkins, KEYS, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only (10 October): the D.A.V.E. Club's choices besides the ground (the server: services/yard/dave.ts).
@@ -35,6 +35,10 @@ export class IoDave extends ASObject {
     /** From the yard's load (BASE). */
     public static setYard(data: any): void {
         IoDave._yard = data && typeof data == "object" ? data : null;
+        // (30 November) the build and upgrade windows' Under Hall in the player's own look
+        if (GLOBAL.INFERNO_ONLY) {
+            IoUnderHallSkins.apply();
+        }
     }
 
     public static get mine(): any {
@@ -95,6 +99,11 @@ export class IoDave extends ASObject {
     /** (29 November) The loaded yard's owner's level 6 walls' skin (IoWallSkins), or "" (the white crystal). */
     public static get yardWallSkin(): string {
         return GLOBAL.INFERNO_ONLY && IoDave._yard != null && IoDave._yard.wallSkin ? String(IoDave._yard.wallSkin) : "";
+    }
+
+    /** (30 November) The loaded yard's owner's Under Hall's look (IoUnderHallSkins), or "" (the current design). */
+    public static get yardUnderHallSkin(): string {
+        return GLOBAL.INFERNO_ONLY && IoDave._yard != null && IoDave._yard.uhSkin ? String(IoDave._yard.uhSkin) : "";
     }
 
     /** (27 November) A slug's trail's colour, by its look. */
@@ -171,7 +180,7 @@ export class IoDave extends ASObject {
             }
             IoDave.setMine(r.dave);
             if (r.dave) {
-                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround, "wallSkin": r.dave.wallSkin };
+                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround, "wallSkin": r.dave.wallSkin, "uhSkin": r.dave.uhSkin };
             }
             if (r.credits != null) {
                 CASINO.setCredits(r.credits | 0);
@@ -198,7 +207,7 @@ export class IoDave extends ASObject {
             IoDave.setMine(r.dave);
             // (the player's own yard: its looks are theirs)
             if (r.dave) {
-                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround, "wallSkin": r.dave.wallSkin };
+                IoDave._yard = { "workerSkin": r.dave.workerSkin, "champSkins": r.dave.champSkins, "forgeGround": r.dave.forgeGround, "wallSkin": r.dave.wallSkin, "uhSkin": r.dave.uhSkin };
             }
             onDone(null);
         }, (e: IOErrorEvent): void => {

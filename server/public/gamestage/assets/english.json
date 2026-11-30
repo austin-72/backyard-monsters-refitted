@@ -8849,5 +8849,9 @@
     "io_bt_chain_on": "In a row: Bait them! sends your saved waves (Wave 1, 2, 3) one after the other. The next comes a few seconds after a wave is beaten, from the side it was saved with.",
     "io_bt_chain_none": "In a row sends your saved waves, and none is saved yet: pick a wave, press Save…, then a Wave button.",
     "io_bt_chain_big": "Saved Wave #v1# needs #v2# musk, more than your baiter holds now (#v3#). Save a smaller wave there, or turn In a row off.",
-    "io_bt_chain_next": "Wave #v1# of #v2#: the next comes once these are beaten"
+    "io_bt_chain_next": "Wave #v1# of #v2#: the next comes once these are beaten",
+    "io_t3m_dc_skins_underhall": "Under Hall",
+    "io_t3m_dc_underhall_intro": "Your Under Hall's look, in all your yards, to you and to everyone who visits: its current design, or the original one it had before. Free: switch whenever you like.",
+    "io_t3m_uh_current": "Current",
+    "io_t3m_uh_original": "Original"
 }

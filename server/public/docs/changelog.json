@@ -4,8 +4,13 @@
   "entries": [
     {
       "date": "2026-11-30",
-      "headline": "A new Server stats page: players online over time, when people play, uptime and the game in numbers",
+      "headline": "A new Server stats page: players online over time, when people play, uptime the game in numbers, and the Under Hall's original design",
       "items": [
+        {
+          "area": "D.A.V.E. Club",
+          "title": "Under Hall skins",
+          "text": "The D.A.V.E. Club's Skins tab has a third category, Under Hall: keep its current design or switch back to the original Under Hall art from the Inferno (its three looks; from level 3 up it keeps level 3's, as it always did, and it has no animated fire and smoke). It's free and you can switch whenever you like. Your Under Hall wears it in all your yards, and everyone who visits or attacks you sees it."
+        },
         {
           "area": "Server",
           "title": "Server stats page",

@@ -13,15 +13,17 @@ import { fileURLToPath } from "url";
  * bymr.jsonl.1 to .9: as far back as they go). From the server directory (in Docker: `docker compose exec -T web bun
  * run stats-from-logs`, add --dry to only print what it found):
  *
- *  - players online every 5 minutes: the game's own requests (it asks the server every few seconds while it is open)
- *    told apart by the address they came from; an address is the player who last signed in from it, or someone
- *    unnamed ("x1", "x2", ...: nothing of the address is kept);
+ *  - players online every 5 minutes: the game's own polls, answered (it asks /attackwatch/status every few seconds
+ *    while a player is signed in, and saves with /base/updatesaved), told apart by the address they came from;
+ *    an address is the player who last signed in from it (or, before any sign-in from it, the next one to), or
+ *    someone unnamed ("x1", "x2", ...: nothing of the address is kept);
  *  - each UTC day's players, the same way;
  *  - when the server was off: from its last line before each start ("Connected to Redis server") to that start, and
  *    any 15 minutes or more with no line at all (the leaderboards write one every 5 minutes).
  *
  * Only what comes before the server's own first sample is written, and nothing already there is changed: it can be
- * run again.
+ * run again. --replace first takes away what an earlier run wrote (the "logs" samples and downtimes, and the days'
+ * players before the server's own first day), to write it again as this version finds it.
  */
 
 const LOGS = process.env.STATS_LOGS_DIR || fileURLToPath(new URL("../../logs", import.meta.url));
@@ -31,8 +33,11 @@ const QUIET = 15 * 60;
 type Conn = { execute: (q: string, p?: unknown[], m?: "all") => Promise<unknown> };
 const rows = async <T>(conn: Conn, q: string, p: unknown[] = []) => (await conn.execute(q, p, "all")) as T[];
 
-/** The game's own requests, while it is open. */
-const GAME = /^\/(api\/|attackwatch\/|base\/|live\/|chat\/|worldmapv2\/|quests\/|yard\/)/;
+/**
+ * The game's own polls while a player is signed in, answered (200). (Not every game request: on 21 November hundreds
+ * of addresses a minute sent /api/ requests that signed nobody in, which counted 781 "players" at once.)
+ */
+const GAME = /^\/(attackwatch\/status|base\/updatesaved)$/;
 
 /** Docker's own and the machine's addresses: not a player. */
 const isLocal = (ip: string) => /^(::ffff:)?(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) || ip === "::1" || ip === "";
@@ -47,7 +52,36 @@ export interface LogFindings {
 }
 
 /** Reads the log files (oldest first), up to `until` (epoch second). */
+/** Every sign-in in the logs, by address: [epoch second, "u<id>"], in order. */
+const readSignIns = async (files: string[], until: number) => {
+  const out = new Map<string, [number, string][]>();
+  for (const file of files) {
+    const rl = createInterface({ input: createReadStream(file), crlfDelay: Infinity });
+    for await (const line of rl) {
+      if (!line.includes("logged in | ID")) continue;
+      let d: any;
+      try {
+        d = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const t = Math.floor(Date.parse(d["@timestamp"]) / 1000);
+      const p = d.properties ?? {};
+      if (!Number.isFinite(t) || t >= until || !(Number(p.userid) > 0)) continue;
+      for (const ip of new Set([p.ip, p.remoteAddr])) {
+        if (typeof ip !== "string" || !ip) continue;
+        let list = out.get(ip);
+        if (!list) out.set(ip, (list = []));
+        list.push([t, `u${Number(p.userid)}`]);
+      }
+    }
+  }
+  return out;
+};
+
 export const readLogs = async (files: string[], until: number): Promise<LogFindings> => {
+  // (first the sign-ins, so an address seen before its first sign-in in the logs is that player, not "unnamed")
+  const signIns = await readSignIns(files, until);
   const who = new Map<string, string>();
   let unnamed = 0;
   const slots = new Map<number, Set<string>>();
@@ -83,10 +117,11 @@ export const readLogs = async (files: string[], until: number): Promise<LogFindi
       }
       if (d.logger !== "bymr.http") continue;
       const ip = String(p.remoteAddr ?? "");
-      if (isLocal(ip) || !GAME.test(String(p.path ?? ""))) continue;
+      if (isLocal(ip) || !GAME.test(String(p.path ?? "")) || Number(p.status) !== 200) continue;
       let w = who.get(ip);
       if (!w) {
-        w = `x${++unnamed}`;
+        const next = signIns.get(ip)?.find(([at]) => at >= t);
+        w = next ? next[1] : `x${++unnamed}`;
         who.set(ip, w);
       }
       const slot = Math.floor(t / SLOT) * SLOT;
@@ -143,6 +178,7 @@ export const writeFindings = async (conn: Conn, f: LogFindings, until: number) =
 
 const main = async () => {
   const dry = process.argv.includes("--dry");
+  const replace = process.argv.includes("--replace");
   const orm = await MikroORM.init(mikroOrmConfig);
   try {
     const conn = orm.em.fork().getConnection() as unknown as Conn;
@@ -160,6 +196,12 @@ const main = async () => {
     if (dry) {
       console.log("--dry: nothing written.");
       return;
+    }
+    if (replace) {
+      await conn.execute(`DELETE FROM bym.stats_sample WHERE source = 'logs'`);
+      await conn.execute(`DELETE FROM bym.stats_downtime WHERE source = 'logs'`);
+      await conn.execute(`DELETE FROM bym.stats_active WHERE day < to_timestamp(?)::date OR (day = to_timestamp(?)::date AND who LIKE 'x%')`, [until, until]);
+      console.log("--replace: what an earlier run wrote is taken away first.");
     }
     const w = await writeFindings(conn, f, until);
     console.log(`Offered (only what was not there yet is written): ${w.samples} sample(s), ${w.active} day-player(s), ${w.downs} downtime(s).`);

@@ -213,8 +213,9 @@ docker compose exec -T web bun run stats-from-logs --dry
 docker compose exec -T web bun run stats-from-logs
 ```
 It only writes what comes before the server's own first sample and never changes a number already there, so
-running it again does no harm. Players in the logs are told apart by the address they connect from (named by
-the last sign-in from it), so those weeks are close estimates; nothing of the address is kept.
+running it again does no harm (`--replace` takes away what an earlier run wrote first, to write it again).
+Players in the logs are told apart by the address they connect from (named by the last sign-in from it), so
+those weeks are close estimates; nothing of the address is kept. (Done on production on 30 November.)
 
 ## Outpost kits from your own outposts
 

@@ -8849,5 +8849,9 @@
     "io_bt_chain_on": "À la suite : Attire-les ! envoie tes vagues enregistrées (Vague 1, 2, 3) l'une après l'autre. La suivante arrive quelques secondes après qu'une vague est vaincue, du côté avec lequel elle a été enregistrée.",
     "io_bt_chain_none": "À la suite envoie tes vagues enregistrées, et aucune ne l'est encore : choisis une vague, appuie sur Enregistrer…, puis sur un bouton Vague.",
     "io_bt_chain_big": "La Vague #v1# enregistrée demande #v2# de musc, plus que ton appât n'en contient (#v3#). Enregistre là une vague plus petite, ou désactive À la suite.",
-    "io_bt_chain_next": "Vague #v1# sur #v2# : la suivante arrive quand celle-ci est vaincue"
+    "io_bt_chain_next": "Vague #v1# sur #v2# : la suivante arrive quand celle-ci est vaincue",
+    "io_t3m_dc_skins_underhall": "QG Souterrain",
+    "io_t3m_dc_underhall_intro": "L'apparence de votre QG Souterrain, dans toutes vos bases, pour vous et pour tous vos visiteurs : son design actuel, ou l'original qu'il avait avant. Gratuit : changez quand vous voulez.",
+    "io_t3m_uh_current": "Actuel",
+    "io_t3m_uh_original": "Original"
 }

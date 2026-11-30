@@ -25,6 +25,8 @@ import { LEVEL_GROUNDS, outpostsHeld, playerLevel } from "./terrain.js";
  *   wallSkin    (29 November, the user's) the look of the player's level 6 walls (one of WALL_SKINS, bought; one of
  *               FREE_WALL_SKINS, the level 3, 4 and 5 walls' looks; none: the white crystal), in every yard of theirs,
  *               as everyone sees them
+ *   uhSkin      (30 November, the user's) the Under Hall's look: "original" (its design before the 16 October remake),
+ *               none: the current one; free, in every yard of theirs, as everyone sees it
  *
  * The chat reads the colour at sign-in and when it changes (chatControl's refresh); the yard's choices go out with
  * every load of the player's yards (io_dave), the player's own with the flags (io_dave too).
@@ -177,6 +179,9 @@ const isWallSkin = (s: string) => (WALL_SKINS as readonly string[]).includes(s);
 /** (29 November, the user's: "add wall skins for levels 3,4,5 for free") The older walls' looks, free for level 6 walls. */
 export const FREE_WALL_SKINS = ["l3", "l4", "l5"] as const;
 const isFreeWallSkin = (s: string) => (FREE_WALL_SKINS as readonly string[]).includes(s);
+/** (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to the original design") free. */
+export const UNDER_HALL_SKINS = ["original"] as const;
+const isUnderHallSkin = (s: string) => (UNDER_HALL_SKINS as readonly string[]).includes(s);
 
 export interface DaveChoices {
   chatColor?: string | null;
@@ -186,6 +191,7 @@ export interface DaveChoices {
   champSkins?: Record<string, string>;
   ownedSkins?: string[];
   wallSkin?: string | null;
+  uhSkin?: string | null;
 }
 
 export class DaveError extends Error {}
@@ -217,6 +223,8 @@ const parse = (raw: unknown): DaveChoices => {
     }
     const ws = (v as DaveChoices).wallSkin;
     if (typeof ws === "string" && (isWallSkin(ws) || isFreeWallSkin(ws))) out.wallSkin = ws;
+    const uh = (v as DaveChoices).uhSkin;
+    if (typeof uh === "string" && isUnderHallSkin(uh)) out.uhSkin = uh;
     return out;
   } catch {
     return {};
@@ -252,7 +260,7 @@ export const chatColorsOf = async (userids: number[]): Promise<Map<number, strin
 /** What a yard's visitors see of its owner's choices. */
 export const daveForYard = async (userid: number) => {
   const d = await readDave(userid);
-  return { workerSkin: d.workerSkin ?? "inferno", champSkins: d.champSkins ?? {}, forgeGround: d.forgeGround ?? null, wallSkin: d.wallSkin ?? null };
+  return { workerSkin: d.workerSkin ?? "inferno", champSkins: d.champSkins ?? {}, forgeGround: d.forgeGround ?? null, wallSkin: d.wallSkin ?? null, uhSkin: d.uhSkin ?? null };
 };
 
 /** The player's own, with what the window can offer them. */
@@ -276,6 +284,8 @@ export const daveForOwner = async (userid: number) => {
     // (29 November) the level 6 walls' look, and each wall skin's price (owned: ownedSkins' "wall.<skin>")
     wallSkin: d.wallSkin ?? null,
     wallSkinPrices: Object.fromEntries(WALL_SKINS.map((s) => [s, wallSkinPrice(s)])),
+    // (30 November) the Under Hall's look
+    uhSkin: d.uhSkin ?? null,
     chatColors: CHAT_COLORS,
     frozenUnlocked: frozen,
     // (12 October) the invite-only looks: the name effects, and how many friends have joined through the link
@@ -290,7 +300,7 @@ export const daveForOwner = async (userid: number) => {
   };
 };
 
-/** A choice made: key chatColor (a colour's name, or "" for none), workerSkin, champSkin.<champion> ("frozen", a skin or ""), or (29 November) wallSkin (a wall skin or ""). */
+/** A choice made: key chatColor (a colour's name, or "" for none), workerSkin, champSkin.<champion> ("frozen", a skin or ""), or (29 November) wallSkin (a wall skin or ""), or (30 November) uhSkin ("original" or ""). */
 export const setDave = async (user: User, key: string, raw: unknown) => {
   if (!infernoOnlyConfig.enabled) throw new DaveError("The D.A.V.E. Club isn't open here.");
   const value = String(raw ?? "");
@@ -341,6 +351,10 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
     if (value && !isWallSkin(value) && !isFreeWallSkin(value)) throw new DaveError("There is no such look for walls.");
     if (value && isWallSkin(value) && !(now.ownedSkins ?? []).includes(`wall.${value}`)) throw new DaveError(`Buy that skin first (${wallSkinPrice(value)} Shiny).`);
     now.wallSkin = value || null;
+  } else if (key === "uhSkin") {
+    // (30 November) the Under Hall's look: "" the current design, "original" the one before; free
+    if (value && !isUnderHallSkin(value)) throw new DaveError("There is no such look for the Under Hall.");
+    now.uhSkin = value || null;
   } else if (key.startsWith("champSkin.") && (CHAMPIONS as readonly string[]).includes(key.slice("champSkin.".length))) {
     const id = key.slice("champSkin.".length);
     if (value && !(CHAMP_SKINS as readonly string[]).includes(value)) throw new DaveError("There is no such look.");
@@ -365,7 +379,7 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
       );
     else await conn.execute(`UPDATE bym."user" SET io_dave = COALESCE(io_dave, '{}'::jsonb) #- ARRAY['champSkins', ?::text] WHERE userid = ? RETURNING userid`, [id, user.userid]);
   } else {
-    const patch = key === "chatColor" ? { chatColor: now.chatColor ?? null } : key === "wallSkin" ? { wallSkin: now.wallSkin ?? null } : { workerSkin: now.workerSkin };
+    const patch = key === "chatColor" ? { chatColor: now.chatColor ?? null } : key === "wallSkin" ? { wallSkin: now.wallSkin ?? null } : key === "uhSkin" ? { uhSkin: now.uhSkin ?? null } : { workerSkin: now.workerSkin };
     await conn.execute(`UPDATE bym."user" SET io_dave = COALESCE(io_dave, '{}'::jsonb) || CAST(? AS jsonb) WHERE userid = ? RETURNING userid`, [JSON.stringify(patch), user.userid]);
   }
   if (key === "chatColor") await refreshChatUser(user.userid).catch(() => undefined);
