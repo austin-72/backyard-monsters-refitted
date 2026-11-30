@@ -62,6 +62,7 @@ const footer = (current: "faq" | "shiny" | "schedule") => {
     ["faq", "/faq", "FAQ"],
     ["shiny", "/shiny", "Shiny"],
     ["schedule", "/schedule", "When things happen"],
+    ["", "/stats", "Stats"],
     ["", "/guide", "Player guide"],
     ["", "/rules", "Rules"],
     ["", "/", "Play"],

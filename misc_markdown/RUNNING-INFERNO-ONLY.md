@@ -198,6 +198,24 @@ Changing `tribeSpawns` or the `moloch` settings changes which tribe sits on whic
 outposts keep their cells, so the reset above is enough; a full wipe is only needed if you want
 everyone to start over on the new map.
 
+## The stats page (/stats)
+
+The public page at `/stats` (no sign-in) shows players online now and over the last 24 hours, 7 days and 30
+days, players and new players each day, when people play, the server's uptime and totals from the whole game.
+The server keeps its own numbers from the moment it runs this version: every 5 minutes it counts the players
+online, and at each start it notes how long it was off (`bym.stats_sample`, `bym.stats_active`,
+`bym.stats_downtime`). Counts only: nobody is named.
+
+**The weeks before that, once:** fill them in from the server's request logs (`server/logs/bymr.jsonl` and its
+older copies, as far back as they go). Look first with `--dry`, then write:
+```
+docker compose exec -T web bun run stats-from-logs --dry
+docker compose exec -T web bun run stats-from-logs
+```
+It only writes what comes before the server's own first sample and never changes a number already there, so
+running it again does no harm. Players in the logs are told apart by the address they connect from (named by
+the last sign-in from it), so those weeks are close estimates; nothing of the address is kept.
+
 ## Outpost kits from your own outposts
 
 The kit popup holds the six server kits on two pages (Ember, Brimstone, Demon, Damnation, Underlord and

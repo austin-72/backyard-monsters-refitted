@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Server stats - Inferno Map Room 2</title>
+  <meta name="description" content="Live numbers from Inferno Map Room 2: players online now and over the last day, week and month, when people play, the server's uptime, and totals from the whole game.">
+  <meta name="theme-color" content="#1a0503">
+  <meta name="color-scheme" content="dark">
+  <!-- Written by hand (30 November). The style is the help pages' (faq.html, schedule.html, shiny.html); the numbers
+       come from /stats/data (server/src/services/stats/serverStats.ts), counts only. Charts drawn here in SVG. -->
+  <style>
+    @font-face { font-family: "Groboldov"; src: url("/web/fonts/groboldov.woff") format("woff"); font-display: swap; }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body { margin: 0; min-height: 100vh; color: #f2dcc8; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(ellipse at 50% -10%, rgba(255, 90, 20, .24), transparent 65%), #0d0403; }
+    .page { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+    .top .home { font: 400 17px "Groboldov", Impact, sans-serif; color: #ffd8b0; text-decoration: none; text-shadow: 0 2px 0 #2d0602; }
+    h1 { margin: 22px 0 10px; font: 400 clamp(28px, 6vw, 42px)/1.1 "Groboldov", Impact, sans-serif; letter-spacing: .3px;
+      background: linear-gradient(#ffe9a0, #ff9a3a 55%, #e0401a); -webkit-background-clip: text; background-clip: text; color: transparent;
+      filter: drop-shadow(0 2px 0 #2d0602); }
+    h2 { margin: 30px 0 10px; font: 400 21px/1.2 "Groboldov", Impact, sans-serif; color: #ffb36b; text-shadow: 0 2px 0 #2d0602; }
+    h3 { margin: 0 0 2px; font-size: 16px; line-height: 1.35; color: #ffd8b0; }
+    p { margin: 0 0 12px; }
+    a { color: #ffc27a; }
+    a:hover { color: #ffe9a0; }
+    .lead { color: #e8c9ad; }
+    .note { font-size: 14px; color: #c9a98f; }
+    .card { background: rgba(40, 8, 4, .72); border: 1px solid #6a2410; border-radius: 10px; padding: 14px 16px; margin: 0 0 12px; }
+    .card .sub { font-size: 14px; color: #c9a98f; margin: 0 0 10px; }
+    .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); margin: 0 0 12px; }
+    .two { display: grid; gap: 12px; grid-template-columns: 1fr 1fr; }
+    .two > .card { margin: 0; }
+    @media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+    .tile { background: rgba(40, 8, 4, .72); border: 1px solid #6a2410; border-radius: 10px; padding: 12px 14px; }
+    .tile .label { font-size: 14px; color: #c9a98f; }
+    .tile .value { font-size: 26px; font-weight: 600; color: #ffe9a0; line-height: 1.25; }
+    .tile .more { font-size: 13px; color: #c9a98f; }
+    .hero { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; margin: 0 0 12px; }
+    .hero .now { flex: 1 1 240px; background: rgba(40, 8, 4, .72); border: 1px solid #6a2410; border-radius: 10px; padding: 14px 16px; }
+    .hero .now .value { font-size: 56px; font-weight: 600; line-height: 1.05; color: #ffe9a0; }
+    .hero .now .label { font-size: 15px; color: #e8c9ad; display: flex; align-items: center; gap: 8px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: #0aac23; box-shadow: 0 0 0 3px rgba(10, 172, 35, .25); display: inline-block; }
+    .hero .grid { flex: 3 1 480px; margin: 0; }
+    .tabs { display: flex; gap: 6px; margin: 0 0 8px; flex-wrap: wrap; }
+    .tabs button { font: inherit; font-size: 14px; color: #f2dcc8; background: rgba(106, 36, 16, .35); border: 1px solid #6a2410; border-radius: 999px;
+      padding: 4px 12px; cursor: pointer; }
+    .tabs button[aria-pressed="true"] { background: #6a2410; color: #ffe9a0; font-weight: 600; }
+    .tabs button:focus-visible { outline: 2px solid #ffc27a; outline-offset: 2px; }
+    .chart { position: relative; }
+    .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+    .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; color: #e8c9ad; margin: 0 0 6px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; }
+    .legend i.box { width: 10px; height: 10px; border-radius: 2px; }
+    .tip { position: fixed; pointer-events: none; z-index: 10; background: #1f0806; border: 1px solid #8a3a1c; border-radius: 8px; padding: 6px 9px;
+      font-size: 13px; color: #e8c9ad; box-shadow: 0 6px 18px rgba(0, 0, 0, .5); display: none; max-width: 240px; }
+    .tip b { color: #fff3e0; font-size: 15px; }
+    .tip .row { display: flex; align-items: center; gap: 6px; }
+    .tip .row i { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
+    details { margin-top: 8px; font-size: 14px; }
+    details summary { cursor: pointer; color: #ffc27a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 4px 8px; border-top: 1px solid rgba(106, 36, 16, .7); }
+    th { color: #ffd8b0; font-weight: 600; }
+    td.n { text-align: right; }
+    .tablewrap { max-height: 260px; overflow: auto; }
+    #uptime-tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
+    #about { margin-top: 18px; }
+    .strip { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; margin: 8px 0 4px; }
+    .strip div { height: 26px; border-radius: 3px; background: #3a1a12; }
+    .strip div:hover, .strip div:focus { outline: 2px solid #ffe9a0; outline-offset: 0; }
+    .status { display: inline-flex; align-items: center; gap: 5px; }
+    .status i { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
+    .err { color: #ffb09a; }
+    footer { margin-top: 36px; padding-top: 14px; border-top: 1px solid #6a2410; font-size: 14px; color: #c9a98f; }
+    footer nav { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 8px; }
+    footer a[aria-current] { color: #f2dcc8; font-weight: 600; text-decoration: none; }
+    .loading { opacity: .55; transition: opacity .2s; }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <a class="home" href="/">Inferno Map Room 2</a>
+      <a href="/">Back to the game</a>
+    </header>
+    <main id="main">
+      <h1>Server stats</h1>
+      <p class="lead">Live numbers from the server, updated every minute. Times are in your time zone; a "day" is a UTC day.</p>
+      <p id="status" class="note">Loading…</p>
+
+      <section class="hero" aria-label="Players">
+        <div class="now">
+          <div class="label"><span class="dot" aria-hidden="true"></span>Players online now</div>
+          <div class="value" id="online">–</div>
+          <div class="note" id="online-more"></div>
+        </div>
+        <div class="grid" id="players-tiles"></div>
+      </section>
+
+      <h2>Players online</h2>
+      <section class="card" aria-labelledby="online-title">
+        <h3 id="online-title">Players online over time</h3>
+        <p class="sub" id="online-sub"></p>
+        <div class="tabs" role="group" aria-label="Time range">
+          <button type="button" data-range="day" aria-pressed="true">24 hours</button>
+          <button type="button" data-range="week" aria-pressed="false">7 days</button>
+          <button type="button" data-range="month" aria-pressed="false">30 days</button>
+        </div>
+        <div class="legend" id="online-legend"></div>
+        <div class="chart" id="online-chart"></div>
+        <details><summary>Show the numbers</summary><div class="tablewrap" id="online-table"></div></details>
+      </section>
+
+      <div class="two">
+        <section class="card">
+          <h3>Players each day</h3>
+          <p class="sub">Different players who played that day, the last 30 days</p>
+          <div class="chart" id="daily-chart"></div>
+          <details><summary>Show the numbers</summary><div class="tablewrap" id="daily-table"></div></details>
+        </section>
+        <section class="card">
+          <h3>New players each day</h3>
+          <p class="sub">Yards started that day, the last 30 days</p>
+          <div class="chart" id="new-chart"></div>
+          <details><summary>Show the numbers</summary><div class="tablewrap" id="new-table"></div></details>
+        </section>
+      </div>
+
+      <h2>When people play</h2>
+      <section class="card">
+        <h3>Average players online, by day and hour</h3>
+        <p class="sub" id="heat-sub">The last 30 days, in your time zone</p>
+        <div class="chart" id="heat-chart"></div>
+        <div class="legend" id="heat-legend"></div>
+        <details><summary>Show the numbers</summary><div class="tablewrap" id="heat-table"></div></details>
+      </section>
+
+      <h2>Server uptime</h2>
+      <div class="grid" id="uptime-tiles"></div>
+      <section class="card">
+        <h3>Uptime each day</h3>
+        <p class="sub">The last 30 days, oldest on the left. Short stops are almost always a new update being put on.</p>
+        <div class="strip" id="uptime-strip" role="list"></div>
+        <div class="legend">
+          <span class="status"><i style="background:#0aac23"></i>✓ 99.5% or more</span>
+          <span class="status"><i style="background:#fbb315"></i>! 98% to 99.5%</span>
+          <span class="status"><i style="background:#dc3c3d"></i>✕ under 98%</span>
+          <span class="status"><i style="background:#3a1a12"></i>not known yet</span>
+        </div>
+        <details><summary>Show the numbers</summary><div class="tablewrap" id="uptime-table"></div></details>
+      </section>
+
+      <h2>The game in numbers</h2>
+      <div class="grid" id="totals"></div>
+
+      <div class="two">
+        <section class="card">
+          <h3>Under Hall levels</h3>
+          <p class="sub">Main yards at each Under Hall level</p>
+          <div class="chart" id="uh-chart"></div>
+          <details><summary>Show the numbers</summary><div class="tablewrap" id="uh-table"></div></details>
+        </section>
+        <section class="card">
+          <h3>Attacks each day</h3>
+          <p class="sub">On wild tribes and players' yards, the last 30 days</p>
+          <div class="chart" id="attacks-chart"></div>
+          <details><summary>Show the numbers</summary><div class="tablewrap" id="attacks-table"></div></details>
+        </section>
+      </div>
+
+      <p class="note" id="about">Players online are counted every 5 minutes: everyone with the game open and active in the last 5 minutes. Before 30 November the server didn't keep these numbers, so those days are worked out from its request logs, which tell players apart by their connection: treat them as close estimates. Uptime counts the time the server was running<span id="known"></span>.</p>
+    </main>
+    <footer>
+      <nav aria-label="Help pages">
+        <a href="/faq">FAQ</a>
+        <a href="/shiny">Shiny</a>
+        <a href="/schedule">When things happen</a>
+        <a href="/changes">Change Log</a>
+        <a href="/stats" aria-current="page">Stats</a>
+        <a href="/guide">Player guide</a>
+        <a href="/rules">Rules</a>
+        <a href="/">Play</a>
+      </nav>
+      <p>Inferno Map Room 2, a Backyard Monsters Refitted server.</p>
+    </footer>
+  </div>
+  <div class="tip" id="tip" role="tooltip"></div>
+  <script>
+  (function () {
+    "use strict";
+    var C = { s1: "#e8701f", s2: "#338ced", grid: "#3a1a12", axis: "#c9a98f", text: "#e8c9ad", surface: "#1f0806",
+      good: "#0aac23", warn: "#fbb315", bad: "#dc3c3d", none: "#3a1a12" };
+    var SVG = "http://www.w3.org/2000/svg";
+    var data = null, range = "day";
+    var $ = function (id) { return document.getElementById(id); };
+    var el = function (name, attrs, parent) {
+      var e = document.createElementNS(SVG, name);
+      for (var k in attrs) e.setAttribute(k, attrs[k]);
+      if (parent) parent.appendChild(e);
+      return e;
+    };
+    var fmt = function (n) { return n == null ? "–" : Number(n).toLocaleString("en-US"); };
+    var compact = function (n) {
+      if (n == null) return "–";
+      if (n >= 1e6) return (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, "") + "M";
+      if (n >= 1e4) return (n / 1e3).toFixed(n >= 1e5 ? 0 : 1).replace(/\.0$/, "") + "K";
+      return fmt(n);
+    };
+    var dur = function (sec) {
+      sec = Math.max(0, Math.floor(sec));
+      var d = Math.floor(sec / 86400), h = Math.floor((sec % 86400) / 3600), m = Math.floor((sec % 3600) / 60);
+      if (d) return d + " d " + h + " h";
+      if (h) return h + " h " + m + " min";
+      return m + " min";
+    };
+    var hoursOf = function (min) { return Math.round(min / 60); };
+    var tz = (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) { return ""; } })();
+    var when = function (sec, o) { return new Date(sec * 1000).toLocaleString(undefined, o); };
+    var timeOf = function (sec) { return when(sec, { hour: "numeric", minute: "2-digit" }); };
+    var dayHour = function (sec) { return when(sec, { weekday: "short", day: "numeric", month: "short", hour: "numeric" }); };
+    var dayName = function (iso) { return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }); };
+    var shortDay = function (iso) { return new Date(iso + "T12:00:00Z").toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" }); };
+    var isoDay = function (sec) { return new Date(sec * 1000).toISOString().slice(0, 10); };
+
+    // ---- the tooltip (values first; text set with textContent)
+    var tip = $("tip");
+    var showTip = function (ev, title, rows) {
+      tip.textContent = "";
+      rows.forEach(function (r) {
+        var row = document.createElement("div");
+        row.className = "row";
+        if (r.color) { var i = document.createElement("i"); i.style.background = r.color; row.appendChild(i); }
+        var b = document.createElement("b"); b.textContent = r.value; row.appendChild(b);
+        if (r.label) { var s = document.createElement("span"); s.textContent = r.label; row.appendChild(s); }
+        tip.appendChild(row);
+      });
+      var t = document.createElement("div"); t.textContent = title; tip.appendChild(t);
+      tip.style.display = "block";
+      var x = ev.clientX + 14, y = ev.clientY + 14, w = tip.offsetWidth, h = tip.offsetHeight;
+      if (x + w > window.innerWidth - 8) x = ev.clientX - w - 14;
+      if (y + h > window.innerHeight - 8) y = ev.clientY - h - 14;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    };
+    var hideTip = function () { tip.style.display = "none"; };
+
+    // (the top of the axis: four steps of 1, 2 or 5 times a power of ten, so every tick is a whole number)
+    var niceMax = function (v) {
+      if (!(v > 0)) return 4;
+      var raw = v / 4, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p;
+      var step = Math.max(1, (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p);
+      return step * 4;
+    };
+    var frame = function (box, max, labelsEvery, xLabels, W, H) {
+      var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img" });
+      var L = 36, R = 8, T = 8, B = 22, iw = W - L - R, ih = H - T - B;
+      for (var i = 0; i <= 4; i++) {
+        var y = T + ih - (ih * i) / 4;
+        el("line", { x1: L, x2: W - R, y1: y, y2: y, stroke: C.grid, "stroke-width": 1 }, svg);
+        var t = el("text", { x: L - 6, y: y + 4, "text-anchor": "end", fill: C.axis, "font-size": 11 }, svg);
+        t.textContent = compact((max * i) / 4);
+      }
+      xLabels.forEach(function (l) {
+        var t = el("text", { x: L + l.x * iw, y: H - 6, "text-anchor": l.anchor || "middle", fill: C.axis, "font-size": 11 }, svg);
+        t.textContent = l.text;
+      });
+      box.textContent = "";
+      box.appendChild(svg);
+      return { svg: svg, L: L, T: T, iw: iw, ih: ih, W: W, H: H };
+    };
+
+    // ---- a line chart (1 or 2 series) with a crosshair
+    // (drawn at the width it is shown, so its words stay readable on a phone)
+    var widthOf = function (box, most) { return Math.round(Math.min(most, Math.max(320, box.clientWidth || most))); };
+    var lineChart = function (box, points, series, xLabels, titleOf, label) {
+      var W = widthOf(box, 720), H = W < 500 ? 200 : 240, max = 0;
+      points.forEach(function (p) { series.forEach(function (s) { if (p[s.key] != null) max = Math.max(max, p[s.key]); }); });
+      max = niceMax(max);
+      var f = frame(box, max, 0, xLabels, W, H);
+      f.svg.setAttribute("aria-label", label);
+      var X = function (i) { return f.L + (points.length < 2 ? f.iw / 2 : (i * f.iw) / (points.length - 1)); };
+      var Y = function (v) { return f.T + f.ih - (v / max) * f.ih; };
+      series.forEach(function (s, si) {
+        var d = "", area = "", run = [];
+        var flush = function () {
+          if (!run.length) return;
+          if (si === 0 && series.length === 1) {
+            area += "M" + run[0][0] + "," + (f.T + f.ih) + " L" + run.map(function (q) { return q[0] + "," + q[1]; }).join(" L") + " L" + run[run.length - 1][0] + "," + (f.T + f.ih) + " Z ";
+          }
+          d += "M" + run.map(function (q) { return q[0] + "," + q[1]; }).join(" L") + " ";
+          run = [];
+        };
+        points.forEach(function (p, i) { if (p[s.key] == null) flush(); else run.push([X(i).toFixed(1), Y(p[s.key]).toFixed(1)]); });
+        flush();
+        if (area) el("path", { d: area, fill: s.color, "fill-opacity": 0.12, stroke: "none" }, f.svg);
+        el("path", { d: d, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" }, f.svg);
+      });
+      // the last point marked
+      var lastI = -1;
+      for (var i = points.length - 1; i >= 0; i--) if (points[i][series[0].key] != null) { lastI = i; break; }
+      if (lastI >= 0) el("circle", { cx: X(lastI), cy: Y(points[lastI][series[0].key]), r: 4, fill: series[0].color, stroke: C.surface, "stroke-width": 2 }, f.svg);
+      var cross = el("line", { y1: f.T, y2: f.T + f.ih, stroke: C.axis, "stroke-width": 1, opacity: 0 }, f.svg);
+      var dots = series.map(function (s) { return el("circle", { r: 4, fill: s.color, stroke: C.surface, "stroke-width": 2, opacity: 0 }, f.svg); });
+      var hit = el("rect", { x: f.L, y: f.T, width: f.iw, height: f.ih, fill: "transparent", tabindex: 0 }, f.svg);
+      var at = function (i, ev) {
+        i = Math.max(0, Math.min(points.length - 1, i));
+        var p = points[i];
+        cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("opacity", 1);
+        series.forEach(function (s, k) {
+          if (p[s.key] == null) { dots[k].setAttribute("opacity", 0); return; }
+          dots[k].setAttribute("cx", X(i)); dots[k].setAttribute("cy", Y(p[s.key])); dots[k].setAttribute("opacity", 1);
+        });
+        showTip(ev, titleOf(p), series.map(function (s) {
+          return { color: s.color, value: p[s.key] == null ? "–" : fmt(p[s.key]), label: p[s.key] == null ? "server off or not known" : s.name };
+        }));
+      };
+      var idxFromEvent = function (ev) {
+        var r = f.svg.getBoundingClientRect();
+        var x = ((ev.clientX - r.left) / r.width) * W;
+        return Math.round(((x - f.L) / f.iw) * (points.length - 1));
+      };
+      hit.addEventListener("pointermove", function (ev) { at(idxFromEvent(ev), ev); });
+      hit.addEventListener("pointerleave", function () { hideTip(); cross.setAttribute("opacity", 0); dots.forEach(function (d) { d.setAttribute("opacity", 0); }); });
+      var focusI = points.length - 1;
+      hit.addEventListener("keydown", function (ev) {
+        if (ev.key !== "ArrowLeft" && ev.key !== "ArrowRight") return;
+        ev.preventDefault();
+        focusI = Math.max(0, Math.min(points.length - 1, focusI + (ev.key === "ArrowLeft" ? -1 : 1)));
+        var r = f.svg.getBoundingClientRect();
+        at(focusI, { clientX: r.left + (X(focusI) / W) * r.width, clientY: r.top + 20 });
+      });
+      hit.addEventListener("blur", hideTip);
+    };
+
+    // ---- a column chart (one series), each column its own hover target
+    var columnChart = function (box, items, color, label, unit) {
+      var W = widthOf(box, 460), H = 200, max = 0;
+      items.forEach(function (it) { max = Math.max(max, it.n); });
+      max = niceMax(max);
+      var n = items.length;
+      var xLabels = [];
+      [0, Math.floor((n - 1) / 2), n - 1].forEach(function (i, k) { if (items[i]) xLabels.push({ x: n < 2 ? 0.5 : (i + 0.5) / n, text: shortDay(items[i].day), anchor: k === 0 ? "start" : k === 2 ? "end" : "middle" }); });
+      var f = frame(box, max, 0, xLabels, W, H);
+      f.svg.setAttribute("aria-label", label);
+      var band = f.iw / n, bw = Math.min(24, Math.max(2, band - 2));
+      items.forEach(function (it, i) {
+        var h = (it.n / max) * f.ih, x = f.L + i * band + (band - bw) / 2, y = f.T + f.ih - h;
+        var g = el("g", { tabindex: 0 }, f.svg);
+        el("rect", { x: f.L + i * band, y: f.T, width: band, height: f.ih, fill: "transparent" }, g);
+        if (h > 0) {
+          var r = Math.min(4, bw / 2, h);
+          el("path", { d: "M" + x + "," + (y + h) + " V" + (y + r) + " Q" + x + "," + y + " " + (x + r) + "," + y + " H" + (x + bw - r) + " Q" + (x + bw) + "," + y + " " + (x + bw) + "," + (y + r) + " V" + (y + h) + " Z", fill: color, class: "bar" }, g);
+        }
+        var show = function (ev) { g.style.opacity = 0.8; showTip(ev, dayName(it.day), [{ color: color, value: fmt(it.n), label: unit }]); };
+        g.addEventListener("pointermove", show);
+        g.addEventListener("pointerleave", function () { g.style.opacity = 1; hideTip(); });
+        g.addEventListener("focus", function () { var b = g.getBoundingClientRect(); show({ clientX: b.left + b.width / 2, clientY: b.top }); });
+        g.addEventListener("blur", function () { g.style.opacity = 1; hideTip(); });
+      });
+    };
+
+    // ---- horizontal bars (Under Hall levels), values at the tips
+    var barChart = function (box, items, color, label) {
+      var rowH = 30, W = widthOf(box, 460), L = 92, R = 44, H = items.length * rowH + 6, max = 0;
+      items.forEach(function (it) { max = Math.max(max, it.n); });
+      var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": label });
+      items.forEach(function (it, i) {
+        var y = 4 + i * rowH, w = max ? ((W - L - R) * it.n) / max : 0, bh = 18;
+        var t = el("text", { x: L - 8, y: y + bh / 2 + 4, "text-anchor": "end", fill: C.text, "font-size": 12 }, svg);
+        t.textContent = it.label;
+        if (w > 0) {
+          var r = Math.min(4, w);
+          el("path", { d: "M" + L + "," + y + " H" + (L + w - r) + " Q" + (L + w) + "," + y + " " + (L + w) + "," + (y + r) + " V" + (y + bh - r) + " Q" + (L + w) + "," + (y + bh) + " " + (L + w - r) + "," + (y + bh) + " H" + L + " Z", fill: color }, svg);
+        }
+        var v = el("text", { x: L + w + 6, y: y + bh / 2 + 4, fill: C.text, "font-size": 12 }, svg);
+        v.textContent = fmt(it.n);
+      });
+      box.textContent = "";
+      box.appendChild(svg);
+    };
+
+    var table = function (box, head, rows) {
+      var t = document.createElement("table"), tr = document.createElement("tr");
+      head.forEach(function (h, i) { var th = document.createElement("th"); th.textContent = h; if (i) th.className = "n"; tr.appendChild(th); });
+      var thead = document.createElement("thead"); thead.appendChild(tr); t.appendChild(thead);
+      var tb = document.createElement("tbody");
+      rows.forEach(function (r) {
+        var row = document.createElement("tr");
+        r.forEach(function (c, i) { var td = document.createElement("td"); td.textContent = c; if (i) td.className = "n"; row.appendChild(td); });
+        tb.appendChild(row);
+      });
+      t.appendChild(tb);
+      box.textContent = "";
+      box.appendChild(t);
+    };
+
+    var tile = function (parent, label, value, more) {
+      var d = document.createElement("div"); d.className = "tile";
+      var a = document.createElement("div"); a.className = "label"; a.textContent = label; d.appendChild(a);
+      var b = document.createElement("div"); b.className = "value"; b.textContent = value; d.appendChild(b);
+      if (more) { var c = document.createElement("div"); c.className = "more"; c.textContent = more; d.appendChild(c); }
+      parent.appendChild(d);
+    };
+
+    // ---- each part
+    var drawOnline = function () {
+      var L = data.live, ch = L.charts, box = $("online-chart"), leg = $("online-legend");
+      leg.textContent = "";
+      var key = function (color, name) { var s = document.createElement("span"), i = document.createElement("i"); i.style.background = color; s.appendChild(i); s.appendChild(document.createTextNode(name)); leg.appendChild(s); };
+      if (range === "day") {
+        var pts = ch.day.map(function (v, i) { return { at: ch.dayStart + i * 300, v: v }; });
+        // (the axis at every 6 hours of the viewer's own clock)
+        var marks = [];
+        pts.forEach(function (p, i) {
+          var d = new Date(p.at * 1000);
+          if (d.getMinutes() === 0 && d.getHours() % 6 === 0 && i > 6 && i < pts.length - 6) marks.push({ x: i / (pts.length - 1), text: timeOf(p.at) });
+        });
+        $("online-sub").textContent = "Every 5 minutes, the last 24 hours";
+        lineChart(box, pts, [{ key: "v", color: C.s1, name: "players online" }], marks, function (p) { return when(p.at, { weekday: "short", hour: "numeric", minute: "2-digit" }); }, "Players online every 5 minutes over the last 24 hours");
+        table($("online-table"), ["Time", "Players online"], pts.slice().reverse().filter(function (p, i) { return i % 3 === 0; }).map(function (p) { return [when(p.at, { weekday: "short", hour: "numeric", minute: "2-digit" }), p.v == null ? "–" : fmt(p.v)]; }));
+      } else {
+        var src = range === "week" ? ch.week : ch.month;
+        key(C.s1, "most at once"); key(C.s2, "average");
+        var n = src.length;
+        var marks2 = [0, 0.5, 1].map(function (x, k) { var p = src[Math.round(x * (n - 1))]; return { x: x, text: range === "week" ? when(p.at, { weekday: "short", day: "numeric" }) : shortDay(isoDay(p.at)), anchor: k === 0 ? "start" : k === 2 ? "end" : "middle" }; });
+        $("online-sub").textContent = range === "week" ? "Each hour, the last 7 days" : "Each day, the last 30 days";
+        lineChart(box, src, [{ key: "peak", color: C.s1, name: "most at once" }, { key: "avg", color: C.s2, name: "average" }], marks2,
+          function (p) { return range === "week" ? dayHour(p.at) : dayName(isoDay(p.at)); },
+          range === "week" ? "Players online each hour over the last 7 days: the most at once and the average" : "Players online each day over the last 30 days: the most at once and the average");
+        table($("online-table"), [range === "week" ? "Hour" : "Day", "Most at once", "Average"], src.slice().reverse().map(function (p) {
+          return [range === "week" ? dayHour(p.at) : dayName(isoDay(p.at)), p.peak == null ? "–" : fmt(p.peak), p.avg == null ? "–" : fmt(p.avg)];
+        }));
+      }
+    };
+
+    var last30 = function (list) {
+      var by = {}, out = [], today = Math.floor(data.live.now / 86400) * 86400;
+      (list || []).forEach(function (r) { by[r.day] = r.n; });
+      for (var i = 29; i >= 0; i--) { var d = isoDay(today - i * 86400); out.push({ day: d, n: by[d] || 0 }); }
+      return out;
+    };
+
+    var drawHeat = function () {
+      var wh = data.live.charts.weekHours, off = -new Date().getTimezoneOffset() / 60, shift = Math.round(off);
+      var loc = new Array(168);
+      for (var i = 0; i < 168; i++) loc[(i + shift + 168) % 168] = wh[i];
+      var max = 0; loc.forEach(function (v) { if (v != null) max = Math.max(max, v); });
+      var days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      var W = widthOf($("heat-chart"), 720), L = 40, T = 4, cw = (W - L - 4) / 24, chh = 22, H = T + 7 * chh + 22;
+      var svg = el("svg", { viewBox: "0 0 " + W + " " + H, role: "img", "aria-label": "Average players online by weekday and hour, in your time zone" });
+      // one hue, light to dark (more players: brighter)
+      var ramp = ["#7a3014", "#953c16", "#b04a18", "#ca5a1a", "#e46e20", "#f78f3e", "#ffb974"];
+      var colorOf = function (v) { if (v == null) return "#170604"; if (!max) return ramp[0]; return ramp[Math.min(ramp.length - 1, Math.floor((v / max) * (ramp.length - 1) + 0.0001))]; };
+      var best = { v: -1, i: 0 };
+      for (var d = 0; d < 7; d++) {
+        var t = el("text", { x: L - 6, y: T + d * chh + 15, "text-anchor": "end", fill: C.axis, "font-size": 11 }, svg); t.textContent = days[d];
+        for (var h = 0; h < 24; h++) {
+          (function (d, h) {
+            var v = loc[d * 24 + h];
+            if (v != null && v > best.v) best = { v: v, i: d * 24 + h };
+            var r = el("rect", { x: L + h * cw + 1, y: T + d * chh + 1, width: cw - 2, height: chh - 2, rx: 3, fill: colorOf(v), tabindex: 0 }, svg);
+            var label = days[d] + " " + new Date(Date.UTC(2020, 0, 1, h)).toLocaleTimeString(undefined, { hour: "numeric", timeZone: "UTC" });
+            var show = function (ev) { r.setAttribute("stroke", "#ffe9a0"); r.setAttribute("stroke-width", 1.5); showTip(ev, label, [{ value: v == null ? "–" : String(v), label: "players online on average" }]); };
+            r.addEventListener("pointermove", show);
+            r.addEventListener("pointerleave", function () { r.removeAttribute("stroke"); hideTip(); });
+            r.addEventListener("focus", function () { var b = r.getBoundingClientRect(); show({ clientX: b.left, clientY: b.top }); });
+            r.addEventListener("blur", function () { r.removeAttribute("stroke"); hideTip(); });
+          })(d, h);
+        }
+      }
+      (W < 500 ? [0, 12] : [0, 6, 12, 18, 23]).forEach(function (h) {
+        var t = el("text", { x: L + h * cw + cw / 2, y: H - 6, "text-anchor": "middle", fill: C.axis, "font-size": 11 }, svg);
+        t.textContent = new Date(Date.UTC(2020, 0, 1, h)).toLocaleTimeString(undefined, { hour: "numeric", timeZone: "UTC" });
+      });
+      $("heat-chart").textContent = ""; $("heat-chart").appendChild(svg);
+      var leg = $("heat-legend"); leg.textContent = "";
+      var s = document.createElement("span"); s.appendChild(document.createTextNode("Fewer"));
+      ramp.forEach(function (c) { var i = document.createElement("i"); i.className = "box"; i.style.background = c; s.appendChild(i); });
+      s.appendChild(document.createTextNode("More (up to " + max + " on average)")); leg.appendChild(s);
+      var bestLabel = best.v > 0 ? days[Math.floor(best.i / 24)] + " around " + new Date(Date.UTC(2020, 0, 1, best.i % 24)).toLocaleTimeString(undefined, { hour: "numeric", timeZone: "UTC" }) : null;
+      $("heat-sub").textContent = "The last 30 days, in your time zone" + (tz ? " (" + tz + ")" : "") + (bestLabel ? ". Busiest: " + bestLabel + "." : "");
+      var rows = [];
+      for (var d2 = 0; d2 < 7; d2++) for (var h2 = 0; h2 < 24; h2++) rows.push([days[d2] + " " + new Date(Date.UTC(2020, 0, 1, h2)).toLocaleTimeString(undefined, { hour: "numeric", timeZone: "UTC" }), loc[d2 * 24 + h2] == null ? "–" : String(loc[d2 * 24 + h2])]);
+      table($("heat-table"), ["Day and hour", "Average online"], rows);
+    };
+
+    var drawUptime = function () {
+      var S = data.live.server, U = S.uptime, box = $("uptime-tiles");
+      box.textContent = "";
+      var pct = function (v) { return v == null ? "–" : (v >= 99.995 ? "100" : v.toFixed(2)) + "%"; };
+      tile(box, "Running for", dur(data.live.now - S.upSince), "since " + when(S.upSince, { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }));
+      tile(box, "Uptime, last 24 hours", pct(U.h24));
+      tile(box, "Uptime, last 7 days", pct(U.d7));
+      tile(box, "Uptime, last 30 days", pct(U.d30));
+      tile(box, "Restarts, last 30 days", fmt(S.restarts30d), "mostly updates being put on");
+      tile(box, "Longest run without a stop", dur(S.longestRun30d), "in the last 30 days");
+      var strip = $("uptime-strip"); strip.textContent = "";
+      var month = data.live.charts.month, rows = [];
+      S.daily.forEach(function (v, i) {
+        var c = document.createElement("div"), day = dayName(isoDay(month[i].at));
+        var mark = v == null ? "" : v >= 99.5 ? "✓ " : v >= 98 ? "! " : "✕ ";
+        c.style.background = v == null ? C.none : v >= 99.5 ? C.good : v >= 98 ? C.warn : C.bad;
+        c.tabIndex = 0; c.setAttribute("role", "listitem");
+        c.setAttribute("aria-label", day + ": " + (v == null ? "not known" : pct(v)));
+        var show = function (ev) { showTip(ev, day, [{ value: v == null ? "not known" : mark + pct(v), label: v == null ? "" : "up" }]); };
+        c.addEventListener("pointermove", show);
+        c.addEventListener("pointerleave", hideTip);
+        c.addEventListener("focus", function () { var b = c.getBoundingClientRect(); show({ clientX: b.left, clientY: b.top }); });
+        c.addEventListener("blur", hideTip);
+        strip.appendChild(c);
+        rows.unshift([day, v == null ? "not known" : pct(v)]);
+      });
+      table($("uptime-table"), ["Day", "Uptime"], rows);
+    };
+
+    var drawTotals = function () {
+      var L = data.live, Wd = data.world, box = $("totals");
+      box.textContent = "";
+      tile(box, "Hours played, all players", compact(hoursOf(L.playMinutes)), "since " + when(L.server.known, { day: "numeric", month: "long" }));
+      tile(box, "Hours played, last 30 days", compact(hoursOf(L.playMinutes30d)), L.players30d ? "about " + fmt(Math.round(L.playMinutes30d / 60 / Math.max(1, L.players30d))) + " h per player" : null);
+      tile(box, "Players", fmt(Wd.players), Wd.openSince ? "since " + new Date(Wd.openSince * 1000).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : null);
+      tile(box, "New players", fmt(Wd.newPlayers.d7), "this week; " + fmt(Wd.newPlayers.d1) + " today, " + fmt(Wd.newPlayers.d30) + " this month");
+      tile(box, "Alliances", fmt(Wd.alliances), fmt(Wd.inAlliance) + " players in one; the biggest has " + fmt(Wd.biggestAlliance));
+      tile(box, "Attacks", compact(Wd.attacks.total), fmt(Wd.attacks.tribes) + " on wild tribes, " + fmt(Wd.attacks.players) + " on players");
+      tile(box, "Attacks, last 24 hours", fmt(Wd.attacks.d1), fmt(Wd.attacks.d7) + " this week");
+      tile(box, "Buildings destroyed", compact(Wd.attacks.destroyed), "in every attack so far");
+      tile(box, "Buildings standing", compact(Wd.buildings), "in players' yards and outposts; " + compact(Wd.walls) + " are walls");
+      tile(box, "Outposts held", fmt(Wd.outposts), "by players");
+      tile(box, "Replays", fmt(Wd.replays), "attacks recorded to watch");
+      tile(box, "Pets", fmt(Wd.pets), "living in yards");
+      tile(box, "Brimstone Pit bets", compact(Wd.bets), compact(Wd.pitRounds) + " rounds played");
+      tile(box, "Devil's Arcade games", fmt(Wd.arcadeRuns));
+      tile(box, "Mail sent", fmt(Wd.mail), "messages between players");
+      tile(box, "Bug reports fixed", fmt(Wd.feedback.bugsDone), "of " + fmt(Wd.feedback.bugs) + " sent from the game");
+      tile(box, "Ideas added", fmt(Wd.feedback.ideasDone), "of " + fmt(Wd.feedback.ideas) + " suggested");
+      if (Wd.changelog) {
+        tile(box, "Changes made", fmt(Wd.changelog.changes), "over " + fmt(Wd.changelog.updateDays) + " days of updates");
+        tile(box, "Changes, last 30 days", fmt(Wd.changelog.changes30d), "on " + fmt(Wd.changelog.updateDays30d) + (Wd.changelog.updateDays30d === 1 ? " day" : " days"));
+      }
+      var b = String(L.server.build || "").match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)$/);
+      if (b) {
+        var built = Date.UTC(+b[1], +b[2] - 1, +b[3], +b[4], +b[5]) / 1000;
+        tile(box, "Latest game update", when(built, { day: "numeric", month: "short" }), "at " + timeOf(built) + "; " + dur(L.now - built) + " ago");
+      }
+      tile(box, "Requests answered", compact(L.server.requests24h), "since the server's last restart, up to 24 hours");
+    };
+
+    var draw = function () {
+      var L = data.live, Wd = data.world;
+      $("online").textContent = fmt(L.online);
+      $("online-more").textContent = "Most today: " + fmt(L.peak.today.online) + (L.peak.ever.online ? " · Most ever: " + fmt(L.peak.ever.online) + " on " + when(L.peak.ever.at, { day: "numeric", month: "short", year: "numeric" }) : "");
+      var pt = $("players-tiles"); pt.textContent = "";
+      tile(pt, "Players, last 24 hours", fmt(L.players24h), fmt(L.playersToday) + " today (UTC)");
+      tile(pt, "Players, last 7 days", fmt(L.players7d), "most at once: " + fmt(L.peak.d7.online));
+      tile(pt, "Players, last 30 days", fmt(L.players30d), "most at once: " + fmt(L.peak.d30.online));
+      drawOnline();
+      var daily = last30(L.charts.playersPerDay);
+      columnChart($("daily-chart"), daily, C.s1, "Different players each day over the last 30 days", "players");
+      table($("daily-table"), ["Day", "Players"], daily.slice().reverse().map(function (r) { return [dayName(r.day), fmt(r.n)]; }));
+      var fresh = last30(Wd.newPerDay);
+      columnChart($("new-chart"), fresh, C.s1, "New players each day over the last 30 days", "new players");
+      table($("new-table"), ["Day", "New players"], fresh.slice().reverse().map(function (r) { return [dayName(r.day), fmt(r.n)]; }));
+      drawHeat();
+      drawUptime();
+      drawTotals();
+      var uh = Wd.underHall.map(function (r) { return { label: "Level " + r.level, n: r.n }; });
+      barChart($("uh-chart"), uh, C.s1, "Main yards at each Under Hall level");
+      table($("uh-table"), ["Under Hall", "Yards"], uh.map(function (r) { return [r.label, fmt(r.n)]; }));
+      var att = last30(Wd.attacksPerDay);
+      columnChart($("attacks-chart"), att, C.s1, "Attacks each day over the last 30 days", "attacks");
+      table($("attacks-table"), ["Day", "Attacks"], att.slice().reverse().map(function (r) { return [dayName(r.day), fmt(r.n)]; }));
+      $("known").textContent = ", known from " + when(L.server.known, { day: "numeric", month: "long", year: "numeric" }) + " on";
+      $("status").textContent = "Updated " + when(L.now, { hour: "numeric", minute: "2-digit" }) + ".";
+      $("status").className = "note";
+    };
+
+    document.querySelectorAll(".tabs button").forEach(function (b) {
+      b.addEventListener("click", function () {
+        range = b.getAttribute("data-range");
+        document.querySelectorAll(".tabs button").forEach(function (o) { o.setAttribute("aria-pressed", String(o === b)); });
+        if (data) drawOnline();
+      });
+    });
+
+    var load = function () {
+      document.getElementById("main").classList.add("loading");
+      fetch("/stats/data", { cache: "no-store" }).then(function (r) {
+        if (!r.ok) throw new Error(r.status === 429 ? "Too many requests: try again in a minute." : "The stats aren't ready. Try again in a minute.");
+        return r.json();
+      }).then(function (j) {
+        data = j;
+        draw();
+      }).catch(function (e) {
+        $("status").textContent = (data ? "Couldn't update: " : "") + (e && e.message ? e.message : "The stats couldn't be loaded.");
+        $("status").className = "note err";
+      }).then(function () { document.getElementById("main").classList.remove("loading"); });
+    };
+    load();
+    setInterval(function () { if (!document.hidden) load(); }, 60000);
+    var resized = 0;
+    window.addEventListener("resize", function () {
+      hideTip();
+      clearTimeout(resized);
+      resized = setTimeout(function () { if (data) draw(); }, 200);
+    });
+  })();
+  </script>
+</body>
+</html>

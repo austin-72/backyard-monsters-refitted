@@ -3,6 +3,7 @@ import { inviter } from "./controllers/auth/inviter.js";
 import { guideMore, guideMorePage, guidePage, rulesPage, whatsDifferentGuide } from "./controllers/guide.js";
 import { PLAYER_PAGES, playerPage } from "./controllers/playerPages.js";
 import { changelog } from "./controllers/changelog.js";
+import { statsData } from "./controllers/stats.js";
 import { assetMap } from "./controllers/assetMap.js";
 import { questClaimController, questEventController, questRerollController, questStatusController } from "./controllers/quests/ioQuests.js";
 import { clientVersion, serveGameClient } from "./controllers/client/serveGameClient.js";
@@ -210,6 +211,9 @@ router.get("/faq", playerPage(PLAYER_PAGES.faq));
 router.get("/shiny", playerPage(PLAYER_PAGES.shiny));
 router.get("/schedule", playerPage(PLAYER_PAGES.schedule));
 router.get("/changes", playerPage(PLAYER_PAGES.changelog)); // (QoL #649: the Change Log page)
+// (Inferno-only, 30 November: the public stats page, players over time and uptime: controllers/stats.ts)
+router.get("/stats", playerPage(PLAYER_PAGES.stats));
+router.get("/stats/data", publicReadLimiter, statsData);
 router.get("/changelog", changelog);
 // (Inferno-only, 23 October: each picture's version from its content: services/assetMap.ts)
 router.get("/assetmap", assetMap);

@@ -24,6 +24,7 @@
     "admin:claim": "bun src/scripts/admin-claim.ts",
     "restart:announce": "bun src/scripts/announce-restart.ts",
     "feedback": "bun src/scripts/feedback.ts",
+    "stats-from-logs": "bun src/scripts/statsFromLogs.ts",
     "typecheck": "bunx tsc --noEmit"
   },
   "engines": {

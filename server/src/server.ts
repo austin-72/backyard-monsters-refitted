@@ -2,6 +2,7 @@ import "./config/normalizeEnv.js"; // first: every other module reads process.en
 import { countServerErrors } from "./services/admin/health.js";
 import { ensureYardHelp } from "./services/yard/yardHelp.js";
 import { ensureJobs } from "./services/yard/jobs.js";
+import { ensureStats, startStats } from "./services/stats/serverStats.js";
 import { ensureAllianceTag } from "./services/alliance/allianceTag.js";
 import { ensureAllianceCrest } from "./services/alliance/allianceCrest.js";
 import { ensureInviteColumns } from "./services/alliance/allianceInvites.js";
@@ -177,6 +178,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   await ensureYardHelp().catch((err) => logger.error(`Yard help: table not ready: ${err}`));
   // (28 November: the Jobs window's queue kept with the account, services/yard/jobs.ts)
   await ensureJobs().catch((err) => logger.error(`Jobs: table not ready: ${err}`));
+  // (30 November: the public stats page's samples, players and downtime, services/stats/serverStats.ts)
+  await ensureStats()
+    .then(() => startStats())
+    .catch((err) => logger.error(`Stats: tables not ready: ${err}`));
 
   startAdminNames();
   // (QoL #268: an alert when the backups fail or are late, with ALERT_WEBHOOK_URL set)

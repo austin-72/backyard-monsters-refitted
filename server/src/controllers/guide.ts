@@ -526,6 +526,7 @@ const NAV: [string, string, string][] = [
   ["shiny", "/shiny", "Shiny"],
   ["schedule", "/schedule", "When things happen"],
   ["changes", "/changes", "Change Log"],
+  ["", "/stats", "Stats"],
   ["guide", "/guide", "Player guide"],
   ["rules", "/rules", "Rules"],
   ["", "/", "Play"],

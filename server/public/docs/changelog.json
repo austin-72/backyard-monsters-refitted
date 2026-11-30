@@ -1,7 +1,18 @@
 {
   "title": "Changelog",
-  "updated": "2026-11-29",
+  "updated": "2026-11-30",
   "entries": [
+    {
+      "date": "2026-11-30",
+      "headline": "A new Server stats page: players online over time, when people play, uptime and the game in numbers",
+      "items": [
+        {
+          "area": "Server",
+          "title": "Server stats page",
+          "text": "A new page at /stats, open to everyone without signing in: how many players are online right now, a chart of players online over the last 24 hours, 7 days and 30 days, how many different players played each day, new players each day, and a chart of when people play by day and hour in your own time zone. It also shows the server's uptime (the last 24 hours, 7 days and 30 days, and each day of the month), and the game in numbers: hours played, attacks, buildings destroyed, Brimstone Pit bets, bug reports fixed, Under Hall levels and more. It updates every minute and only shows totals, never anyone's name. The numbers before 30 November are worked out from the server's logs, so treat them as close estimates. The help pages (FAQ, Shiny, When things happen, Change Log, Player guide) link to it at the bottom."
+        }
+      ]
+    },
     {
       "date": "2026-11-29",
       "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, a new look for level 6 walls, workers in one button on short screens, map fixes, monsters that froze when a Sabnox shot them, and the Baiter's saved waves in a row",
