@@ -1075,8 +1075,9 @@ export class IoTerrainPopup extends ASObject {
 
     /**
      * (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to the
-     * original design") Skins > Under Hall: its current design or the original one (IoUnderHallSkins), free, worn by the
-     * player's Under Hall in all their yards, as everyone sees it. Each shown at the player's own Under Hall's level.
+     * original design") Skins > Under Hall: its current design, the original one, and (later the same day) Skull Keep
+     * and Magma Forge (IoUnderHallSkins), free, worn by the player's Under Hall in all their yards, as everyone sees
+     * it. Each shown at the player's own Under Hall's level.
      */
     private underHallSkinsTab(): void {
         this.intro(KEYS.Get("io_t3m_dc_underhall_intro"));
@@ -1085,7 +1086,8 @@ export class IoTerrainPopup extends ASObject {
         let th: any = GLOBAL.townHall;
         let level: int = th && th._lvl ? Math.max(1, Math.min(6, th._lvl.Get() | 0)) | 0 : 6;
         let looks: any[] = IoUnderHallSkins.LIST;
-        let bw: int = 180, bh: int = 200, gap: int = 24;
+        // (30 November, later: four looks, the boxes narrower to fit them in a row)
+        let bw: int = 148, bh: int = 190, gap: int = 12;
         for (let i: int = 0; i < looks.length; i++) {
             let look: string = String(looks[i][0]);
             let x: number = -((looks.length * (bw + gap) - gap) / 2) + i * (bw + gap);

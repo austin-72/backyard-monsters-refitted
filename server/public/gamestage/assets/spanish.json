@@ -8852,7 +8852,9 @@
     "io_bt_chain_big": "La Oleada #v1# guardada necesita #v2# de almizcle, más de lo que tu cebo tiene ahora (#v3#). Guarda allí una oleada más pequeña o desactiva Seguidas.",
     "io_bt_chain_next": "Oleada #v1# de #v2#: la siguiente llega cuando venzas a estos",
     "io_t3m_dc_skins_underhall": "Ayuntamiento",
-    "io_t3m_dc_underhall_intro": "El aspecto de tu Ayuntamiento subterráneo, en todas tus bases, para ti y para todos los que te visitan: su diseño actual o el original que tenía antes. Gratis: cámbialo cuando quieras.",
+    "io_t3m_dc_underhall_intro": "El aspecto de tu Ayuntamiento subterráneo, en todas tus bases, para ti y para todos los que te visitan: su diseño actual, el original, la Fortaleza Calavera o la Forja de Magma. Gratis: cámbialo cuando quieras.",
     "io_t3m_uh_current": "Actual",
-    "io_t3m_uh_original": "Original"
+    "io_t3m_uh_original": "Original",
+    "io_t3m_uh_skullkeep": "Fortaleza Calavera",
+    "io_t3m_uh_magmaforge": "Forja de Magma"
 }

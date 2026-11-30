@@ -8851,7 +8851,9 @@
     "io_bt_chain_big": "Saved Wave #v1# needs #v2# musk, more than your baiter holds now (#v3#). Save a smaller wave there, or turn In a row off.",
     "io_bt_chain_next": "Wave #v1# of #v2#: the next comes once these are beaten",
     "io_t3m_dc_skins_underhall": "Under Hall",
-    "io_t3m_dc_underhall_intro": "Your Under Hall's look, in all your yards, to you and to everyone who visits: its current design, or the original one it had before. Free: switch whenever you like.",
+    "io_t3m_dc_underhall_intro": "Your Under Hall's look, in all your yards, to you and to everyone who visits: its current design, the original one, Skull Keep or Magma Forge. Free: switch whenever you like.",
     "io_t3m_uh_current": "Current",
-    "io_t3m_uh_original": "Original"
+    "io_t3m_uh_original": "Original",
+    "io_t3m_uh_skullkeep": "Skull Keep",
+    "io_t3m_uh_magmaforge": "Magma Forge"
 }

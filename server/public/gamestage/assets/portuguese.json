@@ -8851,7 +8851,9 @@
     "io_bt_chain_big": "A Onda #v1# salva precisa de #v2# de almíscar, mais do que sua isca comporta agora (#v3#). Salve ali uma onda menor ou desligue Em sequência.",
     "io_bt_chain_next": "Onda #v1# de #v2#: a próxima chega quando estes forem derrotados",
     "io_t3m_dc_skins_underhall": "Saguão",
-    "io_t3m_dc_underhall_intro": "A aparência do seu Saguão Subterrâneo, em todas as suas bases, para você e para todos que visitam: o design atual ou o original que ele tinha antes. Grátis: troque quando quiser.",
+    "io_t3m_dc_underhall_intro": "A aparência do seu Saguão Subterrâneo, em todas as suas bases, para você e para todos que visitam: o design atual, o original, a Fortaleza Caveira ou a Forja de Magma. Grátis: troque quando quiser.",
     "io_t3m_uh_current": "Atual",
-    "io_t3m_uh_original": "Original"
+    "io_t3m_uh_original": "Original",
+    "io_t3m_uh_skullkeep": "Fortaleza Caveira",
+    "io_t3m_uh_magmaforge": "Forja de Magma"
 }

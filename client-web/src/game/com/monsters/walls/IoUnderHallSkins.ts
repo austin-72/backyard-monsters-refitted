@@ -17,6 +17,13 @@ import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
  *               moved up to sit in the middle of the hall's square (10 October), and the shadows' stray black bar and
  *               off-white box cleaned (".v3.jpg", the same shadows otherwise).
  *
+ *   "skullkeep", "magmaforge"  (the same day, the user's: "Add the two new underhall skin options"): Skull Keep, a horned
+ *               skull on a stone dais, and Magma Forge, a lava-lit forge growing into a black castle; six levels each,
+ *               damaged and destroyed, their own build-menu pictures; no animation. Their pictures in their own
+ *               folders (buildings/itownhall/skullkeep/, .../magmaforge/; the art came with the original's file names),
+ *               their buttons buildingbuttons/underhall_<look>_L1-6.v2.jpg; positions as the art's maker gave them
+ *               (centred in the hall's square).
+ *
  * Free, the server's UNDER_HALL_SKINS (services/yard/dave.ts, worn as uhSkin). The yard's owner's look, as everyone sees
  * it (IoDave's yard looks): BFOUNDATION draws an Under Hall with imageData() and its own group of pictures (groupTag),
  * and the build and upgrade windows' pictures follow the player's own (apply()).
@@ -29,7 +36,29 @@ export class IoUnderHallSkins extends ASObject {
     public static readonly LIST: any[] = [
         ["", "Current"],
         ["original", "Original"],
+        ["skullkeep", "Skull Keep"],
+        ["magmaforge", "Magma Forge"],
     ];
+
+    /** (30 November, later) The new looks' pictures, every level (folders under buildings/itownhall/). */
+    private static readonly NEW_LOOKS: any = {
+        "skullkeep": {
+            1: { "top": ["skullkeep/top.1.v2.png", new Point(-65, -9)], "shadow": ["skullkeep/shadow.1.v2.jpg", new Point(-61, 30)], "topdamaged": ["skullkeep/top.1.damaged.v2.png", new Point(-63, -9)], "shadowdamaged": ["skullkeep/shadow.1.damaged.v2.jpg", new Point(-57, 30)], "topdestroyed": ["skullkeep/top.1.destroyed.v2.png", new Point(-60, 11)], "shadowdestroyed": ["skullkeep/shadow.1.destroyed.v2.jpg", new Point(-58, 29)] },
+            2: { "top": ["skullkeep/top.2.v2.png", new Point(-70, -33)], "shadow": ["skullkeep/shadow.2.v2.jpg", new Point(-63, 28)], "topdamaged": ["skullkeep/top.2.damaged.v2.png", new Point(-79, -33)], "shadowdamaged": ["skullkeep/shadow.2.damaged.v2.jpg", new Point(-67, 25)], "topdestroyed": ["skullkeep/top.2.destroyed.v2.png", new Point(-72, 10)], "shadowdestroyed": ["skullkeep/shadow.2.destroyed.v2.jpg", new Point(-67, 28)] },
+            3: { "top": ["skullkeep/top.3.v2.png", new Point(-76, -82)], "shadow": ["skullkeep/shadow.3.v2.jpg", new Point(-68, 23)], "topdamaged": ["skullkeep/top.3.damaged.v2.png", new Point(-78, -82)], "shadowdamaged": ["skullkeep/shadow.3.damaged.v2.jpg", new Point(-71, 22)], "topdestroyed": ["skullkeep/top.3.destroyed.v2.png", new Point(-72, 4)], "shadowdestroyed": ["skullkeep/shadow.3.destroyed.v2.jpg", new Point(-68, 24)] },
+            4: { "top": ["skullkeep/top.4.v2.png", new Point(-76, -92)], "shadow": ["skullkeep/shadow.4.v2.jpg", new Point(-71, 23)], "topdamaged": ["skullkeep/top.4.damaged.v2.png", new Point(-75, -92)], "shadowdamaged": ["skullkeep/shadow.4.damaged.v2.jpg", new Point(-73, 22)], "topdestroyed": ["skullkeep/top.4.destroyed.v2.png", new Point(-75, -5)], "shadowdestroyed": ["skullkeep/shadow.4.destroyed.v2.jpg", new Point(-73, 21)] },
+            5: { "top": ["skullkeep/top.5.v2.png", new Point(-79, -105)], "shadow": ["skullkeep/shadow.5.v2.jpg", new Point(-74, 20)], "topdamaged": ["skullkeep/top.5.damaged.v2.png", new Point(-85, -105)], "shadowdamaged": ["skullkeep/shadow.5.damaged.v2.jpg", new Point(-80, 20)], "topdestroyed": ["skullkeep/top.5.destroyed.v2.png", new Point(-86, 4)], "shadowdestroyed": ["skullkeep/shadow.5.destroyed.v2.jpg", new Point(-81, 18)] },
+            6: { "top": ["skullkeep/top.6.v2.png", new Point(-90, -133)], "shadow": ["skullkeep/shadow.6.v2.jpg", new Point(-85, 16)], "topdamaged": ["skullkeep/top.6.damaged.v2.png", new Point(-90, -133)], "shadowdamaged": ["skullkeep/shadow.6.damaged.v2.jpg", new Point(-84, 16)], "topdestroyed": ["skullkeep/top.6.destroyed.v2.png", new Point(-88, -7)], "shadowdestroyed": ["skullkeep/shadow.6.destroyed.v2.jpg", new Point(-86, 15)] },
+        },
+        "magmaforge": {
+            1: { "top": ["magmaforge/top.1.v2.png", new Point(-60, -21)], "shadow": ["magmaforge/shadow.1.v2.jpg", new Point(-54, 29)], "topdamaged": ["magmaforge/top.1.damaged.v2.png", new Point(-72, -19)], "shadowdamaged": ["magmaforge/shadow.1.damaged.v2.jpg", new Point(-62, 28)], "topdestroyed": ["magmaforge/top.1.destroyed.v2.png", new Point(-67, 14)], "shadowdestroyed": ["magmaforge/shadow.1.destroyed.v2.jpg", new Point(-61, 29)] },
+            2: { "top": ["magmaforge/top.2.v2.png", new Point(-71, -30)], "shadow": ["magmaforge/shadow.2.v2.jpg", new Point(-64, 26)], "topdamaged": ["magmaforge/top.2.damaged.v2.png", new Point(-65, -30)], "shadowdamaged": ["magmaforge/shadow.2.damaged.v2.jpg", new Point(-63, 26)], "topdestroyed": ["magmaforge/top.2.destroyed.v2.png", new Point(-67, 1)], "shadowdestroyed": ["magmaforge/shadow.2.destroyed.v2.jpg", new Point(-65, 27)] },
+            3: { "top": ["magmaforge/top.3.v2.png", new Point(-74, -67)], "shadow": ["magmaforge/shadow.3.v2.jpg", new Point(-71, 23)], "topdamaged": ["magmaforge/top.3.damaged.v2.png", new Point(-81, -67)], "shadowdamaged": ["magmaforge/shadow.3.damaged.v2.jpg", new Point(-75, 23)], "topdestroyed": ["magmaforge/top.3.destroyed.v2.png", new Point(-76, 3)], "shadowdestroyed": ["magmaforge/shadow.3.destroyed.v2.jpg", new Point(-69, 23)] },
+            4: { "top": ["magmaforge/top.4.v2.png", new Point(-80, -75)], "shadow": ["magmaforge/shadow.4.v2.jpg", new Point(-77, 21)], "topdamaged": ["magmaforge/top.4.damaged.v2.png", new Point(-80, -74)], "shadowdamaged": ["magmaforge/shadow.4.damaged.v2.jpg", new Point(-79, 21)], "topdestroyed": ["magmaforge/top.4.destroyed.v2.png", new Point(-77, -6)], "shadowdestroyed": ["magmaforge/shadow.4.destroyed.v2.jpg", new Point(-74, 21)] },
+            5: { "top": ["magmaforge/top.5.v2.png", new Point(-87, -83)], "shadow": ["magmaforge/shadow.5.v2.jpg", new Point(-82, 17)], "topdamaged": ["magmaforge/top.5.damaged.v2.png", new Point(-83, -82)], "shadowdamaged": ["magmaforge/shadow.5.damaged.v2.jpg", new Point(-83, 18)], "topdestroyed": ["magmaforge/top.5.destroyed.v2.png", new Point(-86, -10)], "shadowdestroyed": ["magmaforge/shadow.5.destroyed.v2.jpg", new Point(-82, 18)] },
+            6: { "top": ["magmaforge/top.6.v2.png", new Point(-91, -91)], "shadow": ["magmaforge/shadow.6.v2.jpg", new Point(-87, 15)], "topdamaged": ["magmaforge/top.6.damaged.v2.png", new Point(-93, -91)], "shadowdamaged": ["magmaforge/shadow.6.damaged.v2.jpg", new Point(-83, 15)], "topdestroyed": ["magmaforge/top.6.destroyed.v2.png", new Point(-90, -15)], "shadowdestroyed": ["magmaforge/shadow.6.destroyed.v2.jpg", new Point(-88, 16)] },
+        },
+    };
 
     /**
      * The original design's pictures, every level (in buildings/itownhall/, the folder of the current one): levels 1 to
@@ -74,14 +103,35 @@ export class IoUnderHallSkins extends ASObject {
     private static _current: any = null;
 
     public static has(look: string): boolean {
-        return look == "original";
+        return look == "original" || !!IoUnderHallSkins.NEW_LOOKS[look];
+    }
+
+    /** A look's build-menu pictures (the original's, or a new look's own). */
+    private static buttons(look: string): any {
+        if (look == "original") {
+            return IoUnderHallSkins.ORIGINAL_BUTTONS;
+        }
+        let out: any = { "baseurl": "buildingbuttons/" };
+        for (let n: int = 1; n <= 6; n++) {
+            out[n] = { "img": "underhall_" + look + "_L" + n + ".v2.jpg" };
+        }
+        out[1]["silhouette_img"] = "underhall_" + look + "_L1.v2.silhouette.jpg";
+        return out;
     }
 
     /** A look's name, in the player's language ("io_t3m_uh_<id>"). */
     public static nameOf(look: string): string {
         let key: string = "io_t3m_uh_" + (look || "current");
         let s: string = KEYS.Get(key);
-        return s && s != key ? s : (look ? "Original" : "Current");
+        if (s && s != key) {
+            return s;
+        }
+        for (let l of IoUnderHallSkins.LIST) {
+            if (l[0] == look) {
+                return String(l[1]);
+            }
+        }
+        return look;
     }
 
     /** The player's own Under Hall's look ("" the current design). */
@@ -108,16 +158,20 @@ export class IoUnderHallSkins extends ASObject {
     /** A level's picture data in the yard's look (own: the current design's, kept when there is no other). */
     public static imageData(level: int, own: any): any {
         let s: string = IoUnderHallSkins.yard;
-        if (s != "original") {
-            return own;
-        }
         let n: int = Math.max(1, Math.min(6, level | 0)) | 0;
-        return IoUnderHallSkins.ORIGINAL[n] || own;
+        if (s == "original") {
+            return IoUnderHallSkins.ORIGINAL[n] || own;
+        }
+        let looks: any = s ? IoUnderHallSkins.NEW_LOOKS[s] : null;
+        return looks && looks[n] ? looks[n] : own;
     }
 
     /** A look's picture for the window: a level's top ("buildings/itownhall/..."). */
     public static picture(look: string, level: int): string {
         let n: int = Math.max(1, Math.min(6, level | 0)) | 0;
+        if (IoUnderHallSkins.NEW_LOOKS[look]) {
+            return "buildings/itownhall/" + look + "/top." + n + ".v2.png";
+        }
         return look == "original" ? "buildings/itownhall/top." + Math.min(3, n) + ".v2.png" : "buildings/itownhall/top." + n + ".v4.png";
     }
 
@@ -133,9 +187,9 @@ export class IoUnderHallSkins extends ASObject {
         if (!IoUnderHallSkins._current) {
             IoUnderHallSkins._current = { "upgradeImgData": props.upgradeImgData, "buildingbuttons": props.buildingbuttons };
         }
-        let original: boolean = IoUnderHallSkins.mine == "original";
-        props.upgradeImgData = original ? IoUnderHallSkins.ORIGINAL_BUTTONS : IoUnderHallSkins._current.upgradeImgData;
-        props.buildingbuttons = original ? ["townhall_L1.v2"] : IoUnderHallSkins._current.buildingbuttons;
+        let mine: string = IoUnderHallSkins.mine;
+        props.upgradeImgData = mine ? IoUnderHallSkins.buttons(mine) : IoUnderHallSkins._current.upgradeImgData;
+        props.buildingbuttons = mine == "original" ? ["townhall_L1.v2"] : mine ? ["underhall_" + mine + "_L1.v2"] : IoUnderHallSkins._current.buildingbuttons;
     }
 
     /** The yard's Under Hall drawn again (its owner's look changed). */

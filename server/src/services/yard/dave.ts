@@ -25,8 +25,9 @@ import { LEVEL_GROUNDS, outpostsHeld, playerLevel } from "./terrain.js";
  *   wallSkin    (29 November, the user's) the look of the player's level 6 walls (one of WALL_SKINS, bought; one of
  *               FREE_WALL_SKINS, the level 3, 4 and 5 walls' looks; none: the white crystal), in every yard of theirs,
  *               as everyone sees them
- *   uhSkin      (30 November, the user's) the Under Hall's look: "original" (its design before the 16 October remake),
- *               none: the current one; free, in every yard of theirs, as everyone sees it
+ *   uhSkin      (30 November, the user's) the Under Hall's look: "original" (the Inferno's original art), "skullkeep"
+ *               or "magmaforge" (new art, later the same day), none: the current one; free, in every yard of theirs,
+ *               as everyone sees it
  *
  * The chat reads the colour at sign-in and when it changes (chatControl's refresh); the yard's choices go out with
  * every load of the player's yards (io_dave), the player's own with the flags (io_dave too).
@@ -179,8 +180,8 @@ const isWallSkin = (s: string) => (WALL_SKINS as readonly string[]).includes(s);
 /** (29 November, the user's: "add wall skins for levels 3,4,5 for free") The older walls' looks, free for level 6 walls. */
 export const FREE_WALL_SKINS = ["l3", "l4", "l5"] as const;
 const isFreeWallSkin = (s: string) => (FREE_WALL_SKINS as readonly string[]).includes(s);
-/** (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to the original design") free. */
-export const UNDER_HALL_SKINS = ["original"] as const;
+/** (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to the original design"; then "Add the two new underhall skin options") free. */
+export const UNDER_HALL_SKINS = ["original", "skullkeep", "magmaforge"] as const;
 const isUnderHallSkin = (s: string) => (UNDER_HALL_SKINS as readonly string[]).includes(s);
 
 export interface DaveChoices {
@@ -352,7 +353,7 @@ export const setDave = async (user: User, key: string, raw: unknown) => {
     if (value && isWallSkin(value) && !(now.ownedSkins ?? []).includes(`wall.${value}`)) throw new DaveError(`Buy that skin first (${wallSkinPrice(value)} Shiny).`);
     now.wallSkin = value || null;
   } else if (key === "uhSkin") {
-    // (30 November) the Under Hall's look: "" the current design, "original" the one before; free
+    // (30 November) the Under Hall's look: "" the current design, "original", "skullkeep" or "magmaforge"; free
     if (value && !isUnderHallSkin(value)) throw new DaveError("There is no such look for the Under Hall.");
     now.uhSkin = value || null;
   } else if (key.startsWith("champSkin.") && (CHAMPIONS as readonly string[]).includes(key.slice("champSkin.".length))) {

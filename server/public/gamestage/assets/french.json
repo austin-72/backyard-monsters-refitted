@@ -8851,7 +8851,9 @@
     "io_bt_chain_big": "La Vague #v1# enregistrée demande #v2# de musc, plus que ton appât n'en contient (#v3#). Enregistre là une vague plus petite, ou désactive À la suite.",
     "io_bt_chain_next": "Vague #v1# sur #v2# : la suivante arrive quand celle-ci est vaincue",
     "io_t3m_dc_skins_underhall": "QG Souterrain",
-    "io_t3m_dc_underhall_intro": "L'apparence de votre QG Souterrain, dans toutes vos bases, pour vous et pour tous vos visiteurs : son design actuel, ou l'original qu'il avait avant. Gratuit : changez quand vous voulez.",
+    "io_t3m_dc_underhall_intro": "L'apparence de ton QG Souterrain, dans toutes tes bases, pour toi et pour tous tes visiteurs : son design actuel, l'original, le Donjon du Crâne ou la Forge de Magma. Gratuit : change quand tu veux.",
     "io_t3m_uh_current": "Actuel",
-    "io_t3m_uh_original": "Original"
+    "io_t3m_uh_original": "Original",
+    "io_t3m_uh_skullkeep": "Donjon du Crâne",
+    "io_t3m_uh_magmaforge": "Forge de Magma"
 }
