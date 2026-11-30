@@ -102,20 +102,33 @@ export class PLEASEWAIT extends MovieClip {
         }
         let t: TextField = new TextField();
         t.name = "ioTip";
-        let f: TextFormat = new TextFormat("Verdana", 12, 0xFFE0B0, false);
+        // (inside the box, on its parchment: dark ink)
+        let f: TextFormat = new TextFormat("Verdana", 12, 0x3D2410, false);
         f.align = TextFormatAlign.CENTER;
         t.defaultTextFormat = f;
         t.embedFonts = true;
         t.wordWrap = true;
         t.multiline = true;
         t.selectable = false;
-        t.width = 380;
+        // (30 November, 72's #72 and #73 "text it outside the box": the tip, 380 wide, was put across the box's lower
+        // half, wider than the box, over its edges. The box is made wider and taller to hold it, under the spinner.)
+        let fr: MovieClip = PLEASEWAIT._mc.mcFrame;
+        let pad: int = 22;
+        let w: number = Math.max(fr.width, 420);
+        let top: number = fr.y;
+        let oldH: number = fr.height;
+        let middle: number = fr.x + fr.width / 2;
+        t.width = w - pad * 2;
         t.autoSize = TextFieldAutoSize.CENTER;
         t.htmlText = "<b>" + KEYS.Get("io_tip_head") + "</b> " + text;
-        t.filters = [new GlowFilter(0, 1, 4, 4, 4, 2)];
-        t.x = -190;
-        t.y = PLEASEWAIT._mc.mcFrame.y + PLEASEWAIT._mc.mcFrame.height / 2 + 12;
+        fr.width = w;
+        fr.x = middle - w / 2;
+        fr.height = oldH + t.height + 4;
+        PLEASEWAIT._mc.mcFrame.Setup(false);
+        t.x = fr.x + pad;
+        t.y = top + oldH - 10;
         PLEASEWAIT._mc.addChild(t);
+        POPUPSETTINGS.AlignToCenter(PLEASEWAIT._mc);
         return text;
     }
 
