@@ -14,6 +14,10 @@ import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
  * A skin is its own pictures, the white crystal recoloured (art/walls/make_wall_skins.py): top.6.<skin>.v2.png and
  * its damaged and destroyed tops in buildings/iwalls/; the shadows are the white crystal's. The yard's owner's skin is
  * worn by every level 6 wall of their yards, as everyone sees them (IoDave's yard looks); levels 1 to 5 keep theirs.
+ *
+ * (30 November, later: the level 6 wall's new art, with three other patterns, top.6.v2_2-_4.png and their damaged
+ * tops, picked by the building's id as the level 5 wall's magma (INFERNOYARDPROPS' ioVariants): each skin has them too,
+ * top.6.<skin>.v2_2.png and so on.)
  */
 export class IoWallSkins extends ASObject {
     /** The wall (17). */
@@ -125,9 +129,9 @@ export class IoWallSkins extends ASObject {
         return IoWallSkins.has(s) ? s : "";
     }
 
-    /** A skin's picture name: "top.6.v2.png" in "ruby" is "top.6.ruby.v2.png". */
+    /** A skin's picture name: "top.6.v2.png" in "ruby" is "top.6.ruby.v2.png", "top.6.v2_2.png" "top.6.ruby.v2_2.png". */
     public static file(file: string, skin: string): string {
-        return skin ? String(file).replace(/\.v2\.png$/, "." + skin + ".v2.png") : String(file);
+        return skin ? String(file).replace(/\.v2(_\d+)?\.png$/, "." + skin + ".v2$1.png") : String(file);
     }
 
     /** A look's picture for the window (its top). */
@@ -158,7 +162,9 @@ export class IoWallSkins extends ASObject {
             let v: int = IoWallSkins.variant(all, n, id);
             return v > 0 ? all.ioVariants[n][v - 1] : (all && all[n] ? all[n] : own);
         }
-        let made: any = IoWallSkins._made[skin];
+        // (one for each of level 6's patterns: own is the pattern's picture data)
+        let mk: string = skin + "|" + (own.top ? String(own.top[0]) : "");
+        let made: any = IoWallSkins._made[mk];
         if (made && made.$own === own) {
             return made;
         }
@@ -172,7 +178,7 @@ export class IoWallSkins extends ASObject {
             }
         }
         made.$own = own;
-        IoWallSkins._made[skin] = made;
+        IoWallSkins._made[mk] = made;
         return made;
     }
 
