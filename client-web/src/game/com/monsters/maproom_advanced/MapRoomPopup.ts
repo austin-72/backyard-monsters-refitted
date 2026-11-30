@@ -2033,6 +2033,14 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
         this.Update(true);
         if (this._popupInfoEnemy && this._popupInfoEnemy.parent) {
             this._popupInfoEnemy.ioRefresh();
+            // (29 November, admintester's #71 "button it outside the box": filled again, the window's frame went back to
+            // its own height, the Share button (and Short Hop / Guard) left where they were, under it. Put back
+            // inside, the frame made to hold them.)
+            let cell: MapRoomCell = this._popupInfoEnemy.ioCell;
+            if (cell) {
+                this.ioAttachShare(this._popupInfoEnemy, cell);
+                this.ioAttachShop(this._popupInfoEnemy, cell);
+            }
         }
     }
 

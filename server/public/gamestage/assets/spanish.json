@@ -8845,5 +8845,10 @@
     "io_t3m_ws_l4": "Hierro tachonado",
     "io_t3m_ws_l5": "Negrofuego",
     "io_workers_stack_tip": "Tus #v1# trabajadores: haz clic para verlos todos",
-    "io_workers_stack_title": "Trabajadores (#v1#)"
+    "io_workers_stack_title": "Trabajadores (#v1#)",
+    "io_bt_chain": "Seguidas",
+    "io_bt_chain_on": "Seguidas: ¡Atráelos! envía tus oleadas guardadas (Oleada 1, 2, 3) una tras otra. La siguiente llega unos segundos después de vencer una oleada, desde el lado con el que se guardó.",
+    "io_bt_chain_none": "Seguidas envía tus oleadas guardadas, y aún no hay ninguna: elige una oleada, pulsa Guardar… y luego un botón de Oleada.",
+    "io_bt_chain_big": "La Oleada #v1# guardada necesita #v2# de almizcle, más de lo que tu cebo tiene ahora (#v3#). Guarda allí una oleada más pequeña o desactiva Seguidas.",
+    "io_bt_chain_next": "Oleada #v1# de #v2#: la siguiente llega cuando venzas a estos"
 }

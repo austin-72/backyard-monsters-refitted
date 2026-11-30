@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-11-29",
-      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, a new look for level 6 walls, workers in one button on short screens, map fixes, and monsters that froze when a Sabnox shot them",
+      "headline": "Wall skins in the D.A.V.E. Club's new Skins tab, a new look for level 6 walls, workers in one button on short screens, map fixes, monsters that froze when a Sabnox shot them, and the Baiter's saved waves in a row",
       "items": [
         {
           "area": "Buildings",
@@ -32,6 +32,11 @@
           "text": "A monster hitting a building that was shot from a distance by a Compound's Sabnox could stand frozen where it was, taking the hits and never fighting back (seen with Drull against high level wild tribes). It now goes for the Sabnox and fights it."
         },
         {
+          "area": "Buildings",
+          "title": "The Baiter's saved waves, in a row",
+          "text": "The Monster Baiter has a new In a row button beside your saved waves. With it on, Bait them! sends Wave 1, 2 and 3 one after the other (empty ones are skipped): each comes whole, from the side it was saved with, a few seconds after the one before is beaten."
+        },
+        {
           "area": "Fixes",
           "title": "The map's yard window",
           "text": "The window for a place on the map no longer gains more empty space each time you look at another place, and a yard's bonus lines stay on its white card when its name takes three lines."
@@ -40,6 +45,11 @@
           "area": "Fixes",
           "title": "Loot if it all falls",
           "text": "Opening the map from a yard you were looking at no longer changes its \"Loot if it all falls\" to \"Nothing to take\": it keeps what was worked out while you looked."
+        },
+        {
+          "area": "Fixes",
+          "title": "The map's yard window, coming back from a yard",
+          "text": "After looking at a yard and coming back to the map, its window no longer has the Share button sticking out under it or the owner's picture twice. A yard with a long name no longer pushes its \"This yard has\" lines off the white card."
         }
       ]
     },

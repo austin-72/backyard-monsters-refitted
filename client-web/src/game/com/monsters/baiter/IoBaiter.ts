@@ -47,6 +47,8 @@ export class IoBaiter {
     public static readonly SLOTS: int = 3;
     /** The most of one kind in a wave (a cheap monster and a big baiter would otherwise make thousands). */
     public static readonly MAX_EACH: int = 250;
+    /** Seconds between saved waves sent in a row (29 November, Goldair1's #68): after a wave is beaten, the next. */
+    public static readonly CHAIN_GAP: int = 5;
 
     // ---- what the player picked (saved)
     public static _q: any = {};
@@ -56,6 +58,8 @@ export class IoBaiter {
     public static _speed: int = 1;
     public static _waves: int = 1;
     public static _slots: any[] = [null, null, null];
+    /** In a row (Goldair1's #68): Bait them! sends the saved waves, one after the other, not the wave picked. */
+    public static _chain: boolean = false;
 
     // ---- a raid on
     public static _run: any = null;
@@ -380,6 +384,44 @@ export class IoBaiter {
         return { "count": n, "musk": musk };
     }
 
+    /**
+     * In a row (29 November, Goldair1's #68 "Would be nice if the waves your made can be send 1 after the other"):
+     * the saved waves, in their order (Wave 1, 2, 3; empty ones left out), each its monsters as a wave's entries and the
+     * side it was saved with: [{ slot, list, dir, musk }].
+     */
+    public static chainLists(): any[] {
+        let out: any[] = [];
+        for (let i: int = 0; i < IoBaiter.SLOTS; i++) {
+            let s: any = IoBaiter._slots[i];
+            if (!s || !s.q) {
+                continue;
+            }
+            let order: any[] = (as3.as(s.o, Array) || []).slice();
+            for (let k in s.q) {
+                if (order.indexOf(k) < 0) {
+                    order.push(k);
+                }
+            }
+            let list: any[] = [];
+            let musk: int = 0;
+            for (let k of order) {
+                let n: int = Math.min(s.q[k] | 0, IoBaiter.MAX_EACH) | 0;
+                let key: string = String(k);
+                if (n <= 0 || !IoBaiter.validKey(key)) {
+                    continue;
+                }
+                let p: any = IoBaiter.parse(key);
+                let c: int = IoBaiter.cost(p.id, p.level);
+                list.push({ "key": key, "id": p.id, "level": p.level, "count": n, "cost": c });
+                musk = (musk + n * c) | 0;
+            }
+            if (list.length) {
+                out.push({ "slot": i, "list": list, "dir": Math.max(0, Math.min(IoBaiter.DIR_ANY, s.dir | 0)) | 0, "musk": musk });
+            }
+        }
+        return out;
+    }
+
     // ---- saved with the yard (MONSTERBAITER.Export / Setup)
     public static exportData(): any {
         let q: any = {};
@@ -388,7 +430,7 @@ export class IoBaiter {
                 q[k] = IoBaiter._q[k] | 0;
             }
         }
-        return { "q": q, "o": IoBaiter._order.slice(), "dir": IoBaiter._dir, "practice": IoBaiter._practice ? 1 : 0, "speed": IoBaiter._speed, "waves": IoBaiter._waves, "slots": IoBaiter._slots.slice() };
+        return { "q": q, "o": IoBaiter._order.slice(), "dir": IoBaiter._dir, "practice": IoBaiter._practice ? 1 : 0, "speed": IoBaiter._speed, "waves": IoBaiter._waves, "slots": IoBaiter._slots.slice(), "chain": IoBaiter._chain ? 1 : 0 };
     }
 
     /** From the yard's save; `old` is the old window's queue ({ C1: 5 }), read when there's nothing newer. */
@@ -399,6 +441,7 @@ export class IoBaiter {
         IoBaiter._speed = 1;
         IoBaiter._waves = 1;
         IoBaiter._slots = [null, null, null];
+        IoBaiter._chain = false;
         if (typeof io == "string") {
             try {
                 io = JSON.parse(io);
@@ -426,6 +469,7 @@ export class IoBaiter {
             IoBaiter._practice = io.practice == null ? true : (io.practice | 0) == 1;
             IoBaiter._speed = (io.speed | 0) == 2 ? 2 : 1;
             IoBaiter._waves = Math.max(1, Math.min(3, io.waves | 0)) | 0;
+            IoBaiter._chain = (io.chain | 0) == 1;
             let slots: any[] = as3.as(io.slots, Array);
             if (slots) {
                 for (let i: int = 0; i < IoBaiter.SLOTS; i++) {
@@ -457,6 +501,20 @@ export class IoBaiter {
         if (BASE.ioAttackRunning() || IoBaiter._run || MONSTERBAITER._attPrep > 0 || BASE._loading) {
             return KEYS.Get("io_bt_busy");
         }
+        // (In a row: the saved waves, each within the baiter's musk as it is now)
+        if (IoBaiter._chain) {
+            let chain: any[] = IoBaiter.chainLists();
+            if (!chain.length) {
+                return KEYS.Get("io_bt_chain_none");
+            }
+            let cap: int = IoBaiter.capacity();
+            for (let c of chain) {
+                if (c.musk > cap) {
+                    return KEYS.Get("io_bt_chain_big", { "v1": c.slot + 1, "v2": GLOBAL.FormatNumber(c.musk), "v3": GLOBAL.FormatNumber(cap) });
+                }
+            }
+            return null;
+        }
         IoBaiter.prune();
         if (!IoBaiter.entries().length) {
             return KEYS.Get("io_bt_empty_send");
@@ -473,13 +531,15 @@ export class IoBaiter {
         }
         // (the old queue too, by monster, for an overworld client reading this save)
         let old: any = {};
-        for (let e of IoBaiter.entries()) {
+        let first: any = IoBaiter._chain ? IoBaiter.chainLists()[0] : null;
+        for (let e of first ? first.list : IoBaiter.entries()) {
             if (!IoBaiter.isChamp(e.id)) {
                 old[e.id] = ((old[e.id] | 0) + e.count) | 0;
             }
         }
         MONSTERBAITER._queue = old;
-        MONSTERBAITER._attackDir = IoBaiter._dir < 8 ? IoBaiter._dir : 0;
+        let dir: int = first ? first.dir : IoBaiter._dir;
+        MONSTERBAITER._attackDir = dir < 8 ? dir : 0;
         IoBaiterWindow.Close();
         MONSTERBAITER.PrepAttack();
         return true;
@@ -487,7 +547,9 @@ export class IoBaiter {
 
     /** The countdown is over (MONSTERBAITER.Tick): the monsters come. */
     public static launch(): void {
-        let list: any[] = IoBaiter.entries();
+        // (In a row: the first saved wave now, the others each once the one before is beaten, allGone)
+        let chain: any[] = IoBaiter._chain ? IoBaiter.chainLists() : null;
+        let list: any[] = chain ? (chain.length ? chain[0].list : []) : IoBaiter.entries();
         if (!list.length || !GLOBAL._bBaiter) {
             MONSTERBAITER._attacking = 0;
             MONSTERBAITER._scaredAway = false;
@@ -498,6 +560,15 @@ export class IoBaiter {
         }
         let res: any[] = BASE._resources ? [BASE._resources.r1.Get(), BASE._resources.r2.Get(), BASE._resources.r3.Get(), BASE._resources.r4.Get()] : [0, 0, 0, 0];
         let run: any = { "practice": IoBaiter._practice, "start": getTimer(), "res": res, "traps": IoTrapRearm.disarmed().length, "spawned": [], "pending": [], "scared": false, "ending": false, "speed": IoBaiter._speed, "waves": IoBaiter._waves, "wave": 1, "dir": IoBaiter._dir, "turn": 0, "list": list };
+        if (chain) {
+            run.waves = chain.length;
+            run.dir = chain[0].dir;
+            run.chain = chain.slice(1);
+            run.list = [];
+            for (let c of chain) {
+                run.list = run.list.concat(c.list);
+            }
+        }
         IoBaiter._run = run;
         CUSTOMATTACKS._started = true;
         WMATTACK._isAI = false;
@@ -511,8 +582,8 @@ export class IoBaiter {
         if (run.speed == 2) {
             GLOBAL.ioStepScale = 2;
         }
-        // split into the waves: wave w gets its share of each kind (the first the most)
-        let waves: int = run.waves | 0;
+        // split into the waves: wave w gets its share of each kind (the first the most) (In a row: each saved wave whole)
+        let waves: int = chain ? 1 : run.waves | 0;
         let groups: any[] = [];
         for (let w: int = 0; w < waves; w++) {
             groups.push([]);
@@ -594,13 +665,20 @@ export class IoBaiter {
         let now: number = getTimer();
         while (run.pending.length && now >= Number(run.pending[0].at)) {
             run.wave++;
-            IoBaiter.spawn(run.pending.shift().list);
+            let next: any = run.pending.shift();
+            // (a saved wave in a row comes from the side it was saved with)
+            if (next.dir != null) {
+                run.dir = next.dir | 0;
+            }
+            IoBaiter.spawn(next.list);
             SOUNDS.Play("wmbhorn");
         }
         if (UI2._warning) {
             if (run.pending.length) {
                 let s: int = Math.max(0, Math.ceil((Number(run.pending[0].at) - now) / 1000)) | 0;
                 UI2._warning.Update("<font size=\"22\">" + KEYS.Get("io_bt_next_wave", { "v1": (run.wave + 1) | 0, "v2": run.waves | 0, "v3": s }) + "</font>");
+            } else if (run.chain && run.chain.length) {
+                UI2._warning.Update("<font size=\"22\">" + KEYS.Get("io_bt_chain_next", { "v1": run.wave | 0, "v2": run.waves | 0 }) + "</font>");
             } else if (run.waves > 1 && !run.lastSaid) {
                 run.lastSaid = true;
                 UI2._warning.Update("<font size=\"28\">" + KEYS.Get("msg_dontpanic") + "</font>");
@@ -621,6 +699,12 @@ export class IoBaiter {
         if (run.pending.length && !run.scared) {
             return;
         }
+        // (In a row: this wave is beaten; the next saved wave in a few seconds)
+        if (run.chain && run.chain.length && !run.scared) {
+            let c: any = run.chain.shift();
+            run.pending.push({ "at": getTimer() + (IoBaiter.CHAIN_GAP * 1000) / run.speed, "list": c.list, "dir": c.dir });
+            return;
+        }
         IoBaiter.finish();
     }
 
@@ -632,6 +716,7 @@ export class IoBaiter {
         }
         run.scared = true;
         run.pending = [];
+        run.chain = [];
         if (run.practice) {
             SOUNDS.Play("wmbhorn");
             IoBaiter.finish();

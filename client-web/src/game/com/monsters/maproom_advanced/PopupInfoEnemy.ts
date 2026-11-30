@@ -9,7 +9,7 @@ import { ALLIANCES, ATTACK, AllyInfo, BASE, IoAllianceUi, CellData, Contact, Enu
 
 export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
     static {
-        as3.fields(this, { _cell: null, _mcMonsters: null, _mcResources: null, _message: null, _profilePic: null, _profileBmp: null, _ioRows: null, _ioCard: null, _ioCardH0: 0 });
+        as3.fields(this, { _cell: null, _mcMonsters: null, _mcResources: null, _message: null, _profilePic: null, _profileBmp: null, _ioRows: null, _ioCard: null, _ioCardH0: 0, _ioCardY0: 0, _ioCardTop0: 0 });
     }
 
     private static _takeoverCost: SecNum = null;
@@ -126,6 +126,11 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
         if (this._cell && this.parent) {
             this.Setup(this._cell, MapRoom._flingerInRange);
         }
+    }
+
+    /** Inferno-only: the place the window is for (MapRoomPopup.ioReachArrived puts its buttons back under it). */
+    public get ioCell(): MapRoomCell {
+        return this._cell;
     }
 
     public Setup(param1: MapRoomCell, param2: boolean = false): void {
@@ -353,6 +358,8 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
                     if (r.contains(this.tName.x + 2, this.tName.y + 2) && r.contains(this.tBonus.x + 2, bonusY)) {
                         this._ioCard = c;
                         this._ioCardH0 = c.height;
+                        this._ioCardY0 = c.y;
+                        this._ioCardTop0 = r.top;
                     }
                 }
             }
@@ -365,8 +372,13 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
             }
         }
         // (and the white card they are on made as much taller)
+        // (29 November, admintester's #69 "text goes out of the box": the card is drawn about a point inside it, so
+        // making it taller moved its top up as well and its foot came down only part of the way: a name of four
+        // lines (72's outpost with its alliance) left the second bonus line under it. Its top kept where it was.)
         if (this._ioCard) {
+            this._ioCard.y = this._ioCardY0;
             this._ioCard.height = this._ioCardH0 + down;
+            this._ioCard.y += this._ioCardTop0 - this._ioCard.getBounds(this).top;
         }
     }
 
@@ -374,6 +386,11 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
     private _ioCard: DisplayObject;
 
     private _ioCardH0: number;
+
+    /** The card's own y and top, to keep its top where it is when it is made taller (ioFitName). */
+    private _ioCardY0: number;
+
+    private _ioCardTop0: number;
 
     /**
      * Inferno-only (QoL #65): under the popup, about how much of each resource the yard would give up if every
@@ -493,7 +510,29 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
                 this._profilePic.width = this._profilePic.height = 50;
             }
         };
+        // (Inferno-only, 29 November, admintester's #70 "profile picture shows twice, and at differing sizes": the window
+        // is filled again when the map's reach arrives (ioRefresh, after coming back from a yard), and every time
+        // another picture went on top of the last; one still loading came up at its own size until it had. The last
+        // one taken away first, and a picture that comes after the window has moved on to another place left out.)
+        let forCell: MapRoomCell = this._cell;
+        if (GLOBAL.INFERNO_ONLY) {
+            for (let old of [this._profilePic, this._profileBmp]) {
+                if (old && old.parent) {
+                    old.parent.removeChild(old);
+                }
+            }
+            if (this._profilePic) {
+                try {
+                    this._profilePic.close();
+                } catch (e) {}
+            }
+            this._profilePic = null;
+            this._profileBmp = null;
+        }
         imageComplete = (param1: string, param2: BitmapData): void => {
+            if (GLOBAL.INFERNO_ONLY && (this._cell != forCell || this._profileBmp)) {
+                return;
+            }
             this._profileBmp = new Bitmap(param2);
             this.mcProfilePic.mcBG.addChild(this._profileBmp);
         };

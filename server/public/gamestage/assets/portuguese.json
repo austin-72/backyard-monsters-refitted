@@ -8844,5 +8844,10 @@
     "io_t3m_ws_l4": "Ferro cravejado",
     "io_t3m_ws_l5": "Negrofogo",
     "io_workers_stack_tip": "Seus #v1# trabalhadores: clique para ver todos",
-    "io_workers_stack_title": "Trabalhadores (#v1#)"
+    "io_workers_stack_title": "Trabalhadores (#v1#)",
+    "io_bt_chain": "Em sequência",
+    "io_bt_chain_on": "Em sequência: Atraia-os! envia suas ondas salvas (Onda 1, 2, 3) uma após a outra. A próxima chega alguns segundos depois que uma onda é derrotada, do lado com que foi salva.",
+    "io_bt_chain_none": "Em sequência envia suas ondas salvas, e ainda não há nenhuma: escolha uma onda, toque em Salvar… e depois em um botão de Onda.",
+    "io_bt_chain_big": "A Onda #v1# salva precisa de #v2# de almíscar, mais do que sua isca comporta agora (#v3#). Salve ali uma onda menor ou desligue Em sequência.",
+    "io_bt_chain_next": "Onda #v1# de #v2#: a próxima chega quando estes forem derrotados"
 }

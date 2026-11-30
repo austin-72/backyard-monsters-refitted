@@ -103,6 +103,16 @@ export class IoBaiterWindow {
         return b;
     }
 
+    /** A small button's words made to fit it (the saved waves' row). */
+    private static fit(b: Sprite): void {
+        for (let i: int = 0; i < b.numChildren; i++) {
+            let t: TextField = as3.as(b.getChildAt(i), TextField);
+            if (t) {
+                GLOBAL.ioFitText(t, 8);
+            }
+        }
+    }
+
     private static mark(dirty: boolean = true): void {
         if (dirty) {
             IoBaiterWindow._dirty = true;
@@ -374,18 +384,30 @@ export class IoBaiterWindow {
         });
         // saved waves
         IoBaiterWindow.head(mc, KEYS.Get("io_bt_saved"), x, top + 484);
+        // (29 November, Goldair1's #68: "In a row" between the waves and Save...: Bait them! sends the saved waves one
+        // after the other; the row's buttons narrower to make room, their words made to fit)
         ui.slots = [];
         for (let s: int = 0; s < IoBaiter.SLOTS; s++) {
             let slot: int = s;
-            let b: Sprite = IoBaiterWindow.small(mc, "ioBaiterSlot:" + s, KEYS.Get("io_bt_slot", { "v1": s + 1 }), x + s * 64, top + 502, 60, 24, (e: any): void => {
+            let b: Sprite = IoBaiterWindow.small(mc, "ioBaiterSlot:" + s, KEYS.Get("io_bt_slot", { "v1": s + 1 }), x + s * 51, top + 502, 48, 24, (e: any): void => {
                 IoBaiterWindow.slotClick(slot);
             });
+            IoBaiterWindow.fit(b);
             ui.slots.push(b);
         }
-        ui.save = IoBaiterWindow.small(mc, "ioBaiterSave", KEYS.Get("io_bt_save"), x + 192, top + 502, 64, 24, (e: any): void => {
+        ui.chain = IoBaiterWindow.small(mc, "ioBaiterChain", KEYS.Get("io_bt_chain"), x + 153, top + 502, 50, 24, (e: any): void => {
+            IoBaiter._chain = !IoBaiter._chain;
+            if (IoBaiter._chain) {
+                IoToast.Show(KEYS.Get("io_bt_chain_on"), 5000);
+            }
+            IoBaiterWindow.mark();
+        });
+        IoBaiterWindow.fit(ui.chain);
+        ui.save = IoBaiterWindow.small(mc, "ioBaiterSave", KEYS.Get("io_bt_save"), x + 206, top + 502, 50, 24, (e: any): void => {
             IoBaiterWindow._saveMode = !IoBaiterWindow._saveMode;
             IoBaiterWindow.refresh();
         });
+        IoBaiterWindow.fit(ui.save);
         // send them
         ui.send = as3.as(mc.addChild(CasinoUI.button(KEYS.Get("io_bt_send"), W, 44, (e: any): void => {
             IoBaiter.send();
@@ -510,7 +532,19 @@ export class IoBaiterWindow {
             ui.slots[s].alpha = size || IoBaiterWindow._saveMode ? 1 : 0.5;
         }
         CasinoUI.choose(ui.save, IoBaiterWindow._saveMode);
-        CasinoUI.enable(ui.send, list.length > 0);
+        CasinoUI.choose(ui.chain, IoBaiter._chain);
+        // (In a row: the saved waves go, so the button works with something saved; they are lit)
+        if (IoBaiter._chain) {
+            let saved: any[] = IoBaiter.chainLists();
+            for (let c of saved) {
+                if (!IoBaiterWindow._saveMode) {
+                    CasinoUI.choose(ui.slots[c.slot], true);
+                }
+            }
+            CasinoUI.enable(ui.send, saved.length > 0);
+        } else {
+            CasinoUI.enable(ui.send, list.length > 0);
+        }
     }
 
     // ---- the report
