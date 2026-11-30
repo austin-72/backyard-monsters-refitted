@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-11-30",
-      "headline": "A new Server stats page: players online over time, when people play, uptime and the game in numbers, the Under Hall's original design and two new looks for it, Skull Keep and Magma Forge, level 6 walls' new look, and the loading box's tip",
+      "headline": "A new Server stats page: players online over time, when people play, uptime and the game in numbers, the Under Hall's original design and two new looks for it, Skull Keep and Magma Forge, level 6 walls' new look, each wild tribe's own Under Hall, and the loading box's tip",
       "items": [
         {
           "area": "D.A.V.E. Club",
@@ -20,6 +20,11 @@
           "area": "Buildings",
           "title": "Level 6 walls' new look",
           "text": "Level 6 walls have a new look again: a block of white crystal with a faint pink tint, low flat facets on top that flash like a cut gem, and crystal bands along the sides that run on from block to block, so a line of them reads as one solid wall. Each block has one of four facet patterns, so a long wall doesn't repeat. The ten wall skins in the D.A.V.E. Club wear the new look too, with all four patterns."
+        },
+        {
+          "area": "Map",
+          "title": "Each wild tribe has its own Under Hall",
+          "text": "The five wild tribes' yards now have their own Under Halls, in the tribe's style: Hellionnaire's gold-banded armoured keep under a crested helmet dome, Kozmodeus's purple-draped shrine of glowing orbs, Abaddonakki's thatched hut of mud brick, hide and bone, Beelzenaut's green-lit armoured reactor, and Moloch's winged obsidian keep in a lava moat at his strongholds. You see it when you view or attack their yards on the map, at every level, damaged and destroyed too."
         },
         {
           "area": "Server",

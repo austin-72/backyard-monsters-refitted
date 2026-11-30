@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { Point } from "flash/geom";
-import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
+import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS, TRIBES } from "@game";
 
 /**
  * Inferno-only (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to
@@ -23,6 +23,13 @@ import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
  *               folders (buildings/itownhall/skullkeep/, .../magmaforge/; the art came with the original's file names),
  *               their buttons buildingbuttons/underhall_<look>_L1-6.v2.jpg; positions as the art's maker gave them
  *               (centred in the hall's square).
+ *
+ * (30 November, later, the user's: "give the 5 tribes their own underhalls") The wild tribes' yards on the map and
+ * Moloch's strongholds: each tribe's own Under Hall (tribe()), whatever its level, before any look: Hellionnaire's
+ * gold-banded helmet keep, Kozmodeus's purple-draped orb shrine, Abaddonakki's bone-ribbed thatch hut, Beelzenaut's
+ * green-lit armoured reactor, Moloch's winged obsidian keep with a lava moat. Pictures in buildings/itownhall/<tribe>/
+ * (the art came in itownhall_<tribe>/ folders), one for every level (normal, damaged, destroyed), positions as the
+ * art's maker gave them; no animation.
  *
  * Free, the server's UNDER_HALL_SKINS (services/yard/dave.ts, worn as uhSkin). The yard's owner's look, as everyone sees
  * it (IoDave's yard looks): BFOUNDATION draws an Under Hall with imageData() and its own group of pictures (groupTag),
@@ -59,6 +66,46 @@ export class IoUnderHallSkins extends ASObject {
             6: { "top": ["magmaforge/top.6.v2.png", new Point(-91, -91)], "shadow": ["magmaforge/shadow.6.v2.jpg", new Point(-87, 15)], "topdamaged": ["magmaforge/top.6.damaged.v2.png", new Point(-93, -91)], "shadowdamaged": ["magmaforge/shadow.6.damaged.v2.jpg", new Point(-83, 15)], "topdestroyed": ["magmaforge/top.6.destroyed.v2.png", new Point(-90, -15)], "shadowdestroyed": ["magmaforge/shadow.6.destroyed.v2.jpg", new Point(-88, 16)] },
         },
     };
+
+    /**
+     * (30 November, later) The wild tribes' own Under Halls (folders under buildings/itownhall/), one picture for every
+     * level. TRIBES' letters: l Hellionnaire, k Kozmodeus, a Abaddonakki, d Beelzenaut, m Moloch.
+     */
+    private static readonly TRIBE_LOOKS: any = {
+        "hellionnaire": { "top": ["hellionnaire/top.v2.png", new Point(-99, -71)], "shadow": ["hellionnaire/shadow.v2.jpg", new Point(-84, 16)], "topdamaged": ["hellionnaire/top.damaged.v2.png", new Point(-87, -68)], "shadowdamaged": ["hellionnaire/shadow.damaged.v2.jpg", new Point(-88, 14)], "topdestroyed": ["hellionnaire/top.destroyed.v2.png", new Point(-87, -22)], "shadowdestroyed": ["hellionnaire/shadow.destroyed.v2.jpg", new Point(-88, 16)] },
+        "kozmodeus": { "top": ["kozmodeus/top.v2.png", new Point(-86, -79)], "shadow": ["kozmodeus/shadow.v2.jpg", new Point(-83, 16)], "topdamaged": ["kozmodeus/top.damaged.v2.png", new Point(-91, -56)], "shadowdamaged": ["kozmodeus/shadow.damaged.v2.jpg", new Point(-87, 14)], "topdestroyed": ["kozmodeus/top.destroyed.v2.png", new Point(-84, -23)], "shadowdestroyed": ["kozmodeus/shadow.destroyed.v2.jpg", new Point(-86, 15)] },
+        "abaddonakki": { "top": ["abaddonakki/top.v2.png", new Point(-89, -81)], "shadow": ["abaddonakki/shadow.v2.jpg", new Point(-83, 15)], "topdamaged": ["abaddonakki/top.damaged.v2.png", new Point(-89, -81)], "shadowdamaged": ["abaddonakki/shadow.damaged.v2.jpg", new Point(-84, 16)], "topdestroyed": ["abaddonakki/top.destroyed.v2.png", new Point(-91, -22)], "shadowdestroyed": ["abaddonakki/shadow.destroyed.v2.jpg", new Point(-89, 17)] },
+        "beelzenaut": { "top": ["beelzenaut/top.v2.png", new Point(-87, -74)], "shadow": ["beelzenaut/shadow.v2.jpg", new Point(-86, 16)], "topdamaged": ["beelzenaut/top.damaged.v2.png", new Point(-95, -72)], "shadowdamaged": ["beelzenaut/shadow.damaged.v2.jpg", new Point(-89, 16)], "topdestroyed": ["beelzenaut/top.destroyed.v2.png", new Point(-84, -24)], "shadowdestroyed": ["beelzenaut/shadow.destroyed.v2.jpg", new Point(-85, 15)] },
+        "moloch": { "top": ["moloch/top.v2.png", new Point(-105, -96)], "shadow": ["moloch/shadow.v2.jpg", new Point(-86, 14)], "topdamaged": ["moloch/top.damaged.v2.png", new Point(-105, -96)], "shadowdamaged": ["moloch/shadow.damaged.v2.jpg", new Point(-88, 14)], "topdestroyed": ["moloch/top.destroyed.v2.png", new Point(-87, -18)], "shadowdestroyed": ["moloch/shadow.destroyed.v2.jpg", new Point(-87, 14)] },
+    };
+
+    /** The wild tribe yards' ids (BASE's wmid; TRIBES' L_IDS and so on) and their tribe. */
+    private static readonly TRIBE_IDS: any[] = [["l", "hellionnaire"], ["k", "kozmodeus"], ["a", "abaddonakki"], ["d", "beelzenaut"], ["m", "moloch"]];
+
+    /** The loaded yard's wild tribe id (its serverData.wmid, 0 none), set by BASE with every yard it loads. */
+    public static loadedWmid: int = 0;
+
+    /**
+     * The wild tribe whose yard is loaded ("" none): a tribe yard or Moloch's stronghold on the map, viewed or attacked
+     * (a yard with no tribe id, such as Moloch's Gauntlet's stages, keeps the usual Under Hall).
+     */
+    public static get tribe(): string {
+        if (!GLOBAL.INFERNO_ONLY || (GLOBAL.mode != GLOBAL.e_BASE_MODE.WMVIEW && GLOBAL.mode != GLOBAL.e_BASE_MODE.WMATTACK)) {
+            return "";
+        }
+        let id: int = IoUnderHallSkins.loadedWmid | 0;
+        if (id <= 0) {
+            return "";
+        }
+        let lists: any = { "l": TRIBES.L_IDS, "k": TRIBES.K_IDS, "a": TRIBES.A_IDS, "d": TRIBES.D_IDS, "m": TRIBES.M_IDS };
+        for (let t of IoUnderHallSkins.TRIBE_IDS) {
+            let ids: any[] = lists[t[0]];
+            if (ids && ids.indexOf(id) >= 0) {
+                return String(t[1]);
+            }
+        }
+        return "";
+    }
 
     /**
      * The original design's pictures, every level (in buildings/itownhall/, the folder of the current one): levels 1 to
@@ -151,12 +198,20 @@ export class IoUnderHallSkins extends ASObject {
         if (type != IoUnderHallSkins.TYPE) {
             return "";
         }
+        let t: string = IoUnderHallSkins.tribe;
+        if (t) {
+            return "~uh:tribe:" + t;
+        }
         let s: string = IoUnderHallSkins.yard;
         return s ? "~uh:" + s : "";
     }
 
     /** A level's picture data in the yard's look (own: the current design's, kept when there is no other). */
     public static imageData(level: int, own: any): any {
+        let t: string = IoUnderHallSkins.tribe;
+        if (t && IoUnderHallSkins.TRIBE_LOOKS[t]) {
+            return IoUnderHallSkins.TRIBE_LOOKS[t];
+        }
         let s: string = IoUnderHallSkins.yard;
         let n: int = Math.max(1, Math.min(6, level | 0)) | 0;
         if (s == "original") {

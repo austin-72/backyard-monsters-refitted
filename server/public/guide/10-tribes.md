@@ -16,6 +16,7 @@ The four overworld tribes became devil tribes living in Inferno yards, and Moloc
 - **Tribe yards are Inferno yards:** Compounds, bone walls, Blast, Quake and Magma Towers and booby traps instead of the overworld's buildings, turned half round from the overworld layouts you may know.
 - **Tribe yards heal by themselves:** 12 hours after their last attack a tribe or Moloch yard is fresh again, on the map too.
 - New pictures for all five tribes, on the map, in popups, at the top while you view or attack them, and in the attack warning.
+- **Each tribe has its own Under Hall** in its yards, in the tribe's style (Moloch's at his strongholds).
 
 ## Moloch {#moloch}
 
