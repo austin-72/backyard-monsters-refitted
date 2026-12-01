@@ -38,6 +38,8 @@ function estimate(rows, sx, sy, kind, ax, ay, aw, ah) {
   g.hD = new Int32Array(n * 2 + 16); g.hI = new Int32Array(n * 2 + 16); g.hS = new Int32Array(n * 2 + 16);
   g.hn = 0; g.seq = 0;
   for (let i = 0; i < rows.length; i++) apply(g, rows[i], i, 1);
+  g.plugs = [];
+  plug(g);
   const gone = [];
   let atx = sx, aty = sy;
   let stops = 0;
@@ -66,7 +68,9 @@ function estimate(rows, sx, sy, kind, ax, ay, aw, ah) {
     const hit = chosen.wall >= 0 ? chosen.wall : chosen.target;
     out.legs.push({ points: chosen.points, item: hit, wall: chosen.wall >= 0, cells: (chosen.points.length / 2 - 1) | 0 });
     gone[hit] = true;
+    unplug(g);
     apply(g, rows[hit], hit, -1);
+    plug(g);
     if (chosen.points.length >= 2) { atx = chosen.points[chosen.points.length - 2]; aty = chosen.points[chosen.points.length - 1]; }
     stops++;
   }
@@ -92,6 +96,26 @@ function apply(g, row, index, sign) {
     const x0 = Math.floor((row.x - g.ox) / CELL) | 0, y0 = Math.floor((row.y - g.oy) / CELL) | 0;
     for (let x = x0; x < x0 + 2; x++) for (let y = y0; y < y0 + 2; y++) if (x >= 0 && y >= 0 && x < g.w && y < g.h) g.wall[x * g.h + y] = sign > 0 ? index : -1;
   }
+}
+// (1 December, 72's #76, as PATHING.ioPlugWallGaps: a free cell between two walls, across or along, plugged: it costs
+// as the dearer and stops a way as that wall; found again as walls go)
+function unplug(g) {
+  for (const p of g.plugs) { g.cost[p[0]] = p[1]; g.wall[p[0]] = -1; }
+  g.plugs = [];
+}
+function plug(g) {
+  unplug(g);
+  const W = g.w, H = g.h, found = [];
+  for (let x = 1; x < W - 1; x++) for (let y = 1; y < H - 1; y++) {
+    const k = (x * H + y) | 0;
+    if (g.wall[k] >= 0) continue;
+    let a = -1, b = -1, ka = 0, kb = 0;
+    if (g.wall[k - H] >= 0 && g.wall[k + H] >= 0) { ka = k - H; kb = k + H; a = g.wall[ka]; b = g.wall[kb]; }
+    if ((a < 0 || b < 0 || a == b) && g.wall[k - 1] >= 0 && g.wall[k + 1] >= 0) { ka = k - 1; kb = k + 1; a = g.wall[ka]; b = g.wall[kb]; }
+    if (a < 0 || b < 0 || a == b) continue;
+    found.push([k, g.cost[ka] >= g.cost[kb] ? a : b, Math.max(g.cost[ka], g.cost[kb], g.cost[k])]);
+  }
+  for (const f of found) { g.plugs.push([f[0], g.cost[f[0]]]); g.wall[f[0]] = f[1]; g.cost[f[0]] = f[2]; }
 }
 function cellOf(g, px, py) {
   const x = Math.min(g.w - 1, Math.max(0, Math.floor((px - g.ox) / CELL))) | 0;
@@ -121,7 +145,11 @@ function leg(g, rows, fromx, fromy, t) {
         const ni = (nx * H + ny) | 0;
         if (D[ni] >= 0) continue;
         let cost = C[ni];
-        if (nx != cx && ny != cy) cost = (cost * 1.5) | 0;
+        if (nx != cx && ny != cy) {
+          // (1 December, 72's #76: no step between two walls touching corner to corner, as PATHING.ExpandFlood)
+          if (g.wall[cx * H + ny] >= 0 && g.wall[nx * H + cy] >= 0) continue;
+          cost = (cost * 1.5) | 0;
+        }
         D[ni] = (d + cost) | 0;
         push(g, D[ni], ni);
       }

@@ -183,6 +183,8 @@ export class PATHING extends ASObject {
             for (let yIdx: int = gridEndPoint.y | 0; yIdx < gridEndPoint.y + region.height; yIdx++) {
                 let gridKey: int = (xIdx * 1000 + yIdx) | 0;
                 if (PATHING._costs[gridKey]) {
+                    // (a wall's own cell is no plug: ioUnplug leaves it be)
+                    delete PATHING._costs[gridKey].ioPlug;
                     if (register) {
                         PATHING._costs[gridKey].building = building;
                     } else {
@@ -206,6 +208,8 @@ export class PATHING extends ASObject {
             let resetMaxX: int = PATHING._dirtyMaxX;
             let resetMaxY: int = PATHING._dirtyMaxY;
             PATHING.ClearDirtyRegion();
+            // (Inferno-only, 1 December: the walls' gaps plugged with the last costs let go; found again below)
+            PATHING.ioUnplug();
 
             for (let widthIdx: int = resetMinX; widthIdx <= resetMaxX; widthIdx++) {
                 for (let heightIdx: int = resetMinY; heightIdx <= resetMaxY; heightIdx++) {
@@ -230,6 +234,7 @@ export class PATHING extends ASObject {
                     }
                 }
             }
+            PATHING.ioPlugWallGaps();
         }
         PATHING.ProcessFlood();
     }
@@ -458,6 +463,8 @@ export class PATHING extends ASObject {
         let nn: int = 0;
         // (Inferno-only, 21 November: the cells inside the defenses' reach, for a flood that keeps out of it)
         let Z: Uint8Array = f.ioDanger;
+        // (Inferno-only, 1 December: the walls' cells, for the corners between them)
+        let WG: Uint8Array = GLOBAL.INFERNO_ONLY ? PATHING._ioWallGrid : null;
         while (i < n) {
             idx = E[i++];
             d = D[idx];
@@ -484,12 +491,19 @@ export class PATHING extends ASObject {
                                     }
                                     if (nx != cx && ny != cy) {
                                         cost = (cost * 1.5) | 0;
+                                        // (Inferno-only, 1 December, 72's #76: no step between two walls that touch
+                                        // corner to corner, a wall line laid on the slant: monsters went through it)
+                                        if (WG && !f.ignoreWalls && WG[cx * gh + ny] && WG[nx * gh + cy]) {
+                                            cost = -1;
+                                        }
                                     }
-                                    nd = (d + cost) | 0;
-                                    D[ni] = nd;
-                                    N[nn++] = ni;
-                                    if (nd < minDepth) {
-                                        minDepth = nd;
+                                    if (cost >= 0) {
+                                        nd = (d + cost) | 0;
+                                        D[ni] = nd;
+                                        N[nn++] = ni;
+                                        if (nd < minDepth) {
+                                            minDepth = nd;
+                                        }
                                     }
                                 }
                             }
@@ -650,6 +664,116 @@ export class PATHING extends ASObject {
         PATHING.RenderFlood();
         PATHING.RenderPath(path);
         callback(path, targetBuilding);
+    }
+
+    // ---- Inferno-only (1 December, 72's #76: "the drulls walked through the walls", and not only Drulls). Two holes
+    // in the walls: walls a cell apart (a wall is 2 x 2 cells; walls laid a cell off their neighbours, as some of the
+    // Gauntlet's and the tribes' yards have them, and players can, look joined but left a free cell between them), and
+    // walls touching corner to corner (a line on the slant: a step from one side to the other between their corners,
+    // ExpandFlood and the worker). A free cell between two walls, across or along, is "plugged": it costs as the dearer
+    // of the two, and a monster whose way runs into it breaks one of them (Path: its building is that wall), as for
+    // any wall. Found again with every new grid of costs (Tick: a building placed, moved or fallen).
+
+    /** The cells plugged (their keys, x * 1000 + y). */
+    private static _ioPlugs: int[] = [];
+
+    /** The plugs let go: their walls and wall-grid marks (their costs go with the grid's reset). */
+    private static ioUnplug(): void {
+        for (let key of PATHING._ioPlugs) {
+            let c: any = PATHING._costs[key];
+            if (c && c.ioPlug) {
+                delete c.building;
+                delete c.ioPlug;
+            }
+            if (PATHING._ioWallGrid) {
+                let x: int = (key / 1000) | 0;
+                PATHING._ioWallGrid[x * PATHING._gridHeight + (key - x * 1000)] = 0;
+            }
+        }
+        PATHING._ioPlugs = [];
+        PATHING._ioGridDirty = true;
+    }
+
+    /** A wall standing on a cell (a wall's own cell, not a plug), or null. */
+    private static ioWallAt(x: int, y: int): BFOUNDATION {
+        let c: any = PATHING._costs[x * 1000 + y];
+        let b: BFOUNDATION = c && !c.ioPlug ? as3.as(c.building, BFOUNDATION) : null;
+        return b && b._type == 17 && b.health > 0 ? b : null;
+    }
+
+    /** Plugs the free cells between two walls, across or along (see above). */
+    public static ioPlugWallGaps(): void {
+        if (!GLOBAL.INFERNO_ONLY || !PATHING._ioWallGrid || !PATHING._costGrid) {
+            return;
+        }
+        let gw: int = PATHING._gridWidth;
+        let gh: int = PATHING._gridHeight;
+        let W: Uint8Array = PATHING._ioWallGrid;
+        let found: any[] = [];
+        for (let x: int = 1; x < gw - 1; x++) {
+            for (let y: int = 1; y < gh - 1; y++) {
+                let i: int = (x * gh + y) | 0;
+                if (W[i]) {
+                    continue;
+                }
+                let a: BFOUNDATION = null;
+                let b: BFOUNDATION = null;
+                let ka: int = 0;
+                let kb: int = 0;
+                if (W[i - gh] && W[i + gh]) {
+                    a = PATHING.ioWallAt(x - 1, y);
+                    b = PATHING.ioWallAt(x + 1, y);
+                    ka = ((x - 1) * 1000 + y) | 0;
+                    kb = ((x + 1) * 1000 + y) | 0;
+                }
+                if ((!a || !b) && W[i - 1] && W[i + 1]) {
+                    a = PATHING.ioWallAt(x, y - 1);
+                    b = PATHING.ioWallAt(x, y + 1);
+                    ka = (x * 1000 + y - 1) | 0;
+                    kb = (x * 1000 + y + 1) | 0;
+                }
+                let c: any = PATHING._costs[x * 1000 + y];
+                if (!a || !b || a === b || !c || c.building) {
+                    continue;
+                }
+                let ca: int = PATHING._costs[ka].cost | 0;
+                let cb: int = PATHING._costs[kb].cost | 0;
+                found.push([x, y, ca >= cb ? a : b, Math.max(ca, cb, c.cost | 0)]);
+            }
+        }
+        for (let f of found) {
+            let x: int = f[0] | 0;
+            let y: int = f[1] | 0;
+            let key: int = (x * 1000 + y) | 0;
+            let c: any = PATHING._costs[key];
+            c.building = f[2];
+            c.ioPlug = true;
+            c.cost = f[3] | 0;
+            as3.vset(PATHING._costGrid, x * gh + y, c.cost | 0);
+            if (PATHING._ioCostGrid) {
+                PATHING._ioCostGrid[x * gh + y] = c.cost | 0;
+            }
+            W[x * gh + y] = 1;
+            PATHING._ioPlugs.push(key);
+            if (x < PATHING._dirtyMinX) {
+                PATHING._dirtyMinX = x;
+            }
+            if (x > PATHING._dirtyMaxX) {
+                PATHING._dirtyMaxX = x;
+            }
+            if (y < PATHING._dirtyMinY) {
+                PATHING._dirtyMinY = y;
+            }
+            if (y > PATHING._dirtyMaxY) {
+                PATHING._dirtyMaxY = y;
+            }
+        }
+        PATHING._ioGridDirty = true;
+    }
+
+    /** For tests: the cells plugged now. */
+    public static get ioPlugCount(): int {
+        return PATHING._ioPlugs.length | 0;
     }
 
     // ---- Inferno-only (21 October, the user's: more of the game on other threads): the floods in a background

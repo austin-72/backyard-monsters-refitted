@@ -34,6 +34,7 @@ The Catapult (main yard, from Under Hall 3) fires the Inferno's own ammunition. 
 - Shielded monsters can die: small hits add up properly, and Quake Towers hit through a shield as they should.
 - The Blast Tower hits the Candy Jar like every other tower instead of firing through it.
 - Balthazar doesn't set traps off, and Quake Towers ignore him. Walls stop him, though: he goes round them or breaks through, as walking monsters do.
+- A wall line that looks joined is joined: monsters can't slip through a narrow gap between two walls or between the corners of a line laid on the slant. They go round it or break a wall.
 - Sulfur Bombs reach burrowed monsters.
 - Rezghul raises only his own side's fallen monsters.
 - Compound defenders all come out at ground attackers, even while the Compound is being built.

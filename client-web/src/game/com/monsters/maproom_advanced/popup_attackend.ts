@@ -9,7 +9,7 @@ export class popup_attackend extends popup_attackend_CLIP {
     [key: string]: any;
 
     static {
-        as3.fields(this, { _success: false, _ioAct: "", _ioExtra: null });
+        as3.fields(this, { _success: false, _ioAct: "", _ioExtra: null, _ioMore: null });
     }
 
     private _success: boolean;
@@ -18,6 +18,9 @@ export class popup_attackend extends popup_attackend_CLIP {
     private _ioAct: string;
 
     private _ioExtra: Button_CLIP[];
+
+    /** Inferno-only (72's #77): the replay's buttons (Watch replay, Share in chat) and Brag, with the rest (ioJoin). */
+    private _ioMore: Button_CLIP[];
 
     public $ctor(param1?: boolean): void {
         super.$ctor();
@@ -183,6 +186,119 @@ export class popup_attackend extends popup_attackend_CLIP {
         let w: number = Math.max(fr.width, total + 56);
         let h: number = top + 30 + 26 - fr.y;
         fr.ioResize(w, h, Math.round(mid - w / 2), fr.y);
+    }
+
+    /**
+     * Inferno-only (1 December, 72's #77: "Make all the buttons in the same box, remove the box the bottom buttons
+     * are inside of. Make it look nice"): Watch replay, Share in chat and Brag (ATTACK.ioReplayBar) are buttons as the
+     * result's own (no strip of their own any more), and all of them one grid in the frame's foot: rows of three (two
+     * when four), every button the same width, the frame made to hold them. `items`: { label, name, click(button) }.
+     */
+    public ioJoin(items: any[]): void {
+        if (!items || !items.length) {
+            return;
+        }
+        this._ioMore = [];
+        for (let it of items) {
+            let b: Button_CLIP = new Button_CLIP();
+            b.Setup(String(it.label), false, 100, 0);
+            b.name = String(it.name);
+            b.Enabled = true;
+            let click: Function = it.click;
+            b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                if (b.Enabled) {
+                    SOUNDS.Play("click1");
+                    click(b);
+                }
+            });
+            this.addChild(b);
+            this._ioMore.push(b);
+        }
+        let all: Button_CLIP[] = [this.bAction].concat(this._ioExtra || [], this._ioMore);
+        const BW: int = 128;
+        const BH: int = 26;
+        const GAP: int = 8;
+        let per: int = (all.length == 4 ? 2 : Math.min(3, all.length)) | 0;
+        let rows: int = Math.ceil(all.length / per) | 0;
+        for (let b of all) {
+            // (from its own size: the row's were made 66 to 110 wide first)
+            b.scaleX = 1;
+            b.scaleY = 1;
+            b.Setup(b.label ? String(b.label) : "", false, BW, BH);
+        }
+        // (the same scale for all: a label fitted wider than the button's face made its button a little smaller)
+        let sx: number = this._ioMore[0].scaleX;
+        let sy: number = this._ioMore[0].scaleY;
+        for (let b of all) {
+            b.scaleX = sx;
+            b.scaleY = sy;
+        }
+        let mid: number = this.mcFrame ? this.mcFrame.x + this.mcFrame.width / 2 : this.bAction.x + this.bAction.width / 2;
+        // (the white box with the title and message as wide as the grid under it, the text with it)
+        this.ioWidenBox(per * BW + (per - 1) * GAP, mid);
+        let top: number = this.ioRowTop();
+        for (let i: int = 0; i < all.length; i++) {
+            let r: int = (i / per) | 0;
+            let inRow: int = Math.min(per, all.length - r * per) | 0;
+            let rowW: number = inRow * BW + (inRow - 1) * GAP;
+            all[i].x = Math.round(mid - rowW / 2 + (i - r * per) * (BW + GAP));
+            all[i].y = Math.round(top + r * (BH + GAP));
+        }
+        this.tProcessing.y = Math.round(top + 6);
+        let fr: any = this.mcFrame;
+        if (fr && fr.ioResize) {
+            let gridW: number = per * BW + (per - 1) * GAP;
+            let w: number = Math.max(fr.width, gridW + 56);
+            let h: number = top + rows * BH + (rows - 1) * GAP + 30 - fr.y;
+            fr.ioResize(w, h, Math.round(mid - w / 2), fr.y);
+        }
+    }
+
+    /** The white box the title and message are on (the smallest shape under the title), or null. */
+    private ioBox(): Shape {
+        let box: Shape = null;
+        let area: number = Infinity;
+        for (let i: int = 0; i < this.numChildren; i++) {
+            let c: DisplayObject = this.getChildAt(i);
+            if (c instanceof Shape) {
+                let r: Rectangle = c.getBounds(this);
+                if (r.contains(this.tTitle.x + 4, this.tTitle.y + 4) && r.width * r.height < area) {
+                    box = c as Shape;
+                    area = r.width * r.height;
+                }
+            }
+        }
+        return box;
+    }
+
+    /** Where the buttons start: under the white box (ioFitRow's). */
+    private ioRowTop(): number {
+        let box: Shape = this.ioBox();
+        return box ? box.getBounds(this).bottom + 10 : this.bAction.y;
+    }
+
+    /** The white box made `w` wide on the middle, its title and message moved and widened with it (never narrower). */
+    private ioWidenBox(w: number, mid: number): void {
+        let box: Shape = this.ioBox();
+        if (!box) {
+            return;
+        }
+        let r: Rectangle = box.getBounds(this);
+        if (w <= r.width) {
+            return;
+        }
+        let x0: number = r.x;
+        box.width = w;
+        let r2: Rectangle = box.getBounds(this);
+        box.x += Math.round(mid - w / 2) - r2.x;
+        let dx: number = Math.round(mid - w / 2) - x0;
+        let dw: number = w - r.width;
+        for (let t of [this.tTitle, this.tMessage]) {
+            if (t) {
+                t.x += dx;
+                t.width += dw;
+            }
+        }
     }
 
     private ioStep(what: string): void {

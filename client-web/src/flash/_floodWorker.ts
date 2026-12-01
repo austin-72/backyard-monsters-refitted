@@ -44,7 +44,11 @@ function flood(targets, ignoreWalls) {
                 if (D[ni] < 0) {
                   let cost = C[ni];
                   if (ignoreWalls && W[ni]) cost = 20;
-                  if (nx != cx && ny != cy) cost = (cost * 1.5) | 0;
+                  if (nx != cx && ny != cy) {
+                    cost = (cost * 1.5) | 0;
+                    // (1 December, 72's #76: no step between two walls touching corner to corner, as ExpandFlood)
+                    if (!ignoreWalls && W[cx * gh + ny] && W[nx * gh + cy]) continue;
+                  }
                   const nd = (d + cost) | 0;
                   D[ni] = nd;
                   N[nn++] = ni;

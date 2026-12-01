@@ -6,7 +6,7 @@ import { Point, Rectangle } from "flash/geom";
 import { SharedObject } from "flash/net";
 import { TextFieldAutoSize } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
-import { IoBrag, IoTestMode, IoToast, IoTrapRearm, ACHIEVEMENTS, ALLIANCES, AttackEvent, BASE, BFOUNDATION, BMUSHROOM, BRESOURCE, BSTORAGE, BUILDING14, BYMChat, BYMConfig, IoGauntlet, IoMapUi, IoReplays, CHAMPIONCAGE, CREATURELOCKER, CREATURES, CREEPS, ChampionBase, DROPZONE, EnumYardType, GLOBAL, IAttackable, INFERNOPORTAL, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_EMERGENCE_POPUPS, InstanceManager, IoQuests, IoReplayRecorder, IoSiege, KEYS, Krallen, LOGGER, LOGIN, MAP, MAPROOM, MAPROOM_DESCENT, MapRoom3AttackFinishedPopup, MapRoomManager, MonsterBase, MonsterData, POPUPS, POWERUPS, ParticleDamageItem, ParticleLoot, ParticleText, ParticleVacuumLoot, Player, ResourceBombs, SOUNDS, SPECIALEVENT, STORE, ScrollSet, SecNum, SiegeWeapons, TRIBES, TUTORIAL, UI2, WMATTACK, WMBASE, YARD_PROPS, frame, popup_attack_log, popup_attackend, popup_damaged_ai, popup_defense, popup_taunt_friend } from "@game";
+import { Button_CLIP, IoBrag, IoTestMode, IoToast, IoTrapRearm, ACHIEVEMENTS, ALLIANCES, AttackEvent, BASE, BFOUNDATION, BMUSHROOM, BRESOURCE, BSTORAGE, BUILDING14, BYMChat, BYMConfig, IoGauntlet, IoMapUi, IoReplays, CHAMPIONCAGE, CREATURELOCKER, CREATURES, CREEPS, ChampionBase, DROPZONE, EnumYardType, GLOBAL, IAttackable, INFERNOPORTAL, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_EMERGENCE_POPUPS, InstanceManager, IoQuests, IoReplayRecorder, IoSiege, KEYS, Krallen, LOGGER, LOGIN, MAP, MAPROOM, MAPROOM_DESCENT, MapRoom3AttackFinishedPopup, MapRoomManager, MonsterBase, MonsterData, POPUPS, POWERUPS, ParticleDamageItem, ParticleLoot, ParticleText, ParticleVacuumLoot, Player, ResourceBombs, SOUNDS, SPECIALEVENT, STORE, ScrollSet, SecNum, SiegeWeapons, TRIBES, TUTORIAL, UI2, WMATTACK, WMBASE, YARD_PROPS, frame, popup_attack_log, popup_attackend, popup_damaged_ai, popup_defense, popup_taunt_friend } from "@game";
 
 export class ATTACK extends ASObject {
     public static USE_CUMULATIVE_FLINGER_CAPACITY: boolean; // const
@@ -1633,6 +1633,29 @@ export class ATTACK extends ASObject {
         if (!popup || !key && !brag || (m != GLOBAL.e_BASE_MODE.ATTACK && m != GLOBAL.e_BASE_MODE.IATTACK && m != GLOBAL.e_BASE_MODE.WMATTACK) /* (QoL #96) */ || IoGauntlet.inAttack() || IoSiege.inAttack() || GLOBAL.ioTestMode()) {
             return;
         }
+        // (1 December, 72's #77: on a map attack's result, buttons as the result's own, all in one grid in its frame:
+        // popup_attackend.ioJoin; no strip of their own)
+        let end: popup_attackend = GLOBAL.INFERNO_ONLY && !log ? as3.as(popup, popup_attackend) : null;
+        if (end) {
+            let items: any[] = [];
+            if (key) {
+                items.push({ "label": KEYS.Get("io_bat2_watch"), "name": "ioBat2Watch", "click": (b: any): void => {
+                    ATTACK.ioWatchClick(popup, log, key);
+                } });
+                items.push({ "label": KEYS.Get("io_bat2_share"), "name": "ioBat2Share", "click": (b: any): void => {
+                    ATTACK.ioShareChooser(popup, b, key);
+                } });
+            }
+            if (brag) {
+                items.push({ "label": KEYS.Get("io_brag_btn"), "name": "ioBragEnd", "click": (b: any): void => {
+                    if (IoBrag.Post(IoBrag.BragText(brag.name, brag.damage, brag.loot), brag.token)) {
+                        b.Enabled = false;
+                    }
+                } });
+            }
+            end.ioJoin(items);
+            return;
+        }
         let bar: Sprite = new Sprite();
         bar.name = "ioBat2ReplayBar";
         // (QoL #99: three buttons a little narrower)
@@ -1731,7 +1754,7 @@ export class ATTACK extends ASObject {
     }
 
     /** Global or Alliance, over the strip; a second press puts it away. */
-    private static ioShareChooser(popup: MovieClip, bar: Sprite, key: string): void {
+    private static ioShareChooser(popup: MovieClip, bar: any, key: string): void {
         let old: DisplayObject = popup.getChildByName("ioBat2ShareChooser");
         if (old) {
             popup.removeChild(old);
@@ -1767,6 +1790,10 @@ export class ATTACK extends ASObject {
         IoMapUi.glass(c.graphics, w, 38, 9);
         c.x = bar.x;
         c.y = bar.y + bar.height + 4;
+        // (72's #77: under the Share button of a result's grid: centred on it, kept inside the popup's width)
+        if (bar instanceof Button_CLIP) {
+            c.x = Math.round(bar.x + bar.width / 2 - w / 2);
+        }
         popup.addChild(c);
     }
 

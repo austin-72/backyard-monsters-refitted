@@ -497,7 +497,10 @@ export class HOUSING extends ASObject {
                 }
                 gone[most.m_creatureID]++;
             }
-            if (names.length) {
+            // (72's #74 and #75, 1 December: said only in the player's own yard. Attacking, the yard's Compounds and
+            // monsters are its owner's: a Compound destroyed lets its monsters go, as ever, but that was said to the
+            // attacker as if their own monsters had gone.)
+            if (names.length && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && IoDevil.ownYard()) {
                 let list: string = names.map((id: string): string => gone[id] + " " + KEYS.Get(String(CREATURELOCKER._creatures[id] ? CREATURELOCKER._creatures[id].name : id))).join(", ");
                 GLOBAL.Message(KEYS.Get("io_exh_culled", { "v1": list }));
             }

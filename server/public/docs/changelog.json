@@ -1,7 +1,28 @@
 {
   "title": "Changelog",
-  "updated": "2026-11-30",
+  "updated": "2026-12-01",
   "entries": [
+    {
+      "date": "2026-12-01",
+      "headline": "Walls that look joined now hold, a tidier end-of-attack window, and no Compound message while you attack",
+      "items": [
+        {
+          "area": "Battles",
+          "title": "Monsters no longer slip through walls",
+          "text": "Monsters of every kind could walk straight through some walls without breaking them. Walls placed a step off their neighbours look joined but left a narrow gap between them, and a wall line laid on the slant let monsters squeeze between the corners. Both are closed now: a wall line that looks joined is joined, and monsters have to go round it or break through it, in every yard, the wild tribes' and Moloch's Gauntlet included. A gap opens again once a wall beside it is knocked down. The Yard Planner's path estimates follow the same rules."
+        },
+        {
+          "area": "Interface",
+          "title": "The end-of-attack window, tidied",
+          "text": "After an attack on the map, all the buttons are together in the window: Take over now (or Attack again), Back to the map and Home, then Watch replay, Share in chat and Brag, every one the same size in neat rows of three, with no separate box underneath. The message box is as wide as the buttons below it."
+        },
+        {
+          "area": "Fixes",
+          "title": "No Compound message while attacking",
+          "text": "Attacking a yard and destroying one of its Compounds sometimes showed “The Compound is short of room… these were let go”, as if your own monsters had been let go. They were the yard owner's monsters, and yours were never touched. The message is only shown in your own yard now."
+        }
+      ]
+    },
     {
       "date": "2026-11-30",
       "headline": "A new Server stats page: players online over time, when people play, uptime and the game in numbers, the Under Hall's original design and two new looks for it, Skull Keep and Magma Forge, level 6 walls' new look, each wild tribe's own Under Hall, and the loading box's tip",
