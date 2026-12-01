@@ -5,7 +5,7 @@
     "bi_obsidianmortar_desc": "Lança pesados projéteis de obsidiana pelo quintal. Devastador à distância, mas não acerta nada muito perto.",
     "#m_clinkerjaw#": "Mandíbula de Escória",
     "#mi_Clinkerjaw#": "Mandíbula de Escória",
-    "mi_Clinkerjaw_desc": "Escória de fornalha que ficou com fome. Sua crosta guarda Spurtz adormecidos: quebre a Mandíbula de Escória e dois ou três pequenos nascem e continuam o ataque, e o magma que ela derrama cura os monstros ao redor. <b>Alvo favorito: o que estiver mais perto dos aliados ou o que eles atacam, a no máximo 10 blocos.</b>",
+    "mi_Clinkerjaw_desc": "Escória de fornalha que ficou com fome. Sua crosta guarda Spurtz adormecidos: quebre a Mandíbula de Escória e dois ou três pequenos nascem e continuam o ataque, e o magma que ela derrama cura os monstros ao redor. <b>Alvo favorito: o que estiver mais perto dos aliados ou o que eles atacam, a no máximo 15 blocos.</b>",
     "mi_Clinkerjaw_stream": "#fname# desenterrou Mandíbula de Escória em Backyard Monsters: Inferno.",
     "mi_Clinkerjaw_streambody": "Quebre a crosta, liberte os Spurtz.",
     "emerge_mondesc_mi_Clinkerjaw_desc": "Uma rocha preta e irregular com dentes. Algo brilha lá dentro. <b>Alvo favorito: o que estiver mais perto dos aliados ou o que eles atacam</b>",
@@ -3956,7 +3956,7 @@
     "hellraiser_attackended_title": "Derrota!",
     "hellraiser_attackended_failedOutpost": "Zero",
     "hellraiser_attackended_failed": "Você é forte o suficiente para derrotar as criaturas infernais do inferno? Cure os seus monstros e tente novamente!",
-    "mon_rezghuldesc": "Este poderoso monstro pode trazer os seus colegas monstros de volta dos mortos à vontade, tornando Rezghul a adição perfeita para qualquer investida no Backyard.<br><b>Alvo favorito:</b> o que estiver mais perto dos aliados ou o que eles atacam, a no máximo 10 blocos<br>A cada 15 segundos se teletransporta até 5 blocos à frente pelo seu caminho.",
+    "mon_rezghuldesc": "Este poderoso monstro pode trazer os seus colegas monstros de volta dos mortos à vontade, tornando Rezghul a adição perfeita para qualquer investida no Backyard.<br><b>Alvo favorito:</b> o que estiver mais perto dos aliados ou o que eles atacam, a no máximo 15 blocos<br>A cada 15 segundos se teletransporta até 5 blocos à frente pelo seu caminho.",
     "fp_hellraiserspop ": " ",
     "auto_upgraded1": "Indo para o Novo Mundo!",
     "auto_upgraded2": "Você será automaticamente movido para o Novo Mapa Mundial no dia 16 de maio.",
@@ -8851,9 +8851,10 @@
     "io_bt_chain_big": "A Onda #v1# salva precisa de #v2# de almíscar, mais do que sua isca comporta agora (#v3#). Salve ali uma onda menor ou desligue Em sequência.",
     "io_bt_chain_next": "Onda #v1# de #v2#: a próxima chega quando estes forem derrotados",
     "io_t3m_dc_skins_underhall": "Saguão",
-    "io_t3m_dc_underhall_intro": "A aparência do seu Saguão Subterrâneo, em todas as suas bases, para você e para todos que visitam: o design atual, o original, a Fortaleza Caveira ou a Forja de Magma. Grátis: troque quando quiser.",
+    "io_t3m_dc_underhall_intro": "A aparência do seu Saguão Subterrâneo, em todas as suas bases, para você e para todos que visitam: o design atual, o original, a Fortaleza Caveira, a Forja de Magma ou o Portão do Inferno. Grátis: troque quando quiser.",
     "io_t3m_uh_current": "Atual",
     "io_t3m_uh_original": "Original",
     "io_t3m_uh_skullkeep": "Fortaleza Caveira",
-    "io_t3m_uh_magmaforge": "Forja de Magma"
+    "io_t3m_uh_magmaforge": "Forja de Magma",
+    "io_t3m_uh_hellgate": "Portão do Inferno"
 }

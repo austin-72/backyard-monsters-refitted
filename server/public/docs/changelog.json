@@ -4,8 +4,28 @@
   "entries": [
     {
       "date": "2026-12-01",
-      "headline": "Walls that look joined now hold, a tidier end-of-attack window, and no Compound message while you attack",
+      "headline": "Walls that look joined now hold, a tidier end-of-attack window, no Compound message while you attack, a new Under Hall skin, replays that look right, and Balthazar stopped by walls when hunting",
       "items": [
+        {
+          "area": "D.A.V.E. Club",
+          "title": "A new Under Hall skin: Hellgate, and Skull Keep and Magma Forge redrawn",
+          "text": "Skins > Under Hall has a fifth look, Hellgate: a stone pavilion that grows into a horned black keep ringed by lit towers, with its own look for all six levels, damaged and destroyed. Skull Keep and Magma Forge have new art too: one great skull staring straight out, and a forge that grows into a black castle, both even on all sides. All free, as before."
+        },
+        {
+          "area": "Replays",
+          "title": "Replays of wild yards look right",
+          "text": "A replay of an attack on a wild tribe's yard or one of Moloch's strongholds now shows the tribe's own Under Hall and the yard's real ground, not a main yard's. A replay of an attack on a player's yard shows their chosen ground and their Under Hall and wall looks."
+        },
+        {
+          "area": "Monsters",
+          "title": "Clinkerjaw and Rezghul look further for their allies",
+          "text": "Clinkerjaw and Rezghul go for what their side is attacking, or what's nearest their allies, within 15 blocks of them now instead of 10, so they stay with the fight more often instead of wandering off to the nearest building."
+        },
+        {
+          "area": "Battles",
+          "title": "Balthazar no longer flies over walls to reach monsters",
+          "text": "Balthazar has been stopped by walls on his way to buildings since October, but when he went after a defending monster he still flew straight over them. Now he goes round the walls to reach it, or breaks through when there's no way round."
+        },
         {
           "area": "Battles",
           "title": "Monsters no longer slip through walls",

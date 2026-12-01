@@ -220,7 +220,11 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
      * ground picture of the map (the same bands as Update: sand1 100-104 ... land6 175+). Null for lava
      * (below 100), where no yard stands. */
     public get ioYardGround(): string {
-        let h: int = this._height;
+        return MapRoomCell.ioGroundFor(this._height);
+    }
+
+    /** (1 December) The yard ground for a height (ioYardGround's bands): a replay's yard has its cell's height only. */
+    public static ioGroundFor(h: int): string {
         if (h < 100) {
             return null;
         }

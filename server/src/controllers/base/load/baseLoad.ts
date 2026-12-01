@@ -55,6 +55,7 @@ import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
 import { underworldConfig } from "../../../config/UnderworldConfig.js";
+import { cellHeight } from "../../../services/maproom/v2/underworld.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { AlliancePowerupType } from "../../../enums/Alliance.js";
 import { daveForYard } from "../../../services/yard/dave.js";
@@ -514,7 +515,18 @@ const baseLoadOne: KoaController = async (ctx) => {
     response.mushrooms = replayView.yard.mushrooms ?? {};
     response.monsters = {};
     response.champion = null;
-    response.io_replay_view = { key: replayKey };
+    const view: Record<string, unknown> = { key: replayKey };
+    response.io_replay_view = view;
+    // (1 December, 72's #78: "replay is showing the wrong underhall and yard background") what the game needs to show
+    // the yard as it looks: a wild yard's tribe (its Under Hall), and an outpost's or wild yard's cell height (its
+    // ground; a main yard's chosen ground is io_terrain, and its owner's looks io_dave, below, as for any load)
+    if (baseSave.type === BaseType.TRIBE && Number(baseSave.wmid) > 0) view.wmid = Number(baseSave.wmid);
+    if (baseSave.type !== BaseType.MAIN && baseSave.worldid) {
+      const id = String(baseSave.baseid);
+      const x = parseInt(id.slice(-6, -3), 10);
+      const y = parseInt(id.slice(-3), 10);
+      if (Number.isInteger(x) && Number.isInteger(y)) view.height = cellHeight(String(baseSave.worldid), x, y);
+    }
   } else if (type === BaseMode.ATTACK && !(await isTestMode(user))) {
     const key = await startReplay(user, baseSave);
     // (18 October, the user's: an attack on a player's yard is noted for its player to watch, services/replays/
@@ -571,9 +583,10 @@ const baseLoadOne: KoaController = async (ctx) => {
 
   // Inferno-only: the ground its owner chose for a main yard (the D.A.V.E. Club; services/yard/terrain.ts), for
   // everyone who loads it; and for the owner, the grounds they may choose.
-  if (terrainEnabled() && baseSave.type === BaseType.MAIN && !replayView) {
+  // (1 December, 72's #78: in a replay too, as its owner has it now)
+  if (terrainEnabled() && baseSave.type === BaseType.MAIN) {
     response.io_terrain = await terrainOf(baseSave.userid);
-    if (isOwner) response.io_terrains = await terrainsFor(baseSave.userid);
+    if (isOwner && !replayView) response.io_terrains = await terrainsFor(baseSave.userid);
   }
 
   // Inferno-only (27 November, 72's suggestion): helping out (services/yard/yardHelp.ts): for the owner in build mode,
@@ -586,7 +599,8 @@ const baseLoadOne: KoaController = async (ctx) => {
 
   // Inferno-only: its owner's D.A.V.E. Club looks (services/yard/dave.ts): the workers' and the champions', for
   // everyone who loads one of their yards (a main yard or an outpost).
-  if (infernoOnlyConfig.enabled && Number(baseSave.userid) > 0 && !replayView && baseSave.type !== "design") {
+  // (1 December, 72's #78: in a replay too, as its owner has them now: their Under Hall's and walls' looks)
+  if (infernoOnlyConfig.enabled && Number(baseSave.userid) > 0 && baseSave.type !== "design") {
     response.io_dave = await daveForYard(Number(baseSave.userid));
   }
 

@@ -811,7 +811,7 @@ export class BASE extends ASObject {
                 let seed: int = data.baseseed | 0;
                 let ground: string = null;
                 try {
-                    ground = BASE.ioTerrainType();
+                    ground = BASE.ioTerrainType(data);
                 } catch (e) {
                     ground = "lava";
                 }
@@ -897,7 +897,7 @@ export class BASE extends ASObject {
      * The ground the yard being built stands on (Build). (21 October: on its own, so the yard's load can work out its
      * ground's masks ahead, as soon as the server has answered: MAPBG.ioPrefetch.)
      */
-    public static ioTerrainType(): string {
+    public static ioTerrainType(answer: any = null): string {
         let terrainType: string = "grass";
         if (!MapRoomManager.instance.isInMapRoom3 && GLOBAL._currentCell && (BASE.isOutpostOrInfernoOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
             // Inferno-only: a current cell that isn't a Map Room 2 cell made this a null and the yard failed to load
@@ -911,6 +911,13 @@ export class BASE extends ASObject {
             // cell's height (bone fields, netherrack, black rock); main yards keep the lava ground
             if (GLOBAL.INFERNO_ONLY && !MapRoomManager.instance.isInMapRoom3 && GLOBAL._currentCell instanceof MapRoomCell && (BASE.isOutpostOrInfernoOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
                 terrainType = (as3.as(GLOBAL._currentCell, MapRoomCell)).ioYardGround || "lava";
+            }
+            // Inferno-only (1 December, 72's #78: "replay is showing the wrong underhall and yard background"): a replay's
+            // yard (view mode, no map cell) on the ground it stands on: an outpost's or a wild yard's, its cell's (the
+            // server sends its height, io_replay_view.height, for those only); a main yard's chosen one comes as io_terrain, below
+            let rv: any = GLOBAL.INFERNO_ONLY ? (answer || BASE.loadObject || {}).io_replay_view : null;
+            if (rv && rv.height != null) {
+                terrainType = MapRoomCell.ioGroundFor(rv.height | 0) || "lava";
             }
             // Inferno-only (10 October): a main yard stands on the ground its owner chose in the D.A.V.E. Club
             if (GLOBAL.INFERNO_ONLY && BASE.isMainYardOrInfernoMainYard && !BASE.isOutpost && IoTerrainPopup.ground()) {

@@ -5,7 +5,7 @@
     "bi_obsidianmortar_desc": "Lance de lourds obus d'obsidienne à travers le jardin. Dévastateur à distance, mais ne peut rien toucher de trop proche.",
     "#m_clinkerjaw#": "Mâchescorie",
     "#mi_Clinkerjaw#": "Mâchescorie",
-    "mi_Clinkerjaw_desc": "Une scorie de fournaise affamée. Sa croûte abrite des Spurtz endormis : brisez Mâchescorie et deux ou trois petits éclosent et poursuivent l'attaque, et le magma qu'il répand soigne les monstres autour de lui. <b>Cible préférée : ce qui est le plus proche de ses alliés ou ce qu'ils attaquent, à 10 blocs au plus.</b>",
+    "mi_Clinkerjaw_desc": "Une scorie de fournaise affamée. Sa croûte abrite des Spurtz endormis : brisez Mâchescorie et deux ou trois petits éclosent et poursuivent l'attaque, et le magma qu'il répand soigne les monstres autour de lui. <b>Cible préférée : ce qui est le plus proche de ses alliés ou ce qu'ils attaquent, à 15 blocs au plus.</b>",
     "mi_Clinkerjaw_stream": "#fname# a déterré Mâchescorie dans Backyard Monsters : Inferno.",
     "mi_Clinkerjaw_streambody": "Brisez la croûte, libérez les Spurtz.",
     "emerge_mondesc_mi_Clinkerjaw_desc": "Un rocher noir et bosselé avec des dents. Quelque chose brille à l'intérieur. <b>Cible préférée : ce qui est le plus proche de ses alliés ou ce qu'ils attaquent</b>",
@@ -3956,7 +3956,7 @@
     "hellraiser_attackended_title": "Défaite !",
     "hellraiser_attackended_failedOutpost": "0",
     "hellraiser_attackended_failed": "Es-tu assez fort pour repousser les horribles créatures de l'Enfer ? Soigne tes monstres et essaie encore !",
-    "mon_rezghuldesc": "Ce puissant monstre est capable de ramener les monstres morts à la vie à volonté, ce qui fait de Rezghul un atout parfait contre les obstacles.<br><b>Cible préférée :</b> ce qui est le plus proche de ses alliés ou ce qu'ils attaquent, à 10 blocs au plus<br>Toutes les 15 secondes, il se téléporte jusqu'à 5 blocs plus loin sur son chemin.",
+    "mon_rezghuldesc": "Ce puissant monstre est capable de ramener les monstres morts à la vie à volonté, ce qui fait de Rezghul un atout parfait contre les obstacles.<br><b>Cible préférée :</b> ce qui est le plus proche de ses alliés ou ce qu'ils attaquent, à 15 blocs au plus<br>Toutes les 15 secondes, il se téléporte jusqu'à 5 blocs plus loin sur son chemin.",
     "fp_hellraiserspop ": " ",
     "auto_upgraded1": "Déplacement vers le Nouveau Monde !",
     "auto_upgraded2": "Tu vas être déplacé automatiquement dans la Carte du Nouveau Monde le 16 mai.",
@@ -8851,9 +8851,10 @@
     "io_bt_chain_big": "La Vague #v1# enregistrée demande #v2# de musc, plus que ton appât n'en contient (#v3#). Enregistre là une vague plus petite, ou désactive À la suite.",
     "io_bt_chain_next": "Vague #v1# sur #v2# : la suivante arrive quand celle-ci est vaincue",
     "io_t3m_dc_skins_underhall": "QG Souterrain",
-    "io_t3m_dc_underhall_intro": "L'apparence de ton QG Souterrain, dans toutes tes bases, pour toi et pour tous tes visiteurs : son design actuel, l'original, le Donjon du Crâne ou la Forge de Magma. Gratuit : change quand tu veux.",
+    "io_t3m_dc_underhall_intro": "L'apparence de ton QG Souterrain, dans toutes tes bases, pour toi et pour tous tes visiteurs : son design actuel, l'original, le Donjon du Crâne, la Forge de Magma ou la Porte des Enfers. Gratuit : change quand tu veux.",
     "io_t3m_uh_current": "Actuel",
     "io_t3m_uh_original": "Original",
     "io_t3m_uh_skullkeep": "Donjon du Crâne",
-    "io_t3m_uh_magmaforge": "Forge de Magma"
+    "io_t3m_uh_magmaforge": "Forge de Magma",
+    "io_t3m_uh_hellgate": "Porte des Enfers"
 }

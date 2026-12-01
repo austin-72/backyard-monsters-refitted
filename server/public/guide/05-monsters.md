@@ -27,7 +27,8 @@ The Inferno roster grew from eight monsters to sixteen.
 - Toned down: King Wormzer, Valgos and Balthazar at low levels, and the Emberghoul's healing.
 - Sabnox takes less room (65) and has more health; Ashkarr has more health.
 - Valgos is 1.5 times as fast (speed 3 at every level). King Wormzer's splash when he pops up from underground reaches half as far (50).
-- Walls stop Balthazar: he still flies, but goes round walls or breaks through them, as walking monsters do.
+- Walls stop Balthazar: he still flies, but goes round walls or breaks through them, as walking monsters do, on his way to buildings and to defending monsters alike.
+- Clinkerjaw and Rezghul go for what their allies are attacking, or what's nearest them, within 15 blocks.
 
 ## Knowing your monsters {#info}
 

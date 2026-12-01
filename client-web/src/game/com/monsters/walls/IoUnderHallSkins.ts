@@ -17,6 +17,10 @@ import { BASE, BFOUNDATION, GLOBAL, InstanceManager, IoDave, IoGauntlet, KEYS, T
  *               moved up to sit in the middle of the hall's square (10 October), and the shadows' stray black bar and
  *               off-white box cleaned (".v3.jpg", the same shadows otherwise).
  *
+ *   "hellgate"  (1 December, the user's: "update assets for or put in the new underhall option"): Hellgate, a pavilion
+ *     that grows into a horned black keep ringed by lit towers; and Skull Keep's and Magma Forge's art made again (one
+ *     skull staring at the camera, a forge growing into a castle, both even on all sides): the pictures in their folders
+ *     replaced, their positions the new art's.
  *   "skullkeep", "magmaforge"  (the same day, the user's: "Add the two new underhall skin options"): Skull Keep, a horned
  *               skull on a stone dais, and Magma Forge, a lava-lit forge growing into a black castle; six levels each,
  *               damaged and destroyed, their own build-menu pictures; no animation. Their pictures in their own
@@ -45,25 +49,34 @@ export class IoUnderHallSkins extends ASObject {
         ["original", "Original"],
         ["skullkeep", "Skull Keep"],
         ["magmaforge", "Magma Forge"],
+        ["hellgate", "Hellgate"],
     ];
 
     /** (30 November, later) The new looks' pictures, every level (folders under buildings/itownhall/). */
     private static readonly NEW_LOOKS: any = {
         "skullkeep": {
-            1: { "top": ["skullkeep/top.1.v2.png", new Point(-65, -9)], "shadow": ["skullkeep/shadow.1.v2.jpg", new Point(-61, 30)], "topdamaged": ["skullkeep/top.1.damaged.v2.png", new Point(-63, -9)], "shadowdamaged": ["skullkeep/shadow.1.damaged.v2.jpg", new Point(-57, 30)], "topdestroyed": ["skullkeep/top.1.destroyed.v2.png", new Point(-60, 11)], "shadowdestroyed": ["skullkeep/shadow.1.destroyed.v2.jpg", new Point(-58, 29)] },
-            2: { "top": ["skullkeep/top.2.v2.png", new Point(-70, -33)], "shadow": ["skullkeep/shadow.2.v2.jpg", new Point(-63, 28)], "topdamaged": ["skullkeep/top.2.damaged.v2.png", new Point(-79, -33)], "shadowdamaged": ["skullkeep/shadow.2.damaged.v2.jpg", new Point(-67, 25)], "topdestroyed": ["skullkeep/top.2.destroyed.v2.png", new Point(-72, 10)], "shadowdestroyed": ["skullkeep/shadow.2.destroyed.v2.jpg", new Point(-67, 28)] },
-            3: { "top": ["skullkeep/top.3.v2.png", new Point(-76, -82)], "shadow": ["skullkeep/shadow.3.v2.jpg", new Point(-68, 23)], "topdamaged": ["skullkeep/top.3.damaged.v2.png", new Point(-78, -82)], "shadowdamaged": ["skullkeep/shadow.3.damaged.v2.jpg", new Point(-71, 22)], "topdestroyed": ["skullkeep/top.3.destroyed.v2.png", new Point(-72, 4)], "shadowdestroyed": ["skullkeep/shadow.3.destroyed.v2.jpg", new Point(-68, 24)] },
-            4: { "top": ["skullkeep/top.4.v2.png", new Point(-76, -92)], "shadow": ["skullkeep/shadow.4.v2.jpg", new Point(-71, 23)], "topdamaged": ["skullkeep/top.4.damaged.v2.png", new Point(-75, -92)], "shadowdamaged": ["skullkeep/shadow.4.damaged.v2.jpg", new Point(-73, 22)], "topdestroyed": ["skullkeep/top.4.destroyed.v2.png", new Point(-75, -5)], "shadowdestroyed": ["skullkeep/shadow.4.destroyed.v2.jpg", new Point(-73, 21)] },
-            5: { "top": ["skullkeep/top.5.v2.png", new Point(-79, -105)], "shadow": ["skullkeep/shadow.5.v2.jpg", new Point(-74, 20)], "topdamaged": ["skullkeep/top.5.damaged.v2.png", new Point(-85, -105)], "shadowdamaged": ["skullkeep/shadow.5.damaged.v2.jpg", new Point(-80, 20)], "topdestroyed": ["skullkeep/top.5.destroyed.v2.png", new Point(-86, 4)], "shadowdestroyed": ["skullkeep/shadow.5.destroyed.v2.jpg", new Point(-81, 18)] },
-            6: { "top": ["skullkeep/top.6.v2.png", new Point(-90, -133)], "shadow": ["skullkeep/shadow.6.v2.jpg", new Point(-85, 16)], "topdamaged": ["skullkeep/top.6.damaged.v2.png", new Point(-90, -133)], "shadowdamaged": ["skullkeep/shadow.6.damaged.v2.jpg", new Point(-84, 16)], "topdestroyed": ["skullkeep/top.6.destroyed.v2.png", new Point(-88, -7)], "shadowdestroyed": ["skullkeep/shadow.6.destroyed.v2.jpg", new Point(-86, 15)] },
+            1: { "top": ["skullkeep/top.1.v2.png", new Point(-65, -7)], "shadow": ["skullkeep/shadow.1.v2.jpg", new Point(-61, 30)], "topdamaged": ["skullkeep/top.1.damaged.v2.png", new Point(-63, -7)], "shadowdamaged": ["skullkeep/shadow.1.damaged.v2.jpg", new Point(-57, 30)], "topdestroyed": ["skullkeep/top.1.destroyed.v2.png", new Point(-60, 11)], "shadowdestroyed": ["skullkeep/shadow.1.destroyed.v2.jpg", new Point(-57, 29)] },
+            2: { "top": ["skullkeep/top.2.v2.png", new Point(-70, -23)], "shadow": ["skullkeep/shadow.2.v2.jpg", new Point(-63, 28)], "topdamaged": ["skullkeep/top.2.damaged.v2.png", new Point(-68, -23)], "shadowdamaged": ["skullkeep/shadow.2.damaged.v2.jpg", new Point(-64, 26)], "topdestroyed": ["skullkeep/top.2.destroyed.v2.png", new Point(-71, 12)], "shadowdestroyed": ["skullkeep/shadow.2.destroyed.v2.jpg", new Point(-65, 28)] },
+            3: { "top": ["skullkeep/top.3.v2.png", new Point(-76, -65)], "shadow": ["skullkeep/shadow.3.v2.jpg", new Point(-68, 23)], "topdamaged": ["skullkeep/top.3.damaged.v2.png", new Point(-76, -65)], "shadowdamaged": ["skullkeep/shadow.3.damaged.v2.jpg", new Point(-73, 22)], "topdestroyed": ["skullkeep/top.3.destroyed.v2.png", new Point(-72, 8)], "shadowdestroyed": ["skullkeep/shadow.3.destroyed.v2.jpg", new Point(-68, 24)] },
+            4: { "top": ["skullkeep/top.4.v2.png", new Point(-76, -74)], "shadow": ["skullkeep/shadow.4.v2.jpg", new Point(-71, 23)], "topdamaged": ["skullkeep/top.4.damaged.v2.png", new Point(-75, -74)], "shadowdamaged": ["skullkeep/shadow.4.damaged.v2.jpg", new Point(-73, 22)], "topdestroyed": ["skullkeep/top.4.destroyed.v2.png", new Point(-75, 2)], "shadowdestroyed": ["skullkeep/shadow.4.destroyed.v2.jpg", new Point(-73, 21)] },
+            5: { "top": ["skullkeep/top.5.v2.png", new Point(-79, -86)], "shadow": ["skullkeep/shadow.5.v2.jpg", new Point(-74, 20)], "topdamaged": ["skullkeep/top.5.damaged.v2.png", new Point(-85, -86)], "shadowdamaged": ["skullkeep/shadow.5.damaged.v2.jpg", new Point(-81, 20)], "topdestroyed": ["skullkeep/top.5.destroyed.v2.png", new Point(-86, 4)], "shadowdestroyed": ["skullkeep/shadow.5.destroyed.v2.jpg", new Point(-81, 18)] },
+            6: { "top": ["skullkeep/top.6.v2.png", new Point(-90, -109)], "shadow": ["skullkeep/shadow.6.v2.jpg", new Point(-85, 16)], "topdamaged": ["skullkeep/top.6.damaged.v2.png", new Point(-94, -109)], "shadowdamaged": ["skullkeep/shadow.6.damaged.v2.jpg", new Point(-86, 15)], "topdestroyed": ["skullkeep/top.6.destroyed.v2.png", new Point(-88, -6)], "shadowdestroyed": ["skullkeep/shadow.6.destroyed.v2.jpg", new Point(-85, 15)] },
         },
         "magmaforge": {
-            1: { "top": ["magmaforge/top.1.v2.png", new Point(-60, -21)], "shadow": ["magmaforge/shadow.1.v2.jpg", new Point(-54, 29)], "topdamaged": ["magmaforge/top.1.damaged.v2.png", new Point(-72, -19)], "shadowdamaged": ["magmaforge/shadow.1.damaged.v2.jpg", new Point(-62, 28)], "topdestroyed": ["magmaforge/top.1.destroyed.v2.png", new Point(-67, 14)], "shadowdestroyed": ["magmaforge/shadow.1.destroyed.v2.jpg", new Point(-61, 29)] },
-            2: { "top": ["magmaforge/top.2.v2.png", new Point(-71, -30)], "shadow": ["magmaforge/shadow.2.v2.jpg", new Point(-64, 26)], "topdamaged": ["magmaforge/top.2.damaged.v2.png", new Point(-65, -30)], "shadowdamaged": ["magmaforge/shadow.2.damaged.v2.jpg", new Point(-63, 26)], "topdestroyed": ["magmaforge/top.2.destroyed.v2.png", new Point(-67, 1)], "shadowdestroyed": ["magmaforge/shadow.2.destroyed.v2.jpg", new Point(-65, 27)] },
-            3: { "top": ["magmaforge/top.3.v2.png", new Point(-74, -67)], "shadow": ["magmaforge/shadow.3.v2.jpg", new Point(-71, 23)], "topdamaged": ["magmaforge/top.3.damaged.v2.png", new Point(-81, -67)], "shadowdamaged": ["magmaforge/shadow.3.damaged.v2.jpg", new Point(-75, 23)], "topdestroyed": ["magmaforge/top.3.destroyed.v2.png", new Point(-76, 3)], "shadowdestroyed": ["magmaforge/shadow.3.destroyed.v2.jpg", new Point(-69, 23)] },
-            4: { "top": ["magmaforge/top.4.v2.png", new Point(-80, -75)], "shadow": ["magmaforge/shadow.4.v2.jpg", new Point(-77, 21)], "topdamaged": ["magmaforge/top.4.damaged.v2.png", new Point(-80, -74)], "shadowdamaged": ["magmaforge/shadow.4.damaged.v2.jpg", new Point(-79, 21)], "topdestroyed": ["magmaforge/top.4.destroyed.v2.png", new Point(-77, -6)], "shadowdestroyed": ["magmaforge/shadow.4.destroyed.v2.jpg", new Point(-74, 21)] },
-            5: { "top": ["magmaforge/top.5.v2.png", new Point(-87, -83)], "shadow": ["magmaforge/shadow.5.v2.jpg", new Point(-82, 17)], "topdamaged": ["magmaforge/top.5.damaged.v2.png", new Point(-83, -82)], "shadowdamaged": ["magmaforge/shadow.5.damaged.v2.jpg", new Point(-83, 18)], "topdestroyed": ["magmaforge/top.5.destroyed.v2.png", new Point(-86, -10)], "shadowdestroyed": ["magmaforge/shadow.5.destroyed.v2.jpg", new Point(-82, 18)] },
-            6: { "top": ["magmaforge/top.6.v2.png", new Point(-91, -91)], "shadow": ["magmaforge/shadow.6.v2.jpg", new Point(-87, 15)], "topdamaged": ["magmaforge/top.6.damaged.v2.png", new Point(-93, -91)], "shadowdamaged": ["magmaforge/shadow.6.damaged.v2.jpg", new Point(-83, 15)], "topdestroyed": ["magmaforge/top.6.destroyed.v2.png", new Point(-90, -15)], "shadowdestroyed": ["magmaforge/shadow.6.destroyed.v2.jpg", new Point(-88, 16)] },
+            1: { "top": ["magmaforge/top.1.v2.png", new Point(-60, -35)], "shadow": ["magmaforge/shadow.1.v2.jpg", new Point(-56, 29)], "topdamaged": ["magmaforge/top.1.damaged.v2.png", new Point(-62, -32)], "shadowdamaged": ["magmaforge/shadow.1.damaged.v2.jpg", new Point(-60, 28)], "topdestroyed": ["magmaforge/top.1.destroyed.v2.png", new Point(-67, 14)], "shadowdestroyed": ["magmaforge/shadow.1.destroyed.v2.jpg", new Point(-61, 29)] },
+            2: { "top": ["magmaforge/top.2.v2.png", new Point(-77, -49)], "shadow": ["magmaforge/shadow.2.v2.jpg", new Point(-72, 22)], "topdamaged": ["magmaforge/top.2.damaged.v2.png", new Point(-83, -49)], "shadowdamaged": ["magmaforge/shadow.2.damaged.v2.jpg", new Point(-76, 22)], "topdestroyed": ["magmaforge/top.2.destroyed.v2.png", new Point(-67, 1)], "shadowdestroyed": ["magmaforge/shadow.2.destroyed.v2.jpg", new Point(-65, 27)] },
+            3: { "top": ["magmaforge/top.3.v2.png", new Point(-81, -66)], "shadow": ["magmaforge/shadow.3.v2.jpg", new Point(-77, 21)], "topdamaged": ["magmaforge/top.3.damaged.v2.png", new Point(-81, -65)], "shadowdamaged": ["magmaforge/shadow.3.damaged.v2.jpg", new Point(-79, 20)], "topdestroyed": ["magmaforge/top.3.destroyed.v2.png", new Point(-77, -3)], "shadowdestroyed": ["magmaforge/shadow.3.destroyed.v2.jpg", new Point(-74, 23)] },
+            4: { "top": ["magmaforge/top.4.v2.png", new Point(-86, -75)], "shadow": ["magmaforge/shadow.4.v2.jpg", new Point(-81, 18)], "topdamaged": ["magmaforge/top.4.damaged.v2.png", new Point(-84, -75)], "shadowdamaged": ["magmaforge/shadow.4.damaged.v2.jpg", new Point(-75, 17)], "topdestroyed": ["magmaforge/top.4.destroyed.v2.png", new Point(-77, -7)], "shadowdestroyed": ["magmaforge/shadow.4.destroyed.v2.jpg", new Point(-75, 21)] },
+            5: { "top": ["magmaforge/top.5.v2.png", new Point(-89, -83)], "shadow": ["magmaforge/shadow.5.v2.jpg", new Point(-85, 16)], "topdamaged": ["magmaforge/top.5.damaged.v2.png", new Point(-89, -83)], "shadowdamaged": ["magmaforge/shadow.5.damaged.v2.jpg", new Point(-86, 15)], "topdestroyed": ["magmaforge/top.5.destroyed.v2.png", new Point(-86, -11)], "shadowdestroyed": ["magmaforge/shadow.5.destroyed.v2.jpg", new Point(-82, 19)] },
+            6: { "top": ["magmaforge/top.6.v2.png", new Point(-94, -91)], "shadow": ["magmaforge/shadow.6.v2.jpg", new Point(-90, 13)], "topdamaged": ["magmaforge/top.6.damaged.v2.png", new Point(-93, -91)], "shadowdamaged": ["magmaforge/shadow.6.damaged.v2.jpg", new Point(-92, 13)], "topdestroyed": ["magmaforge/top.6.destroyed.v2.png", new Point(-90, -15)], "shadowdestroyed": ["magmaforge/shadow.6.destroyed.v2.jpg", new Point(-89, 16)] },
+        },
+        "hellgate": {
+            1: { "top": ["hellgate/top.1.v2.png", new Point(-61, -30)], "shadow": ["hellgate/shadow.1.v2.jpg", new Point(-56, 30)], "topdamaged": ["hellgate/top.1.damaged.v2.png", new Point(-60, -30)], "shadowdamaged": ["hellgate/shadow.1.damaged.v2.jpg", new Point(-58, 29)], "topdestroyed": ["hellgate/top.1.destroyed.v2.png", new Point(-63, 9)], "shadowdestroyed": ["hellgate/shadow.1.destroyed.v2.jpg", new Point(-61, 29)] },
+            2: { "top": ["hellgate/top.2.v2.png", new Point(-71, -44)], "shadow": ["hellgate/shadow.2.v2.jpg", new Point(-64, 26)], "topdamaged": ["hellgate/top.2.damaged.v2.png", new Point(-82, -44)], "shadowdamaged": ["hellgate/shadow.2.damaged.v2.jpg", new Point(-70, 26)], "topdestroyed": ["hellgate/top.2.destroyed.v2.png", new Point(-67, 1)], "shadowdestroyed": ["hellgate/shadow.2.destroyed.v2.jpg", new Point(-63, 27)] },
+            3: { "top": ["hellgate/top.3.v2.png", new Point(-78, -98)], "shadow": ["hellgate/shadow.3.v2.jpg", new Point(-75, 22)], "topdamaged": ["hellgate/top.3.damaged.v2.png", new Point(-79, -98)], "shadowdamaged": ["hellgate/shadow.3.damaged.v2.jpg", new Point(-76, 21)], "topdestroyed": ["hellgate/top.3.destroyed.v2.png", new Point(-77, -9)], "shadowdestroyed": ["hellgate/shadow.3.destroyed.v2.jpg", new Point(-75, 22)] },
+            4: { "top": ["hellgate/top.4.v2.png", new Point(-86, -124)], "shadow": ["hellgate/shadow.4.v2.jpg", new Point(-79, 20)], "topdamaged": ["hellgate/top.4.damaged.v2.png", new Point(-88, -124)], "shadowdamaged": ["hellgate/shadow.4.damaged.v2.jpg", new Point(-79, 20)], "topdestroyed": ["hellgate/top.4.destroyed.v2.png", new Point(-78, -16)], "shadowdestroyed": ["hellgate/shadow.4.destroyed.v2.jpg", new Point(-71, 23)] },
+            5: { "top": ["hellgate/top.5.v2.png", new Point(-119, -139)], "shadow": ["hellgate/shadow.5.v2.jpg", new Point(-110, 3)], "topdamaged": ["hellgate/top.5.damaged.v2.png", new Point(-116, -139)], "shadowdamaged": ["hellgate/shadow.5.damaged.v2.jpg", new Point(-112, 1)], "topdestroyed": ["hellgate/top.5.destroyed.v2.png", new Point(-116, -31)], "shadowdestroyed": ["hellgate/shadow.5.destroyed.v2.jpg", new Point(-112, 3)] },
+            6: { "top": ["hellgate/top.6.v2.png", new Point(-121, -154)], "shadow": ["hellgate/shadow.6.v2.jpg", new Point(-112, 2)], "topdamaged": ["hellgate/top.6.damaged.v2.png", new Point(-121, -154)], "shadowdamaged": ["hellgate/shadow.6.damaged.v2.jpg", new Point(-113, 0)], "topdestroyed": ["hellgate/top.6.destroyed.v2.png", new Point(-118, -43)], "shadowdestroyed": ["hellgate/shadow.6.destroyed.v2.jpg", new Point(-115, 1)] },
         },
     };
 
@@ -91,13 +104,22 @@ export class IoUnderHallSkins extends ASObject {
      * asset (moloch)") a stage of Moloch's Gauntlet, Moloch's yards with no tribe id (wmid 0), known by their baseid.
      */
     public static get tribe(): string {
+        // (1 December, 72's #78: and a replay of an attack on one, in view mode: io_replay_view.wmid, the yard's tribe)
+        let rv: any = GLOBAL.INFERNO_ONLY && BASE.loadObject ? BASE.loadObject.io_replay_view : null;
+        if (rv && GLOBAL.mode == GLOBAL.e_BASE_MODE.VIEW) {
+            return IoUnderHallSkins.tribeOf(rv.wmid | 0);
+        }
         if (!GLOBAL.INFERNO_ONLY || (GLOBAL.mode != GLOBAL.e_BASE_MODE.WMVIEW && GLOBAL.mode != GLOBAL.e_BASE_MODE.WMATTACK)) {
             return "";
         }
         if (IoGauntlet.isGauntletBase(Number(BASE._loadedBaseID))) {
             return "moloch";
         }
-        let id: int = IoUnderHallSkins.loadedWmid | 0;
+        return IoUnderHallSkins.tribeOf(IoUnderHallSkins.loadedWmid | 0);
+    }
+
+    /** The tribe whose yards have a wild tribe id ("" none). */
+    private static tribeOf(id: int): string {
         if (id <= 0) {
             return "";
         }

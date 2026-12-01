@@ -5,7 +5,7 @@
     "bi_obsidianmortar_desc": "Lanza pesados proyectiles de obsidiana por el patio. Devastador a distancia, pero no puede alcanzar nada demasiado cerca.",
     "#m_clinkerjaw#": "Fauciescoria",
     "#mi_Clinkerjaw#": "Fauciescoria",
-    "mi_Clinkerjaw_desc": "Escoria de horno que se quedó con hambre. Su corteza guarda Spurtz dormidos: rompe a Fauciescoria y dos o tres pequeños nacen y siguen el ataque, y el magma que derrama cura a los monstruos a su alrededor. <b>Objetivo favorito: lo más cercano a sus aliados o lo que ellos atacan, a 10 bloques como mucho.</b>",
+    "mi_Clinkerjaw_desc": "Escoria de horno que se quedó con hambre. Su corteza guarda Spurtz dormidos: rompe a Fauciescoria y dos o tres pequeños nacen y siguen el ataque, y el magma que derrama cura a los monstruos a su alrededor. <b>Objetivo favorito: lo más cercano a sus aliados o lo que ellos atacan, a 15 bloques como mucho.</b>",
     "mi_Clinkerjaw_stream": "#fname# desenterró a Fauciescoria en Backyard Monsters: Inferno.",
     "mi_Clinkerjaw_streambody": "Rompe la corteza, libera a los Spurtz.",
     "emerge_mondesc_mi_Clinkerjaw_desc": "Una roca negra y abultada con dientes. Algo brilla dentro. <b>Objetivo favorito: lo más cercano a sus aliados o lo que ellos atacan</b>",
@@ -3957,7 +3957,7 @@
   "hellraiser_attackended_title": "¡Derrota!",
   "hellraiser_attackended_failedOutpost": "0",
   "hellraiser_attackended_failed": "¿Eres lo bastante duro para derrotar a las criaturas infernales? ¡Cura tus monstruos y vuelve a intentarlo!",
-  "mon_rezghuldesc": "Este poderoso monstruo puede devolver a sus aliados de entre los muertos, perfecto para cualquier asalto a una base rival.<br><b>Objetivo favorito:</b> lo más cercano a sus aliados o lo que ellos atacan, a 10 bloques como mucho<br>Cada 15 segundos se teletransporta hasta 5 bloques hacia delante por su camino.",
+  "mon_rezghuldesc": "Este poderoso monstruo puede devolver a sus aliados de entre los muertos, perfecto para cualquier asalto a una base rival.<br><b>Objetivo favorito:</b> lo más cercano a sus aliados o lo que ellos atacan, a 15 bloques como mucho<br>Cada 15 segundos se teletransporta hasta 5 bloques hacia delante por su camino.",
   "fp_hellraiserspop ": " ",
   "auto_upgraded1": "¡Rumbo al Nuevo Mundo!",
   "auto_upgraded2": "El 16 de mayo te trasladaremos automáticamente al Nuevo Mapa Mundial.",
@@ -8852,9 +8852,10 @@
     "io_bt_chain_big": "La Oleada #v1# guardada necesita #v2# de almizcle, más de lo que tu cebo tiene ahora (#v3#). Guarda allí una oleada más pequeña o desactiva Seguidas.",
     "io_bt_chain_next": "Oleada #v1# de #v2#: la siguiente llega cuando venzas a estos",
     "io_t3m_dc_skins_underhall": "Ayuntamiento",
-    "io_t3m_dc_underhall_intro": "El aspecto de tu Ayuntamiento subterráneo, en todas tus bases, para ti y para todos los que te visitan: su diseño actual, el original, la Fortaleza Calavera o la Forja de Magma. Gratis: cámbialo cuando quieras.",
+    "io_t3m_dc_underhall_intro": "El aspecto de tu Ayuntamiento subterráneo, en todas tus bases, para ti y para todos los que te visitan: su diseño actual, el original, la Fortaleza Calavera, la Forja de Magma o la Puerta del Infierno. Gratis: cámbialo cuando quieras.",
     "io_t3m_uh_current": "Actual",
     "io_t3m_uh_original": "Original",
     "io_t3m_uh_skullkeep": "Fortaleza Calavera",
-    "io_t3m_uh_magmaforge": "Forja de Magma"
+    "io_t3m_uh_magmaforge": "Forja de Magma",
+    "io_t3m_uh_hellgate": "Puerta del Infierno"
 }

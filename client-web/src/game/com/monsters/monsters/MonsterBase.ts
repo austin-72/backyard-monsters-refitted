@@ -1268,7 +1268,8 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
                 if (this._targetCreep) {
                     this._hasTarget = true;
                     this._hasPath = true;
-                    this._waypoints = [this._targetCreep._tmpPoint];
+                    // (Inferno-only, 1 December: Balthazar's way to a monster round walls: ioChase)
+                    this.ioChase(this._targetCreep);
                     this._targetPosition = this._targetCreep._tmpPoint;
                     this._targetCenter = this._targetCreep._tmpPoint;
                 }
@@ -1390,6 +1391,61 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
      */
     public ioWalledFlyer(): boolean {
         return GLOBAL.INFERNO_ONLY && this._creatureID == "IC5";
+    }
+
+    /** (ioChase) The monster last chased, and the game step its way was last asked for. */
+    private _ioChaseOf: MonsterBase = null;
+    private _ioChaseAt: number = -1000;
+
+    /**
+     * Inferno-only (1 December, AkumaGath17's #80: "Balthazar's into monsters favorite targetting overrides them
+     * checking walls; they do fly to reach the monsters"): heading for a monster. Any other monster goes straight at it,
+     * as ever; Balthazar (ioWalledFlyer: stopped by walls since 21 October, but only on his way to buildings) has a
+     * walking monster's way to it, asked again every 30 game steps as it moves (the way's end is the monster itself):
+     * walls in the way are gone round, or broken through when there's no way round (the wall is his target then, and
+     * the monster dropped till he looks again). Within 30 of it, straight at it.
+     */
+    public ioChase(creep: MonsterBase): void {
+        if (!creep) {
+            return;
+        }
+        // (an attacking Balthazar only: defending, his yard's walls never stopped him, as any defender's; nor Hellgate's)
+        let walled: boolean = this.ioWalledFlyer() && this._behaviour != MonsterBase.k_sBHVR_DEFEND && this._behaviour != MonsterBase.k_sBHVR_BUNKER && !GLOBAL.ioTdMode();
+        if (!walled || GLOBAL.QuickDistanceSquared(creep._tmpPoint, this._tmpPoint) < 900) {
+            this._waypoints = [creep._tmpPoint];
+            return;
+        }
+        if (this._ioChaseOf === creep && this._frameNumber - this._ioChaseAt < 30 && this._waypoints && this._waypoints.length) {
+            return;
+        }
+        this._ioChaseOf = creep;
+        this._ioChaseAt = this._frameNumber;
+        if (!this._waypoints || !this._waypoints.length) {
+            this._waypoints = [this._tmpPoint];
+        }
+        PATHING.GetPath(this._tmpPoint, new Rectangle(creep._tmpPoint.x | 0, creep._tmpPoint.y | 0, 10, 10), (path: any[], b: BFOUNDATION = null, cleared: boolean = false): void => {
+            if (cleared || this.health <= 0 || this._targetCreep !== creep) {
+                return;
+            }
+            if (b && b._class == "wall" && b.health > 0 && path && path.length) {
+                this._targetCreep = null;
+                this._targetBuilding = b;
+                this._waypoints = path;
+                this._targetPosition = as3.cast(path[0], Point);
+                this._hasTarget = true;
+                this._hasPath = true;
+                this._atTarget = false;
+                return;
+            }
+            let way: any[] = path && path.length ? path.slice() : [];
+            if (way.length) {
+                way[way.length - 1] = creep._tmpPoint;
+            } else {
+                way = [creep._tmpPoint];
+            }
+            this._waypoints = way;
+            this._targetPosition = as3.cast(way[0], Point);
+        }, false, null);
     }
 
     public WaypointTo(targetPoint: Point, targetBuilding: BFOUNDATION = null): void {

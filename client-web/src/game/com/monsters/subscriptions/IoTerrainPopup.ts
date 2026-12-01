@@ -1087,7 +1087,8 @@ export class IoTerrainPopup extends ASObject {
         let level: int = th && th._lvl ? Math.max(1, Math.min(6, th._lvl.Get() | 0)) | 0 : 6;
         let looks: any[] = IoUnderHallSkins.LIST;
         // (30 November, later: four looks, the boxes narrower to fit them in a row)
-        let bw: int = 148, bh: int = 190, gap: int = 12;
+        // (1 December: five looks with Hellgate, 112 wide, 10 apart: well inside the window)
+        let bw: int = looks.length > 4 ? 112 : 148, bh: int = 190, gap: int = looks.length > 4 ? 10 : 12;
         for (let i: int = 0; i < looks.length; i++) {
             let look: string = String(looks[i][0]);
             let x: number = -((looks.length * (bw + gap) - gap) / 2) + i * (bw + gap);

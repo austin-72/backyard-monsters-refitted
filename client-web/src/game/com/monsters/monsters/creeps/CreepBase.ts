@@ -825,7 +825,8 @@ export class CreepBase extends MonsterBase {
                     if (GLOBAL.QuickDistanceSquared(this._targetCreep._tmpPoint, this._tmpPoint) < this.range * this.range) {
                         this._atTarget = true;
                     } else {
-                        this._waypoints = [this._targetCreep._tmpPoint];
+                        // (Inferno-only, 1 December: Balthazar's way round walls: MonsterBase.ioChase; the rest straight)
+                        this.ioChase(this._targetCreep);
                         // (Inferno-only, 29 November: heading for the monster, see move)
                         if (GLOBAL.INFERNO_ONLY) {
                             this._targetPosition = this._targetCreep._tmpPoint;
@@ -1061,7 +1062,7 @@ export class CreepBase extends MonsterBase {
                     this._targetCreep._atTarget = true;
                 } else {
                     this._targetCreep._atTarget = false;
-                    this._targetCreep._waypoints = [this._tmpPoint];
+                    this._targetCreep.ioChase(this);
                 }
                 this._targetCreep._hasTarget = true;
                 this._targetCreep._looking = false;
@@ -1128,7 +1129,7 @@ export class CreepBase extends MonsterBase {
                             this._targetCreep._atTarget = true;
                         } else {
                             this._targetCreep._atTarget = false;
-                            this._targetCreep._waypoints = [this._tmpPoint];
+                            this._targetCreep.ioChase(this);
                         }
                         this._targetCreep._hasTarget = true;
                         this._targetCreep._looking = false;
@@ -1149,7 +1150,7 @@ export class CreepBase extends MonsterBase {
                                     aggros[i].creep._atTarget = true;
                                 } else {
                                     aggros[i].creep._atTarget = false;
-                                    aggros[i].creep._waypoints = [this._tmpPoint];
+                                    aggros[i].creep.ioChase(this);
                                 }
                             }
                             aggros[i].creep._looking = false;
@@ -1487,7 +1488,7 @@ export class CreepBase extends MonsterBase {
                                     this._targetCreep._atTarget = true;
                                 } else {
                                     this._targetCreep._atTarget = false;
-                                    this._targetCreep._waypoints = [this._tmpPoint];
+                                    this._targetCreep.ioChase(this);
                                 }
                                 this._targetCreep._hasTarget = true;
                                 this._targetCreep._looking = false;
@@ -1557,7 +1558,7 @@ export class CreepBase extends MonsterBase {
                                 this._targetCreep._atTarget = true;
                             } else {
                                 this._targetCreep._atTarget = false;
-                                this._targetCreep._waypoints = [this._tmpPoint];
+                                this._targetCreep.ioChase(this);
                             }
                             this._targetCreep._hasTarget = true;
                             this._targetCreep._looking = false;

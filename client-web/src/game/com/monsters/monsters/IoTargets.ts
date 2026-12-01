@@ -11,8 +11,10 @@ import { BASE, BFOUNDATION, BTOWER, CREEPS, GLOBAL, ILootable, KEYS, MONSTERBUNK
  *   Malphus (IC3)      resources (harvesters and storage: what can be looted, as before) out of reach of every
  *                      defense first, then the ones in reach. He walks round the defenses' reach when he can
  *                      (avoidsDefenses: his paths pay for every step inside it, PATHING's ioDanger).
- *   Clinkerjaw (IC12)  what is nearest to his own side's monsters or what they are attacking, no further than 10
- *                      blocks from him; anything nearest when there is nothing there.
+ *   Clinkerjaw (IC12)  what is nearest to his own side's monsters or what they are attacking, no further than 15
+ *                      blocks from him (10 until 1 December: Goldair1's #79, "sometimes it just does whatever", the
+ *                      user's note: "increase range from 10 blocks to 15 for all monsters that attack with allies");
+ *                      anything nearest when there is nothing there.
  *   Rezghul (C19)      as Clinkerjaw (27 November, Goldair1's suggestion: a necromancer going for defences felt
  *                      wrong; he stays behind his side, raising its dead).
  *   Grokus (IC6)       resources and defenses: whichever is nearest. Half damage to defenses.
@@ -46,7 +48,7 @@ export class IoTargets extends ASObject {
     /** How far outside a defense's reach Malphus's paths start paying (the yard's units). */
     public static readonly DANGER_PAD: number = 15;
     /** How far Clinkerjaw looks for what his side is attacking, and the hurt Emberghoul for a safe target (blocks). */
-    public static readonly CLINKERJAW_BLOCKS: int = 10;
+    public static readonly CLINKERJAW_BLOCKS: int = 15;
     public static readonly EMBERGHOUL_BLOCKS: int = 15;
 
     /** What a step inside a defense's reach costs Malphus's paths, on top of the step (10). */
@@ -220,7 +222,7 @@ export class IoTargets extends ASObject {
     }
 
     /**
-     * Clinkerjaw: of what he may attack within 10 blocks of him, what his side's monsters are attacking (or going for),
+     * Clinkerjaw: of what he may attack within 15 blocks of him, what his side's monsters are attacking (or going for),
      * else what is nearest to one of them; null with none there (anything nearest, as before).
      */
     private static byAllies(m: MonsterBase): BFOUNDATION {
