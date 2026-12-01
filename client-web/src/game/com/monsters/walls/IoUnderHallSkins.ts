@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { Point } from "flash/geom";
-import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS, TRIBES } from "@game";
+import { BASE, BFOUNDATION, GLOBAL, InstanceManager, IoDave, IoGauntlet, KEYS, TRIBES } from "@game";
 
 /**
  * Inferno-only (30 November, the user's: "Add another skin type: Underhall, allow switching from the current design to
@@ -86,12 +86,16 @@ export class IoUnderHallSkins extends ASObject {
     public static loadedWmid: int = 0;
 
     /**
-     * The wild tribe whose yard is loaded ("" none): a tribe yard or Moloch's stronghold on the map, viewed or attacked
-     * (a yard with no tribe id, such as Moloch's Gauntlet's stages, keeps the usual Under Hall).
+     * The wild tribe whose yard is loaded ("" none): a tribe yard or Moloch's stronghold on the map, viewed or attacked,
+     * and (30 November, evening, the user's: "in the molochs gauntlet the moloch yards need to use the right underhall
+     * asset (moloch)") a stage of Moloch's Gauntlet, Moloch's yards with no tribe id (wmid 0), known by their baseid.
      */
     public static get tribe(): string {
         if (!GLOBAL.INFERNO_ONLY || (GLOBAL.mode != GLOBAL.e_BASE_MODE.WMVIEW && GLOBAL.mode != GLOBAL.e_BASE_MODE.WMATTACK)) {
             return "";
+        }
+        if (IoGauntlet.isGauntletBase(Number(BASE._loadedBaseID))) {
+            return "moloch";
         }
         let id: int = IoUnderHallSkins.loadedWmid | 0;
         if (id <= 0) {
