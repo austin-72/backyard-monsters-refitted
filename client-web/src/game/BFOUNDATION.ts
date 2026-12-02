@@ -939,6 +939,24 @@ export class BFOUNDATION extends GameObject {
             return;
         }
         callbackHelperIndex = (this._imageCallbackHelpers.length - 1) | 0;
+        // Inferno-only (1 December, 72's #81: "sometimes buildings get knocked down but do not visually show it"): the
+        // pictures asked for one state (param2) take that state's ask only, the latest. All of them were taken by the
+        // first pictures to come: a building hit to "damaged" and then to "destroyed" before the damaged pictures had
+        // come had both asks taken by the damaged pictures (not drawn: no longer its state), so the destroyed pictures
+        // found none and were never drawn: it stood whole, or damaged, though knocked down; and pictures coming in the
+        // other order were drawn with the other state's details.
+        if (GLOBAL.INFERNO_ONLY) {
+            while (callbackHelperIndex >= 0) {
+                callbackHelper = as3.vget(this._imageCallbackHelpers, callbackHelperIndex);
+                if (callbackHelper.ref === as3.bind(this, this.ImageCallback) && callbackHelper.state === param2) {
+                    this._imageCallbackHelpers.splice(callbackHelperIndex, 1);
+                    isCorrectHelper = true;
+                    break;
+                }
+                callbackHelperIndex--;
+            }
+            callbackHelperIndex = -1;
+        }
         while (callbackHelperIndex >= 0) {
             if ((callbackHelper = as3.vget(this._imageCallbackHelpers, callbackHelperIndex)).ref === as3.bind(this, this.ImageCallback)) {
                 this._imageCallbackHelpers.splice(callbackHelperIndex, 1);
@@ -3723,19 +3741,19 @@ export class BFOUNDATION extends GameObject {
             } else if (QUEUE.Add("building" + this._id, this)) {
                 // Comment: Resources needed to build a building
                 this._hasResources = true;
-            } else {
+            } else if (!this.ioKeepJob()) {
                 this.RecycleC();
             }
         } else if (this._countdownUpgrade.Get() > 0) {
             if (QUEUE.Add("building" + this._id, this)) {
                 this._hasResources = true;
-            } else {
+            } else if (!this.ioKeepJob()) {
                 this.UpgradeCancelB();
             }
         } else if (this._countdownFortify.Get() > 0) {
             if (QUEUE.Add("building" + this._id, this)) {
                 this._hasResources = true;
-            } else {
+            } else if (!this.ioKeepJob()) {
                 this.FortifyCancelB();
             }
         } else {
@@ -3745,6 +3763,22 @@ export class BFOUNDATION extends GameObject {
                 QUESTS.Check("brlvl", this._lvl.Get() | 0);
             }
         }
+    }
+
+    /**
+     * Inferno-only (1 December, 777's #87: "when viewing a yard only 5 of the upgrading buildings show, this tower is
+     * upgrading but I cannot see it"): a job in someone else's yard (viewed, attacked, a replay) with no worker free in
+     * this game, which only spawns the five a yard starts with (not its owner's Apprentices or the Devil's Second
+     * Shift), is kept, as its owner has it, not cancelled here (nothing of it is saved from these games): its
+     * "Upgrading" bar shown and its time going on. In the owner's own yard a job with no worker is cancelled, as ever.
+     */
+    private ioKeepJob(): boolean {
+        if (!GLOBAL.INFERNO_ONLY || GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD || GLOBAL.mode == GLOBAL.e_BASE_MODE.IBUILD) {
+            return false;
+        }
+        this._hasResources = true;
+        this._hasWorker = true;
+        return true;
     }
 
     public override clear(): void {

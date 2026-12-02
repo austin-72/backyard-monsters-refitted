@@ -4,8 +4,33 @@
   "entries": [
     {
       "date": "2026-12-01",
-      "headline": "Walls that look joined now hold, a tidier end-of-attack window, no Compound message while you attack, a new Under Hall skin, replays that look right, Balthazar stopped by walls when hunting, and two new wall skins: Red Brick and Castle Stone",
+      "headline": "Walls that look joined now hold, a tidier end-of-attack window, no Compound message while you attack, a new Under Hall skin, replays that look right, Balthazar stopped by walls when hunting, two new wall skins: Red Brick and Castle Stone, knocked-down buildings that look it, and no more \"still saving\" stops",
       "items": [
+        {
+          "area": "Interface",
+          "title": "No more \"Your yard is still saving\"",
+          "text": "Watching a replay, visiting a yard, or going to an outpost or home while your yard was still saving said \"Your yard is still saving. Try again in a moment.\" and did nothing. Now the game finishes the save, showing \"Saving your yard…\" while it does, and then goes where you asked."
+        },
+        {
+          "area": "Fixes",
+          "title": "Knocked-down buildings look knocked down",
+          "text": "A building hit hard enough to be damaged and then knocked down a moment later sometimes kept standing whole, or looking only damaged, though it was down. It shows its rubble now."
+        },
+        {
+          "area": "Fixes",
+          "title": "Every job shows in a yard you visit",
+          "text": "Visiting another player's yard showed only five of their jobs: buildings being built or upgraded by their extra workers (the Apprentice, the Devil's Second Shift) showed no Upgrading bar. Every one of them shows now, as its owner sees it."
+        },
+        {
+          "area": "Replays",
+          "title": "Replays of wild yards taken over since",
+          "text": "A replay of an attack on a wild tribe's yard that has been taken over since showed the new owner's Under Hall, looks and name. It shows the tribe's yard as it was attacked."
+        },
+        {
+          "area": "Interface",
+          "title": "Click Subject or Message to start typing",
+          "text": "In a letter, a click on the word \"Subject:\" or \"Message:\" puts the cursor in its box, as a click in the box does."
+        },
         {
           "area": "D.A.V.E. Club",
           "title": "Two new wall skins: Red Brick and Castle Stone",

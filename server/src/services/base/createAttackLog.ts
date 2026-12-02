@@ -23,6 +23,16 @@ export const tribeLogName = (save: Save) => {
   return names[Math.floor((save.wmid || 0) / 10)] ?? save.name ?? "Wild monsters";
 };
 
+/**
+ * (1 December, 72's #86) A tribe's wild yard id (wmid) by the name its attack logs and replays give it (tribeLogName's
+ * other way): Moloch 51, the four tribes 1, 11, 21, 31; 0 not a tribe's name.
+ */
+export const tribeWmidByName = (name: string) => {
+  if (name === "Moloch") return MOLOCH_WMID;
+  const i = (infernoOnlyConfig.enabled ? INFERNO_TRIBE_NAMES : TRIBE_NAMES).indexOf(String(name ?? ""));
+  return i >= 0 ? i * 10 + 1 : 0;
+};
+
 /** Walls and traps are not counted as buildings destroyed. */
 const NOT_COUNTED = new Set([17, 24, 117]);
 

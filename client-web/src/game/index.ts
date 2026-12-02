@@ -1454,6 +1454,7 @@ export { IoWatch } from "./com/monsters/replays/IoWatch";
 export { IoReplayRecorder } from "./com/monsters/replays/IoReplayRecorder";
 export { IoReplaySprite } from "./com/monsters/replays/IoReplaySprite";
 export { IoReplays } from "./com/monsters/replays/IoReplays";
+export { IoSaveWait } from "./com/monsters/ui/IoSaveWait";
 export { IoBrag } from "./com/monsters/chat/IoBrag";
 export { RewardHandler } from "./com/monsters/rewarding/RewardHandler";
 export { RewardLibrary } from "./com/monsters/rewarding/RewardLibrary";

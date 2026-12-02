@@ -520,7 +520,11 @@ const baseLoadOne: KoaController = async (ctx) => {
     // (1 December, 72's #78: "replay is showing the wrong underhall and yard background") what the game needs to show
     // the yard as it looks: a wild yard's tribe (its Under Hall), and an outpost's or wild yard's cell height (its
     // ground; a main yard's chosen ground is io_terrain, and its owner's looks io_dave, below, as for any load)
-    if (baseSave.type === BaseType.TRIBE && Number(baseSave.wmid) > 0) view.wmid = Number(baseSave.wmid);
+    // (1 December, 72's #86: "wild yards only display your own yards settings for underhall") the tribe as the replay
+    // has it (a wild yard taken over since is its taker's outpost now), and the yard's name then
+    const wasWmid = replayView.tribe ? replayView.wmid || (baseSave.type === BaseType.TRIBE ? Number(baseSave.wmid) || 0 : 0) : 0;
+    if (wasWmid > 0) view.wmid = wasWmid;
+    if (replayView.defenderName) response.name = replayView.defenderName;
     if (baseSave.type !== BaseType.MAIN && baseSave.worldid) {
       const id = String(baseSave.baseid);
       const x = parseInt(id.slice(-6, -3), 10);
@@ -584,7 +588,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   // Inferno-only: the ground its owner chose for a main yard (the D.A.V.E. Club; services/yard/terrain.ts), for
   // everyone who loads it; and for the owner, the grounds they may choose.
   // (1 December, 72's #78: in a replay too, as its owner has it now)
-  if (terrainEnabled() && baseSave.type === BaseType.MAIN) {
+  if (terrainEnabled() && baseSave.type === BaseType.MAIN && !replayView?.tribe) {
     response.io_terrain = await terrainOf(baseSave.userid);
     if (isOwner && !replayView) response.io_terrains = await terrainsFor(baseSave.userid);
   }
@@ -600,8 +604,11 @@ const baseLoadOne: KoaController = async (ctx) => {
   // Inferno-only: its owner's D.A.V.E. Club looks (services/yard/dave.ts): the workers' and the champions', for
   // everyone who loads one of their yards (a main yard or an outpost).
   // (1 December, 72's #78: in a replay too, as its owner has them now: their Under Hall's and walls' looks)
-  if (infernoOnlyConfig.enabled && Number(baseSave.userid) > 0 && baseSave.type !== "design") {
-    response.io_dave = await daveForYard(Number(baseSave.userid));
+  // (1 December, 72's #86: a replay's, as the yard was then: a tribe's yard none (whoever holds it now), a player's the
+  // looks of the player who was attacked)
+  const looksOf = replayView ? (replayView.tribe ? 0 : replayView.defenderId || Number(baseSave.userid)) : Number(baseSave.userid);
+  if (infernoOnlyConfig.enabled && looksOf > 0 && baseSave.type !== "design") {
+    response.io_dave = await daveForYard(looksOf);
   }
 
   // Inferno-only (16 October): the yard owner's alliance shield, for the Alliance Banner decoration (client

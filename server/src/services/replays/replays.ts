@@ -12,7 +12,7 @@ import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { replayConfig } from "../../config/ReplayConfig.js";
 import { postgres, redis } from "../../server.js";
 import { logger } from "../../utils/logger.js";
-import { tribeLogName } from "../base/createAttackLog.js";
+import { tribeLogName, tribeWmidByName } from "../base/createAttackLog.js";
 import { isGauntletBaseId } from "../events/gauntlet.js";
 import { isSiegeBaseId } from "../arcade/siege.js";
 import { isTestMode } from "../admin/testMode.js";
@@ -72,6 +72,9 @@ const yardSnapshot = (save: Save) => ({
   buildingdata: save.buildingdata ?? {},
   buildinghealthdata: save.buildinghealthdata ?? {},
   mushrooms: save.mushrooms ?? {},
+  // (1 December, 72's #86: "wild yards only display your own yards settings for underhall": a wild yard taken over
+  // after its attack is the taker's outpost now, so its replay keeps whose it was: the tribe's yard id)
+  ...(save.type === BaseType.TRIBE && Number(save.wmid) > 0 ? { wmid: Number(save.wmid) } : {}),
 });
 
 /**
@@ -484,7 +487,19 @@ export const replayYard = async (user: User, key: string) => {
   const row = await findReplay(postgres.em.fork(), key);
   if (!row || (row.imported && row.viewer_userid !== user.userid)) throw new ReplayError("That replay isn't here any more.");
   const whole = await fullReplay(row);
-  return { baseid: row.baseid, yard: (whole.yard ?? {}) as { buildingdata?: unknown; buildinghealthdata?: unknown; mushrooms?: unknown } };
+  // (1 December, 72's #86) whose yard it was when it was attacked: a tribe's (its yard id, kept with the yard since
+  // 1 December; before that known by the tribe's name), or the player's who was attacked (their looks, their name),
+  // whoever holds the yard now
+  const yard = (whole.yard ?? {}) as { buildingdata?: unknown; buildinghealthdata?: unknown; mushrooms?: unknown; wmid?: number };
+  const tribe = String(row.yard_type) === BaseType.TRIBE;
+  return {
+    baseid: row.baseid,
+    yard,
+    tribe,
+    wmid: tribe ? Number(yard.wmid) || tribeWmidByName(String(row.defender_name ?? "")) : 0,
+    defenderId: tribe ? 0 : Number(row.defender_userid) || 0,
+    defenderName: String(row.defender_name ?? ""),
+  };
 };
 
 /** The replay as a file to keep (gzipped JSON). */

@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { IOErrorEvent, MouseEvent, TimerEvent } from "flash/events";
 import { Timer, getTimer } from "flash/utils";
-import { ACADEMY, ALLIANCES, ALLIANCEWINDOW, ARCADE, BASE, BUILDING13, Button_CLIP, Chat, CREATURELOCKER, EnumYardType, GLOBAL, HATCHERY, IoChatLift, IoChatMenu, KEYS, LOGIN, MapRoomManager, POPUPS, SOUNDS, URLLoaderApi } from "@game";
+import { IoSaveWait, ACADEMY, ALLIANCES, ALLIANCEWINDOW, ARCADE, BASE, BUILDING13, Button_CLIP, Chat, CREATURELOCKER, EnumYardType, GLOBAL, HATCHERY, IoChatLift, IoChatMenu, KEYS, LOGIN, MapRoomManager, POPUPS, SOUNDS, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: the social bits that several windows share.
@@ -145,9 +145,9 @@ export class IoSocial extends ASObject {
         if (BASE._loading || BASE.ioAttackRunning()) {
             return false;
         }
-        if (BASE._saving || BASE._saveCounterA != BASE._saveCounterB) {
-            GLOBAL.Message(KEYS.Get("io_visit_saving"));
-            return false;
+        // (1 December, 72's #84 and #85: still saving: it waits, then goes, IoSaveWait)
+        if (IoSaveWait.wait((): void => { IoSocial.ViewYard(baseId); }, "io_visit_saving")) {
+            return true;
         }
         ALLIANCEWINDOW.Hide();
         IoChatMenu.Hide();

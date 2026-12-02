@@ -8858,5 +8858,6 @@
     "io_t3m_uh_magmaforge": "Forge de Magma",
     "io_t3m_uh_hellgate": "Porte des Enfers",
     "io_t3m_ws_brick": "Brique rouge",
-    "io_t3m_ws_castle": "Pierre de château"
+    "io_t3m_ws_castle": "Pierre de château",
+    "io_save_wait": "Enregistrement de ton jardin…"
 }

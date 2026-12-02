@@ -8858,5 +8858,6 @@
     "io_t3m_uh_magmaforge": "Magma Forge",
     "io_t3m_uh_hellgate": "Hellgate",
     "io_t3m_ws_brick": "Red Brick",
-    "io_t3m_ws_castle": "Castle Stone"
+    "io_t3m_ws_castle": "Castle Stone",
+    "io_save_wait": "Saving your yard…"
 }

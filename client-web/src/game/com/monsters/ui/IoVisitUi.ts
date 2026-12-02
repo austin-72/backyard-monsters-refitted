@@ -5,7 +5,7 @@ import { Event, IOErrorEvent, KeyboardEvent, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { TextField, TextFieldAutoSize } from "flash/text";
 import { getTimer } from "flash/utils";
-import { IoPlanShare, ALLIANCES, ALLIANCEWINDOW, ATTACK, AllianceConstants, BASE, BFOUNDATION, BRESOURCE, BSTORAGE, BUILDING5, Chat, EnumYardType, GLOBAL, InstanceManager, IoAllianceUi, IoChatMenu, IoCritterMenu, IoLeaderboards, IoMapShare, IoMapSnapshot, IoMapUi, IoPet, IoPets, IoPetsPanel, IoQuests, IoSign, IoToast, IoUnderworld, IoWhosOnline, KEYS, LOGIN, MAP, MapRoomCell, MapRoomManager, SOUNDS, UI2, URLLoaderApi, com_monsters_maproom_advanced_MapRoom as MapRoom, IoYardHelp } from "@game";
+import { IoSaveWait, IoPlanShare, ALLIANCES, ALLIANCEWINDOW, ATTACK, AllianceConstants, BASE, BFOUNDATION, BRESOURCE, BSTORAGE, BUILDING5, Chat, EnumYardType, GLOBAL, InstanceManager, IoAllianceUi, IoChatMenu, IoCritterMenu, IoLeaderboards, IoMapShare, IoMapSnapshot, IoMapUi, IoPet, IoPets, IoPetsPanel, IoQuests, IoSign, IoToast, IoUnderworld, IoWhosOnline, KEYS, LOGIN, MAP, MapRoomCell, MapRoomManager, SOUNDS, UI2, URLLoaderApi, com_monsters_maproom_advanced_MapRoom as MapRoom, IoYardHelp } from "@game";
 
 /**
  * Inferno-only (15 October, QoL #667-#669, #671, #672, #676): looking at another player's yard.
@@ -904,8 +904,8 @@ export class IoVisitUi extends ASObject {
         if (n == 0 || BASE._loading || BASE.ioAttackRunning()) {
             return;
         }
-        if (BASE._saving || BASE._saveCounterA != BASE._saveCounterB) {
-            GLOBAL.Message(KEYS.Get("io_visit_saving"));
+        // (1 December, 72's #84 and #85: still saving: it waits, then goes, IoSaveWait)
+        if (IoSaveWait.wait((): void => IoVisitUi.goStep(index), "io_visit_saving")) {
             return;
         }
         let i: int = (((index % n) + n) % n) | 0;

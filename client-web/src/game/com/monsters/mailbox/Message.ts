@@ -42,6 +42,31 @@ export class Message extends Message_CLIPB {
         this.tolabel_txt.htmlText = KEYS.Get("mail_new_to");
         this.subjectlabel_txt.htmlText = KEYS.Get("mail_new_subject");
         this.messagelabel_txt.htmlText = KEYS.Get("mail_new_message");
+        // Inferno-only (1 December, 72's #82 and #83: "you can put the pointer here when typing?"): a click on
+        // "Subject:" or "Message:" puts the cursor in its box, as a click in the box does.
+        this.subjectlabel_txt.mouseEnabled = true;
+        this.messagelabel_txt.mouseEnabled = true;
+        this.subjectlabel_txt.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioFocusSubject));
+        this.messagelabel_txt.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioFocusBody));
+    }
+
+    /** (72's #82) "Subject:" clicked: the subject's box, its grey hint cleared as a click in it does. */
+    private ioFocusSubject(param1: MouseEvent = null): void {
+        if (this.subject_txt.textColor == Message.GRAY) {
+            this.subjectDown(null);
+        }
+        if (this.stage) {
+            this.stage.focus = this.subject_txt;
+        }
+        this.subject_txt.setSelection(this.subject_txt.text.length, this.subject_txt.text.length);
+    }
+
+    /** (72's #83) "Message:" clicked: the letter's box, the cursor at its end. */
+    private ioFocusBody(param1: MouseEvent = null): void {
+        if (this.stage) {
+            this.stage.focus = this.body_txt;
+        }
+        this.body_txt.setSelection(this.body_txt.text.length, this.body_txt.text.length);
     }
 
     public static getNotWS(param1: string): string {

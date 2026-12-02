@@ -2,7 +2,7 @@ import { ASObject, int } from "as3";
 import { Event, IOErrorEvent } from "flash/events";
 import { FileFilter, FileReference, URLRequest, navigateToURL } from "flash/net";
 import { System } from "flash/system";
-import { BASE, BYMChat, Base64, Chat, EnumYardType, GLOBAL, IoReplayPlayer, IoToast, KEYS, PLEASEWAIT, SOUNDS, TUTORIAL, URLLoaderApi } from "@game";
+import { BASE, BYMChat, Base64, Chat, EnumYardType, GLOBAL, IoReplayPlayer, IoSaveWait, IoToast, KEYS, PLEASEWAIT, SOUNDS, TUTORIAL, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: attack replays, the ways in (server: services/replays/replays.ts). From the attack logs (IoAttackLogs)
@@ -61,10 +61,15 @@ export class IoReplays extends ASObject {
     }
 
     /** Somewhere a replay can't be opened from: in an attack, or with the map up. */
-    private static busy(): boolean {
+    private static busy(retry: Function = null): boolean {
         if (BASE.ioAttackRunning() || GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {
             GLOBAL.Message(KEYS.Get("io_tr_rp_busy_attack"));
             return true;
+        }
+        // (1 December, 72's #84 and #85: still saving: Watch waits, then goes, IoSaveWait; a file to open is asked
+        // for again, the file picker needs a click)
+        if (retry != null && !BASE._loading) {
+            return IoSaveWait.wait(retry, "io_tr_rp_busy_saving");
         }
         if (BASE._saving || BASE._loading || BASE._saveCounterA != BASE._saveCounterB) {
             GLOBAL.Message(KEYS.Get("io_tr_rp_busy_saving"));
@@ -78,7 +83,7 @@ export class IoReplays extends ASObject {
 
     /** Watches a replay: its recording, then its yard. From the Attack Log, its Close goes back there (QoL #95). */
     public static Watch(key: string, fromLogs: boolean = false): void {
-        if (IoReplays.busy()) {
+        if (IoReplays.busy((): void => IoReplays.Watch(key, fromLogs))) {
             return;
         }
         IoReplays.ioFromLogs = fromLogs;
@@ -94,7 +99,7 @@ export class IoReplays extends ASObject {
                 GLOBAL.Message(KEYS.Get("io_tr_rp_still_going"));
                 return;
             }
-            if (IoReplays.busy()) {
+            if (IoReplays.busy((): void => IoReplays.Watch(key, fromLogs))) {
                 return;
             }
             IoReplayPlayer.prepare(replay);
