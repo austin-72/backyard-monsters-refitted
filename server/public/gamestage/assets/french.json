@@ -8827,7 +8827,7 @@
     "io_wall_upgrade_look": "Un nouveau look : Cristal blanc. Les points de vie restent à #v1#.",
     "io_t3m_dc_skins_champions": "Champions",
     "io_t3m_dc_skins_walls": "Murs",
-    "io_t3m_dc_walls_intro": "L'apparence de vos murs de niveau 6, dans toutes vos bases, pour vous et pour tous vos visiteurs (les niveaux 1 à 5 gardent la leur). Les apparences des anciens murs sont gratuites ; chaque autre coûte #v1# Shiny, à vous pour toujours.",
+    "io_t3m_dc_walls_intro": "L'apparence de tes murs de niveau 6, dans toutes tes bases, pour toi et pour tous tes visiteurs (les niveaux 1 à 5 gardent la leur). Les apparences des anciens murs sont gratuites ; chaque autre coûte #v1# Shiny, à toi pour toujours.",
     "io_t3m_dc_spend_wallskin": "<b>Dépenser #v1# Shiny</b> pour l'apparence #v2# de vos murs de niveau 6 ?",
     "io_t3m_ws_default": "Cristal blanc",
     "io_t3m_ws_rose": "Quartz rose",
@@ -8856,5 +8856,7 @@
     "io_t3m_uh_original": "Original",
     "io_t3m_uh_skullkeep": "Donjon du Crâne",
     "io_t3m_uh_magmaforge": "Forge de Magma",
-    "io_t3m_uh_hellgate": "Porte des Enfers"
+    "io_t3m_uh_hellgate": "Porte des Enfers",
+    "io_t3m_ws_brick": "Brique rouge",
+    "io_t3m_ws_castle": "Pierre de château"
 }

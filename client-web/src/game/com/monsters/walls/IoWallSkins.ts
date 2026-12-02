@@ -1,5 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
+import { Point } from "flash/geom";
 import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
 
 /**
@@ -18,6 +19,11 @@ import { BFOUNDATION, GLOBAL, InstanceManager, IoDave, KEYS } from "@game";
  * (30 November, later: the level 6 wall's new art, with three other patterns, top.6.v2_2-_4.png and their damaged
  * tops, picked by the building's id as the level 5 wall's magma (INFERNOYARDPROPS' ioVariants): each skin has them too,
  * top.6.<skin>.v2_2.png and so on.)
+ *
+ * (1 December, the user's: "Add these two new types of walls for level 6 walls, each costs 100 shiny") ART: skins with
+ * art of their own, not recoloured: Red Brick ("brick") and Castle Stone ("castle"), their tops and shadows in
+ * buildings/iwalls/<skin>/ (the art came as buildings/walls_brick/ and walls_castle/), one pattern (no variants: their
+ * courses carry on from block to block), at the positions the art's maker gave; 100 Shiny each.
  */
 export class IoWallSkins extends ASObject {
     /** The wall (17). */
@@ -38,7 +44,15 @@ export class IoWallSkins extends ASObject {
         ["topaz", "Topaz"],
         ["obsidian", "Obsidian"],
         ["gold", "Gold"],
+        ["brick", "Red Brick"],
+        ["castle", "Castle Stone"],
     ];
+
+    /** (1 December) The skins with art of their own (in buildings/iwalls/<skin>/): their whole picture data. */
+    private static readonly ART: any = {
+        "brick": { "top": ["brick/top.v2.png", new Point(-23, -24.3)], "shadow": ["brick/shadow.v2.jpg", new Point(-23, -1.3)], "topdamaged": ["brick/top.damaged.v2.png", new Point(-24, -24.3)], "shadowdamaged": ["brick/shadow.damaged.v2.jpg", new Point(-23, -1.3)], "topdestroyed": ["brick/top.destroyed.v2.png", new Point(-19, -8.3)], "shadowdestroyed": ["brick/shadow.destroyed.v2.jpg", new Point(-19, 0.7)] },
+        "castle": { "top": ["castle/top.v2.png", new Point(-23, -24.3)], "shadow": ["castle/shadow.v2.jpg", new Point(-23, -1.3)], "topdamaged": ["castle/top.damaged.v2.png", new Point(-25, -24.3)], "shadowdamaged": ["castle/shadow.damaged.v2.jpg", new Point(-24, -2.3)], "topdestroyed": ["castle/top.destroyed.v2.png", new Point(-19, -8.3)], "shadowdestroyed": ["castle/shadow.destroyed.v2.jpg", new Point(-19, -1.3)] },
+    };
 
     /** [id, name, the level whose pictures it wears]: free, shown before the white crystal. */
     public static readonly FREE: any[] = [
@@ -58,7 +72,7 @@ export class IoWallSkins extends ASObject {
     }
 
     /** Each skin's price when the server hasn't said (its wallSkinPrices): eight gems at 300, Obsidian 500, Gold 750. */
-    private static readonly PRICES: any = { "obsidian": 500, "gold": 750 };
+    private static readonly PRICES: any = { "obsidian": 500, "gold": 750, "brick": 100, "castle": 100 };
 
     /** The pictures a skin replaces (the tops); the shadows stay the white crystal's. */
     private static readonly TOPS: any[] = ["top", "topdamaged", "topdestroyed"];
@@ -137,6 +151,9 @@ export class IoWallSkins extends ASObject {
     /** A look's picture for the window (its top). */
     public static picture(skin: string): string {
         let n: int = IoWallSkins.freeLevel(skin);
+        if (IoWallSkins.ART[skin]) {
+            return "buildings/iwalls/" + IoWallSkins.ART[skin].top[0];
+        }
         return "buildings/iwalls/" + (n > 0 ? "top." + n + ".v2.png" : IoWallSkins.file("top.6.v2.png", skin));
     }
 
@@ -161,6 +178,10 @@ export class IoWallSkins extends ASObject {
         if (n > 0) {
             let v: int = IoWallSkins.variant(all, n, id);
             return v > 0 ? all.ioVariants[n][v - 1] : (all && all[n] ? all[n] : own);
+        }
+        // (1 December: a skin with art of its own: all of it, whichever pattern the wall would have had)
+        if (IoWallSkins.ART[skin]) {
+            return IoWallSkins.ART[skin];
         }
         // (one for each of level 6's patterns: own is the pattern's picture data)
         let mk: string = skin + "|" + (own.top ? String(own.top[0]) : "");

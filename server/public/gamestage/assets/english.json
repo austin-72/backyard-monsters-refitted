@@ -8856,5 +8856,7 @@
     "io_t3m_uh_original": "Original",
     "io_t3m_uh_skullkeep": "Skull Keep",
     "io_t3m_uh_magmaforge": "Magma Forge",
-    "io_t3m_uh_hellgate": "Hellgate"
+    "io_t3m_uh_hellgate": "Hellgate",
+    "io_t3m_ws_brick": "Red Brick",
+    "io_t3m_ws_castle": "Castle Stone"
 }

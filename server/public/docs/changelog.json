@@ -4,8 +4,13 @@
   "entries": [
     {
       "date": "2026-12-01",
-      "headline": "Walls that look joined now hold, a tidier end-of-attack window, no Compound message while you attack, a new Under Hall skin, replays that look right, and Balthazar stopped by walls when hunting",
+      "headline": "Walls that look joined now hold, a tidier end-of-attack window, no Compound message while you attack, a new Under Hall skin, replays that look right, Balthazar stopped by walls when hunting, and two new wall skins: Red Brick and Castle Stone",
       "items": [
+        {
+          "area": "D.A.V.E. Club",
+          "title": "Two new wall skins: Red Brick and Castle Stone",
+          "text": "Skins > Walls has two more looks for your level 6 walls, 100 Shiny each: Red Brick, red bricks with pale mortar, and Castle Stone, big grey dressed stones capped with flagstones. Their courses carry on from block to block, along a wall and round its corners, and they have their own damaged and destroyed looks."
+        },
         {
           "area": "D.A.V.E. Club",
           "title": "A new Under Hall skin: Hellgate, and Skull Keep and Magma Forge redrawn",

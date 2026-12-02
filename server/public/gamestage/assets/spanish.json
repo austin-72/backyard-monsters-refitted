@@ -8857,5 +8857,7 @@
     "io_t3m_uh_original": "Original",
     "io_t3m_uh_skullkeep": "Fortaleza Calavera",
     "io_t3m_uh_magmaforge": "Forja de Magma",
-    "io_t3m_uh_hellgate": "Puerta del Infierno"
+    "io_t3m_uh_hellgate": "Puerta del Infierno",
+    "io_t3m_ws_brick": "Ladrillo rojo",
+    "io_t3m_ws_castle": "Piedra de castillo"
 }

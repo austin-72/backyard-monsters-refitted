@@ -173,8 +173,9 @@ const isShinySkin = (s: string) => (SHINY_SKINS as readonly string[]).includes(s
  * walls. Walls level 1-5 cannot be reskinned. You decide their shiny cost.") The level 6 wall's recolours, bought once
  * for every level 6 wall in all the player's yards: eight gems at 300 Shiny, Obsidian at 500, Gold at 750.
  */
-export const WALL_SKINS = ["rose", "amethyst", "sapphire", "emerald", "ruby", "peridot", "aquamarine", "topaz", "obsidian", "gold"] as const;
-export const WALL_SKIN_PRICES: Record<string, number> = { obsidian: 500, gold: 750 };
+// (1 December, the user's: "Add these two new types of walls for level 6 walls, each costs 100 shiny") brick, castle
+export const WALL_SKINS = ["rose", "amethyst", "sapphire", "emerald", "ruby", "peridot", "aquamarine", "topaz", "obsidian", "gold", "brick", "castle"] as const;
+export const WALL_SKIN_PRICES: Record<string, number> = { obsidian: 500, gold: 750, brick: 100, castle: 100 };
 export const wallSkinPrice = (skin: string) => WALL_SKIN_PRICES[skin] ?? 300;
 const isWallSkin = (s: string) => (WALL_SKINS as readonly string[]).includes(s);
 /** (29 November, the user's: "add wall skins for levels 3,4,5 for free") The older walls' looks, free for level 6 walls. */
