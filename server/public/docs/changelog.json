@@ -1,7 +1,33 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-01",
+  "updated": "2026-12-02",
   "entries": [
+    {
+      "date": "2026-12-02",
+      "headline": "Balthazar chases monsters smoothly, hostile players show on the zoomed-out map, workers go home on time, and the right picture when you hold off an attack",
+      "items": [
+        {
+          "area": "Monsters",
+          "title": "Balthazar chasing monsters",
+          "text": "An attacking Balthazar going after a monster could freeze on the spot or jerk back and forth, worst when many were out at once. He now flies straight at a monster when no wall is in the way, and finds his way round (or through) walls when there is one, without stopping or turning back."
+        },
+        {
+          "area": "Map",
+          "title": "Hostile players on the zoomed-out map",
+          "text": "Zoomed out, players of alliances yours is hostile with showed as other alliances (yellow) until you had zoomed in and out again. They show as hostile from the start, and friendly ones as friendly."
+        },
+        {
+          "area": "Fixes",
+          "title": "Apprentices and lent workers go home on time",
+          "text": "An Apprentice or the Devil's lent worker whose time was up could be given a new job before going home, and came back for it at your next visit, so the extra workers piled up. Now one whose time is up only finishes the job it was on, then goes home. Jobs already started still get finished."
+        },
+        {
+          "area": "Battles",
+          "title": "The picture when you hold off an attack",
+          "text": "\"You successfully defended your yard\" after a player's attack shows a monster with a shield and sword again, not a Magma Tower."
+        }
+      ]
+    },
     {
       "date": "2026-12-01",
       "headline": "Walls that look joined now hold, a tidier end-of-attack window, no Compound message while you attack, a new Under Hall skin, replays that look right, Balthazar stopped by walls when hunting, two new wall skins: Red Brick and Castle Stone, knocked-down buildings that look it, and no more \"still saving\" stops",

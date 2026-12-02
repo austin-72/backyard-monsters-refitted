@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { getTimer } from "flash/utils";
-import { BASE, BFOUNDATION, BRESOURCE, BUILDINGS, BUILDINGSPOPUP, CASINO, CREATURELOCKER, GAME, GLOBAL, INFERNOYARDPROPS, InstanceManager, IoChampionStatue, IoPet, IoPets, IoPetsPanel, IoShopPicker, IoToast, KEYS, LOGIN, PLEASEWAIT, POPUPS, QUEUE, SOUNDS, STORE, UI_WORKERS, URLLoaderApi, WORKERS, IoTerrainPopup } from "@game";
+import { IoDevil, BASE, BFOUNDATION, BRESOURCE, BUILDINGS, BUILDINGSPOPUP, CASINO, CREATURELOCKER, GAME, GLOBAL, INFERNOYARDPROPS, InstanceManager, IoChampionStatue, IoPet, IoPets, IoPetsPanel, IoShopPicker, IoToast, KEYS, LOGIN, PLEASEWAIT, POPUPS, QUEUE, SOUNDS, STORE, UI_WORKERS, URLLoaderApi, WORKERS, IoTerrainPopup } from "@game";
 
 /**
  * Inferno-only (22 October, the user's picks from the Shiny store proposals): the Store's Extras. The server sells them
@@ -695,7 +695,9 @@ export class IoShop extends ASObject {
                 jobs++;
             }
         }
-        let own: int = (1 + (STORE._storeData && STORE._storeData.BEW ? STORE._storeData.BEW.q | 0 : 0)) | 0;
+        // (1 December, night, 72's #88: the Devil's lent workers hold jobs too: not counted, an Apprentice came out
+        // for each of their jobs as well)
+        let own: int = (1 + (STORE._storeData && STORE._storeData.BEW ? STORE._storeData.BEW.q | 0 : 0) + IoDevil.workers()) | 0;
         return (working + Math.max(0, Math.min(ended, jobs - own - working))) | 0;
     }
 

@@ -1393,17 +1393,30 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
         return GLOBAL.INFERNO_ONLY && this._creatureID == "IC5";
     }
 
-    /** (ioChase) The monster last chased, and the game step its way was last asked for. */
+    /** (ioChase) The monster last chased, the game step its way was last asked for, and a way asked for not yet come. */
     private _ioChaseOf: MonsterBase = null;
     private _ioChaseAt: number = -1000;
+    private _ioChaseAsked: boolean = false;
+    private _ioChaseAskedAt: number = -1000;
+
+    /** (ioChase) Waiting for his first way round a wall to a monster: he holds where he is (CreepBase.move). */
+    public _ioChaseHold: boolean = false;
 
     /**
      * Inferno-only (1 December, AkumaGath17's #80: "Balthazar's into monsters favorite targetting overrides them
      * checking walls; they do fly to reach the monsters"): heading for a monster. Any other monster goes straight at it,
-     * as ever; Balthazar (ioWalledFlyer: stopped by walls since 21 October, but only on his way to buildings) has a
-     * walking monster's way to it, asked again every 30 game steps as it moves (the way's end is the monster itself):
-     * walls in the way are gone round, or broken through when there's no way round (the wall is his target then, and
-     * the monster dropped till he looks again). Within 30 of it, straight at it.
+     * as ever; Balthazar (ioWalledFlyer: stopped by walls since 21 October, but only on his way to buildings) goes round
+     * walls to it, or breaks through when there's no way round (the wall is his target then, and the monster dropped
+     * till he looks again).
+     *
+     * (1 December, night: Goldair1's #92, "its glitching out on the spot, not moving", 72's #94, "balthazars move weird
+     * before attacking and while attacking monsters", and #95, "twinkle in and out of existence".) He asked a walking
+     * monster's way to the monster's cell every 30 game steps, and on every step while his ways were empty: a flood of
+     * the whole yard for each (they're made in the background, one after another), his ways meanwhile his own spot (he
+     * stood), and each way coming from where he had been (he turned back to its first cells). Now: no wall on the
+     * straight line between them (PATHING.ioWallBetween), straight at it, no way asked; a wall in between, one way asked
+     * at a time, again 30 steps after it came, kept till the next one comes (till the first, he holds where he is,
+     * never over the wall), its cells behind him dropped.
      */
     public ioChase(creep: MonsterBase): void {
         if (!creep) {
@@ -1411,33 +1424,65 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
         }
         // (an attacking Balthazar only: defending, his yard's walls never stopped him, as any defender's; nor Hellgate's)
         let walled: boolean = this.ioWalledFlyer() && this._behaviour != MonsterBase.k_sBHVR_DEFEND && this._behaviour != MonsterBase.k_sBHVR_BUNKER && !GLOBAL.ioTdMode();
-        if (!walled || GLOBAL.QuickDistanceSquared(creep._tmpPoint, this._tmpPoint) < 900) {
+        if (!walled || GLOBAL.QuickDistanceSquared(creep._tmpPoint, this._tmpPoint) < 900 || !PATHING.ioWallBetween(this._tmpPoint, creep._tmpPoint)) {
             this._waypoints = [creep._tmpPoint];
+            this._ioChaseOf = null;
+            this._ioChaseHold = false;
             return;
         }
-        if (this._ioChaseOf === creep && this._frameNumber - this._ioChaseAt < 30 && this._waypoints && this._waypoints.length) {
+        // (a way asked for and not come in 150 steps: asked again)
+        let asked: boolean = this._ioChaseOf === creep && this._ioChaseAsked && this._frameNumber - this._ioChaseAskedAt < 150;
+        if (this._ioChaseOf === creep && !this._ioChaseHold && (asked || this._frameNumber - this._ioChaseAt < 30) && this._waypoints && this._waypoints.length) {
             return;
+        }
+        if (asked) {
+            return;
+        }
+        // (no way of his to this monster yet: he holds where he is till it comes, not over the wall)
+        if (this._ioChaseOf !== creep || !this._waypoints || !this._waypoints.length) {
+            this._ioChaseHold = true;
+            this._waypoints = [creep._tmpPoint];
         }
         this._ioChaseOf = creep;
-        this._ioChaseAt = this._frameNumber;
-        if (!this._waypoints || !this._waypoints.length) {
-            this._waypoints = [this._tmpPoint];
-        }
-        PATHING.GetPath(this._tmpPoint, new Rectangle(creep._tmpPoint.x | 0, creep._tmpPoint.y | 0, 10, 10), (path: any[], b: BFOUNDATION = null, cleared: boolean = false): void => {
+        this._ioChaseAsked = true;
+        this._ioChaseAskedAt = this._frameNumber;
+        PATHING.GetPath(new Point(this._tmpPoint.x, this._tmpPoint.y), new Rectangle(creep._tmpPoint.x | 0, creep._tmpPoint.y | 0, 10, 10), (path: any[], b: BFOUNDATION = null, cleared: boolean = false): void => {
+            if (this._ioChaseOf === creep) {
+                this._ioChaseAsked = false;
+                this._ioChaseAt = this._frameNumber;
+            }
             if (cleared || this.health <= 0 || this._targetCreep !== creep) {
                 return;
             }
-            if (b && b._class == "wall" && b.health > 0 && path && path.length) {
+            this._ioChaseHold = false;
+            let way: any[] = path && path.length ? path.slice() : [];
+            // (the cells of his way he has passed since he asked: dropped, he doesn't turn back to them: his way goes on
+            // from the cell after the one nearest him)
+            if (way.length > 1) {
+                let near: int = 0;
+                let best: number = Number.MAX_VALUE;
+                for (let k: int = 0; k < way.length - 1; k++) {
+                    let pk: Point = as3.cast(way[k], Point);
+                    let ex: number = pk.x - this._tmpPoint.x;
+                    let ey: number = pk.y - this._tmpPoint.y;
+                    if (ex * ex + ey * ey < best) {
+                        best = ex * ex + ey * ey;
+                        near = k;
+                    }
+                }
+                way = way.slice(near + 1);
+            }
+            if (b && b._class == "wall" && b.health > 0 && way.length) {
                 this._targetCreep = null;
+                this._ioChaseOf = null;
                 this._targetBuilding = b;
-                this._waypoints = path;
-                this._targetPosition = as3.cast(path[0], Point);
+                this._waypoints = way;
+                this._targetPosition = as3.cast(way[0], Point);
                 this._hasTarget = true;
                 this._hasPath = true;
                 this._atTarget = false;
                 return;
             }
-            let way: any[] = path && path.length ? path.slice() : [];
             if (way.length) {
                 way[way.length - 1] = creep._tmpPoint;
             } else {

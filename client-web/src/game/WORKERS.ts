@@ -500,7 +500,8 @@ export class WORKERS extends ASObject {
         let _loc2_: int = 3000;
         let _loc3_: any = null;
         for (_loc4_ in WORKERS._workers) {
-            if (!(_loc5_ = WORKERS._workers[_loc4_]).task) {
+            // (Inferno-only, 1 December, night: not an Apprentice or lent worker whose time is up: QUEUE.ioOffDuty)
+            if (!(_loc5_ = WORKERS._workers[_loc4_]).task && !QUEUE.ioOffDuty(_loc5_)) {
                 if ((_loc6_ = Point.distance(new Point(_loc5_.mc.x, _loc5_.mc.y), new Point(param1._mc.x, param1._mc.y)) | 0) < _loc2_) {
                     _loc2_ = _loc6_;
                     _loc3_ = _loc5_;

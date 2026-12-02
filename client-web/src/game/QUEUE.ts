@@ -87,7 +87,8 @@ export class QUEUE extends ASObject {
             return { "error": false, "errormessage": "" };
         }
         while (stackIndex < QUEUE._stack.length) {
-            if (!QUEUE._stack[stackIndex].active) {
+            // (Inferno-only, 1 December, night: an Apprentice or the Devil's worker whose time is up takes no new job)
+            if (!QUEUE._stack[stackIndex].active && !QUEUE.ioOffDuty(QUEUE._stack[stackIndex])) {
                 return { "error": false, "errormessage": "" };
             }
             stackIndex++;
@@ -114,6 +115,39 @@ export class QUEUE extends ASObject {
             errorName = KEYS.Get("ui_worker_xbusy", { "v1": STORE.CheckUpgrade("BEW").q + 1, "v2": STORE.CheckUpgrade("BEW").q + 1 });
         }
         return { "error": true, "errormessage": errorName };
+    }
+
+    /**
+     * Inferno-only (1 December, night: 72's #88, "I dont think workers disappear when thy should, look into it"): a
+     * worker (queue entry or WORKERS entry) whose time is up: an Apprentice when as many Apprentices are at work as
+     * are hired (the others out only to finish the jobs they were on), the Devil's lent worker when his boon is over.
+     * They finish their jobs and go home; they took new ones (an idle one was given the next job before it went home),
+     * and every job they took brought one more of them out at the next load: 72 had some twenty workers. While the yard
+     * loads they take the jobs they were on, as before.
+     */
+    public static ioOffDuty(entry: any): boolean {
+        if (!GLOBAL.INFERNO_ONLY || !entry || BASE._loading || GLOBAL.ioFreeBuild()) {
+            return false;
+        }
+        if (entry.ioApprentice) {
+            let busy: int = 0;
+            for (let q of IoShop.apprentices()) {
+                if (q.active) {
+                    busy++;
+                }
+            }
+            return busy >= IoShop.apprenticesWorking();
+        }
+        if (entry.ioDevil) {
+            let lentBusy: int = 0;
+            for (let q of as3.values(QUEUE._stack ?? [])) {
+                if (q && q.ioDevil && q.active) {
+                    lentBusy++;
+                }
+            }
+            return lentBusy >= IoDevil.workers();
+        }
+        return false;
     }
 
     /**

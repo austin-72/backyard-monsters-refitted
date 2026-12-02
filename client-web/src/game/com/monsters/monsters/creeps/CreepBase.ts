@@ -1425,6 +1425,15 @@ export class CreepBase extends MonsterBase {
         if (this._attacking) {
             this._speed = 0;
         }
+        // (Inferno-only, 1 December, night: Balthazar waiting for his way round a wall to a monster holds where he is:
+        // MonsterBase.ioChase)
+        if (this._ioChaseHold) {
+            if (!this._targetCreep || this._targetCreep.health <= 0 || this._atTarget) {
+                this._ioChaseHold = false;
+            } else {
+                this._speed = 0;
+            }
+        }
         if (this._jumping) {
             if (this._jumpingUp) {
                 this._speed *= 3;

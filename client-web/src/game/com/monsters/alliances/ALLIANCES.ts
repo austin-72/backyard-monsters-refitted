@@ -930,22 +930,25 @@ export class ALLIANCES extends ASObject {
      * alliance, -1 hostile, 1 friendly, 0 neutral; -99 no alliance at all.
      */
     public static ioRelation(allianceID: int): int {
-        let info: AllyInfo = null;
         if (!allianceID) {
             return -99;
         }
         if (ALLIANCES._allianceID && allianceID == ALLIANCES._allianceID) {
             return 4;
         }
-        info = ALLIANCES._alliances ? as3.as(ALLIANCES._alliances[allianceID], AllyInfo) : null;
-        if (!info || !ALLIANCES._allianceID) {
+        if (!ALLIANCES._allianceID) {
             return 0;
         }
-        info.Relations(ALLIANCES._allianceID);
-        if (info.relationship < 0) {
+        // (1 December, night: 72's #89 to #91, "enemies show as yellow until after zoomed in then out": how your
+        // alliance stands with theirs is your alliance's own list (AllyInfo.Relations), which needed your alliance's
+        // details loaded (they come with the first look at the map close up); till then every alliance was neutral.
+        // The world's snapshot has your alliance's list too: that one, till yours is loaded)
+        let mine: AllyInfo = ALLIANCES._myAlliance || (ALLIANCES._alliances ? as3.as(ALLIANCES._alliances[ALLIANCES._allianceID], AllyInfo) : null);
+        let rel: int = mine && (mine as any).relationships ? (mine as any).relationships[allianceID] | 0 : 0;
+        if (rel < 0) {
             return -1;
         }
-        return info.relationship > 0 && info.relationship < 4 ? 1 : 0;
+        return rel > 0 && rel < 4 ? 1 : 0;
     }
 
     public static SetAlliance(param1: any): AllyInfo {

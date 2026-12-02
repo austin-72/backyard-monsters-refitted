@@ -701,6 +701,65 @@ export class PATHING extends ASObject {
         return b && b._type == 17 && b.health > 0 ? b : null;
     }
 
+    /**
+     * Inferno-only (1 December, night: Goldair1's #92, 72's #94): a standing wall (or a gap between two plugged) on the
+     * straight line between two points of the yard (iso), cell by cell, the corners passed too (a line slipping between
+     * two diagonal walls is stopped). Balthazar chasing a monster asks a way round only when there is one in between.
+     */
+    public static ioWallBetween(fromIso: Point, toIso: Point): boolean {
+        let W: Uint8Array = PATHING._ioWallGrid;
+        if (!W) {
+            return false;
+        }
+        let a: Point = PATHING.GlobalLocal(PATHING.FromISO(new Point(fromIso.x, fromIso.y)));
+        let b: Point = PATHING.GlobalLocal(PATHING.FromISO(new Point(toIso.x, toIso.y)));
+        let gw: int = PATHING._gridWidth;
+        let gh: int = PATHING._gridHeight;
+        let x: int = a.x | 0;
+        let y: int = a.y | 0;
+        let tx: int = b.x | 0;
+        let ty: int = b.y | 0;
+        let dx: int = Math.abs(tx - x) | 0;
+        let dy: int = Math.abs(ty - y) | 0;
+        let sx: int = x < tx ? 1 : -1;
+        let sy: int = y < ty ? 1 : -1;
+        let err: int = (dx - dy) | 0;
+        let wallAt = (cx: int, cy: int): boolean => {
+            if (cx < 0 || cy < 0 || cx >= gw || cy >= gh || !W[cx * gh + cy]) {
+                return false;
+            }
+            let c: any = PATHING._costs[cx * 1000 + cy];
+            let w: BFOUNDATION = c ? as3.as(c.building, BFOUNDATION) : null;
+            return !!w && w._type == 17 && w.health > 0;
+        };
+        let steps: int = 0;
+        // (the cells of the two ends not looked at: either may stand at a wall's edge)
+        while (steps++ < 4000) {
+            if (x == tx && y == ty) {
+                return false;
+            }
+            if (steps > 1 && wallAt(x, y)) {
+                return true;
+            }
+            let e2: int = (2 * err) | 0;
+            if (e2 > -dy && e2 < dx) {
+                // (a diagonal step: both cells beside it, a line between two diagonal walls is stopped)
+                if (wallAt(x + sx, y) && wallAt(x, y + sy)) {
+                    return true;
+                }
+            }
+            if (e2 > -dy) {
+                err -= dy;
+                x += sx;
+            }
+            if (e2 < dx) {
+                err += dx;
+                y += sy;
+            }
+        }
+        return false;
+    }
+
     /** Plugs the free cells between two walls, across or along (see above). */
     public static ioPlugWallGaps(): void {
         if (!GLOBAL.INFERNO_ONLY || !PATHING._ioWallGrid || !PATHING._costGrid) {

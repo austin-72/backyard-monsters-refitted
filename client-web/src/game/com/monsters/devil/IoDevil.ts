@@ -24,6 +24,7 @@ import {
     IoTd,
     IoTd2,
     IoToast,
+    IoShop,
     KEYS,
     LOGIN,
     MonsterBase,
@@ -400,7 +401,8 @@ export class IoDevil {
                 jobs++;
             }
         }
-        let own: int = (1 + (STORE._storeData && STORE._storeData.BEW ? STORE._storeData.BEW.q | 0 : 0)) | 0;
+        // (1 December, night, 72's #88: and the Apprentices out, hired or finishing their jobs)
+        let own: int = (1 + (STORE._storeData && STORE._storeData.BEW ? STORE._storeData.BEW.q | 0 : 0) + IoShop.apprenticeWorkers()) | 0;
         return jobs > own ? 1 : 0;
     }
 

@@ -1339,8 +1339,9 @@ export class ATTACK extends ASObject {
         if (wildMonsters) {
             POPUPS.Push(popupMC, null, null, null, as3.str(tribe.splash.split("popups/").join("")));
         } else {
-            // Inferno-only: defense2.png is not on the server (an empty frame): the Magma Tower instead
-            POPUPS.Push(popupMC, null, null, null, GLOBAL.INFERNO_ONLY ? "building-magma_tower.png" : "defense2.png");
+            // Inferno-only: defense2.png is not on the server (an empty frame): the Magma Tower instead; (2 December,
+            // 72's #93: "thats not the right image at all"; the user's pick) the monster with a shield and sword
+            POPUPS.Push(popupMC, null, null, null, GLOBAL.INFERNO_ONLY ? "military.png" : "defense2.png");
         }
     }
 
