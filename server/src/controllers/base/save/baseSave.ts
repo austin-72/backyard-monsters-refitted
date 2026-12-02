@@ -19,6 +19,8 @@ import { capWorkers } from "../../../services/workers/sacrifice.js";
 import { purchaseHandler } from "./handlers/purchaseHandler.js";
 import { academyHandler } from "./handlers/academyHandler.js";
 import { BaseType } from "../../../enums/Base.js";
+import { lowersTownHall } from "../../../services/base/lowersTownHall.js";
+import type { JsonObject } from "../../../types/JsonObject.js";
 import { permissionErr, saveFailureErr } from "../../../errors/errors.js";
 import { attackLootHandler } from "./handlers/attackLootHandler.js";
 import { defenderLootHandler } from "./handlers/defenderLootHandler.js";
@@ -68,6 +70,18 @@ const testModeEndedErr = () =>
 const yardGoneErr = () =>
   new ClientSafeError({
     message: "This yard has been reset since the attack started, so the attack can't be saved. Please return home.",
+    status: Status.CONFLICT,
+    data: {},
+    isClientFriendly: true,
+  });
+
+/**
+ * (2 December) A save of the player's main yard that would lower its Under Hall (lowersTownHall): a 409, not a 500 (a
+ * server failure, which would go to the Bugs tab): the game's yard wasn't loaded, nothing failed here.
+ */
+const underHallLoweredErr = () =>
+  new ClientSafeError({
+    message: "Your yard wasn't loaded properly, so this save was not kept. Please reload the game.",
     status: Status.CONFLICT,
     data: {},
     isClientFriendly: true,
@@ -197,6 +211,14 @@ export const baseSave: KoaController = async (ctx) => {
 
   // Not the owner and not in an attack
   if (!isOwner && baseSave.attackid === 0) throw permissionErr();
+
+  // (2 December, from the base game (7d304222): "refuse saves that lower the main yard's Town Hall") an Under Hall
+  // never goes down a level, so the owner's save of a main yard with a lower one (or none) came from a game whose
+  // yard wasn't loaded (an empty yard, the game's starting buildings): refused, the yard as it was
+  if (isOwner && baseSave.type === BaseType.MAIN && lowersTownHall(baseSave.buildingdata as JsonObject, saveData.buildingdata as JsonObject)) {
+    logger.warn(`Save: player ${user.userid}'s save of main yard ${baseSave.baseid} would lower its Under Hall: refused`);
+    throw underHallLoweredErr();
+  }
 
   // (18 October, the user's: attacks while the player is online, services/replays/liveAttacks.ts) the owner's save of
   // a yard another player is attacking now: refused (the yard is the attacker's until the attack is over), and the

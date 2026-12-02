@@ -92,9 +92,13 @@ export const ErrorInterceptor = async (ctx: Context, next: Next) => {
       });
     }
 
-    console.error(
-      `ErrorInterceptor error: ${errorObj.message} | status: ${errorObj.status}`
-    );
+    // (2 December, from the base game: 392f9064) through the logger, with the request's method and path
+    logger.warn("{message} ({status}) on {method} {path}", {
+      message: errorObj.message,
+      status: errorObj.status,
+      method: ctx.method,
+      path: ctx.path,
+    });
 
     // Server failures (500s) go to the admin panel's Bugs tab too, with the stack, grouped like the
     // game's own reports. Never lets a failure to record hide the answer.

@@ -23,6 +23,10 @@ export const findOrCreateThread = async (threadId: number, targetId: number, use
     return thread;
   }
 
+  // (2 December, from the base game (5897f969): no thread with yourself: players could write to, and block,
+  // themselves)
+  if (Number(targetId) === Number(userId)) throw mailboxErr();
+
   // Otherwise, create a new thread. (18 October, SUSPECTED-BUGS.md: its id was the highest + 1, read and written
   // apart, so two threads made at the same moment got the same id and one failed: a letter lost. Now made in a
   // transaction that holds a lock for thread ids, then read into this request.)

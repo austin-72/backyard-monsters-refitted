@@ -808,6 +808,13 @@ export class GLOBAL extends ASObject {
                 if (code == "pt") {
                     return "portuguese";
                 }
+                // (2 December: German and Turkish, from the base game)
+                if (code == "de") {
+                    return "german";
+                }
+                if (code == "tr") {
+                    return "turkish";
+                }
                 if (code == "en") {
                     return "english";
                 }
@@ -1365,7 +1372,7 @@ export class GLOBAL extends ASObject {
      * date when it is a week or more away.
      */
     public static ioClock(seconds: number, withDay: boolean = true): string {
-        let lang: string = ({ "english": "en", "french": "fr", "spanish": "es", "portuguese": "pt-BR" } as any)[String(KEYS.ioLanguage)] || "en";
+        let lang: string = ({ "english": "en", "french": "fr", "spanish": "es", "portuguese": "pt-BR", "german": "de", "turkish": "tr" } as any)[String(KEYS.ioLanguage)] || "en";
         let o: any = { "hour": "numeric", "minute": "2-digit" };
         if (withDay) {
             o.weekday = "short";

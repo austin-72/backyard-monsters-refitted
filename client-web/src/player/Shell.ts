@@ -52,7 +52,7 @@ const capOf = (s: Settings): number => (s.fpsCap === undefined || s.fpsCap === n
 const showOf = (s: Settings): string => (s.rateShow === "fps" || s.rateShow === "ticks" || s.rateShow === "both" || s.rateShow === "off" ? s.rateShow : s.fps ? "both" : "off");
 const DEFAULTS: Settings = { width: 760, height: 670, renderScale: 1, hidpi: false, maxDensity: 4, dynamic: false, fps: false, volume: 1, fullRedraw: false, interpolate: 0, fpsCap: 60, noGlow: false, muteHidden: true, shinyAskAbove: 0, reduceMotion: "auto", musicVolume: 1, effectsVolume: 1, padLeft: false, padSize: 1, padOpacity: 1, uiScale: 1 };
 /** (QoL #234) the game's languages, each in its own words (the file names: server/public/gamestage/assets) */
-const LANGUAGES: [string, string][] = [["english", "English"], ["french", "Français"], ["spanish", "Español"], ["portuguese", "Português"]];
+const LANGUAGES: [string, string][] = [["english", "English"], ["french", "Français"], ["spanish", "Español"], ["portuguese", "Português"], ["german", "Deutsch"], ["turkish", "Türkçe"]];
 /** Phones and tablets: a touch screen and no mouse. */
 const TOUCH_ONLY = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches && !matchMedia("(any-pointer: fine)").matches;
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);

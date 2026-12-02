@@ -97,10 +97,56 @@ export class KEYS extends ASObject {
 
     private static handleLangFileSucc(data: Event): void {
         let rawData: string = String(data.target.data);
-        KEYS.languageFileJson = JSON.parse(rawData);
+        let json: any = JSON.parse(rawData);
+        // (Inferno-only, 2 December: German and Turkish came from the base game with its own words only; a string a
+        // language's file lacks (the Inferno's own, or one added since) is the English one, never its key: the English
+        // file is fetched too and fills the gaps)
+        if (GLOBAL.INFERNO_ONLY && KEYS.ioLanguage && KEYS.ioLanguage != "english") {
+            KEYS.ioFillFromEnglish(json, 0);
+            return;
+        }
+        KEYS.ioLanguageReady(json);
+    }
+
+    /** The language file in use, and the game told. */
+    private static ioLanguageReady(json: any): void {
+        KEYS.languageFileJson = json;
         GLOBAL.textContentLoaded = true;
         GLOBAL.eventDispatcher.dispatchEvent(new Event(KEYS.LANGUAGE_FILE_LOADED));
     }
+
+    /** (2 December) The strings `json` lacks taken from the English file (asked for twice; without it, as it is). */
+    private static ioFillFromEnglish(json: any, tries: int): void {
+        let english: URLLoader = new URLLoader();
+        english.load(new URLRequest(KEYS._storageURL + "english.json"));
+        english.addEventListener(Event.COMPLETE, (e: Event): void => {
+            try {
+                let en: any = JSON.parse(String(e.target.data));
+                let missing: int = 0;
+                for (let k in en) {
+                    if (!json.hasOwnProperty(k)) {
+                        json[k] = en[k];
+                        missing++;
+                    }
+                }
+                KEYS.ioMissing = missing;
+            } catch (err) {
+            }
+            KEYS.ioLanguageReady(json);
+        });
+        english.addEventListener(IOErrorEvent.IO_ERROR, (e: IOErrorEvent): void => {
+            if (tries < 2) {
+                setTimeout((): void => {
+                    KEYS.ioFillFromEnglish(json, (tries + 1) | 0);
+                }, 1500);
+                return;
+            }
+            KEYS.ioLanguageReady(json);
+        });
+    }
+
+    /** (2 December) How many strings the language's file lacked, filled in English. */
+    public static ioMissing: int = 0;
 
     private static handleSupportedLangsSucc(data: Event): void {
         let rawData: string = String(data.target.data);

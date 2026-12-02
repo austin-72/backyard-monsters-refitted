@@ -213,7 +213,7 @@ router.get("/schedule", playerPage(PLAYER_PAGES.schedule));
 router.get("/changes", playerPage(PLAYER_PAGES.changelog)); // (QoL #649: the Change Log page)
 // (Inferno-only, 30 November: the public stats page, players over time and uptime: controllers/stats.ts)
 router.get("/stats", playerPage(PLAYER_PAGES.stats));
-router.get("/stats/data", publicReadLimiter, statsData);
+router.get("/stats/data", publicReadLimiter("stats"), statsData);
 router.get("/changelog", changelog);
 // (Inferno-only, 23 October: each picture's version from its content: services/assetMap.ts)
 router.get("/assetmap", assetMap);
@@ -251,7 +251,7 @@ router.post("/api/:apiVersion/player/forgetlogin", apiVersion, loginLimiter, for
 router.post("/api/:apiVersion/player/logout", apiVersion, verifyUserAuth, logout);
 router.post("/api/:apiVersion/player/register", apiVersion, registerLimiter, logRequest, register);
 // (Inferno-only, QoL #520: who an invite code belongs to, for the sign-up form before login)
-router.get("/invite/:code", publicReadLimiter, inviter);
+router.get("/invite/:code", publicReadLimiter("invite"), inviter);
 router.post("/api/:apiVersion/player/forgotPassword", apiVersion, forgotPasswordLimiter, forgotPassword);
 router.post("/api/:apiVersion/player/reset-password", resetPassword);
 router.get("/api/:apiVersion/supportedLangs", apiVersion, logRequest, supportedLangs);
@@ -420,7 +420,7 @@ router.get("/replays/get", verifyUserAuth, verifyAccountStatus, replaysLimiter, 
 router.post("/replays/import", verifyUserAuth, verifyAccountStatus, replaysLimiter, logRequest, replayImport);
 // (QoL #97: a replay kept for good, at most 10 a player)
 router.post("/replays/favourite", verifyUserAuth, verifyAccountStatus, replaysLimiter, logRequest, replayFavourite);
-router.get("/replays/file", publicReadLimiter, replayDownload);
+router.get("/replays/file", publicReadLimiter("replay-file"), replayDownload);
 router.get("/worldmapv2/alliances", verifyApiConsumer, alliancesLimiter, logRequest, getAlliances);
 router.post("/worldmapv2/setmapversion", verifyUserAuth, logRequest, setMapVersion);
 router.post("/worldmapv2/takeoverCell", verifyUserAuth, verifyAccountStatus, logRequest, takeoverCell);
@@ -493,8 +493,8 @@ router.get("/api/:apiVersion/bm/yardplanner/sharedlayout", apiVersion, verifyUse
 /**  ────────────────────────────────────────────────
 * 📦 Leaderboards & Attack Logs
 * ──────────────────────────────────────────────── */
-router.get("/api/:apiVersion/worlds", publicReadLimiter, getAvailableWorlds);
-router.get("/api/:apiVersion/leaderboards", publicReadLimiter, getLeaderboards);
+router.get("/api/:apiVersion/worlds", publicReadLimiter("worlds"), getAvailableWorlds);
+router.get("/api/:apiVersion/leaderboards", publicReadLimiter("leaderboards"), getLeaderboards);
 router.get("/api/:apiVersion/attacklogs", verifyUserAuth, getAttackLogs);
 
 /**  ────────────────────────────────────────────────

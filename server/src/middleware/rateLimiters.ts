@@ -53,18 +53,21 @@ export const getAreaLimiter = RateLimit.middleware({
 });
 
 /**
- * Rate limit for the unauthenticated public read routes (worlds, leaderboards).
- * Both are Redis cached, so this bounds cache misses rather than the cached
- * path. Keyed by IP because there is no account to key on.
+ * Rate limit for an unauthenticated public read route, 30 a minute per IP. (2 December, from the base game: 0afa475c)
+ * Each route has its own prefix, and so its own bucket: one shared bucket let a look at the leaderboards hold up an
+ * invite link or a replay download from the same address. Keyed by IP because there is no account to key on.
+ *
+ * @param {string} prefixKey - The route's prefix, which scopes its counters.
  */
-export const publicReadLimiter = RateLimit.middleware({
-  interval: { min: 1 },
-  max: 30,
-  prefixKey: "public-read",
-  handler: async (ctx: Context) => {
-    refuse(ctx, Status.TOO_MANY_REQUESTS, { error: "Too many requests. Please try again shortly." }); // (QoL #533: with how long to wait)
-  },
-});
+export const publicReadLimiter = (prefixKey: string) =>
+  RateLimit.middleware({
+    interval: { min: 1 },
+    max: 30,
+    prefixKey: `public-read:${prefixKey}`,
+    handler: async (ctx: Context) => {
+      refuse(ctx, Status.TOO_MANY_REQUESTS, { error: "Too many requests. Please try again shortly." }); // (QoL #533: with how long to wait)
+    },
+  });
 
 /**
  * Inferno-only (QoL #536): Who's Online, 30 a minute per player. It shared the public-read limit per IP with replay

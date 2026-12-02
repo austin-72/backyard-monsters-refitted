@@ -76,6 +76,14 @@ export const reportMessageThread: KoaController = async (ctx) => {
   // Determine the other user in the thread
   const blockedUserId = thread.userid === user.userid ? thread.targetid : thread.userid;
 
+  // (2 December, from the base game (5897f969): a thread with yourself (made before that was refused) is not reported,
+  // nor are you blocked)
+  if (blockedUserId === user.userid) {
+    ctx.status = Status.OK;
+    ctx.body = { error: 0 };
+    return;
+  }
+
   // Inferno-only (QoL #185): the report reaches the admins (it used to only block); never fails the block
   let reported = false;
   if (infernoOnlyConfig.enabled) {

@@ -247,10 +247,22 @@ export class BUILDING13 extends HatcheryBase {
         let _loc1_: int = super.tickLimit;
         if (this._timeStamp > GLOBAL.Timestamp()) {
             _loc1_ = Math.min(_loc1_, this._timeStamp - GLOBAL.Timestamp()) | 0;
-        } else if (this._inProduction != "" && this._countdownProduce.Get() >= 0 && HOUSING.HousingStore(this._inProduction, new Point(this._mc.x, this._mc.y), true, 0)) {
+        } else if (this.ioCanProduce && this._inProduction != "" && this._countdownProduce.Get() >= 0 && HOUSING.HousingStore(this._inProduction, new Point(this._mc.x, this._mc.y), true, 0)) {
             _loc1_ = Math.min(_loc1_, this._countdownProduce.Get()) | 0;
         }
         return _loc1_;
+    }
+
+    /**
+     * (2 December, from the base game (d0000aa2): "Stop damaged incubators from shrinking the load's catch-up to
+     * one-second steps, which left Inferno yards on 'Rendering 0%' for minutes and hit 'Time Threshold Exceeded'")
+     * Whether Tick moves its hatching on: built, not upgrading, at least half its health. A damaged one's countdown
+     * stands still, so it no longer holds the catch-up since the last visit to steps of its countdown (one second).
+     */
+    private get ioCanProduce(): boolean {
+        let idle: boolean = this._countdownBuild.Get() + this._countdownUpgrade.Get() == 0;
+        let healthy: boolean = this.health >= this.maxHealth * 0.5 && this.health > 10;
+        return idle && healthy;
     }
 
     public override Tick(param1: int): void {

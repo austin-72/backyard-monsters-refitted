@@ -4,8 +4,33 @@
   "entries": [
     {
       "date": "2026-12-02",
-      "headline": "Balthazar chases monsters smoothly, hostile players show on the zoomed-out map, workers go home on time, and the right picture when you hold off an attack",
+      "headline": "Balthazar chases monsters smoothly, hostile players show on the zoomed-out map, workers go home on time, the right picture when you hold off an attack, German and Turkish, and fixes from the Backyard Monsters Refitted project",
       "items": [
+        {
+          "area": "Interface",
+          "title": "German and Turkish",
+          "text": "The game can now be played in German (Deutsch) and Turkish (Türkçe): pick it in the language menu, or the game picks it if your browser is set to it. Everything is translated, the Inferno's own windows, events, arcade and Brimstone Pit games included."
+        },
+        {
+          "area": "Quests",
+          "title": "The Valgos quest",
+          "text": "The quest to unlock Valgos only finished once you had unlocked Balthazar. It finishes when you unlock Valgos now."
+        },
+        {
+          "area": "Fixes",
+          "title": "Slow loading with a damaged Incubator",
+          "text": "A badly damaged Incubator could make your yard take minutes to load after a long time away, or fail to load. It no longer does."
+        },
+        {
+          "area": "Server",
+          "title": "Your yard safer from a bad save",
+          "text": "A save from a game whose yard hadn't loaded properly (an empty yard, say) could have overwritten your yard. The server now refuses any save that would lower your Under Hall."
+        },
+        {
+          "area": "Fixes",
+          "title": "No letters to yourself",
+          "text": "You could write a letter to yourself, and reporting it blocked you. Neither can happen now."
+        },
         {
           "area": "Monsters",
           "title": "Balthazar chasing monsters",
