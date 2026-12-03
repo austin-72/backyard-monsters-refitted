@@ -623,7 +623,10 @@ export class LOGIN extends ASObject {
             // bound to the browser rather than the network)
             // (QoL #516: and whether the login is kept on this computer or only until the browser closes)
             // (3 December: and its build, signed with the build's secret: server/src/services/anticheat/clientChecks.ts)
-            new URLLoaderApi().load(GLOBAL._apiURL + "player/getinfo", [["version", GLOBAL._version.Get()]].concat(GLOBAL.INFERNO_ONLY ? [["iodevice", "1"], ["ioask", "1"], ["iokeep", LOGIN.ioKeepFor(authInfo) ? "1" : "0"], ["iobuild", String(IOBuild.stamp)], ["iononce", GLOBAL.ioClientNonce], ["iosig", IoClientSign.sign(GLOBAL.ioClientNonce)]] : []).concat(authInfo), handleLoadSuccessful, handleLoadError);
+            // (3 December, evening: once /init has answered, so the code is there to sign: GLOBAL.ioAfterInit)
+            GLOBAL.ioAfterInit((): void => {
+                new URLLoaderApi().load(GLOBAL._apiURL + "player/getinfo", [["version", GLOBAL._version.Get()]].concat(GLOBAL.INFERNO_ONLY ? [["iodevice", "1"], ["ioask", "1"], ["iokeep", LOGIN.ioKeepFor(authInfo) ? "1" : "0"], ["iobuild", String(IOBuild.stamp)], ["iononce", GLOBAL.ioClientNonce], ["iosig", IoClientSign.sign(GLOBAL.ioClientNonce)]] : []).concat(authInfo), handleLoadSuccessful, handleLoadError);
+            });
         } else {
             ExternalInterface.addCallback("loginsuccessful", (param1: string): void => {
                 let _loc2_: any = JSON.parse(param1);

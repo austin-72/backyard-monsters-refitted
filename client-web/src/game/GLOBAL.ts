@@ -460,6 +460,40 @@ export class GLOBAL extends ASObject {
 
     /** (3 December) /init's one-time code, signed at sign-in with the build's secret (IoClientSign). */
     public static ioClientNonce: string = "";
+    /** (3 December, evening) whether /init has answered (or failed), and what waits for it (ioAfterInit). */
+    private static ioInitDone: boolean = false;
+    private static ioInitWaiting: Function[] = [];
+
+    /**
+     * (3 December, evening) Runs `fn` once /init has answered, so the sign-in carries its one-time code: the game
+     * signs in straight after asking /init (GAME), and a sign-in that got there first had no code, which the server
+     * reported for every player ("Game build without its secret"). Never waits more than 4 seconds: a slow /init
+     * doesn't hold the sign-in up (the server then only checks the signature over no code).
+     */
+    public static ioAfterInit(fn: Function): void {
+        if (GLOBAL.ioInitDone) {
+            fn();
+            return;
+        }
+        let ran: boolean = false;
+        let once: Function = (): void => {
+            if (!ran) {
+                ran = true;
+                fn();
+            }
+        };
+        GLOBAL.ioInitWaiting.push(once);
+        setTimeout((): void => once(), 4000);
+    }
+
+    private static ioInitAnswered(): void {
+        GLOBAL.ioInitDone = true;
+        let waiting: Function[] = GLOBAL.ioInitWaiting;
+        GLOBAL.ioInitWaiting = [];
+        for (let f of waiting) {
+            f();
+        }
+    }
 
     public static initError: string;
 
@@ -657,9 +691,11 @@ export class GLOBAL extends ASObject {
                 GLOBAL.initError = as3.str(serverData.error);
                 GLOBAL.versionMismatch = !(!serverData.versionMismatch);
                 GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
+                GLOBAL.ioInitAnswered();
                 return;
             }
             GLOBAL.ioClientNonce = serverData.iononce ? String(serverData.iononce) : "";
+            GLOBAL.ioInitAnswered();
             GLOBAL.LanguageSetup();
             if (serverData.hasOwnProperty("debugMode")) {
                 GLOBAL._aiDesignMode = Boolean(serverData.debugMode);
@@ -676,6 +712,7 @@ export class GLOBAL extends ASObject {
             }
             GLOBAL.initError = "Failed to connect to the server.";
             GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
+            GLOBAL.ioInitAnswered();
             return;
         });
     }

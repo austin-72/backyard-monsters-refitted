@@ -186,9 +186,12 @@ export const noteClient = async (ctx: Context, user: User, body: Record<string, 
         const nonce = String(body.iononce ?? "");
         const sig = String(body.iosig ?? "").toLowerCase();
         let why = "";
+        // (3 December, evening: a sign-in without /init's code, the game having signed in before /init answered, is
+        // checked over no code: the signature still needs the secret. Every player of the first build came without
+        // one, and was reported.)
         if (!sig) why = "no signature";
-        else if (!/^[0-9a-f]{32}$/.test(nonce)) why = "no one-time code from /init";
-        else if (!(await redis.get(nonceKey(nonce)).catch(() => "1"))) why = "a one-time code this server never gave (or over 7 days old)";
+        else if (nonce && !/^[0-9a-f]{32}$/.test(nonce)) why = "a one-time code this server can't have given";
+        else if (nonce && !(await redis.get(nonceKey(nonce)).catch(() => "1"))) why = "a one-time code this server never gave (or over 7 days old)";
         else {
           const want = Buffer.from(clientSignature(key, nonce, build), "hex");
           const got = /^[0-9a-f]{64}$/.test(sig) ? Buffer.from(sig, "hex") : Buffer.alloc(0);
