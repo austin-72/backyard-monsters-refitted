@@ -228,6 +228,7 @@ export { INFERNO_OBSIDIAN_MORTAR } from "./INFERNO_OBSIDIAN_MORTAR";
 export { INFERNO_PORTAL_ATTACK } from "./INFERNO_PORTAL_ATTACK";
 export { INFERNO_QUESTS } from "./INFERNO_QUESTS";
 export { IOBuild } from "./IOBuild";
+export { IoClientSign } from "./IoClientSign";
 export { InboxMessage_CLIP } from "./InboxMessage_CLIP";
 export { Inbox_CLIP } from "./Inbox_CLIP";
 export { InfernoTransferMonster_CLIP } from "./InfernoTransferMonster_CLIP";

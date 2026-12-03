@@ -152,6 +152,7 @@ rem   firewall-event-*.json           Cloudflare security exports
 rem   server\public\assets\kits\player   players' own kits (pictures of their outposts, private to each)
 rem   .inferno-kits.*.json            the admin page's backups of the kit list
 rem   server\src\scripts\anticheat\priv   the private anticheat scripts
+rem   server\client-keys  each release build's secret (the server checks the game's sign-in with it, 3 December)
 rem   client-web\tools\*-balance       the balance runs (they can hold a test account's backup)
 rem Left out because nothing needs them to build or run the game (25 November):
 rem   .github              the published copy itself
@@ -173,7 +174,7 @@ robocopy "%SRC%" "%DST%" /MIR /R:1 /W:1 /NFL /NDL /NJH /NP ^
       "%SRC%\bymr-upload" "%SRC%\server\logs" "%SRC%\server\backups" "%SRC%\server\data" ^
       "%SRC%\server\public\web" "%SRC%\server\public\web-dev" "%SRC%\server\public\client" ^
       "%SRC%\server\public\assets\archived" "%SRC%\server\public\assets\kits\player" ^
-      "%SRC%\server\src\scripts\anticheat\priv" ^
+      "%SRC%\server\src\scripts\anticheat\priv" "%SRC%\server\client-keys" ^
       "%SRC%\client-web\tools\test" "%SRC%\client-web\tools\video" "%SRC%\client-web\tools\trophy-art" ^
       "%SRC%\client-web\tools\hfo-balance" "%SRC%\client-web\tools\fmi-balance" node_modules dist .git ^
   /XF .env dump.rdb *.dump *.log bymr-stable.swf firewall-event-*.json CLAUDE.md .inferno-kits.*.json ^
@@ -216,7 +217,7 @@ for /f "delims=" %%F in ('git ls-files -ci --exclude-standard') do git rm -q --c
 
 rem ---- 3. A last check: nothing of the server's own data is about to be published.
 rem (--diff-filter=d: taking one of these off GitHub is fine; adding or changing one is not.)
-git diff --cached --quiet --diff-filter=d -- ":(glob)**/.env" ":(glob)**/*.dump" ":(glob)**/dump.rdb" ":(glob)**/bymr.jsonl*" ":(glob)**/firewall-event-*.json" "vidya" "server/logs" "server/backups" "server/data" "server/public/assets/kits/player" ":(glob)**/.inferno-kits.*.json" "SUSPECTED-BUGS.md"
+git diff --cached --quiet --diff-filter=d -- ":(glob)**/.env" ":(glob)**/*.dump" ":(glob)**/dump.rdb" ":(glob)**/bymr.jsonl*" ":(glob)**/firewall-event-*.json" "vidya" "server/logs" "server/backups" "server/data" "server/public/assets/kits/player" ":(glob)**/.inferno-kits.*.json" "SUSPECTED-BUGS.md" "server/client-keys"
 if errorlevel 1 goto :private
 
 git diff --cached --quiet
@@ -241,6 +242,6 @@ exit /b 1
 
 :private
 echo STOPPED: files that must stay private were about to be published. Nothing was published to GitHub.
-git diff --cached --name-only --diff-filter=d -- ":(glob)**/.env" ":(glob)**/*.dump" ":(glob)**/dump.rdb" ":(glob)**/bymr.jsonl*" ":(glob)**/firewall-event-*.json" "vidya" "server/logs" "server/backups" "server/data" "server/public/assets/kits/player" ":(glob)**/.inferno-kits.*.json" "SUSPECTED-BUGS.md"
+git diff --cached --name-only --diff-filter=d -- ":(glob)**/.env" ":(glob)**/*.dump" ":(glob)**/dump.rdb" ":(glob)**/bymr.jsonl*" ":(glob)**/firewall-event-*.json" "vidya" "server/logs" "server/backups" "server/data" "server/public/assets/kits/player" ":(glob)**/.inferno-kits.*.json" "SUSPECTED-BUGS.md" "server/client-keys"
 git reset -q
 exit /b 1

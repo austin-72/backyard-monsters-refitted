@@ -30,6 +30,7 @@
   th { color:var(--dim); font-weight:600; }
   .overflow { overflow-x:auto; }
   .dim { color:var(--dim); } .bad { color:var(--bad); } .good { color:var(--good); }
+  .tag { display:inline-block; font-size:11px; padding:0 6px; border-radius:8px; border:1px solid var(--line); white-space:nowrap; } .tag.client { color:#8fc4ff; border-color:#3d5c80; }
   .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; }
   .stat { background:#140c09; border:1px solid var(--line); border-radius:8px; padding:10px; }
   .stat b { display:block; font-size:20px; }
@@ -172,7 +173,8 @@
   <div class="card">
     <h2>Cheat detection</h2>
     <p class="dim">Found automatically: each is something the game itself can never send, checked with room to spare, so every row is a changed game or forged requests, never bad luck. The proof is kept with it. Nobody is banned automatically: look, then ban from the player's card, or dismiss.</p>
-    <div class="row"><select id="cheatStatus" onchange="loadCheats()"><option value="open">Open</option><option value="dismissed">Dismissed</option></select> <select id="cheatRule" onchange="renderCheats()"><option value="">every check</option></select> <a onclick="$('cheatRules').style.display=$('cheatRules').style.display==='none'?'':'none'">what each check is</a></div>
+    <p class="dim">Rows marked <span class="tag client">game client</span> are different: a sign-in that didn't look like this server's published browser game (another client, a build never published, a build without its secret, a script, another site's page). Signs, not proof: nothing was refused. Look at the evidence (the user agent, the build) and the player's other reports before banning.</p>
+    <div class="row"><select id="cheatStatus" onchange="loadCheats()"><option value="open">Open</option><option value="dismissed">Dismissed</option></select> <select id="cheatRule" onchange="renderCheats()"><option value="">every check</option><option value="@client">game client checks only</option><option value="@cheat">cheat checks only</option></select> <a onclick="$('cheatRules').style.display=$('cheatRules').style.display==='none'?'':'none'">what each check is</a></div>
     <div id="cheatRules" style="display:none"></div>
     <div id="cheats" class="overflow"></div>
   </div>
@@ -558,7 +560,8 @@ async function openPlayer(id) {
     ${p.banned ? `<p>Ban reason: ${esc(p.banReason || "(none given)")}</p>` : ""}
     ${p.baseid ? `<p><a id="viewYard" href="/?ioview=${encodeURIComponent(p.baseid)}" target="_blank" rel="noopener noreferrer">View yard in game</a>
       <span class="dim">opens the game in a new tab, signed in as you, on this player's main yard, view only (as a visit: nothing on it changes). A game you have open in another tab may be signed out.</span></p>` : ""}
-    ${(p.cheats || []).length ? `<p><span class="bad">Cheat detection:</span> ${p.cheats.map((c) => `${esc(c.title)} (${num(c.count)}×, last ${when(c.last)})`).join("; ")} <a onclick="show('Reports')">see the proof</a></p>` : ""}
+    ${(p.cheats || []).filter((c) => c.kind !== "client").length ? `<p><span class="bad">Cheat detection:</span> ${p.cheats.filter((c) => c.kind !== "client").map((c) => `${esc(c.title)} (${num(c.count)}×, last ${when(c.last)})`).join("; ")} <a onclick="show('Reports')">see the proof</a></p>` : ""}
+    ${(p.cheats || []).filter((c) => c.kind === "client").length ? `<p><span class="tag client">game client</span> ${p.cheats.filter((c) => c.kind === "client").map((c) => `${esc(c.title)} (${num(c.count)}×, last ${when(c.last)})`).join("; ")} <a onclick="show('Reports')">see the evidence</a></p>` : ""}
   </div>
   <div class="card" id="accountCard"><h2>Account and sign-in</h2><div id="accountBody" class="dim">Loading…</div><div id="resetOut"></div></div>
   ${invitesCard(p)}
@@ -782,16 +785,16 @@ let cheatRows = [], cheatStatusNow = "open";
 async function loadCheats() {
   cheatStatusNow = $("cheatStatus") ? $("cheatStatus").value : "open";
   const { reports, rules } = await api("cheats", { status: cheatStatusNow });
-  $("cheatRules").innerHTML = `<table>${rules.map((r) => `<tr><td><b>${esc(r.title)}</b></td><td class="dim">${esc(r.why)}</td></tr>`).join("")}</table>`;
+  $("cheatRules").innerHTML = `<table>${rules.map((r) => `<tr><td><b>${esc(r.title)}</b>${r.kind === "client" ? ' <span class="tag client">game client</span>' : ""}</td><td class="dim">${esc(r.why)}</td></tr>`).join("")}</table>`;
   const sel = $("cheatRule"), keep = sel.value;
-  sel.innerHTML = `<option value="">every check</option>` + rules.map((r) => `<option value="${esc(r.id)}">${esc(r.title)}</option>`).join("");
+  sel.innerHTML = `<option value="">every check</option><option value="@client">game client checks only</option><option value="@cheat">cheat checks only</option>` + rules.map((r) => `<option value="${esc(r.id)}">${r.kind === "client" ? "game client: " : ""}${esc(r.title)}</option>`).join("");
   sel.value = keep;
   cheatRows = reports;
   renderCheats();
 }
 function renderCheats() {
   const status = cheatStatusNow, rule = $("cheatRule").value;
-  const reports = rule ? cheatRows.filter((r) => r.rule === rule) : cheatRows;
+  const reports = rule === "@client" ? cheatRows.filter((r) => r.kind === "client") : rule === "@cheat" ? cheatRows.filter((r) => r.kind !== "client") : rule ? cheatRows.filter((r) => r.rule === rule) : cheatRows;
   const proof = (e) => {
     const rest = Object.entries(e || {}).filter(([k]) => k !== "at");
     return rest.map(([k, v]) => `<div class="dim" style="font-size:12px"><b>${esc(k)}</b> ${esc(typeof v === "object" ? JSON.stringify(v) : String(v))}</div>`).join("");
@@ -799,7 +802,7 @@ function renderCheats() {
   $("cheats").innerHTML = reports.length
     ? `<table><tr><th>Player</th><th>Found</th><th>Times</th><th>Proof (the latest)</th><th>First / last</th><th></th></tr>${reports.map((r) => `<tr data-cheat="${r.id}">
         <td><a onclick="show('Players');openPlayer(${r.userid})">${esc(r.username || "#" + r.userid)}</a> ${r.banned ? '<span class="bad">banned</span>' : ""}</td>
-        <td><b>${esc(r.title)}</b><div class="dim" style="font-size:12px;max-width:340px">${esc(r.why)}</div></td>
+        <td><b>${esc(r.title)}</b>${r.kind === "client" ? ' <span class="tag client">game client</span>' : ""}<div class="dim" style="font-size:12px;max-width:340px">${esc(r.why || "")}</div></td>
         <td>${num(r.count)}${r.refused ? `<div class="dim" style="font-size:12px">${num(r.refused)} refused</div>` : ""}</td>
         <td style="max-width:420px;word-break:break-word">${proof(r.evidence)}${(r.samples || []).length > 1 ? `<details><summary class="dim" style="font-size:12px">earlier (${r.samples.length - 1})</summary>${r.samples.slice(1).map((x) => `<div style="margin-top:4px">${esc(String(x.at || "").slice(0, 16))}${proof(x)}</div>`).join("")}</details>` : ""}</td>
         <td>${when(r.first)}<br>${when(r.last)}</td>
@@ -816,7 +819,7 @@ function cheatDismiss(id) {
 function cheatBan(id) {
   const r = cheatRows.find((x) => x.id === id);
   if (!r) return;
-  const reason = prompt(`Ban ${r.username || "#" + r.userid}? The reason they will see:`, `Cheating detected: ${r.title} (${r.count}x, report ${r.id}).`);
+  const reason = prompt(`Ban ${r.username || "#" + r.userid}? The reason they will see:`, r.kind === "client" ? `Playing with a game client that isn't this server's: ${r.title} (report ${r.id}).` : `Cheating detected: ${r.title} (${r.count}x, report ${r.id}).`);
   if (!reason) return;
   act("ban", { id: r.userid, reason }, loadCheats);
 }

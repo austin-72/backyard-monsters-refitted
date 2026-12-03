@@ -87,10 +87,28 @@ it, how many times (and how many of those were refused), the latest proof (with 
 "earlier"), and first and last time. "what each check is" lists the rules.
 - Open / Dismissed: which rows to list.
 - **dismiss**: closes the row (it is kept, with who dismissed it).
-- The player's name opens their card. The card also shows a "Cheat detection" line for open rows.
+- The player's name opens their card. The card also shows a "Cheat detection" line for open rows (and a "game client" line for those).
 
 By default what a forged request would gain is refused as well as reported (`anticheat.refuse` in
 `InfernoOnlyConfig.ts`).
+
+**Game client rows** (marked "game client"; 3 December). Each game sign-in is compared with what this
+server's own published browser game sends. These are signs, not proof, and nothing is refused:
+- *Signed in with another game client*: nothing of the browser game's (most likely the original
+  Backyard Monsters Refitted launcher, or a program of its own).
+- *Game build this server never published*: a copy built from the source on GitHub, or changed.
+- *Game build without its secret*: every release build signs the sign-in with a secret of its own that
+  never goes to GitHub; this one's signature was missing or wrong. The closest of these to proof.
+- *Signed in from something that isn't a browser*: a tool's user agent (curl, Python...), a desktop app
+  (Electron), none, or a modern browser's without the headers it always adds.
+- *Game run from another site's page*: a copy hosted elsewhere, or saved to disk.
+
+Look at the evidence (the user agent, the build, the reason) and the player's other rows before banning:
+**ban with this proof** offers a reason that says it was the game client. The list's filter has "game client
+checks only" and "cheat checks only". Admins and support staff are never checked, nor players in test mode.
+Off: `anticheat.clientChecks: false`. The build secrets are in `server\client-keys` (written by each release
+build, read by the server, never published); don't delete the newest one or every player shows up as
+"without its secret".
 
 **Attack-violation reports.** Attacks the server refused (a monster it does not know, or stats that
 differ from its table), counted per player, with the latest reasons. **dismiss** sets the count back

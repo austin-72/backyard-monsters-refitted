@@ -24,6 +24,11 @@ export interface CheatRule {
   title: string;
   /** Why a fair game can't do it, for the admin reading the report. */
   why: string;
+  /**
+   * (3 December) "client": a sign that the player isn't using this server's published browser game
+   * (clientChecks.ts). Unlike the others a sign, not proof, and never refused: the panel says so.
+   */
+  kind?: "client";
 }
 
 export const CHEAT_RULES: Record<string, CheatRule> = {
@@ -82,6 +87,32 @@ export const CHEAT_RULES: Record<string, CheatRule> = {
   hellgate_too_fast: {
     title: "Hellgate Defense waves faster than they come",
     why: "Each wave's monsters come one after the other, a fixed time apart, and a wave is only over once the last has come; even at double speed the waves claimed take at least twice the time the run took. The waves were cut down to what the time allows.",
+  },
+  // (3 December, clientChecks.ts: the game client a player signs in with. Signs, not proof; nothing refused.)
+  client_not_ours: {
+    title: "Signed in with another game client",
+    why: "A sign, not proof. The sign-in carried nothing this server's browser game always sends, so it came from another client: most likely the original Backyard Monsters Refitted launcher (or another server's game), or a program of its own. The evidence has the user agent and the version it sent.",
+    kind: "client",
+  },
+  client_unknown_build: {
+    title: "Game build this server never published",
+    why: "A sign, not proof. The game said it is a build this server never published: newer than the published one, or between two published builds without being one of them. A copy built from the source (GitHub) or changed by hand does that; so could an admin's test build, but staff are never checked.",
+    kind: "client",
+  },
+  client_bad_signature: {
+    title: "Game build without its secret",
+    why: "A sign, close to proof. Every release build carries a secret of its own that never goes to GitHub, and signs the sign-in with it. This one claimed a published build but its signature was missing or wrong (the evidence says which): a copy built from the source, a changed game, or a script copying a real game's requests. Someone determined can dig the secret out of the published game, so a clean record is not proof either.",
+    kind: "client",
+  },
+  client_not_browser: {
+    title: "Signed in from something that isn't a browser",
+    why: "A sign, not proof. The game is only played in a browser, and browsers say who they are and add Sec-Fetch headers to the game's requests that no page can take off. This sign-in had a tool's user agent (curl, Python, ...), a desktop app's (Electron), none, or a modern browser's without those headers: a script, a bot or a program of its own. A very unusual browser setup could do it too: look at the user agent.",
+    kind: "client",
+  },
+  client_foreign_origin: {
+    title: "Game run from another site's page",
+    why: "A sign, not proof. The browser said the game's sign-in came from a page that isn't this server's: a copy of the game hosted on another site, or saved to disk and opened from there. The evidence has the page it came from.",
+    kind: "client",
   },
 };
 
@@ -157,6 +188,7 @@ export const listCheatReports = async (status: "open" | "dismissed" = "open", li
     rule: String(r.rule),
     title: CHEAT_RULES[String(r.rule)]?.title ?? String(r.rule),
     why: CHEAT_RULES[String(r.rule)]?.why ?? "",
+    kind: CHEAT_RULES[String(r.rule)]?.kind ?? "",
     count: Number(r.count),
     refused: Number(r.refused),
     first: r.first_at,

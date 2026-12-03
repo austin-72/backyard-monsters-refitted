@@ -458,6 +458,9 @@ export class GLOBAL extends ASObject {
 
     private static fastTickables: Vector<ITickable>;
 
+    /** (3 December) /init's one-time code, signed at sign-in with the build's secret (IoClientSign). */
+    public static ioClientNonce: string = "";
+
     public static initError: string;
 
     public static versionMismatch: boolean;
@@ -656,6 +659,7 @@ export class GLOBAL extends ASObject {
                 GLOBAL.eventDispatcher.dispatchEvent(new Event("initError"));
                 return;
             }
+            GLOBAL.ioClientNonce = serverData.iononce ? String(serverData.iononce) : "";
             GLOBAL.LanguageSetup();
             if (serverData.hasOwnProperty("debugMode")) {
                 GLOBAL._aiDesignMode = Boolean(serverData.debugMode);

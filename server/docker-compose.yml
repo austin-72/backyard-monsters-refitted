@@ -68,6 +68,10 @@ services:
       # Bound for the same reason: publishing is a file copy, no image rebuild.
       - ./public/web:/app/public/web
       - ./public/web-dev:/app/public/web-dev
+      # (3 December) each release build's secret (client-web/tools/build.ts writes it when it builds the game, after
+      # the server is rebuilt): the server reads it to check the game's sign-in (services/anticheat/clientChecks.ts).
+      # Read only, never served, never published to GitHub.
+      - ./client-keys:/app/client-keys:ro
       # (14 October, QoL #264: the server's log file, kept on the host: a rebuild used to lose it)
       - ./logs:/app/logs
       # (15 October, QoL #270: the backups folder, read only: the admin panel shows the newest backup and a failure)

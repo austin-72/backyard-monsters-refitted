@@ -38,6 +38,8 @@ server/src/scripts/anticheat/priv/*
 # (the old Flash launcher in server/public/client IS committed; a Flash game next to it was a build output)
 server/public/client/bymr-stable.swf
 server/backups/
+# (3 December) the release builds' secrets (client-web/tools/build.ts, services/anticheat/clientChecks.ts)
+server/client-keys/
 server/dump.rdb
 
 # The game (client-web): build outputs (client-web/node_modules and client-web/dist are covered above).

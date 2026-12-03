@@ -1,4 +1,5 @@
 import { isOutdated } from "../services/clientBuild.js";
+import { newClientNonce } from "../services/anticheat/clientChecks.js";
 import { infernoOnlyConfig } from "../config/InfernoOnlyConfig.js";
 import z from "zod";
 import { devConfig } from "../config/GameConfig.js";
@@ -45,5 +46,7 @@ export const init: KoaController = async (ctx) => {
   }
 
   ctx.status = Status.OK;
-  ctx.body = { debugMode: devConfig.debugMode };
+  // (3 December) a one-time code the game signs with its build's secret at sign-in (services/anticheat/clientChecks.ts)
+  const iononce = await newClientNonce();
+  ctx.body = { debugMode: devConfig.debugMode, ...(iononce ? { iononce } : {}) };
 };

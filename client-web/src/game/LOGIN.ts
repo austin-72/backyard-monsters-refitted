@@ -3,7 +3,7 @@ import { ASObject, int } from "as3";
 import { Event, IOErrorEvent, KeyboardEvent, MouseEvent } from "flash/events";
 import { ExternalInterface } from "flash/external";
 import { Capabilities } from "flash/system";
-import { AuthForm, BASE, BYMDevConfig, EnumYardType, GAME, GLOBAL, IoSavedAccounts, IoShinyLock, KEYS, LOGGER, MapRoomManager, PLEASEWAIT, POPUPS, Player, RADIO, SecNum, URLLoaderApi, md5, MESSAGE } from "@game";
+import { AuthForm, BASE, BYMDevConfig, EnumYardType, GAME, GLOBAL, IOBuild, IoClientSign, IoSavedAccounts, IoShinyLock, KEYS, LOGGER, MapRoomManager, PLEASEWAIT, POPUPS, Player, RADIO, SecNum, URLLoaderApi, md5, MESSAGE } from "@game";
 
 export class LOGIN extends ASObject {
     public static _playerID: int = 0;
@@ -622,7 +622,8 @@ export class LOGIN extends ASObject {
             // (Inferno-only, 13 October: this game keeps the browser's login key, a cookie, so the login can be
             // bound to the browser rather than the network)
             // (QoL #516: and whether the login is kept on this computer or only until the browser closes)
-            new URLLoaderApi().load(GLOBAL._apiURL + "player/getinfo", [["version", GLOBAL._version.Get()]].concat(GLOBAL.INFERNO_ONLY ? [["iodevice", "1"], ["ioask", "1"], ["iokeep", LOGIN.ioKeepFor(authInfo) ? "1" : "0"]] : []).concat(authInfo), handleLoadSuccessful, handleLoadError);
+            // (3 December: and its build, signed with the build's secret: server/src/services/anticheat/clientChecks.ts)
+            new URLLoaderApi().load(GLOBAL._apiURL + "player/getinfo", [["version", GLOBAL._version.Get()]].concat(GLOBAL.INFERNO_ONLY ? [["iodevice", "1"], ["ioask", "1"], ["iokeep", LOGIN.ioKeepFor(authInfo) ? "1" : "0"], ["iobuild", String(IOBuild.stamp)], ["iononce", GLOBAL.ioClientNonce], ["iosig", IoClientSign.sign(GLOBAL.ioClientNonce)]] : []).concat(authInfo), handleLoadSuccessful, handleLoadError);
         } else {
             ExternalInterface.addCallback("loginsuccessful", (param1: string): void => {
                 let _loc2_: any = JSON.parse(param1);

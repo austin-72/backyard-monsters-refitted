@@ -43,8 +43,11 @@ export const infernoOnlyConfig = {
    *  - refuse: a request that no fair game can send and that would gain something (resources out of nowhere, a
    *    negative price, a save into a yard the player never attacked...) is also refused, or the part of it that
    *    can't be right is left out. Off: reported only, taken as before.
+   *  - clientChecks (3 December): each game sign-in is compared with what this server's own browser game sends (a
+   *    different client, a build never published, a missing build secret, a script, another site's page:
+   *    services/anticheat/clientChecks.ts). Signs, not proof: reported only, never refused. Off: not checked.
    */
-  anticheat: { enabled: true, refuse: true },
+  anticheat: { enabled: true, refuse: true, clientChecks: true },
 
   /**
    * Referrals: the Invite Friends button shows the player's link, https://<server>/play.swf?ref=<code>.

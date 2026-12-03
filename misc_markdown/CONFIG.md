@@ -73,7 +73,7 @@ The main file: almost every rule of the Inferno-only game. The table in `INFERNO
 | `enabled` | The whole Inferno-only mode. Leave `true`. |
 | `admins` | Usernames that are admins (exact, capitals count). Names are reserved. **Usually changed** when you add or remove an admin (`OPERATIONS-LOGS-AND-SECRETS.md`, section 3). |
 | `requireDiscord` | Discord verification at login. `false` by default. |
-| `anticheat` | The cheat detector: `enabled`, and `refuse` (refuse what a forged request would gain, or only report it). |
+| `anticheat` | The cheat detector: `enabled`, `refuse` (refuse what a forged request would gain, or only report it), and `clientChecks` (report sign-ins from a client that isn't this server's published browser game, in the admin panel's Reports tab; never refused). |
 | `attackViolationBanAfter` | Refused attack payloads before an automatic ban; 0 (default) never bans. |
 | `startingShiny`, `startingResources` | What a new account starts with. |
 | `resourceMultiplier`, `magmaMultiplier`, `buildTimeDivisor`, `hatchSeconds` | The pace: production and timers. **Often tuned.** |

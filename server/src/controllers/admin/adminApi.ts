@@ -373,7 +373,7 @@ const actions: Record<string, Action> = {
       gauntlet: await gauntletProgress(user),
       hfo: await hfoProgress(user.userid),
       attackViolations: report?.attackViolations ?? 0,
-      cheats: (await openCheatsOf(user.userid)).map((c) => ({ rule: c.rule, title: CHEAT_RULES[c.rule]?.title ?? c.rule, count: Number(c.count), last: c.last_at })),
+      cheats: (await openCheatsOf(user.userid)).map((c) => ({ rule: c.rule, title: CHEAT_RULES[c.rule]?.title ?? c.rule, kind: CHEAT_RULES[c.rule]?.kind ?? "", count: Number(c.count), last: c.last_at })),
       invites: {
         code: user.referral_code ?? null,
         barred: !!user.referral_barred,

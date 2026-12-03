@@ -1,4 +1,5 @@
 import { noteLogin } from "../../services/admin/loginHistory.js";
+import { noteClient } from "../../services/anticheat/clientChecks.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { playingKey } from "../../middleware/auth.js";
 import { chatTokenKey } from "../../chat/chatChannels.js";
@@ -257,6 +258,9 @@ export const login: KoaController = async (ctx) => {
     userAgent,
   });
   if (!sameSession) noteLogin(ctx, user.userid, kick ? "kicked" : "ok"); // (QoL #246)
+  // (3 December) the game client it signed in with, against this server's own browser game: a different one is
+  // reported in the admin panel's Reports tab, never refused (services/anticheat/clientChecks.ts)
+  if (sessionType === "game") void noteClient(ctx, user, body);
 
   ctx.status = Status.OK;
   ctx.body = {

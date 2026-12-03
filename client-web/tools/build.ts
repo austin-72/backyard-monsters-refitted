@@ -9,7 +9,7 @@
  */
 import * as esbuild from "esbuild";
 import { cpSync, mkdirSync, rmSync, readFileSync, writeFileSync, renameSync, existsSync, readdirSync, statSync } from "node:fs";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { brotliCompressSync, gzipSync, constants as zlib } from "node:zlib";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -39,6 +39,33 @@ mkdirSync(out, { recursive: true });
   if (!existsSync(file) || readFileSync(file, "utf8") !== manifest) writeFileSync(file, manifest);
 }
 
+// Inferno-only (3 December): the build's secret (src/game/IoClientSign.ts, server/src/services/anticheat/clientChecks.ts).
+// A release build gets one of its own, kept in server/client-keys/<stamp>.key (the server reads it; it never goes to
+// GitHub: publish-web leaves the folder out, .gitignore too). Built again with the same stamp, it keeps the same one
+// (the published game and the server must agree). A development build (watch-web) uses the published build's
+// secret when it has the same stamp, so it signs like the published game; otherwise none. CLIENT_KEY=1 makes one
+// for a non-release build (the tests).
+const buildStamp = /IOBUILD:(\d+):/.exec(existsSync(resolve(root, "src/game/IOBuild.ts")) ? readFileSync(resolve(root, "src/game/IOBuild.ts"), "utf8") : "")?.[1] ?? "";
+let clientKey = "";
+{
+  const keyDir = resolve(root, "../server/client-keys");
+  const keyFile = resolve(keyDir, `${buildStamp}.key`);
+  const have = buildStamp && existsSync(keyFile) ? readFileSync(keyFile, "utf8").trim() : "";
+  if (/^[0-9a-f]{64}$/.test(have)) clientKey = have;
+  else if (buildStamp && (release || process.env.CLIENT_KEY === "1") && existsSync(resolve(root, "../server"))) {
+    clientKey = randomBytes(32).toString("hex");
+    mkdirSync(keyDir, { recursive: true });
+    writeFileSync(keyFile, clientKey + "\n");
+    // (the newest 40 kept: an older build is refused at /init anyway)
+    const old = readdirSync(keyDir).filter((f) => /^\d{8,14}\.key$/.test(f)).sort().reverse().slice(40);
+    for (const f of old) rmSync(resolve(keyDir, f), { force: true });
+  }
+}
+/** The secret as the bundle carries it: masked with the stamp (IoClientSign.key undoes it), so it isn't plain text. */
+const maskedKey = clientKey
+  ? Buffer.from(clientKey, "hex").map((b, i) => b ^ ((buildStamp.charCodeAt(i % buildStamp.length) * 31 + i * 7) & 255)).toString("hex")
+  : "";
+
 const t0 = Date.now();
 await esbuild.build({
   absWorkingDir: root,
@@ -59,6 +86,7 @@ await esbuild.build({
   define: {
     __SERVER_URL__: JSON.stringify(process.env.SERVER_URL ?? "https://server.bymrefitted.com/"),
     __CDN_URL__: JSON.stringify(process.env.CDN_URL ?? "https://cdn.bymrefitted.com/"),
+    __IO_CLIENT_KEY__: JSON.stringify(maskedKey),
   },
 });
 cpSync(resolve(root, "public"), out, { recursive: true });
