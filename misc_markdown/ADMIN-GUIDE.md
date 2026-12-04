@@ -112,6 +112,8 @@ margins keep fair play out:
 - In attacks: *Yard knocked down faster than any attack can* (more buildings knocked down than the time
   allows; a small yard, or one already flattened by an earlier attack, never counts); *Attack brought back
   monsters the attacker never had*; *Attack with a champion the attacker doesn't have*.
+- *Points or yard value no yard can have*: not a plain number (a value like this once took every
+  alliance page down); the save keeps the old ones.
 Still not checked: stats, quests and achievements, events, inventory, and the other things the menu can
 send that the server takes as they come.
 

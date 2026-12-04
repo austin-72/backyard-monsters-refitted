@@ -139,6 +139,14 @@ export const checkProgress = async (input: SaveCheckInput): Promise<void> => {
     // (no Redis: not checked)
   }
 
+  // ---- points or a yard value no yard can have (the save keeps the old one: baseSave.ts saneScore)
+  const scores: Record<string, unknown> = {};
+  for (const k of ["points", "basevalue"]) {
+    const v = body[k];
+    if (v != null && !/^[0-9]{1,15}(\.[0-9]+)?$/.test(String(v).trim())) scores[k] = String(v).slice(0, 40);
+  }
+  if (Object.keys(scores).length) await flagCheat(who, "score_impossible", { ...where, sent: scores });
+
   if (isOwner) await ownerChecks(input, who, now, where);
   else if (isAttack && !gauntlet) await attackChecks(input, who, now, where);
   void saveData;

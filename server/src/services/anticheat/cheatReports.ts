@@ -138,6 +138,10 @@ export const CHEAT_RULES: Record<string, CheatRule> = {
     title: "Attack with a champion the attacker doesn't have",
     why: "The champion an attack sends back becomes the attacker's. This one is a kind the attacker doesn't have, or a higher level than theirs.",
   },
+  score_impossible: {
+    title: "Points or yard value no yard can have",
+    why: "A save's points or yard value weren't a plain number of at most 15 digits (the highest real points are in the trillions): a changed game setting them. The save kept the old ones (a value like this once broke every alliance page).",
+  },
   // (3 December, clientChecks.ts: the game client a player signs in with. Signs, not proof; nothing refused.)
   client_not_ours: {
     title: "Signed in with another game client",

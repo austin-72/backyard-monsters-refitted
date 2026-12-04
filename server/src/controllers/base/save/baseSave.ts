@@ -50,6 +50,10 @@ import { isAdmin } from "../../../services/admin/admin.js";
 import { gainsOf, updateAttackLog } from "../../../services/base/createAttackLog.js";
 import { endLiveAttack, liveAttackOn, watchingErr } from "../../../services/replays/liveAttacks.js";
 import { isAttackSave, tryItRunning, tryItYard } from "../../../services/admin/designs.js";
+
+/** A yard's points or value as a save may set it: a plain number of at most 15 digits (the most a player had, 3
+ * December: 3.1 trillion). The alliance standings view counts only these (migration 20261204_AlliancePointsGuard). */
+export const saneScore = (v: unknown) => /^[0-9]{1,15}(\.[0-9]+)?$/.test(String(v).trim());
 import { insurancePayout, takeStatueToken } from "../../../services/shop/ioShop.js";
 
 /** Save keys a test-mode admin's saves do not write (the leaderboards and levels others see). */
@@ -308,12 +312,14 @@ export const baseSave: KoaController = async (ctx) => {
         break;
 
       // (the game always sends both; a save without them was a 500)
+      // (3 December, night: taken as sent, a debug menu's 5e+45 broke every alliance page: the alliance standings add
+      // them up. Kept as they were unless a plain number of at most 15 digits: saneScore)
       case SaveKeys.POINTS:
-        if (value != null) baseSave.points = value.toString();
+        if (value != null && saneScore(value)) baseSave.points = value.toString();
         break;
 
       case SaveKeys.BASEVALUE:
-        if (value != null) baseSave.basevalue = value.toString();
+        if (value != null && saneScore(value)) baseSave.basevalue = value.toString();
         break;
 
       case SaveKeys.IRESOURCES:

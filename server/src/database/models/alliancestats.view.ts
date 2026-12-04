@@ -38,7 +38,9 @@ const ALLIANCE_STATS_VIEW = `
       a.world_id,
       a.map_version,
       count(u.userid)::int AS member_count,
-      coalesce(sum(s.points::numeric + s.basevalue::numeric), 0)::bigint AS empire_points,
+      coalesce(sum(
+        CASE WHEN s.points ~ '^[0-9]{1,15}(\\.[0-9]+)?$' THEN s.points::numeric ELSE 0 END +
+        CASE WHEN s.basevalue ~ '^[0-9]{1,15}(\\.[0-9]+)?$' THEN s.basevalue::numeric ELSE 0 END), 0)::bigint AS empire_points,
       coalesce(sum(v.value), 0)::bigint AS empire_value
     FROM bym.alliance a
     LEFT JOIN bym."user" u ON u.alliance_id = a.id
