@@ -92,6 +92,29 @@ it, how many times (and how many of those were refused), the latest proof (with 
 By default what a forged request would gain is refused as well as reported (`anticheat.refuse` in
 `InfernoOnlyConfig.ts`).
 
+**What a changed game can do to a yard** (3 December, evening). The base game's own web client has a
+debug menu that changes the yard and sends it; these rules compare each save with the yard as the server
+holds it. They only report: nothing is refused or taken away, and nobody is ever banned automatically. Wide
+margins keep fair play out:
+- *Building up several levels at once* (3 or more, with no Shiny spent lately).
+- *Building finished long before its time*: a job finished far sooner than its timer allows, or cut far past
+  what visitors' help allows, with no Shiny spent (or far under the game's price). The free Close Enough
+  minutes and help are allowed for.
+- *More buildings than the Under Hall allows*, *More monsters than the Compound holds* (2.5 times its
+  room), *Monster trained several levels at once* (with no Shiny spent lately).
+- *Champion past what it can be* (past level 6, up two levels at once, or several new ones).
+- *Storage limit raised by the game* and *Resources raised past any storage*: against the player's own
+  storage, with every outpost they have (some have over a thousand, billions of storage), their Improved
+  Packing and the Devil's Contract. Players already over their storage (loot, outposts lost) aren't
+  reported for small amounts.
+- *Game running faster than real time*: more play time than real time since the last save (a speed hack
+  or a changed clock), with two minutes to spare.
+- In attacks: *Yard knocked down faster than any attack can* (more buildings knocked down than the time
+  allows; a small yard, or one already flattened by an earlier attack, never counts); *Attack brought back
+  monsters the attacker never had*; *Attack with a champion the attacker doesn't have*.
+Still not checked: stats, quests and achievements, events, inventory, and the other things the menu can
+send that the server takes as they come.
+
 **Game client rows** (marked "game client"; 3 December). Each game sign-in is compared with what this
 server's own published browser game sends. These are signs, not proof, and nothing is refused:
 - *Signed in with another game client*: nothing of the browser game's (most likely the original

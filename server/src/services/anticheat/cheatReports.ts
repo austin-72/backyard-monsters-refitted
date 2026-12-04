@@ -88,6 +88,56 @@ export const CHEAT_RULES: Record<string, CheatRule> = {
     title: "Hellgate Defense waves faster than they come",
     why: "Each wave's monsters come one after the other, a fixed time apart, and a wave is only over once the last has come; even at double speed the waves claimed take at least twice the time the run took. The waves were cut down to what the time allows.",
   },
+  // (3 December, evening: progressChecks.ts, what the base game's web client's debug menu does, against the yard as
+  // the server holds it. Reported only: nothing is refused or taken away.)
+  game_speed: {
+    title: "Game running faster than real time",
+    why: "The game counts the seconds it has run since its last save, one a second, and sends them with each save. This save said more had passed than really had since the player's last save reached the server (with a quarter to spare and two minutes more, for a slow save): a speed hack or a changed clock, which also finishes timers and piles up production early.",
+  },
+  building_level_jump: {
+    title: "Building up several levels at once",
+    why: "An upgrade is one level, and each takes its own time or Shiny. A building three or more levels higher than the server had it, in one save, is a changed game setting levels. Not when Shiny was spent in that yard in the last few minutes (instant upgrades made quickly).",
+  },
+  building_finished_early: {
+    title: "Building finished long before its time",
+    why: "A build, upgrade or calcification finished (or was cut short) far sooner than its countdown allows, after the free last 10 minutes and the most visitors' help can take off, with no Shiny spent in that yard in the last few minutes, or with far less Shiny than the game asks for that finish. Finish everything / Instant mode in a changed game, or a speed hack.",
+  },
+  building_over_limit: {
+    title: "More buildings than the Under Hall allows",
+    why: "Each kind of building has a limit for the Under Hall's level, and the game itself takes any extras out when it loads the yard, so it never saves more. This save had more of a kind than the limit, and more than the yard had before: built past the limits by a changed game.",
+  },
+  monsters_over_housing: {
+    title: "More monsters than the Compound holds",
+    why: "The monsters a yard keeps fit in its Compound. This save's took more than two and a half times what its Compound holds at its level (room for every housing boost), and more than the yard had before: monsters added by a changed game.",
+  },
+  champion_impossible: {
+    title: "Champion past what it can be",
+    why: "A champion goes up one level at a time, never past level 6, and new ones come one at a time. This save had a champion past level 6, two or more levels higher than the server had it, or two or more new champions at once (a jump of levels not counted when Shiny was spent lately).",
+  },
+  academy_level_jump: {
+    title: "Monster trained several levels at once",
+    why: "Each Academy level is a training of its own, with its timer. A monster two or more levels higher than the server had it, in one save, with no Shiny spent in that yard in the last few minutes, is a changed game.",
+  },
+  storage_raised: {
+    title: "Storage limit raised by the game",
+    why: "The game sends the yard's storage limits with its resources. These were higher than the yard's last save said, and more than this player's own storage could reach: every Storage Silo at its best, their Improved Packing, each of their outposts (the most they had in the last two days) and the Devil's Contract's seal. A changed game raising the limit.",
+  },
+  resources_over_storage: {
+    title: "Resources raised past any storage",
+    why: "The game stops adding resources at the storage limit. This save added resources past the most this player's own storage could reach (every Storage Silo at its best, their Improved Packing, each of their outposts, the Devil's Contract's seal), with a million to spare; for a player already over it (loot, outposts lost), more than a million more in one save.",
+  },
+  attack_too_fast: {
+    title: "Yard knocked down faster than any attack can",
+    why: "More of the yard's buildings knocked down in this attack (walls and traps aside, and not counting those already down from an earlier attack) than the time since it began allows: 5, and 4 more a second. The fastest fair attacks on this server knock down about 1.6 a second. A small yard or one already flattened never counts. A changed game winning the attack, or a speed hack.",
+  },
+  attack_monsters_not_owned: {
+    title: "Attack brought back monsters the attacker never had",
+    why: "An attack's last save says which monsters came back, and those become the attacker's. This one had more of a kind than all the attacker's yards held, or a count below none: monsters flung that weren't theirs.",
+  },
+  attack_champion_not_owned: {
+    title: "Attack with a champion the attacker doesn't have",
+    why: "The champion an attack sends back becomes the attacker's. This one is a kind the attacker doesn't have, or a higher level than theirs.",
+  },
   // (3 December, clientChecks.ts: the game client a player signs in with. Signs, not proof; nothing refused.)
   client_not_ours: {
     title: "Signed in with another game client",

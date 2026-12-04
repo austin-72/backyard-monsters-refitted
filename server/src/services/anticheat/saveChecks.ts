@@ -2,10 +2,12 @@ import { readFileSync } from "node:fs";
 import type { User } from "../../database/models/user.model.js";
 import type { Save } from "../../database/models/save.model.js";
 import { BaseType } from "../../enums/Base.js";
+import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { anticheatRefuses, checked, flagCheat } from "./cheatReports.js";
+import { checkProgress } from "./progressChecks.js";
 
 /**
  * Inferno-only: the cheat detector's checks of a yard save (/base/save, controllers/base/save/baseSave.ts), run
@@ -74,23 +76,64 @@ const MAX_PACKING = 2; // Improved Packing (BIP), ten levels of 10%: GLOBAL._upg
 const RESENT_SAVES = 8;
 const RESOURCE_SLACK = 1_000_000;
 
+/** How long the most outposts a player has held is remembered: a game loaded before an outpost was lost still counts it. */
+const OUTPOSTS_REMEMBERED = 2 * 24 * 3600;
+
+/**
+ * The player's outposts, as many as the game could count (3 December, evening: the game counts the main yard's
+ * `outposts` list, BASE.Process: `_mapOutpost`; the outpost yards are counted too, and the most seen in 2 days).
+ */
 const outpostsOf = async (userid: number) => {
   try {
-    const rows = (await postgres.em.getConnection().execute(`SELECT count(*) AS n FROM bym.save WHERE saveuserid = ? AND type = ?`, [userid, BaseType.OUTPOST], "all")) as { n: string }[];
-    return Number(rows[0]?.n ?? 0) || 0;
+    const rows = (await postgres.em.getConnection().execute(
+      `SELECT greatest(
+         (SELECT count(*) FROM bym.save WHERE saveuserid = ? AND type = ?),
+         (SELECT coalesce(max(CASE WHEN jsonb_typeof(outposts) = 'array' THEN jsonb_array_length(outposts) ELSE 0 END), 0) FROM bym.save WHERE userid = ? AND type = ?)
+       ) AS n`,
+      [userid, BaseType.OUTPOST, userid, BaseType.MAIN],
+      "all",
+    )) as { n: string }[];
+    const now = Number(rows[0]?.n ?? 0) || 0;
+    const key = `anticheat:outposts:${userid}`;
+    const seen = Number(await redis.get(key).catch(() => null)) || 0;
+    if (now >= seen) await redis.set(key, String(now), "EX", OUTPOSTS_REMEMBERED).catch(() => 0);
+    return Math.max(now, seen);
   } catch {
-    return 1000;
+    return 100_000;
   }
 };
 
-/** The most any of this player's yards can store of one resource (all silos at their best, packing at its best, every outpost's share). */
+/** Improved Packing (BIP): 10% a level, GLOBAL._upgradePacking = 1 + 0.1 × q. The store sells 10 levels, but the server's own purchases (storedata) have gone past that. */
+const packingOf = async (userid: number) => {
+  try {
+    const rows = (await postgres.em.getConnection().execute(`SELECT storedata->'BIP'->>'q' AS q FROM bym.save WHERE userid = ? AND type = ?`, [userid, BaseType.MAIN], "all")) as { q: string | null }[];
+    return Math.max(MAX_PACKING, 1 + 0.1 * Math.max(0, ...rows.map((r) => Number(r.q) || 0)));
+  } catch {
+    return 10;
+  }
+};
+
+/** The Devil's Contract that raises storage the most (its Hoarder's Seal: the yard's and the outposts' share, BASE.CalcResources). */
+const devilStorage = () => {
+  const d = (infernoOnlyConfig as unknown as { devil?: { enabled?: boolean; contracts?: Record<string, { boon?: { storage?: number } }> } }).devil;
+  if (!d?.enabled) return 1;
+  return Math.max(1, ...Object.values(d.contracts ?? {}).map((c) => Number(c?.boon?.storage) || 1));
+};
+
+/**
+ * The most any of this player's yards can store of one resource, as the game works it out (BASE.CalcResources): the
+ * yard's (10,000 and every silo at its best) × Improved Packing, and each outpost's share (io_outpost_capacity), both ×
+ * the Devil's Contract's storage. Each player's own outposts: some hold over a thousand, billions of storage.
+ */
 export const storageCeiling = async (userid: number) => {
   const p = buildingProps();
   const silo = p?.main[STORAGE_TYPE];
   if (!silo?.capacity?.length) return Infinity;
   const most = Math.max(...silo.capacity);
   const count = Math.max(...(silo.quantity ?? [0]), 0);
-  return (BASE_STORAGE + most * count) * MAX_PACKING + (await outpostsOf(userid)) * Math.max(p!.outpostCapacity || 5_000_000, 5_000_000);
+  const perOutpost = Math.max(Number(infernoOnlyConfig.outpostCapacity) || 0, p!.outpostCapacity || 0, 5_000_000);
+  const [outposts, packing] = await Promise.all([outpostsOf(userid), packingOf(userid)]);
+  return ((BASE_STORAGE + most * count) * packing + outposts * perOutpost) * devilStorage();
 };
 
 const parseObject = (v: unknown): Record<string, unknown> | null => {
@@ -259,6 +302,9 @@ export const checkSave = async (input: SaveCheckInput): Promise<void> => {
       }
     }
   }
+
+  // ---- (3 December) against the yard as the server holds it: levels, jobs, limits, champions, attacks, the clock
+  await checkProgress(input).catch((e) => logger.warn(`Anticheat: progress checks failed (${e})`));
 };
 
 /**
