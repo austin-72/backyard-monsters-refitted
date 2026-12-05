@@ -394,6 +394,10 @@ export class IoDevil {
         if (!lent) {
             return 0;
         }
+        // (4 December, Goldair1's #101: only for the job he holds, as saved: QUEUE.ioExtraOn; a save from before: the count)
+        if (QUEUE.ioMarked()) {
+            return QUEUE.ioExtraJobs(1) > 0 ? 1 : 0;
+        }
         let jobs: int = 0;
         for (let k in BASE._buildingData ?? {}) {
             let b: any = BASE._buildingData[k];

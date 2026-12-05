@@ -125,6 +125,45 @@ export class QUEUE extends ASObject {
      * and every job they took brought one more of them out at the next load: 72 had some twenty workers. While the yard
      * loads they take the jobs they were on, as before.
      */
+    /**
+     * Inferno-only (4 December, Goldair1's #101: "one of my workers ... is still here, its now been 2 days"): the extra
+     * worker holding this building's job, as its save says (BFOUNDATION.Export's `iw`): 1 the Devil's lent worker, 2 an
+     * Apprentice, 0 none (one of the player's own, or no one). The game counted jobs against workers instead, and an
+     * extra whose time was up took whichever job came first at each load: a player who kept every worker busy had him
+     * back for good (for 30 days).
+     */
+    public static ioExtraOn(b: any): int {
+        for (let q of as3.values(QUEUE._stack ?? [])) {
+            if (q && q.active && q.building == b) {
+                return q.ioDevil ? 1 : (q.ioApprentice ? 2 : 0);
+            }
+        }
+        return 0;
+    }
+
+    /** Does the yard being loaded say who holds its jobs (saved since 4 December)? Older saves: false (the count as before). */
+    public static ioMarked(): boolean {
+        for (let k in BASE._buildingData ?? {}) {
+            let b: any = BASE._buildingData[k];
+            if (b && (b.iw | 0) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The yard's running jobs an extra worker of this kind (1 or 2, QUEUE.ioExtraOn) holds, as saved. */
+    public static ioExtraJobs(kind: int): int {
+        let n: int = 0;
+        for (let k in BASE._buildingData ?? {}) {
+            let b: any = BASE._buildingData[k];
+            if (b && (b.iw | 0) == kind && ((b.cB | 0) > 0 || (b.cU | 0) > 0 || (b.cF | 0) > 0)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     public static ioOffDuty(entry: any): boolean {
         if (!GLOBAL.INFERNO_ONLY || !entry || BASE._loading || GLOBAL.ioFreeBuild()) {
             return false;

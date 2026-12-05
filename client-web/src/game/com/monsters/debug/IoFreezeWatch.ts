@@ -18,6 +18,9 @@ import { GLOBAL, IOBuild, IoBugReport, LOGIN } from "@game";
  *    stopped responding"), with what it last heard: the steps, where, the trail; the admin panel's Bugs tab groups
  *    them (POST bugreport, as IoBugReport's)
  *  - the beats coming back after that: a second report, how long it was stuck ("... then carried on")
+ *  - (4 December, the freezes' timers all ordinary: it is stuck in code a frame runs) the step of the frame it is in:
+ *    the runtime's stages, each object's frame code by class, GLOBAL.TickFast's and Tick's parts (phase); a report
+ *    says "Stuck in" that step, and the 20 before it
  *
  * Not while the page is hidden (browsers hold a hidden page's timers back), nor after the computer slept (the worker
  * notices its own gap). At most four reports a page.
@@ -35,8 +38,12 @@ export class IoFreezeWatch extends ASObject {
     private static readonly WORKER_SOURCE: string = [
         "var last = 0, shown = true, where = '', trail = '', marks = [], ticks = [], url = '', token = '', build = '', player = '';",
         "var frozenAt = 0, reported = false, sent = 0, tick = Date.now(), FROZEN = 10000;",
+        // (4 December: the step of the frame the game is in, posted as a bare string: the last one and the 20 before it)
+        "var step = '', stepAt = 0, steps = [];",
+        "function at(t) { return new Date(t).toISOString().substr(11, 12); }",
         "function ctx(ms) {",
         "  return 'Frozen since ' + new Date(last).toISOString().replace('T', ' ').substr(0, 19) + ' UTC (' + Math.round(ms / 1000) + ' s)\\n' + where +",
+        "    (step ? '\\nStuck in: ' + step + ' (since ' + at(stepAt) + ' UTC)\\nBefore it: ' + steps.slice(0, -1).join(' > ') : '') +",
         "    '\\n\\nLast timers and answers:\\n' + (ticks.join('\\n') || '(none)') + '\\n\\nLast steps:\\n' + (marks.join('\\n') || '(none)') + '\\n\\n' + trail;",
         "}",
         "function send(message, ms) {",
@@ -48,6 +55,7 @@ export class IoFreezeWatch extends ASObject {
         "  } catch (e) {}",
         "}",
         "onmessage = function (e) {",
+        "  if (typeof e.data === 'string') { if (!reported) { step = e.data; stepAt = Date.now(); steps.push(e.data); if (steps.length > 21) steps.shift(); } return; }",
         "  var m = e.data || {}, now = Date.now();",
         "  if (m.k === 'beat') {",
         "    if (reported && frozenAt) send('The game stopped responding for a while, then carried on', now - frozenAt);",
@@ -88,6 +96,8 @@ export class IoFreezeWatch extends ASObject {
         }
         // (28 November) the runtime's timers mark their ticks too (flash.utils.Timer, a second or more: who made them)
         (globalThis as any).__ioFreezeMark = IoFreezeWatch.mark;
+        // (4 December) and the frame's steps (the runtime's: player/Player.ts; the game's: GLOBAL.TickFast, GLOBAL.Tick)
+        (globalThis as any).__ioFreezePhase = IoFreezeWatch.phase;
         document.addEventListener("visibilitychange", (): void => {
             IoFreezeWatch.post({ "k": "shown", "shown": document.visibilityState == "visible" });
         });
@@ -121,6 +131,20 @@ export class IoFreezeWatch extends ASObject {
         let d: Date = new Date();
         let two: Function = (n: number): string => (n < 10 ? "0" : "") + n;
         IoFreezeWatch.post({ "k": "mark", "s": two(d.getUTCHours()) + ":" + two(d.getUTCMinutes()) + ":" + two(d.getUTCSeconds()) + "." + String(1000 + d.getUTCMilliseconds()).substr(1) + " " + step, "tick": tick });
+    }
+
+    /**
+     * (4 December: the freezes come from code run in a frame, which no timer shows) the step of the frame the game is
+     * in now: the runtime's stages, each object's frame code by its class, and GLOBAL's ticks part by part. A bare
+     * string, the cheapest message: a report says the last one ("Stuck in") and the 20 before it.
+     */
+    public static phase(step: string): void {
+        if (IoFreezeWatch._worker) {
+            try {
+                IoFreezeWatch._worker.postMessage(step);
+            } catch (e) {
+            }
+        }
     }
 
     private static post(m: any): void {

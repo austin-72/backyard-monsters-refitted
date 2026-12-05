@@ -222,11 +222,17 @@ function ioOrigin(skip: RegExp): string {
   return "?";
 }
 function ioMarked(closure: Function, delay: number, kind: string): Function {
-  if (!(delay >= 1000) || !(globalThis as any).__ioFreezeMark) return closure;
+  // (Inferno, 4 December: every one, whatever its delay, is a step for the freeze recorder: "Stuck in" a timer's code)
+  if (!(delay >= 1000) || !(globalThis as any).__ioFreezeMark) {
+    if (!(globalThis as any).__ioFreezePhase) return closure;
+    return (...a: any[]) => { const ph = (globalThis as any).__ioFreezePhase; if (ph) ph(kind + " " + delay + " ms"); return closure(...a); };
+  }
   const who = ioOrigin(/ioOrigin|ioMarked|setTimeout|setInterval/);
   return (...a: any[]) => {
     const mark = (globalThis as any).__ioFreezeMark;
     if (mark) mark(kind + " " + delay + " ms: " + who, true);
+    const ph = (globalThis as any).__ioFreezePhase;
+    if (ph) ph(kind + " " + delay + " ms: " + who);
     return closure(...a);
   };
 }
@@ -287,6 +293,9 @@ export class Timer extends EventDispatcher {
       const mark = (globalThis as any).__ioFreezeMark;
       if (mark) mark("timer " + this.$delay + " ms: " + (this.$origin || "?"), true);
     }
+    // (4 December: every timer a step for the freeze recorder, with who made it when known)
+    const ph = (globalThis as any).__ioFreezePhase;
+    if (ph) ph("timer " + this.$delay + " ms" + (this.$origin ? ": " + this.$origin : ""));
     const done = this.$repeat > 0 && this.$count >= this.$repeat;
     if (!done) this.$schedule();
     runtimeHooks.guard(() => this.dispatchEvent(new TimerEvent(TimerEvent.TIMER)));

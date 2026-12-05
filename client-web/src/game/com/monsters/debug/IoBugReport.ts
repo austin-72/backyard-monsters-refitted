@@ -133,6 +133,8 @@ export class IoBugReport extends ASObject {
         }
         // (28 November: the freeze recorder's steps: each answer as the game takes it, before its handler runs)
         IoFreezeWatch.mark("answer: " + line + ms + " ms", true);
+        // (4 December: its handler runs next: a step too, for "Stuck in")
+        IoFreezeWatch.phase("answer: " + line.replace(/\s+$/, ""));
         let last: string = as3.str(IoBugReport._requests.length ? IoBugReport._requests[IoBugReport._requests.length - 1] : "");
         let at: int = last.indexOf(" ", 0);
         if (last && last.substr(at + 1, line.length) == line) {

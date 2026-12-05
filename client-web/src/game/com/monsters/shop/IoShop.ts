@@ -688,6 +688,11 @@ export class IoShop extends ASObject {
         if (ended <= 0) {
             return working;
         }
+        // (4 December, Goldair1's #101: those whose time is up only for the jobs Apprentices hold, as saved (QUEUE.ioExtraOn;
+        // the working ones may hold some); a save from before: the count)
+        if (QUEUE.ioMarked()) {
+            return (working + Math.max(0, Math.min(ended, QUEUE.ioExtraJobs(2) - working))) | 0;
+        }
         let jobs: int = 0;
         for (let k in BASE._buildingData ?? {}) {
             let b: any = BASE._buildingData[k];

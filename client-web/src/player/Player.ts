@@ -332,6 +332,8 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
     const local = target.globalToLocal({ x: player.mouseX, y: player.mouseY } as any);
     const e = new MouseEvent(type, bubbles, false, local.x, local.y, related, ev.ctrlKey, ev.altKey, ev.shiftKey, buttonDown, delta);
     e.$stageX = player.mouseX; e.$stageY = player.mouseY;
+    // (Inferno MR2, 4 December: the freeze recorder's step, as for the frame's)
+    if (type !== "mouseMove") { const ph = (globalThis as any).__ioFreezePhase; if (ph) ph("input " + type + " on " + ((target as any)?.constructor?.name || "?")); }
     guard(() => target.dispatchEvent(e));
   };
   const ancestors = (d: DisplayObject | null): DisplayObject[] => { const a: DisplayObject[] = []; for (let p = d; p; p = p.$parent) a.push(p); return a; };
@@ -623,6 +625,7 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
     const charCode = ev.key.length === 1 ? ev.key.charCodeAt(0) : ({ Enter: 13, Backspace: 8, Tab: 9, Escape: 27, Delete: 127 } as Record<string, number>)[ev.key] ?? 0;
     const target = stage.$focus?.stage ? stage.$focus : stage;
     runtimeHooks.inUserGesture = true;
+    { const ph = (globalThis as any).__ioFreezePhase; if (ph) ph("input " + type); }
     try {
       guard(() => target.dispatchEvent(new KeyboardEvent(type, true, false, charCode, ev.keyCode, ev.location, ev.ctrlKey, ev.altKey, ev.shiftKey)));
     } finally { runtimeHooks.inUserGesture = false; }
@@ -654,7 +657,13 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
   const broadcast = (type: string) => {
     const set = broadcastLists.get(type);
     if (!set || !set.size) return;
-    for (const d of [...set]) guard(() => d.dispatchEvent(new Event(type)));
+    // (Inferno MR2, 4 December: the freeze recorder's step: each object's frame code by its class, one in a row)
+    const ph = (globalThis as any).__ioFreezePhase;
+    let last = "";
+    for (const d of [...set]) {
+      if (ph) { const n = type + " " + ((d as any)?.constructor?.name || "?"); if (n !== last) { last = n; ph(n); } }
+      guard(() => d.dispatchEvent(new Event(type)));
+    }
   };
   // Steps every timeline once. Runs over the whole display list each frame, so it avoids
   // allocations: empty containers are skipped and each clip's step is guarded inline.
@@ -828,9 +837,12 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
     setInterp();
     interp.begin();
     interp.stats.real++;
+    const ph = (globalThis as any).__ioFreezePhase;
+    if (ph) ph("frame: queued calls");
     const q = queue;
     queue = [];
     for (const fn of q) guard(fn);
+    if (ph) ph("frame: timelines");
     advance(stage);
     broadcast("enterFrame");
     broadcast("frameConstructed");
@@ -840,6 +852,7 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
     // which draws everything that changed since. A battle drew the yard for every tick, shown or not)
     if (stage.$invalidated && ((draw && !pageHidden()) || player.debug.renderAlways)) { stage.$invalidated = false; broadcast("render"); }
     const t1 = performance.now();
+    if (ph) ph("frame: drawing");
     if (pageHidden()) fullNext = true;
     else if (!draw) { /* (18 October: over the frame rate limit: the game ran, the drawing waits for the next one) */ }
     else if (interp.on) {
@@ -862,6 +875,7 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
     adaptive.frames++;
     adaptive.script += t1 - t0;
     if (t2 - adaptive.t0 >= 2000 && settings.dynamic) adjustResolution(t2);
+    if (ph) ph("between frames");
   };
   const started = performance.now();
   const adjustResolution = (now: number) => {

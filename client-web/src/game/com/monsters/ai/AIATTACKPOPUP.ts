@@ -22,6 +22,8 @@ export class AIATTACKPOPUP extends AIATTACKPOPUP_CLIP {
         imageComplete = (param1: string, param2: BitmapData): void => {
             this.bm = new Bitmap(param2);
             this.mcImage.addChild(this.bm);
+            // (Inferno-only, bug report #108: placed as it comes, not only at the next resize)
+            this.ioPlaceSplash();
         };
         super.$ctor();
         this.addEventListener(Event.ADDED_TO_STAGE, as3.bind(this, this.onAdd));
@@ -206,6 +208,15 @@ export class AIATTACKPOPUP extends AIATTACKPOPUP_CLIP {
 
     public Resize(): void {
         POPUPSETTINGS.AlignToCenter(this);
+        this.ioPlaceSplash();
+    }
+
+    /** Inferno-only (bug report #108: a resize before the tribe's picture had come read a picture that wasn't there,
+     *  "this.bm is null"): the picture placed once it is here. */
+    private ioPlaceSplash(): void {
+        if (!this.bm) {
+            return;
+        }
         this.bm.x = GLOBAL._SCREENCENTER.x - 520 - this.bm.width * 0.5;
         this.bm.y = GLOBAL._SCREENCENTER.y - 250 - this.bm.height * 0.5;
     }

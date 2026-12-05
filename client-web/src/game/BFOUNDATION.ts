@@ -1524,6 +1524,10 @@ export class BFOUNDATION extends GameObject {
     /** Left by the finger, ✓ and ✕ under it. */
     public _ioPinned: boolean;
 
+    /** Inferno-only (4 December, Goldair1's #101): the job's worker as last saved (`iw`): 1 the Devil's lent worker, 2 an
+     *  Apprentice, 0 one of the player's own (QUEUE.ioExtraOn). Read at the load, so he takes his own job back (WORKERS.Assign). */
+    public _ioWorkerMark: int;
+
     /** Where it is from the finger, in the ground's pixels, while carried. */
     private _ioGrabX: number;
 
@@ -3606,6 +3610,13 @@ export class BFOUNDATION extends GameObject {
         if (this._helpList.length > 0 && this._countdownBuild.Get() + this._countdownUpgrade.Get() + this._countdownFortify.Get() > 0) {
             _loc1_.hl = this._helpList;
         }
+        // (Inferno-only, 4 December, Goldair1's #101: a job an extra worker holds says so: he comes back for it alone)
+        if (GLOBAL.INFERNO_ONLY && this._countdownBuild.Get() + this._countdownUpgrade.Get() + this._countdownFortify.Get() > 0) {
+            let ioW: int = QUEUE.ioExtraOn(this);
+            if (ioW > 0) {
+                _loc1_.iw = ioW;
+            }
+        }
         return _loc1_;
     }
 
@@ -3616,6 +3627,7 @@ export class BFOUNDATION extends GameObject {
         let _loc5_: int = 0;
         let _loc6_: int = 0;
         this._type = building.t | 0;
+        this._ioWorkerMark = GLOBAL.INFERNO_ONLY ? (building.iw | 0) : 0;
         this._id = building.id | 0;
         _loc2_ = GRID.ToISO(Number(building.X), Number(building.Y), 0);
         if (this._type == 112) {

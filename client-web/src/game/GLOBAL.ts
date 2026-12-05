@@ -2253,6 +2253,7 @@ export class GLOBAL extends ASObject {
 
         // Poll the server every 5 ticks to check for network connection
         GLOBAL.connectionCounter += 1;
+        let ioPh: any = GLOBAL.INFERNO_ONLY ? (globalThis as any).__ioFreezePhase : null;
         if (GLOBAL.connectionCounter % 30 == 0) {
             GLOBAL.CheckNetworkConnection(null);
         }
@@ -2267,6 +2268,7 @@ export class GLOBAL extends ASObject {
                 // Comment: This function call is used to force upgrade to map room 3 when the game first loads
                 MapRoomManager.instance.CheckForAndForceUpgradeFromMapRoom1();
                 ++GLOBAL._timePlayed;
+                if (ioPh) ioPh("Tick: tickables");
                 _loc1_ = (GLOBAL.tickables.length - 1) | 0;
                 if (GLOBAL.INFERNO_ONLY) {
                     // (18 October, SUSPECTED-BUGS.md: the loop stopped one short, so the last one (a lone acid pool)
@@ -2285,6 +2287,7 @@ export class GLOBAL extends ASObject {
                         _loc2_++;
                     }
                 }
+                if (ioPh) ioPh("Tick: buildings");
                 _loc3_ = InstanceManager.getInstancesByClass(BFOUNDATION);
                 _loc5_ = 0;
                 _loc6_ = 0;
@@ -2303,6 +2306,7 @@ export class GLOBAL extends ASObject {
                         }
                     }
                 }
+                if (ioPh) ioPh("Tick: housing catch-up");
                 HOUSING.catchupTick(1);
                 // Admin test mode: housed monsters are always at full health (not during a wild attack,
                 // so defences are tested as they are).
@@ -2311,28 +2315,37 @@ export class GLOBAL extends ASObject {
                 if (GLOBAL.ioTestMode() && GLOBAL.player && !WMATTACK._inProgress && (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD || GLOBAL.mode == GLOBAL.e_BASE_MODE.IBUILD)) {
                     GLOBAL.player.healInstantAll();
                 }
+                if (ioPh) ioPh("Tick: updates");
                 UPDATES.Check();
+                if (ioPh) ioPh("Tick: locker, hatcheries");
                 CREATURELOCKER.Tick();
                 HATCHERY.Tick();
                 HATCHERYCC.Tick();
+                if (ioPh) ioPh("Tick: store");
                 STORE.ProcessPurchases();
+                if (ioPh) ioPh("Tick: BASE");
                 BASE.Tick();
+                if (ioPh) ioPh("Tick: HOUSING");
                 HOUSING.Update();
+                if (ioPh) ioPh("Tick: ACADEMY");
                 ACADEMY.Tick();
                 if (GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {
                     ATTACK.Tick();
                 }
+                if (ioPh) ioPh("Tick: queue, UI, logger, mail");
                 QUEUE.Tick();
                 UI2.Update();
                 LOGGER.Tick();
                 MAILBOX.Tick();
                 GLOBAL.AFK();
+                if (ioPh) ioPh("Tick: baiter, bunker, wild yard");
                 MONSTERBAITER.Tick();
                 MONSTERBUNKER.Tick();
                 if (GLOBAL._mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL._mode == GLOBAL.e_BASE_MODE.WMVIEW) {
                     WMBASE.Tick();
                 }
             }
+            if (ioPh) ioPh("Tick: the rest");
             if (GLOBAL.INFERNO_ONLY) {
                 GLOBAL._toggleYardWaiting = 0;
             }
@@ -2421,8 +2434,11 @@ export class GLOBAL extends ASObject {
         let _loc13_: Bunker = null;
         let _loc14_: BTRAP = null;
         let _loc15_: BFOUNDATION = null;
+        // (Inferno-only, 4 December: the freeze recorder's steps, IoFreezeWatch.phase)
+        let ioPh: any = GLOBAL.INFERNO_ONLY ? (globalThis as any).__ioFreezePhase : null;
         if (!GLOBAL.isHalted) {
             _loc2_ = getTimer();
+            if (ioPh) ioPh("TickFast: sounds, map room");
             SOUNDS.Tick();
             MapRoomManager.instance.TickFast();
             if (GLOBAL._render) {
@@ -2487,7 +2503,9 @@ export class GLOBAL extends ASObject {
                             GLOBAL._render = true;
                         }
                         if (CREEPS._creepCount > 0 || Boolean(SiegeWeapons.activeWeapon)) {
+                            if (ioPh) ioPh("TickFast: CREEPS");
                             CREEPS.Tick();
+                            if (ioPh) ioPh("TickFast: towers, traps, bunkers");
                             _loc10_ = InstanceManager.getInstancesByClass(BTOWER);
                             _loc11_ = InstanceManager.getInstancesByClass(BTRAP);
                             _loc12_ = InstanceManager.getInstancesByClass(Bunker);
@@ -2504,15 +2522,19 @@ export class GLOBAL extends ASObject {
                                 _loc13_.TickAttack();
                             }
                         }
+                        if (ioPh) ioPh("TickFast: CREATURES");
                         CREATURES.Tick();
                         // Inferno-only (11 November): monster synergies, once the monsters have moved
+                        if (ioPh) ioPh("TickFast: synergies, Devil's battle");
                         IoSynergy.tick();
                         IoDevil.battleTick();
+                        if (ioPh) ioPh("TickFast: fastTickables");
                         _loc9_ = _loc8_ = (GLOBAL.fastTickables.length - 1) | 0;
                         while (_loc9_ >= 0) {
                             as3.vget(GLOBAL.fastTickables, _loc9_).tick();
                             _loc9_--;
                         }
+                        if (ioPh) ioPh("TickFast: champions");
                         _loc6_ = 0;
                         while (_loc6_ < CREATURES._guardianList.length) {
                             if (Boolean(as3.vget(CREATURES._guardianList, _loc6_)) && as3.vget(CREATURES._guardianList, _loc6_).tick(1)) {
@@ -2529,10 +2551,12 @@ export class GLOBAL extends ASObject {
                             }
                             _loc6_++;
                         }
+                        if (ioPh) ioPh("TickFast: projectiles, fireballs");
                         PROJECTILES.Tick();
                         FIREBALLS.Tick();
                         // Inferno-only: attack replays, recorded and played a step at a time
                         if (GLOBAL.INFERNO_ONLY) {
+                            if (ioPh) ioPh("TickFast: replays");
                             IoReplayRecorder.step();
                             IoReplayPlayer.step();
                         }
@@ -2549,13 +2573,19 @@ export class GLOBAL extends ASObject {
                 ++GLOBAL._frameNumber;
                 _loc2_ = getTimer();
                 if (!MapRoomManager.instance.isOpen) {
+                    if (ioPh) ioPh("TickFast: WORKERS");
                     WORKERS.Tick();
                     // Inferno-only: pets wander the yard (IoPets); the Harvest Drone's rounds (IoShop, 22 October)
+                    if (ioPh) ioPh("TickFast: IoPets");
                     IoPets.Tick();
+                    if (ioPh) ioPh("TickFast: IoShop");
                     IoShop.Tick();
                     // (13 November) the Devil's Contract: its offer, ends, lent worker and pill (IoDevil)
+                    if (ioPh) ioPh("TickFast: IoDevil");
                     IoDevil.Tick();
+                    if (ioPh) ioPh("TickFast: EFFECTS");
                     EFFECTS.Tick();
+                    if (ioPh) ioPh("TickFast: WMATTACK");
                     try {
                         WMATTACK.Tick();
                     } catch (ioRaidError) {
@@ -2563,13 +2593,18 @@ export class GLOBAL extends ASObject {
                         LOGGER.Log("err", "Raid planning failed: " + ioRaidError + " | " + ioRaidError.getStackTrace());
                         WMATTACK.ioAbandon();
                     }
+                    if (ioPh) ioPh("TickFast: MAPROOM");
                     MAPROOM.Tick();
+                    if (ioPh) ioPh("TickFast: PATHING");
                     PATHING.Tick();
+                    if (ioPh) ioPh("TickFast: smoke, fire, shake");
                     Smoke.Tick();
                     Fire.Tick();
                     BASE.ShakeB();
+                    if (ioPh) ioPh("TickFast: player");
                     GLOBAL._player.tick();
                 }
+                if (ioPh) ioPh("TickFast: tutorial, fps, depth");
                 if (!TUTORIAL.hasFinished) {
                     TUTORIAL.Tick();
                 }

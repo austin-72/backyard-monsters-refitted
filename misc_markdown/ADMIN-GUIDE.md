@@ -53,7 +53,7 @@ In the **Bugs** tab:
 
 A player's name in a row opens their card, if you need to look at their account.
 
-**Freezes** (since 27 November): when a player's game gets stuck (the page shown, nothing moving for 10 seconds), the game reports it by itself: a row **The game stopped responding**, and if it comes back, **The game stopped responding for a while, then carried on**. Its details say how long, the game's last steps (which yard it was loading, laying out, the ground), where the player was and what they did last. The last step shows where it got stuck: send that row to whoever fixes the game.
+**Freezes** (since 27 November): when a player's game gets stuck (the page shown, nothing moving for 10 seconds), the game reports it by itself: a row **The game stopped responding**, and if it comes back, **The game stopped responding for a while, then carried on**. Its details say how long, the game's last steps (which yard it was loading, laying out, the ground), where the player was and what they did last. The last step shows where it got stuck: send that row to whoever fixes the game. Since 4 December its details also say **Stuck in**: the part of the game's frame it was running when it stuck (the workers, the monsters, a window's own animation by its name), with the 20 parts before it. That line is the one to send.
 
 ## 3b. Player feedback (the Feedback tab)
 

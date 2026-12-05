@@ -499,7 +499,26 @@ export class WORKERS extends ASObject {
         let _loc7_: string = null;
         let _loc2_: int = 3000;
         let _loc3_: any = null;
+        // (Inferno-only, 4 December, Goldair1's #101: while the yard loads, a job goes back to the kind of worker its save
+        // says held it (BFOUNDATION._ioWorkerMark: the Devil's lent worker, an Apprentice, or one of the player's own), so an
+        // extra whose time is up takes his own job back, not a newer one; anyone free if none of that kind is)
+        if (GLOBAL.INFERNO_ONLY && BASE._loading && param1) {
+            let want: int = param1._ioWorkerMark | 0;
+            let kindOf = (w: any): int => (w.ioDevil ? 1 : (w.ioApprentice ? 2 : 0));
+            for (_loc4_ in WORKERS._workers) {
+                _loc5_ = WORKERS._workers[_loc4_];
+                if (!_loc5_.task && kindOf(_loc5_) == want && !QUEUE.ioOffDuty(_loc5_)) {
+                    if ((_loc6_ = Point.distance(new Point(_loc5_.mc.x, _loc5_.mc.y), new Point(param1._mc.x, param1._mc.y)) | 0) < _loc2_) {
+                        _loc2_ = _loc6_;
+                        _loc3_ = _loc5_;
+                    }
+                }
+            }
+        }
         for (_loc4_ in WORKERS._workers) {
+            if (_loc3_) {
+                break;
+            }
             // (Inferno-only, 1 December, night: not an Apprentice or lent worker whose time is up: QUEUE.ioOffDuty)
             if (!(_loc5_ = WORKERS._workers[_loc4_]).task && !QUEUE.ioOffDuty(_loc5_)) {
                 if ((_loc6_ = Point.distance(new Point(_loc5_.mc.x, _loc5_.mc.y), new Point(param1._mc.x, param1._mc.y)) | 0) < _loc2_) {
