@@ -348,7 +348,7 @@ export const infernoOnlyConfig = {
    *     storage      the main yard's storage cap
    *     burnOver     (Hoarder's Seal's price, when its boon ends) resources over this share of the normal cap burn
    *     costs        everything bought with resources (buildings, upgrades, calcification, research, monsters,
-   *                  kits, takeovers...)
+   *                  takeovers...), not outpost kits (5 December: those only by kitCost)
    *     speedups     Shiny to finish something early
    *     workers      more workers (each stays until its job is done)
    *     monsterDamage, monsterHurt (damage taken), monsterSpeed, monsterHealth: the player's monsters when they
@@ -367,14 +367,17 @@ export const infernoOnlyConfig = {
     contracts: {
       furnace: { areas: ["production"], boon: { hours: 24, production: { r1: 1.4, r2: 1.4 } }, price: { hours: 72, production: { r3: 0, r4: 0 } } },
       hoarder: { areas: ["storage"], boon: { hours: 48, storage: 1.25 }, price: { hours: 48, burnOver: 0.9 } },
-      merchant: { areas: ["costs", "kits", "monsterCost", "speedups"], boon: { hours: 24, costs: 0.75 }, price: { hours: 24, speedups: 1.25 } },
+      // (5 December, the user's: "Make it so merchants due does not lower cost of kits": no longer "kits", so it can run
+      // beside Kitbinder)
+      merchant: { areas: ["costs", "monsterCost", "speedups"], boon: { hours: 24, costs: 0.75 }, price: { hours: 24, speedups: 1.25 } },
       shift: { areas: ["workers", "production"], boon: { hours: 24, workers: 1 }, price: { hours: 24, production: { r1: 0, r2: 0, r3: 0, r4: 0 } } },
       bloodlust: { areas: ["monsterDamage", "monsterHurt"], boon: { hours: 24, monsterDamage: 1.1 }, price: { hours: 24, monsterHurt: 1.15 } },
       horde: { areas: ["monsterSpeed", "monsterHealth"], boon: { hours: 24, monsterSpeed: 1.15 }, price: { hours: 24, monsterHealth: 0.8 } },
       ranks: { areas: ["housing", "monsterCost"], boon: { hours: 24, housing: 1.25 }, price: { hours: 24, monsterCost: 1.5 } },
       bastion: { areas: ["towers"], boon: { hours: 24, towerDamage: 1.2 }, price: { hours: 24, towerRange: 0.75 } },
       traps: { areas: ["traps"], boon: { hours: 48, trapDamage: 2 }, price: { hours: 48, trapRearm: 50 } },
-      kitbinder: { areas: ["kits"], boon: { hours: 24, kitCost: 0.95 }, price: { hours: 24, kitNoProtection: 1 } },
+      // (5 December, the user's: "Make kit ring reduce kit cost by 15%": 0.95 before)
+      kitbinder: { areas: ["kits"], boon: { hours: 24, kitCost: 0.85 }, price: { hours: 24, kitNoProtection: 1 } },
     } as Record<string, { areas: string[]; boon: Record<string, any>; price: Record<string, any> }>,
   },
 

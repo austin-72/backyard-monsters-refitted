@@ -179,6 +179,9 @@ export class IoWhosOnline extends ASObject {
             if (GLOBAL.INFERNO_ONLY && Chat._bymChat != null && Chat._bymChat.chatBox != null) {
                 let seen: int = (as3.as(r.players, Array) || []).filter((p: any): boolean => !!p.online && !p.hidden).length | 0;
                 Chat._bymChat.chatBox.ioChat2Presence(!!r.hidden, seen);
+                // (5 December, 72's report: "wubbzo is online in the whos online button but his dot is grey": the
+                // chat lines' dots follow this list at once, not a minute later)
+                Chat._bymChat.chatBox.ioDotsLive((as3.as(r.players, Array) || []).filter((p: any): boolean => !!p.online && !p.hidden).map((p: any): int => p.id | 0));
             }
             if (!!r.hidden != self._hidden) {
                 self._hidden = !!r.hidden;

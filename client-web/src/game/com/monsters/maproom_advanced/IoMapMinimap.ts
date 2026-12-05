@@ -142,7 +142,8 @@ export class IoMapMinimap extends Sprite {
         }
         g.lineStyle(1, 0, 0.6);
         for (cell of as3.values(IoMapSnapshot.cells)) {
-            if ((cell[2] | 0) >= 2 && (cell[3] | 0) == LOGIN._playerID) {
+            // (5 December: not the player's outposts in the Depths, past the world's corner)
+            if ((cell[2] | 0) >= 2 && (cell[3] | 0) == LOGIN._playerID && !IoUnderworld.isUnder(cell[0] | 0, cell[1] | 0)) {
                 g.beginFill(IoMapUi.relationColour(IoMapUi.YOU), 1);
                 g.drawCircle(((cell[0] | 0) + 0.5) * scale, ((cell[1] | 0) + 0.5) * scale, (cell[2] | 0) == 2 ? 2.5 : 1.6);
                 g.endFill();

@@ -28,7 +28,7 @@ import {
 } from "./chatTransport.js";
 import { ALLIANCE_CHANNEL_ALIAS } from "../config/ChatConfig.js";
 import { tagsOfUsers, type MemberTag } from "../services/alliance/allianceTag.js";
-import { isHidden, onlineNow } from "../services/user/presence.js";
+import { isHidden, markActive, onlineNow } from "../services/user/presence.js";
 import { refreshDisplayName } from "./chatIdentity.js";
 import { newLineId, rolesOf } from "./chatModeration.js";
 import { chatColorsOf } from "../services/yard/dave.js";
@@ -339,6 +339,10 @@ export const postMessage = async (client: ChatClient, channel: string, body: str
     }
   }
 
+  // (5 December, 72's report: "wubbzo is online in the whos online button but his dot is grey": a player who only
+  // talks made no other request, so went offline 5 minutes after the last one, while still talking. Speaking is
+  // being active.)
+  markActive(client.userId);
   const outgoing: ServerMessage = {
     type: ServerMessageType.Message,
     channel,

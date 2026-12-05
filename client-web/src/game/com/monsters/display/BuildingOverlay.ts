@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, DisplayObject, Sprite } from "flash/display";
 import { GlowFilter } from "flash/filters";
 import { Point, Rectangle } from "flash/geom";
 import { TextField, TextFormat } from "flash/text";
-import { BFOUNDATION, BYMConfig, GLOBAL, ImageText, KEYS, MAP, bmp_healthbarlarge, bmp_healthbarsmall, bmp_overlaytext, bmp_progressbarlarge } from "@game";
+import { BFOUNDATION, BTRAP, BYMConfig, GLOBAL, ImageText, KEYS, MAP, bmp_healthbarlarge, bmp_healthbarsmall, bmp_overlaytext, bmp_progressbarlarge } from "@game";
 
 export class BuildingOverlay extends ASObject {
     private static k_SHOW_DEBUG_HEALTH: boolean; // const
@@ -208,7 +208,11 @@ export class BuildingOverlay extends ASObject {
                 _loc5_ = as3.cast(_loc8_.bmdhp, BitmapData);
                 _loc5_.fillRect(_loc5_.rect, 0);
             }
-            let shown: boolean = _loc8_.indextext != "" || _loc8_.indexprogress != -1 || _loc8_.indexhp != -1;
+            // (5 December, 72's report: "shows as not destroyed yet monsters dont target it": a trap is hidden from an
+            // attacker, but with the renderer its bars are on a layer of their own, so splash damage showed a health
+            // bar over nothing, which monsters never go for. Not while it is hidden, as when the bars were inside it.)
+            let hiddenTrap: boolean = GLOBAL.INFERNO_ONLY && param1 instanceof BTRAP && param1._mc != null && !param1._mc.visible;
+            let shown: boolean = !hiddenTrap && (_loc8_.indextext != "" || _loc8_.indexprogress != -1 || _loc8_.indexhp != -1);
             if (_loc8_.container.visible != shown) {
                 _loc8_.container.visible = shown;
             }

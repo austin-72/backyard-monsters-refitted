@@ -1,7 +1,43 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-04",
+  "updated": "2026-12-05",
   "entries": [
+    {
+      "date": "2026-12-05",
+      "headline": "Kitbinder takes 15% off kits and Merchant's Due no longer does, with fixes to the Jobs queue, chat dots, traps in attacks and the world map",
+      "items": [
+        {
+          "area": "Economy",
+          "title": "Kitbinder: 15% off kits",
+          "text": "The Devil's Kitbinder now makes outpost kits 15% cheaper while it runs (it was 5%). Its price is the same: kits built while it runs start with no damage protection."
+        },
+        {
+          "area": "Economy",
+          "title": "Merchant's Due and outpost kits",
+          "text": "Merchant's Due no longer lowers the price of outpost kits. Everything else bought with resources is still 25% cheaper while it runs. Because the two no longer overlap, the Devil can now offer Merchant's Due while Kitbinder is running, and the other way round."
+        },
+        {
+          "area": "Yard",
+          "title": "Queueing a job while its upgrade runs",
+          "text": "While a building was upgrading, the Jobs window offered that same upgrade again (7 → 8 while 7 → 8 was running), and queueing it did nothing. It now offers the next one (8 → 9), at its own price, and the queue starts it once the running upgrade is done. The same goes for calcifying."
+        },
+        {
+          "area": "Battles",
+          "title": "A health bar over nothing",
+          "text": "In an attack, a hidden trap caught by splash damage showed a health bar over empty ground, as if a building there was still standing, but your monsters never went for it. A trap's health bar stays hidden until the trap is seen."
+        },
+        {
+          "area": "Chat",
+          "title": "Online dots in the chat",
+          "text": "Someone who was only talking in the chat, without doing anything else in the game, showed as offline five minutes later. Talking now counts as being online. Opening Who's Online also brings the dots beside the chat lines up to date at once, instead of up to a minute later."
+        },
+        {
+          "area": "Map",
+          "title": "The Depths on the zoomed-out world map",
+          "text": "Outposts down in the Depths of Hell were drawn past the bottom-right corner of the zoomed-out world map, as a stray patch of dots. They're no longer drawn there, nor on the minimap."
+        }
+      ]
+    },
     {
       "date": "2026-12-04",
       "headline": "Alliance pages load again, extra workers whose time is up stop coming back, and the wild monster warning no longer breaks",
@@ -596,7 +632,8 @@
         {
           "area": "Yard",
           "title": "The ten bargains",
-          "text": "Furnace Pact: bone and coal production +40% for 24 hours, but no sulfur or magma for 72 hours. Hoarder's Seal: storage +25% for 48 hours; when it ends, anything over 90% of your normal storage burns away. Merchant's Due: everything bought with resources 25% cheaper for 24 hours, but Shiny to finish things early costs 25% more. Second Shift: an extra worker for 24 hours (he stays until his last job is done), but no resource production at all for 24 hours. Bloodlust: your attacking monsters deal 10% more damage and take 15% more. Swift Horde: your attacking monsters are 15% faster with 20% less health. Thin the Ranks: monster housing +25%, but monsters cost 50% more to make, and any over your normal housing run off when it ends. Bone Bastion: your towers deal 20% more damage with 25% less range, against any attacker. Wrath Traps: your traps deal double damage for 48 hours, but re-arming them costs 50 times as much. Kitbinder: outpost kits 5% cheaper for 24 hours, but kits built then start with no damage protection. Champions are never affected."
+          "text": "Furnace Pact: bone and coal production +40% for 24 hours, but no sulfur or magma for 72 hours. Hoarder's Seal: storage +25% for 48 hours; when it ends, anything over 90% of your normal storage burns away. Merchant's Due: everything bought with resources 25% cheaper for 24 hours, but Shiny to finish things early costs 25% more. Second Shift: an extra worker for 24 hours (he stays until his last job is done), but no resource production at all for 24 hours. Bloodlust: your attacking monsters deal 10% more damage and take 15% more. Swift Horde: your attacking monsters are 15% faster with 20% less health. Thin the Ranks: monster housing +25%, but monsters cost 50% more to make, and any over your normal housing run off when it ends. Bone Bastion: your towers deal 20% more damage with 25% less range, against any attacker. Wrath Traps: your traps deal double damage for 48 hours, but re-arming them costs 50 times as much. Kitbinder: outpost kits 5% cheaper for 24 hours, but kits built then start with no damage protection. Champions are never affected.",
+          "later": { "date": "2026-12-05", "note": "Merchant's Due no longer lowers outpost kits; Kitbinder takes 15% off" }
         }
       ]
     },

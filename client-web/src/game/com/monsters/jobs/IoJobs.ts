@@ -252,11 +252,14 @@ export class IoJobs extends ASObject {
     /** The next job of a kind on a building: the level it leads to, or 0 when there is none. */
     private static nextLevel(b: BFOUNDATION, kind: string): int {
         let p: any = b._buildingProps;
+        // (5 December, 72's report: "its queueing the 7-->8 while the 7-->8 upgrade is currently happening": the level
+        // goes up only when a job is done (Upgraded, Fortified), so one running counts as done here, and the next is
+        // the one after it)
         if (kind == "upgrade") {
-            let lvl: int = b._lvl.Get() | 0;
+            let lvl: int = ((b._lvl.Get() | 0) + (b._countdownUpgrade.Get() > 0 ? 1 : 0)) | 0;
             return (lvl > 0 && p.costs && p.costs.length > lvl ? lvl + 1 : 0) | 0;
         }
-        let f: int = b._fortification.Get() | 0;
+        let f: int = ((b._fortification.Get() | 0) + (b._countdownFortify.Get() > 0 ? 1 : 0)) | 0;
         return (p.can_fortify && p.fortify_costs && p.fortify_costs.length > f ? f + 1 : 0) | 0;
     }
 
@@ -301,7 +304,8 @@ export class IoJobs extends ASObject {
 
     /** A job's cost at a level (the building's own UpgradeCost / FortifyCost at its next one; 28 November: any). */
     private static costAt(b: BFOUNDATION, kind: string, lvl: int): any {
-        if (lvl == IoJobs.nextLevel(b, kind)) {
+        // (the building's own price is for the job after its level now: not the next one while a job runs)
+        if (lvl == ((kind == "upgrade" ? b._lvl.Get() : b._fortification.Get()) | 0) + 1) {
             return IoJobs.cost(b, kind);
         }
         let list: any[] = kind == "upgrade" ? b._buildingProps.costs : b._buildingProps.fortify_costs;

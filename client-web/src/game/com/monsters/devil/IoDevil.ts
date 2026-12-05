@@ -51,7 +51,7 @@ import {
  *                rates, the outposts' income)
  *   storage      the main yard's storage (BASE.CalcResources); Hoarder's Seal's burn when its boon ends (burnOver: the
  *                resources over that share of the normal storage are taken, once: devil/settle)
- *   costs        everything bought with resources (BASE.Charge; kits and takeovers in their own prices)
+ *   costs        everything bought with resources (BASE.Charge; takeovers in their own price; 5 December: not kits)
  *   speedups     Shiny to finish something early (STORE)
  *   workers      one more worker, who finishes his job after the boon (QUEUE.Spawn, as the Store's Apprentice)
  *   monsterDamage / monsterHurt / monsterSpeed / monsterHealth: the player's monsters when they attack (IoDevilMark),
@@ -218,9 +218,9 @@ export class IoDevil {
         return IoDevil.mul("costs");
     }
 
-    /** A kit's price, times (Merchant's Due and Kitbinder). */
+    /** A kit's price, times Kitbinder's (5 December, the user's: Merchant's Due no longer lowers kits). */
     public static kitMul(): number {
-        return IoDevil.mul("costs") * IoDevil.mul("kitCost");
+        return IoDevil.mul("kitCost");
     }
 
     // ---- the contracts' words

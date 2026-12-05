@@ -487,7 +487,10 @@ export class IoMapLod extends Sprite {
         // outposts first, then main yards, then the player's own on top
         while (pass < 3) {
             for (cell of as3.values(IoMapSnapshot.cells)) {
-                if ((cell[2] | 0) < 2) {
+                // (5 December, 72's report: "is this the depths of hell drawing on the zoomed out version of the main
+                // map?": the outposts down in the Depths (cells 500 to 509) were drawn past the world's corner, as the
+                // damaged camps there already weren't)
+                if ((cell[2] | 0) < 2 || IoUnderworld.isUnder(cell[0] | 0, cell[1] | 0)) {
                     continue;
                 }
                 main = (cell[2] | 0) == 2;

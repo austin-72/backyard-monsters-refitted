@@ -605,7 +605,7 @@ export class InfernoKits extends ASObject {
      * [bone, coal, sulfur] as numbers. No ceiling: a 32-bit cap (int.MAX_VALUE / 3, 715,827,882) held a player's kit
      * down until then, so its calcification, and anything else past that, was never charged.
      */
-    /** (13 November) the Devil's Contract on a kit's price: Merchant's Due and Kitbinder (IoDevil.kitMul). */
+    /** (13 November) the Devil's Contract on a kit's price: Kitbinder (IoDevil.kitMul; 5 December: not Merchant's Due). */
     public static ioDevilMul(): number {
         return GLOBAL.INFERNO_ONLY ? IoDevil.kitMul() : 1;
     }
