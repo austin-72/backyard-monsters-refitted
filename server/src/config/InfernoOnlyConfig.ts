@@ -376,7 +376,7 @@ export const infernoOnlyConfig = {
       ranks: { areas: ["housing", "monsterCost"], boon: { hours: 24, housing: 1.25 }, price: { hours: 24, monsterCost: 1.5 } },
       bastion: { areas: ["towers"], boon: { hours: 24, towerDamage: 1.2 }, price: { hours: 24, towerRange: 0.75 } },
       traps: { areas: ["traps"], boon: { hours: 48, trapDamage: 2 }, price: { hours: 48, trapRearm: 50 } },
-      // (5 December, the user's: "Make kit ring reduce kit cost by 15%": 0.95 before)
+      // (5 December, the user's: "Make Kitbinder reduce kit cost by 15%": 0.95 before)
       kitbinder: { areas: ["kits"], boon: { hours: 24, kitCost: 0.85 }, price: { hours: 24, kitNoProtection: 1 } },
     } as Record<string, { areas: string[]; boon: Record<string, any>; price: Record<string, any> }>,
   },
