@@ -35,6 +35,8 @@ export class PROCESS_INFERNO1 extends ASObject implements IPROCESS {
     }
 
     public Process(param1: Solution, param2: Function): void {
+        // (8 December: the freeze recorder's steps, WMATTACK.ioPh)
+        WMATTACK.ioPh("raid plan: way " + (this.solsProcessed + 1) + " of " + WMATTACK._attackResolution);
         let _loc3_: BFOUNDATION = null;
         let _loc4_: Point = null;
         let _loc6_: number = NaN;
@@ -57,6 +59,7 @@ export class PROCESS_INFERNO1 extends ASObject implements IPROCESS {
             if (param1.targetHP > 50000) {
                 param1.targetHP = 50000;
             }
+            WMATTACK.ioPh("raid plan: way " + (this.solsProcessed + 1) + ", its path");
             param1.wayPoints = PATHING.GetPath(GRID.ToISO(param1.entryPoint.x, param1.entryPoint.y, 0), new Rectangle(param1.targetBuilding.x, param1.targetBuilding.y, param1.targetBuilding._footprint[0].width, param1.targetBuilding._footprint[0].height), param2);
         }
     }
@@ -76,12 +79,14 @@ export class PROCESS_INFERNO1 extends ASObject implements IPROCESS {
         let _loc2_: Solution = null;
         let _loc3_: int = 0;
         let _loc1_: any[] = [].concat();
+        WMATTACK.ioPh("raid plan: the towers on each way");
         for (_loc2_ of (this._solutions ?? [])) {
             this.ProcessB(_loc2_);
             _loc1_.push(_loc2_);
         }
         as3.sortOn(_loc1_, ["damageTaken", "distanceToTarget", "targetHP"], [Array.NUMERIC | Array.DESCENDING, Array.NUMERIC | Array.DESCENDING, Array.NUMERIC]);
         _loc3_ = ((_loc1_.length - 1) * this._intelligence) | 0;
+        WMATTACK.ioPh("raid plan: the monsters");
         this.ProcessC(as3.cast(_loc1_[_loc3_], Solution));
         this._inProgress = false;
         WMATTACK.Queue(as3.cast(_loc1_[_loc3_], Solution));

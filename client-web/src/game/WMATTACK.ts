@@ -311,6 +311,20 @@ export class WMATTACK extends ASObject {
         }
     }
 
+    /**
+     * Inferno-only (8 December): a step of a raid for the freeze recorder (IoFreezeWatch: "Stuck in: …"). Four freezes
+     * of 4 to 8 December were all in this Tick, a minute after loading the main yard (when a raid may first be
+     * planned), and none came back in the sandbox: these say which step.
+     */
+    public static ioPh(step: string): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            let f: any = (globalThis as any).__ioFreezePhase;
+            if (f) {
+                f(step);
+            }
+        }
+    }
+
     public static Tick(): void {
         let _loc1_: int = 0;
         let _loc2_: Vector<any> = null;
@@ -323,7 +337,9 @@ export class WMATTACK extends ASObject {
             return;
         }
         if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
+            WMATTACK.ioPh("WMATTACK: the event");
             activeEvent.Tick();
+            WMATTACK.ioPh("WMATTACK: checks");
             if (WMATTACK.t % 10 == 0) {
                 _loc1_ = 0;
                 WMATTACK.baseIsRepairing = false;
@@ -349,6 +365,7 @@ export class WMATTACK extends ASObject {
             let meetsPointsReq: boolean = (BASE._basePoints | 0) + (BASE._baseValue | 0) > WMATTACK._trojanThreshold;
 
             if (isCheckTick && BASE.isMainYard && noTrojanHistory && trojanNotPlaced && meetsLevelReq && meetsPointsReq) {
+                WMATTACK.ioPh("WMATTACK: Trojan Horse");
                 CUSTOMATTACKS.TrojanHorse();
                 if (BUILDING27._exists) {
                     WMATTACK._history["s1"] = [2, GLOBAL.Timestamp()];
@@ -357,9 +374,11 @@ export class WMATTACK extends ASObject {
             }
             if (WMATTACK._queued != null && !WMATTACK._inProgress && WMATTACK.ioSettled()) {
                 if (!GLOBAL._catchup && !WMATTACK.warningPopup && !WMATTACK._trojan && WMATTACK._queued.warned == 0 && !WMATTACK.baseIsRepairing && BASE._isSanctuary <= GLOBAL.Timestamp() && WMATTACK._enabled && !activeEvent.EventActive() && !INFERNO_EMERGENCE_EVENT.ShouldRunEvent() && !PLANNER.isOpen() && !WMATTACK.ioQuiet()) {
+                    WMATTACK.ioPh("WMATTACK: the warning");
                     WMATTACK.ShowWarning();
                 }
                 if (!GLOBAL._catchup && !WMATTACK._trojan && WMATTACK._queued.warned == 1 && !UI2._wildMonsterBar && !WMATTACK._inProgress && !WMATTACK.baseIsRepairing && BASE._isSanctuary <= GLOBAL.Timestamp() && WMATTACK._enabled && !activeEvent.EventActive() && !INFERNO_EMERGENCE_EVENT.ShouldRunEvent()) {
+                    WMATTACK.ioPh("WMATTACK: the countdown bar");
                     UI2.Show("wmbar");
                 } else if (WMATTACK.baseIsRepairing && !GLOBAL._catchup) {
                     WMATTACK._queued = null;
@@ -370,6 +389,7 @@ export class WMATTACK extends ASObject {
                 }
                 if (!WMATTACK.baseIsRepairing && WMATTACK._queued.attackTime <= GLOBAL.Timestamp() && WMATTACK._enabled && !PLANNER.isOpen() && !WMATTACK.ioQuiet() && BASE._isSanctuary <= GLOBAL.Timestamp()) {
                     if (!WMATTACK._inProgress && !CUSTOMATTACKS._started && !WMATTACK.baseIsRepairing) {
+                        WMATTACK.ioPh("WMATTACK: launching the raid");
                         WMATTACK.LaunchQueuedAttack();
                     }
                 } else if (Boolean(UI2._wildMonsterBar) && !WMATTACK.baseIsRepairing) {
@@ -394,9 +414,11 @@ export class WMATTACK extends ASObject {
             } else if (!WMATTACK._inProgress) {
                 if (!GLOBAL._catchup && WMATTACK.ioAttackDue() && !WMATTACK.baseIsRepairing && !WMATTACK._processing && !WMATTACK._trojan && BASE._isSanctuary <= GLOBAL.Timestamp() && WMATTACK._enabled && !PLANNER.isOpen() && !WMATTACK.ioQuiet() && !activeEvent.EventActive() && !INFERNO_EMERGENCE_EVENT.ShouldRunEvent()) {
                     WMATTACK._processing = true;
+                    WMATTACK.ioPh("WMATTACK: planning a raid");
                     WMATTACK.Trigger();
                 }
             } else if (WMATTACK._inProgress) {
+                WMATTACK.ioPh("WMATTACK: the raid going on");
                 if (CREEPS._creepCount == 0 && (!activeEvent.active || activeEvent.AllWavesSpawned())) {
                     WMATTACK._cleanUpFunc();
                 } else if (GLOBAL.Timestamp() % 10 == 0) {
@@ -578,9 +600,13 @@ export class WMATTACK extends ASObject {
                 SOUNDS.Play("wmbhorn", 0.7);
                 WMATTACK._ioTicked = -1;
             }
+            WMATTACK.ioPh("raid warning: its window");
             WMATTACK.warningPopup = new AIATTACKPOPUP(WMATTACK._queued.type | 0);
+            WMATTACK.ioPh("raid warning: on screen");
             GLOBAL._layerWindows.addChild(WMATTACK.warningPopup);
+            WMATTACK.ioPh("raid warning: the monsters' pictures");
             WMATTACK.PreloadAttackers();
+            WMATTACK.ioPh("raid warning: saving");
             BASE.Save();
         }
     }
@@ -692,6 +718,7 @@ export class WMATTACK extends ASObject {
             WMATTACK.intelligence = param2;
             WMATTACK.quickly = param1;
             WMATTACK._ioPlan = null;
+            WMATTACK.ioPh("raid plan: the tribe");
             if (WMATTACK.ioWild() != null && BASE.isInfernoMainYardOrOutpost && WMATTACK.ioChooseTribe()) {
                 _loc3_ = PROCESS_INFERNO1;
             } else if (Boolean(WMBASE._bases) && WMBASE._bases.length > 0) {
@@ -742,6 +769,7 @@ export class WMATTACK extends ASObject {
                 WMATTACK._type = WMATTACK.TYPE_TOWERS;
                 WMATTACK._attackersBaseID = 1;
             }
+            WMATTACK.ioPh("raid plan: starting");
             WMATTACK.processor = as3.cast(new _loc3_(), IPROCESS);
             WMATTACK.processor.Trigger(WMATTACK.intelligence);
         }
@@ -767,6 +795,7 @@ export class WMATTACK extends ASObject {
             WMATTACK._history.queued = WMATTACK._queued;
         }
         WMATTACK._processing = false;
+        WMATTACK.ioPh("raid plan: queued, saving");
         BASE.Save();
     }
 
@@ -797,6 +826,7 @@ export class WMATTACK extends ASObject {
             return;
         }
         WMATTACK._ioSpawnLevel = WMATTACK._queued && WMATTACK._queued.level ? WMATTACK._queued.level | 0 : 0;
+        WMATTACK.ioPh("raid launch: the yard's paths");
         PATHING.ResetCosts();
         if (GLOBAL.INFERNO_ONLY) {
             SOUNDS.Play("warcry1", 0.8);
@@ -820,6 +850,7 @@ export class WMATTACK extends ASObject {
                 return;
             }
         }
+        WMATTACK.ioPh("raid launch: starting");
         WMATTACK.AttackB();
         WMATTACK.AttackC();
         WMATTACK._history.lastattack = GLOBAL.Timestamp();
@@ -842,6 +873,7 @@ export class WMATTACK extends ASObject {
         for (_loc8_ in param1) {
             _loc7_.push([_loc8_, "bounce", param1[_loc8_], param3[_loc8_], _loc13_, 0, 0]);
         }
+        WMATTACK.ioPh("raid launch: the monsters");
         _loc14_ = WMATTACK.SpawnA(_loc7_);
         for (_loc15_ of as3.values(_loc14_)) {
             for (_loc16_ of as3.values(_loc15_)) {
@@ -853,6 +885,7 @@ export class WMATTACK extends ASObject {
         }
         // (Inferno-only, QoL #96: a wild raid on the player's own yard is recorded for its replay, as an attack is)
         if (GLOBAL.INFERNO_ONLY) {
+            WMATTACK.ioPh("raid launch: its replay");
             WMATTACK.ioRecordRaid();
         }
     }

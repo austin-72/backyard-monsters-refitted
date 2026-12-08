@@ -212,12 +212,14 @@ export class AIATTACKPOPUP extends AIATTACKPOPUP_CLIP {
     }
 
     /** Inferno-only (bug report #108: a resize before the tribe's picture had come read a picture that wasn't there,
-     *  "this.bm is null"): the picture placed once it is here. */
+     *  "this.bm is null"): the picture placed once it is here. (8 December, 72's report "He is outside the window": at
+     *  its place's corner, as it comes. The stock resize's spot, worked out from the middle of the screen, was about
+     *  200 to the left, half off the window, and from 4 December it was used as soon as the picture came.) */
     private ioPlaceSplash(): void {
         if (!this.bm) {
             return;
         }
-        this.bm.x = GLOBAL._SCREENCENTER.x - 520 - this.bm.width * 0.5;
-        this.bm.y = GLOBAL._SCREENCENTER.y - 250 - this.bm.height * 0.5;
+        this.bm.x = 0;
+        this.bm.y = 0;
     }
 }

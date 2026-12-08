@@ -1,7 +1,18 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-05",
+  "updated": "2026-12-08",
   "entries": [
+    {
+      "date": "2026-12-08",
+      "headline": "The wild monster warning's tribe picture is back inside its window",
+      "items": [
+        {
+          "area": "Fixes",
+          "title": "The wild monster warning's picture",
+          "text": "Since 4 December, the picture of the tribe's leader on the wild monster warning sat half outside the window, on its left, leaving an empty space inside. It's back in its place in the window."
+        }
+      ]
+    },
     {
       "date": "2026-12-05",
       "headline": "Kitbinder takes 15% off kits and Merchant's Due no longer does, with fixes to the Jobs queue, chat dots, traps in attacks and the world map",
