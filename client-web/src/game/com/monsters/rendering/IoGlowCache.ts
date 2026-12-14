@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { Bitmap, BitmapData, IBitmapDrawable } from "flash/display";
 import { BitmapFilter, filterSettings } from "flash/filters";
-import { Matrix } from "flash/geom";
+import { Matrix, Point, Rectangle } from "flash/geom";
 import { GLOBAL } from "@game";
 
 /**
@@ -126,12 +126,19 @@ export class IoGlowCache extends ASObject {
             IoGlowCache._bm = new Bitmap();
         }
         let bm: any = IoGlowCache._bm;
-        bm.bitmapData = src;
+        // (14 December, 72's "Health bars of the attacking monsters have shadows": the health bar copied over the frame
+        // (MonsterBase.render, SPRITES.ioOverlay) took the glow too, a dark or coloured halo round it. The glow is made
+        // from the frame without the bar, and the bar put back over it as it is.)
+        let bar: Rectangle = IoGlowCache.barOf(src);
+        bm.bitmapData = bar ? IoGlowCache.bare(src, bar) : src;
         bm.filters = filters;
         // (its layer made for this picture, not one kept from another)
         bm.$fx = undefined;
         bm.$fxLayer = undefined;
         out.draw(as3.cast(bm, IBitmapDrawable), new Matrix(1, 0, 0, 1, px, px));
+        if (bar) {
+            out.copyPixels(src, bar, new Point(px + bar.x, px + bar.y), null, null, true);
+        }
         bm.bitmapData = null;
         bm.filters = [];
         let made: any = { "bmd": out, "pad": px };
@@ -142,6 +149,33 @@ export class IoGlowCache extends ASObject {
             IoGlowCache._made.delete(IoGlowCache._made.keys().next().value);
         }
         return made;
+    }
+
+    /** Where a monster's health bar is on its picture, when the picture holds a known frame with its bar over it. */
+    public static barOf(src: BitmapData): Rectangle {
+        let b: any = src;
+        let ov: any[] = b ? b.$ioOv : null;
+        if (!ov || b.$ioExtra == null || b.$version !== b.$ioExtraVer || !/^hp/.test(String(b.$ioExtra))) {
+            return null;
+        }
+        let r: Rectangle = new Rectangle(Math.round(Number(ov[5])), Math.round(Number(ov[6])), Math.round(Number(ov[3])), Math.round(Number(ov[4])));
+        return r.intersection(src.rect);
+    }
+
+    private static _bare: BitmapData = null;
+
+    /** A copy of `src` without its health bar (cleared), kept to be drawn over again. */
+    private static bare(src: BitmapData, bar: Rectangle): BitmapData {
+        let k: BitmapData = IoGlowCache._bare;
+        if (!k || k.width != src.width || k.height != src.height) {
+            if (k) {
+                k.dispose();
+            }
+            k = IoGlowCache._bare = new BitmapData(src.width, src.height, true, 0);
+        }
+        k.copyPixels(src, src.rect, new Point(0, 0));
+        k.fillRect(bar, 0);
+        return k;
     }
 
     /** How many are kept (a test). */

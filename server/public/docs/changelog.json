@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-12-14",
-      "headline": "No more freezing when a wild monster attack is announced, and four smaller fixes",
+      "headline": "No more freezing when a wild monster attack is announced, clean health bars on glowing monsters, and four smaller fixes",
       "items": [
         {
           "area": "Fixes",
@@ -30,6 +30,11 @@
           "area": "Map",
           "title": "Move Main Yard Here's resource icons",
           "text": "The price on Move Main Yard Here showed the overworld's icons (twigs, pebbles, putty and goo) beside Bone, Coal, Sulfur and Magma. It shows Inferno's own now."
+        },
+        {
+          "area": "Battles",
+          "title": "Health bars on glowing monsters",
+          "text": "A monster with a glow (a rage, Ashkarr's war cry or a Sulfur Bomb's shield) had its health bar glow too, like a shadow round it. The bar is drawn plainly now, and the monster still glows."
         }
       ]
     },
