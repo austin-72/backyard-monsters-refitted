@@ -200,11 +200,13 @@ const baseLoadOne: KoaController = async (ctx) => {
       break;
 
     case BaseMode.WMVIEW:
+      await refusePlayerYardAsWild(baseid);
       baseSave = await baseModeView(baseid, mapversion, user.save!.worldid, user);
       break;
 
     case BaseMode.WMATTACK:
       if (!ctx.meetsDiscordAgeCheck && !MR1_TRIBE_IDS.has(baseid)) throw discordAgeErr();
+      await refusePlayerYardAsWild(baseid);
       
       // (Inferno-only: Map Room 3's attack payment can't come from an Inferno game: services/anticheat)
       if (!isGauntletBaseId(baseid) && !isSiegeBaseId(baseid) && !(await checkAttackLoad(user, mapversion, attackcost, baseid))) throw permissionErr();
@@ -641,4 +643,22 @@ const baseLoadOne: KoaController = async (ctx) => {
 
   ctx.status = Status.OK;
   ctx.body = response;
+};
+
+/**
+ * Inferno-only (14 December, bug report #100 "yard w OP bdg"): a wild monster yard's load (wmview, wmattack) of an id
+ * that is a player's yard, as when a Short Hop moved an outpost off the cell its id names and the map still showed a
+ * wild yard there (services/maproom/v2/movedOutposts.ts): refused, where it loaded the player's outpost as a tribe's
+ * and the game halted.
+ */
+const refusePlayerYardAsWild = async (baseid: string) => {
+  if (!infernoOnlyConfig.enabled || !/^[0-9]{14,15}$/.test(baseid)) return;
+  const own = await postgres.em.findOne(Save, { baseid, type: { $in: [BaseType.MAIN, BaseType.OUTPOST] } }, { fields: ["basesaveid"] });
+  if (own)
+    throw new ClientSafeError({
+      message: "There's no wild monster yard there any more. Close the map and open it again.",
+      status: Status.CONFLICT,
+      data: {},
+      isClientFriendly: true,
+    });
 };

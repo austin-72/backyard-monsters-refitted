@@ -2185,6 +2185,11 @@ export class GLOBAL extends ASObject {
     private static _ioZoomOutAt: Point = null;
 
     public static Zoom(param1: MouseEvent = null): void {
+        // (Inferno-only, 14 December, bug report #99: a pinch on a phone while the next yard loaded, "Cannot read
+        // properties of null (reading 'mcZoom')": no zooming till the yard and its top bar are there)
+        if (GLOBAL.INFERNO_ONLY && (!UI2._top || BASE._loading)) {
+            return;
+        }
         // (Inferno-only, QoL #33: zoom works in full screen too; it was a Flash limit)
         if (GLOBAL.INFERNO_ONLY || GLOBAL._ROOT.stage.displayState != StageDisplayState.FULL_SCREEN) {
             // Inferno-only: the zoom button with the yard magnified by a pinch (IoPinchZoom's lens) first

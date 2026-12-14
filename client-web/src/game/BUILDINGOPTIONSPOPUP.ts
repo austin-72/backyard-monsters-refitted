@@ -215,8 +215,10 @@ export class BUILDINGOPTIONSPOPUP extends BUILDINGOPTIONSPOPUP_CLIP {
             }
         }
         BUILDINGOPTIONS.Hide();
-        if (best) {
-            BUILDINGOPTIONS.Show(best, best._lvl.Get() > 0 ? "upgrade" : "build");
+        // (14 December, bug report #99: one still being built, level 0, opened "build" with no kind of building,
+        // "Cannot read properties of undefined (reading 'costs')": the build menu then, as when there is none)
+        if (best && best._lvl.Get() > 0) {
+            BUILDINGOPTIONS.Show(best, "upgrade");
         } else {
             BUILDINGS.Show();
         }

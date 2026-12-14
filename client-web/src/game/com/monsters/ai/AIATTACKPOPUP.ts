@@ -85,6 +85,8 @@ export class AIATTACKPOPUP extends AIATTACKPOPUP_CLIP {
             case 2:
                 this.removeChild(this.c3);
         }
+        // (14 December: the freeze recorder's steps, WMATTACK.ioPh)
+        WMATTACK.ioPh("raid warning: the descriptions");
         let _loc5_: any[] = [this.d1, this.d2, this.d3];
         let _loc6_: int = 0;
         while (_loc6_ < _loc3_.length) {
@@ -98,6 +100,7 @@ export class AIATTACKPOPUP extends AIATTACKPOPUP_CLIP {
         this.c1.addChild(this.d1);
         this.c2.addChild(this.d2);
         this.c3.addChild(this.d3);
+        WMATTACK.ioPh("raid warning: the monsters");
         let _loc7_: any[] = [this.c1, this.c2, this.c3];
         let _loc8_: int = 0;
         while (_loc8_ < _loc3_.length) {
@@ -114,6 +117,7 @@ export class AIATTACKPOPUP extends AIATTACKPOPUP_CLIP {
             this.name_txt.htmlText = "<b>" + KEYS.Get("inf_ai_tribe_mapview", { "v1": TRIBES.TribeForBaseID(WMATTACK._attackersBaseID).name }) + "</b>";
             // (Inferno-only, QoL #601: its level, and when it arrives in the player's own time)
             if (GLOBAL.INFERNO_ONLY && WMATTACK._queued) {
+                WMATTACK.ioPh("raid warning: its time");
                 this.ioWhen();
             }
         } else {

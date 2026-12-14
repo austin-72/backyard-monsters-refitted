@@ -2,12 +2,15 @@ import * as as3 from "as3";
 import { int } from "as3";
 import { DropShadowFilter } from "flash/filters";
 import { TextFieldAutoSize } from "flash/text";
-import { Elastic, TweenLite, bubblepopup3_CLIP } from "@game";
+import { Elastic, GLOBAL, TweenLite, bubblepopup3_CLIP } from "@game";
 
 export class bubblepopup3 extends bubblepopup3_CLIP {
     static {
         as3.fields(this, { _dropShadow: null, _fixedrowcount: 0 });
     }
+
+    /** Inferno-only (14 December): the widest a bubble with a fixed number of rows grows (ioFitRows). */
+    public static readonly IO_MOST_WIDE: int = 360;
 
     private _dropShadow: DropShadowFilter;
     private _fixedrowcount: int;
@@ -40,15 +43,50 @@ export class bubblepopup3 extends bubblepopup3_CLIP {
         this.mcText.autoSize = TextFieldAutoSize.LEFT;
         this.mcText.htmlText = as3.str(param1);
         if (this._fixedrowcount > 0) {
-            this.mcText.width = 80;
-            while (this.mcText.height > 18 * this._fixedrowcount) {
-                this.mcText.width += 2;
+            if (GLOBAL.INFERNO_ONLY) {
+                this.ioFitRows(18 * this._fixedrowcount);
+            } else {
+                this.mcText.width = 80;
+                while (this.mcText.height > 18 * this._fixedrowcount) {
+                    this.mcText.width += 2;
+                }
             }
             this.mcBG.width = this.mcText.width + 12;
         }
         this.mcBG.height = this.mcText.height + 10;
         this.mcBG.y = -((this.mcBG.height * 0.5) | 0);
         this.mcText.y = this.mcBG.y + 5;
+    }
+
+    /**
+     * Inferno-only (14 December: every freeze reported since 8 December stopped in "raid warning: on screen"): the
+     * narrowest width, from 80 to IO_MOST_WIDE, that keeps the text within `most` pixels of height, found by halving
+     * (about 7 layouts). It widened the text 2 pixels at a time, the whole text laid out again each time: the wild
+     * monster warning's third bubble ("Also coming: ...", 4 rows) took some 450 layouts and came out 950 to 1,070
+     * pixels wide, and text measuring is far slower in some browsers and fonts. Text too long for the rows at
+     * IO_MOST_WIDE takes more rows (the bubble grows taller).
+     */
+    private ioFitRows(most: number): void {
+        let lo: int = 80;
+        let hi: int = bubblepopup3.IO_MOST_WIDE;
+        this.mcText.width = lo;
+        if (this.mcText.height <= most) {
+            return;
+        }
+        this.mcText.width = hi;
+        if (this.mcText.height > most) {
+            return;
+        }
+        while (hi - lo > 4) {
+            let mid: int = ((lo + hi) >> 1) | 0;
+            this.mcText.width = mid;
+            if (this.mcText.height > most) {
+                lo = mid;
+            } else {
+                hi = mid;
+            }
+        }
+        this.mcText.width = hi;
     }
 
     public Wobble(): void {

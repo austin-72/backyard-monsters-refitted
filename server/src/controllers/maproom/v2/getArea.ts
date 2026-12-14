@@ -21,6 +21,8 @@ import { getAllianceRoster } from "../../../services/alliance/allianceData.js";
 import { visibleCredits } from "../../../services/user/shinyLock.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
+import { movedYardIds } from "../../../services/maproom/v2/movedOutposts.js";
+import { generateBaseId } from "../../../utils/generateBaseId.js";
 
 /**
  * Schema for validating the request body when getting area data.
@@ -210,6 +212,9 @@ export const getArea: KoaController = async (ctx) => {
   }
   const areas: { x: number; y: number; data: Record<number, Record<number, unknown>> }[] = [];
 
+  // (14 December, bug report #100) the ids of player yards standing on another cell than their id names
+  const moved = infernoOnlyConfig.enabled ? await movedYardIds(worldid) : new Set<string>();
+
   for (const zone of zones) {
     const cells: Record<number, Record<number, unknown>> = {};
 
@@ -236,6 +241,12 @@ export const getArea: KoaController = async (ctx) => {
           continue;
         }
         const terrainHeight = under ? underworldConfig.height : getTerrainHeight(noise, cellX, cellY);
+        // (14 December, bug report #100: a wild yard here would have a player's outpost's id, the outpost having moved
+        // with a Short Hop: plain land)
+        if (moved.size && moved.has(generateBaseId(worldid, cellX, cellY))) {
+          cells[cellX][cellY] = portal ? { i: terrainHeight, io_portal: portal } : { i: terrainHeight };
+          continue;
+        }
         // Create a cell in-memory, skip the world being defined for memory efficency
         const inMemoryCell = new WorldMapCell(
           undefined,

@@ -1,7 +1,38 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-08",
+  "updated": "2026-12-14",
   "entries": [
+    {
+      "date": "2026-12-14",
+      "headline": "No more freezing when a wild monster attack is announced, and four smaller fixes",
+      "items": [
+        {
+          "area": "Fixes",
+          "title": "Freezing when a wild monster attack is announced",
+          "text": "As the wild monster warning opened, the game could stop responding for several seconds, sometimes for good, while it worked out the size of the monsters' description bubbles. They're sized at once now, and no longer run far off the side of the window."
+        },
+        {
+          "area": "Fixes",
+          "title": "A requirement link in a building's window",
+          "text": "Clicking a \"you need…\" line in a building's window, when the building it named was still being built, caused an error. It opens the build menu now."
+        },
+        {
+          "area": "Fixes",
+          "title": "Zooming while a yard loads",
+          "text": "On phones, a two-finger zoom while the next yard was still loading caused an error. Zooming waits until the yard is there."
+        },
+        {
+          "area": "Map",
+          "title": "A wild monster yard that wasn't really there",
+          "text": "After a Short Hop and then moving your main yard, the map could show a wild monster yard on the spot where the outpost had been taken, and attacking it stopped the game. That spot is open ground now."
+        },
+        {
+          "area": "Map",
+          "title": "Move Main Yard Here's resource icons",
+          "text": "The price on Move Main Yard Here showed the overworld's icons (twigs, pebbles, putty and goo) beside Bone, Coal, Sulfur and Magma. It shows Inferno's own now."
+        }
+      ]
+    },
     {
       "date": "2026-12-08",
       "headline": "The wild monster warning's tribe picture is back inside its window",

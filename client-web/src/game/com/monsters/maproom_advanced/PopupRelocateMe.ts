@@ -69,7 +69,9 @@ export class PopupRelocateMe extends PopupRelocateMe_CLIP {
         i = 1;
         while (i < 5) {
             resource = as3.cast(this.mcResources["mcR" + i], MovieClip);
-            resource.gotoAndStop(i);
+            // (14 December, AkumaGath17's report "Silly overlook, overworld assets": frames 1-4 are twig / pebble /
+            // putty / goo; 7-10 bone / coal / sulfur / magma, as PopupTakeover)
+            resource.gotoAndStop(GLOBAL.INFERNO_ONLY ? i + 6 : i);
             resource.tTitle.htmlText = "<b>" + KEYS.Get(as3.str(GLOBAL._resourceNames[i - 1])) + "</b>";
             resource.tValue.htmlText = "<b>" + GLOBAL.FormatNumber(this.RESOURCECOST.Get()) + "</b>";
             i++;
