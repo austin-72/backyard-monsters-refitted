@@ -753,7 +753,7 @@ export const ensureIoShop = async (): Promise<void> => {
   await run(`ALTER TABLE bym.pet ADD COLUMN IF NOT EXISTS tag varchar(8) NULL`);
   await run(`ALTER TABLE bym.alliance_powerup DROP CONSTRAINT IF EXISTS alliance_powerup_type_check`);
   await run(`ALTER TABLE bym.alliance_powerup ADD CONSTRAINT alliance_powerup_type_check
-    CHECK (powerup IN ('ap_armament', 'ap_conquest', 'ap_declarewar', 'ap_harvestmoon', 'ap_buildersguild'))`);
+    CHECK (powerup IN ('ap_armament', 'ap_conquest', 'ap_declarewar', 'ap_harvestmoon', 'ap_buildersguild', 'ap_bloodoath', 'ap_intelnetwork'))`);
   // (22 October, later: migration 20261113_PowerupTiers) a power-up's tier and its planned start
   await run(`ALTER TABLE bym.alliance_powerup ADD COLUMN IF NOT EXISTS tier smallint NOT NULL DEFAULT 1`);
   await run(`ALTER TABLE bym.alliance_powerup ADD COLUMN IF NOT EXISTS plan_at integer NULL`);

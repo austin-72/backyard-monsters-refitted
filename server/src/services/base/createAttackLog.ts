@@ -7,6 +7,7 @@ import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { postgres } from "../../server.js";
 import { logger } from "../../utils/logger.js";
 import type { JsonObject } from "../../types/JsonObject.js";
+import { warAttackEnded } from "../alliance/war.js";
 
 /** The four tribes by wmid / 10 (wmid 1, 11, 21, 31: tribeForCell.ts); Moloch's strongholds are wmid 51. */
 const TRIBE_NAMES = ["Legionnaire", "Kozu", "Abunakki", "Dreadnaut"];
@@ -56,6 +57,13 @@ const destroyedCount = (save: Save) => {
   return n;
 };
 
+/** A yard's damage (%) as an attack on it begins: its saved damage, or none once its protection has run out. */
+const startDamage = (save: Save) => {
+  const now = Math.floor(Date.now() / 1000);
+  const expired = Number(save.protected) > 0 && Number(save.protected) <= now;
+  return expired ? 0 : Math.max(0, Math.min(100, Math.round(Number(save.damage) || 0)));
+};
+
 /**
  * Creates a new attack log entry in the database
  *
@@ -92,8 +100,10 @@ export const createAttackLog = async (attacker: User, defender: User | null, sav
     ended: false,
 
     loot: {},
-    // (the buildings already down when it starts: a yard keeps an earlier attack's damage)
-    attackreport: { start: destroyedCount(save) },
+    // (the buildings already down when it starts: a yard keeps an earlier attack's damage; Inferno-only, 15 December:
+    // and how wrecked it was (sd, %), as the map shows it: none once its protection has run out. A Blood Oath war
+    // scores a yard only when it began less wrecked than WAR_RULES.destroyed: services/alliance/war.ts)
+    attackreport: { start: destroyedCount(save), sd: startDamage(save) },
     attacktime: new Date(),
   });
 
@@ -206,6 +216,8 @@ export const updateAttackLog = async (attacker: User, save: Save, data: { over?:
     // (18 October: wins, loot and buildings destroyed, counted from the log for every attack that ended, a tribe's
     // too; the game reported them itself, so any number could be sent)
     if (data.over) void questAttackEnded(log);
+    // (Inferno-only, 15 December: an attack between two alliances at war (Blood Oath) scores for the attacker's side)
+    if (data.over && log.defender_userid) void warAttackEnded(log);
   } catch (e) {
     logger.error(`Attack log ${attacker.userid} / ${save.baseid}: not updated: ${e}`);
   }

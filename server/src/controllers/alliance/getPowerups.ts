@@ -3,6 +3,7 @@ import { User } from "../../database/models/user.model.js";
 import { requireAllianceMember } from "../../services/alliance/allianceAccess.js";
 import { alliancePowerup } from "../../services/alliance/powerups.js";
 import { powerupRow } from "../../services/alliance/powerups.js";
+import { withTargetNames } from "../../services/alliance/war.js";
 import type { KoaController } from "../../utils/KoaController.js";
 
 /**
@@ -25,7 +26,7 @@ export const getPowerups: KoaController = async (ctx) => {
 
   const resolved = await alliancePowerup(alliance.id);
 
-  const powerups = resolved.map(powerupRow);
+  const powerups = await withTargetNames(resolved.map(powerupRow));
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, powerups };

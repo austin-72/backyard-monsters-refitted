@@ -79,6 +79,8 @@ export const userCell = async (ctx: Context, cell: Cell, cellOwners: Map<number,
         : await pendingInviteThread(cell.baseid, currentUser.userid)
       : 0;
 
+  const intelOn = !mine && Number(ctx.state.ioIntelTarget) > 0 && Number(cellOwner.alliance_id) === Number(ctx.state.ioIntelTarget);
+
   // Inferno-only: an underworld outpost has no Flinger and a range of 1 (the game works it out from u: 1).
   const under = underworldOn() && isUnder(cell.x, cell.y);
 
@@ -108,5 +110,8 @@ export const userCell = async (ctx: Context, cell: Cell, cellOwners: Map<number,
     lo: locked,
     dm: damage,
     pic_square: cellOwner.pic_square,
+    // (Inferno-only, 15 December: the viewer's Intel Network watches this yard's alliance: it is marked (it), and so is
+    // an attack on it now (ua), outposts' too: services/alliance/war.ts)
+    ...(intelOn && { it: 1, ua: isAttackActive(cellSave) ? 1 : 0 }),
   };
 };

@@ -48,12 +48,15 @@ export class AllianceConstants extends ASObject {
     public static readonly IO_TAB_INVITES: int = 5;
     public static readonly IO_TAB_BOARD: int = 6;
     public static readonly IO_TAB_OUTPOSTS: int = 7;
+    /** (15 December: Blood Oath's wars and Intel Network: IoWarTab) */
+    public static readonly IO_TAB_WAR: int = 8;
 
-    public static readonly IO_TAB_LABELS: any[] = ["io_alliance_tab_browse", "io_alliance_tab_overview", "alliance_tab_powerups", "alliance_tab_members", "io_alliance_tab_recruit", "alliance_tab_invites", "io_alliance_tab_board", "io_alliance_tab_outposts"];
-    public static readonly IO_TAB_WIDTHS: any[] = [86, 92, 100, 128, 82, 96, 88, 94];
+    public static readonly IO_TAB_LABELS: any[] = ["io_alliance_tab_browse", "io_alliance_tab_overview", "alliance_tab_powerups", "alliance_tab_members", "io_alliance_tab_recruit", "alliance_tab_invites", "io_alliance_tab_board", "io_alliance_tab_outposts", "io_alliance_tab_war"];
+    // (15 December: narrower, for the War tab)
+    public static readonly IO_TAB_WIDTHS: any[] = [80, 88, 96, 118, 78, 90, 80, 88, 66];
 
     /** A member's tabs, in order; a player without an alliance has IO_TABS_NONE. */
-    public static readonly IO_TABS_MEMBER: any[] = [1, 6, 7, 3, 2, 4, 5, 0];
+    public static readonly IO_TABS_MEMBER: any[] = [1, 6, 7, 3, 2, 8, 4, 5, 0];
     public static readonly IO_TABS_NONE: any[] = [0, 5, 1];
 
     /** The strip above the tabs: the alliance's emblem, name and standing. */

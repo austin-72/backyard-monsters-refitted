@@ -5,6 +5,7 @@ import { PurchasePowerupSchema } from "../../schemas/AllianceSchemas.js";
 import { requireAllianceMember } from "../../services/alliance/allianceAccess.js";
 import { reducePowerupCharge, type PowerupPurchase } from "../../services/alliance/powerups.js";
 import { powerupRow } from "../../services/alliance/powerups.js";
+import { withTargetNames } from "../../services/alliance/war.js";
 import { isShinyLocked } from "../../services/user/shinyLock.js";
 import { shinyLockedErr } from "../../errors/errors.js";
 import type { KoaController } from "../../utils/KoaController.js";
@@ -46,7 +47,7 @@ export const purchasePowerup: KoaController = async (ctx) => {
   const resolved = await reducePowerupCharge(purchase);
   void questBump(user.userid, "powerup");
 
-  const powerups = resolved.map(powerupRow);
+  const powerups = await withTargetNames(resolved.map(powerupRow));
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, powerups, credits: user.save!.credits };

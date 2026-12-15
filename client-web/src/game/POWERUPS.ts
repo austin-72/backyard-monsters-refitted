@@ -1,7 +1,8 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
-import { Bitmap, BitmapData, MovieClip } from "flash/display";
-import { ALLIANCES, AllianceArmamentBuff, AllianceBuildersGuildBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, BASE, BaseBuffHandler, Console, GLOBAL, ImageCache, LOGIN, SecNum, UI2, ui_buffIcon_CLIP } from "@game";
+import { Bitmap, BitmapData, MovieClip, Sprite } from "flash/display";
+import { TextField, TextFormat, TextFormatAlign } from "flash/text";
+import { ALLIANCES, AllianceArmamentBuff, AllianceBloodOathBuff, AllianceBuildersGuildBuff, AllianceIntelNetworkBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, BASE, BaseBuffHandler, Console, GLOBAL, ImageCache, LOGIN, SecNum, UI2, ui_buffIcon_CLIP } from "@game";
 
 export class POWERUPS extends ASObject {
     public static _powerups: any = null;
@@ -33,6 +34,17 @@ export class POWERUPS extends ASObject {
     public static readonly ALLIANCE_BUILDERSGUILD: string = "ap_buildersguild";
 
     /** Harvest Moon's production, times. */
+    /** Inferno-only (15 December): Blood Oath (a war with another alliance) and Intel Network (server: war.ts). */
+    public static readonly ALLIANCE_BLOODOATH: string = "ap_bloodoath";
+
+    public static readonly ALLIANCE_INTELNETWORK: string = "ap_intelnetwork";
+
+    /** Inferno-only (15 December): the war now, from the yard's power-ups: { rival, us, them, ends }, or null. */
+    public static ioWar: any = null;
+
+    /** Inferno-only (15 December): the alliance the player's alliance's Intel Network watches now (0: none). */
+    public static ioIntelTarget: int = 0;
+
     public static readonly HARVEST_MOON_MUL: number = 1.25;
 
     /** Builders' Guild's build and upgrade times, times. */
@@ -58,6 +70,8 @@ export class POWERUPS extends ASObject {
             POWERUPS._powerupProps[POWERUPS.ALLIANCE_DECLAREWAR] = { "id": 1, "endtime": 0, "duration": 0, "cooldown": 0, "mod": POWERUPS.PowDeclareWar };
             POWERUPS._powerupProps[POWERUPS.ALLIANCE_HARVESTMOON] = { "id": 1, "endtime": 0, "duration": 0, "cooldown": 0, "mod": POWERUPS.PowHarvestMoon };
             POWERUPS._powerupProps[POWERUPS.ALLIANCE_BUILDERSGUILD] = { "id": 1, "endtime": 0, "duration": 0, "cooldown": 0, "mod": POWERUPS.PowBuildersGuild };
+            POWERUPS._powerupProps[POWERUPS.ALLIANCE_BLOODOATH] = { "id": 1, "endtime": 0, "duration": 0, "cooldown": 0, "mod": POWERUPS.ioPowNone };
+            POWERUPS._powerupProps[POWERUPS.ALLIANCE_INTELNETWORK] = { "id": 1, "endtime": 0, "duration": 0, "cooldown": 0, "mod": POWERUPS.ioPowNone };
             if (!POWERUPS._powerups) {
                 POWERUPS._powerups = new Object();
             }
@@ -74,6 +88,10 @@ export class POWERUPS extends ASObject {
             return;
         }
         if (param1) {
+            // (Inferno-only, 15 December: Blood Oath's war and Intel Network's target, sent with them)
+            if (GLOBAL.INFERNO_ONLY) {
+                POWERUPS.ioTakeWar(param1);
+            }
             _loc4_ = 0;
             while (_loc4_ < param1.length) {
                 if (Boolean(param1[_loc4_].id) && Boolean(param1[_loc4_].endtime)) {
@@ -102,7 +120,44 @@ export class POWERUPS extends ASObject {
             }
         }
         POWERUPS.ioAddBuffs();
+        if (POWERUPS._ioRedraw) {
+            POWERUPS._ioRedraw = false;
+            if (UI2._top && !BASE.usesInfernoBackend) {
+                UI2._top.DisplayBuffs();
+            }
+        }
     }
+
+    /**
+     * Inferno-only (15 December): Blood Oath's war (its rival and scores) and Intel Network's target, from the running
+     * power-ups' rows (the yard's load, a save's answer; ioFromRows's, from the Power-ups tab). A list without them
+     * clears them.
+     */
+    public static ioTakeWar(rows: any[]): void {
+        let war: any = null;
+        let intel: int = 0;
+        for (let r of as3.values(rows)) {
+            if (!r || !r.id) {
+                return;
+            }
+            if (r.id == POWERUPS.ALLIANCE_BLOODOATH && r.war) {
+                war = r.war;
+            }
+            if (r.id == POWERUPS.ALLIANCE_INTELNETWORK && r.target) {
+                intel = r.target | 0;
+            }
+        }
+        let was: string = POWERUPS.ioWar ? (POWERUPS.ioWar.us | 0) + "-" + (POWERUPS.ioWar.them | 0) + String(POWERUPS.ioWar.rival) : "";
+        let now: string = war ? (war.us | 0) + "-" + (war.them | 0) + String(war.rival) : "";
+        POWERUPS.ioWar = war;
+        POWERUPS.ioIntelTarget = intel;
+        // (the score on the top bar's icon redrawn when it changed, once the list is taken: Setup's end)
+        if (was != now) {
+            POWERUPS._ioRedraw = true;
+        }
+    }
+
+    private static _ioRedraw: boolean = false;
 
     /**
      * Inferno-only (26 October): the running power-ups of the alliance of the yard being attacked, when it is another
@@ -162,6 +217,13 @@ export class POWERUPS extends ASObject {
         if (GLOBAL.INFERNO_ONLY && Boolean(POWERUPS.CheckPowers(POWERUPS.ALLIANCE_BUILDERSGUILD)) && !BaseBuffHandler.instance.getBuffByID(AllianceBuildersGuildBuff.ID)) {
             BaseBuffHandler.instance.addBuffByID(AllianceBuildersGuildBuff.ID);
         }
+        // (Inferno-only, 15 December: the war power-ups: their lines for the top bar's icons)
+        if (GLOBAL.INFERNO_ONLY && Boolean(POWERUPS.CheckPowers(POWERUPS.ALLIANCE_BLOODOATH)) && !BaseBuffHandler.instance.getBuffByID(AllianceBloodOathBuff.ID)) {
+            BaseBuffHandler.instance.addBuffByID(AllianceBloodOathBuff.ID);
+        }
+        if (GLOBAL.INFERNO_ONLY && Boolean(POWERUPS.CheckPowers(POWERUPS.ALLIANCE_INTELNETWORK)) && !BaseBuffHandler.instance.getBuffByID(AllianceIntelNetworkBuff.ID)) {
+            BaseBuffHandler.instance.addBuffByID(AllianceIntelNetworkBuff.ID);
+        }
     }
 
     /**
@@ -177,7 +239,8 @@ export class POWERUPS extends ASObject {
         let list: any[] = [];
         for (let r of as3.values(rows)) {
             if (r && r.active && r.type && Number(r.endTime) > now) {
-                list.push({ "id": String(r.type), "endtime": Number(r.endTime) });
+                // (15 December: Blood Oath's war kept as last known, Intel Network's target from the row)
+                list.push({ "id": String(r.type), "endtime": Number(r.endTime), "war": String(r.type) == POWERUPS.ALLIANCE_BLOODOATH ? (POWERUPS.ioWar || (r.target_name ? { "rival": String(r.target_name), "us": 0, "them": 0, "ends": Number(r.endTime) } : null)) : null, "target": r.target | 0 });
             }
         }
         POWERUPS.Setup(list, null, false);
@@ -192,7 +255,7 @@ export class POWERUPS extends ASObject {
      * in a clip of its own (the stock clip has no frame for them).
      */
     public static ioBuffIcon(name: string): MovieClip {
-        if (name != POWERUPS.ALLIANCE_HARVESTMOON && name != POWERUPS.ALLIANCE_BUILDERSGUILD) {
+        if (name != POWERUPS.ALLIANCE_HARVESTMOON && name != POWERUPS.ALLIANCE_BUILDERSGUILD && name != POWERUPS.ALLIANCE_BLOODOATH && name != POWERUPS.ALLIANCE_INTELNETWORK) {
             let clip: MovieClip = new ui_buffIcon_CLIP();
             clip.gotoAndStop(name);
             return clip;
@@ -211,8 +274,30 @@ export class POWERUPS extends ASObject {
             bm.scaleY = 30 / bmd.height;
             bm.x = 1;
             bm.y = 1;
-            mc.addChild(bm);
+            mc.addChildAt(bm, 0);
         });
+        // (Inferno-only, 15 December: Blood Oath's icon carries the war's score: ours, theirs)
+        if (name == POWERUPS.ALLIANCE_BLOODOATH && POWERUPS.ioWar) {
+            let strip: Sprite = new Sprite();
+            strip.graphics.beginFill(0x000000, 0.72);
+            strip.graphics.drawRect(0, 20, 32, 12);
+            strip.graphics.endFill();
+            let t: TextField = new TextField();
+            t.selectable = false;
+            t.mouseEnabled = false;
+            t.width = 32;
+            t.height = 14;
+            t.y = 18;
+            let f: TextFormat = new TextFormat("Verdana", 9, 0xFFE3A0, true);
+            f.align = TextFormatAlign.CENTER;
+            t.defaultTextFormat = f;
+            t.text = (POWERUPS.ioWar.us | 0) + "-" + (POWERUPS.ioWar.them | 0);
+            strip.addChild(t);
+            strip.name = "ioWarScore";
+            strip.mouseEnabled = false;
+            strip.mouseChildren = false;
+            mc.addChild(strip);
+        }
         return mc;
     }
 
@@ -422,6 +507,11 @@ export class POWERUPS extends ASObject {
 
     private static PowHarvestMoon(...rest: any[]): number {
         return Number(rest[0]) * POWERUPS.HARVEST_MOON_MUL;
+    }
+
+    /** Inferno-only (15 December): the war power-ups change nothing in the yard. */
+    private static ioPowNone(...rest: any[]): number {
+        return Number(rest[0]);
     }
 
     private static PowBuildersGuild(...rest: any[]): number {

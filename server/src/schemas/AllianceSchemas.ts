@@ -104,6 +104,8 @@ export const ActivatePowerupSchema = z.object({
   powerup_id: z.coerce.number().int().positive(),
   // (Inferno-only, 22 October: 2 runs longer and charges longer after; anything else is 1)
   tier: z.coerce.number().int().optional(),
+  // (Inferno-only, 15 December: the alliance Blood Oath goes to war with, or Intel Network watches)
+  target: z.coerce.number().int().nonnegative().optional(),
 });
 
 /** Inferno-only (22 October): a power-up's planned start (at: seconds; 0 cancels it). */
@@ -111,6 +113,7 @@ export const PlanPowerupSchema = z.object({
   powerup_id: z.coerce.number().int().positive(),
   at: z.coerce.number().int().nonnegative(),
   tier: z.coerce.number().int().optional(),
+  target: z.coerce.number().int().nonnegative().optional(),
 });
 
 /**

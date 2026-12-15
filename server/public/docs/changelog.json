@@ -1,7 +1,43 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-14",
+  "updated": "2026-12-15",
   "entries": [
+    {
+      "date": "2026-12-15",
+      "headline": "Alliance wars: two new power-ups, Blood Oath and Intel Network, and a War tab",
+      "items": [
+        {
+          "area": "Alliances",
+          "title": "New power-up: Blood Oath",
+          "text": "Go to war with another alliance on your world. The leader, or an officer allowed to start power-ups, picks the rival in the Power-Ups tab, and the war starts at once: the rival isn't asked, and its own Blood Oath runs and recharges just as yours does. It lasts 72 hours, then recharges for 7 days (Tier II: 144 hours, then 14 days). It can't be started against an alliance that is at war, still recharging after a war, or that you fought in the last 7 days. A planned war is seen only by your alliance, and is called off (your chat says why) if it can't start then."
+        },
+        {
+          "area": "Alliances",
+          "title": "Fighting a war",
+          "text": "While a war lasts, the two alliances are Foes to each other and the flags can't be changed; afterwards they go back to what they were. An attack that leaves a yard of theirs 90% or more wrecked scores 5 points for a main yard and 1 for an outpost, if the yard was wrecked less than that when the attack began. Damage protection works as usual, and every war attack is told in both alliances' chats."
+        },
+        {
+          "area": "Alliances",
+          "title": "Winning a war",
+          "text": "The side with more points wins; within 2% of each other it's a draw. A side needs 50 points or more for a prize: its crest wears a war frame for 7 days, and every member who was in the alliance when the war began gets a war chest by mail, half of each resource's storage (a quarter in a draw). Press Collect in the letter or the War tab, in your main yard; what doesn't fit your storage waits for another Collect. An alliance that disbands during a war loses it."
+        },
+        {
+          "area": "Alliances",
+          "title": "New power-up: Intel Network",
+          "text": "Watch your Blood Oath rival, or, when you're not at war, an alliance you've flagged Foe. While it runs, the War tab shows their running power-ups and when each of their yards' protection ends, and the map marks their yards being attacked now (red) and those whose protection ends within the hour (a clock). They see that they're being watched. It lasts 72 hours, then recharges for 6 days (Tier II: 144 hours, then 12 days)."
+        },
+        {
+          "area": "Alliances",
+          "title": "The War tab",
+          "text": "A new tab in the Alliances window: both sides' scores and the time left, the best attackers on each side, the last 10 war attacks with their replays, Intel Network's view, your war chests, and your alliance's war record. During a war it reads War!, and the top bar's Blood Oath icon shows the score."
+        },
+        {
+          "area": "Alliances",
+          "title": "Seven power-ups in the tab",
+          "text": "The Power-Ups tab scrolls now, to fit all seven."
+        }
+      ]
+    },
     {
       "date": "2026-12-14",
       "headline": "No more freezing when a wild monster attack is announced, clean health bars on glowing monsters, and four smaller fixes",

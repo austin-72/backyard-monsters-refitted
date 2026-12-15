@@ -17,6 +17,9 @@ import {
 import { POWERUP_PLAN, POWERUP_RULES, powerupTier, rechargeTimeOf, runTimeOf, type PowerupRules } from "../../config/AllianceConfig.js";
 import { announceShout } from "./allianceMessages.js";
 import { notePowerupRan } from "./powerupWatch.js";
+import { RequestContext } from "@mikro-orm/core";
+import { Alliance } from "../../database/models/alliance.model.js";
+import { checkIntelTarget, checkWarTarget, intelStarted, runningExtras, startWar } from "./war.js";
 
 interface Powerup {
   rules: PowerupRules;
@@ -37,12 +40,21 @@ export interface PowerupActivation {
   powerupId: number;
   /** Inferno-only (22 October): 2 runs longer and charges longer after (AllianceConfig POWERUP_TIER2). */
   tier?: number;
+  /**
+   * Inferno-only (15 December): the alliance a war power-up is aimed at (Blood Oath: the rival; Intel Network: whom it
+   * watches), and the starting alliance itself (services/alliance/war.ts checks the two).
+   */
+  target?: number;
+  alliance?: Alliance;
 }
 
 
 interface RunningPowerup {
   id: AlliancePowerupType;
   endtime: number;
+  /** Inferno-only (15 December): Blood Oath's war, Intel Network's target (services/alliance/war.ts runningExtras). */
+  war?: { rival: string; us: number; them: number; ends: number };
+  target?: number;
 }
 
 type PayingSave = Pick<Save, "credits"> & Partial<Pick<Save, "basesaveid">>;
@@ -122,7 +134,7 @@ const told = (entity: object, values: Record<string, unknown>) => {
  * @returns {Promise<Powerup[]>} All the alliance's power-ups, the started one updated.
  * @throws {ClientSafeError} When the id is unknown, or it is already running or still charging.
  */
-export const startPowerup = async ({ allianceId, author, powerupId, tier: tier0 }: PowerupActivation): Promise<Powerup[]> => {
+export const startPowerup = async ({ allianceId, author, powerupId, tier: tier0, target: target0, alliance }: PowerupActivation): Promise<Powerup[]> => {
   const powerups: Powerup[] = await alliancePowerup(allianceId);
 
   const powerup = powerups.find(({ rules }) => rules.powerup_id === powerupId);
@@ -134,6 +146,22 @@ export const startPowerup = async ({ allianceId, author, powerupId, tier: tier0 
 
   if (status.active) throw powerupRunningErr();
   if (status.end_time > now) throw powerupNotReadyErr();
+
+  // (Inferno-only, 15 December: Blood Oath starts a war, on both alliances' rows at once: services/alliance/war.ts)
+  if (rules.type === AlliancePowerupType.BLOOD_OATH) {
+    const own = alliance ?? (await postgres.em.findOne(Alliance, { id: allianceId }));
+    if (!own) throw powerupUnknownErr();
+    const war = await startWar({ alliance: own, author, tier: tier0, targetId: Number(target0) || 0 });
+    told(status, { active: true, end_time: war.ends_at, tier: war.tier, target: war.b_id, plan_at: null, plan_tier: null, plan_by: null, plan_target: null });
+    return powerups;
+  }
+  // (Inferno-only, 15 December: Intel Network watches the rival, or a Foe: checked before it starts)
+  let intelTarget: Alliance | null = null;
+  if (rules.type === AlliancePowerupType.INTEL_NETWORK) {
+    const own = alliance ?? (await postgres.em.findOne(Alliance, { id: allianceId }));
+    if (!own) throw powerupUnknownErr();
+    intelTarget = await checkIntelTarget(own, Number(target0) || 0);
+  }
 
   // (18 October, SUSPECTED-BUGS.md: two activations at once both started it: two "activated" lines, the quest
   // counted twice) started only if it still isn't running and is charged
@@ -148,6 +176,10 @@ export const startPowerup = async ({ allianceId, author, powerupId, tier: tier0 
   told(status, { active: true, end_time: Number(started.end_time), tier, plan_at: null, plan_tier: null, plan_by: null });
   // (QoL #180: so its end is announced in the alliance's chat)
   await notePowerupRan(allianceId, rules.type, status.end_time);
+  if (intelTarget) {
+    await intelStarted(alliance ?? (await postgres.em.findOne(Alliance, { id: allianceId }))!, author, intelTarget);
+    told(status, { target: intelTarget.id });
+  }
 
   await announceShout({
     allianceId,
@@ -164,7 +196,7 @@ export const startPowerup = async ({ allianceId, author, powerupId, tier: tier0 
  * Inferno-only (22 October, the user's pick "C"): plans (or, at 0, cancels) a power-up's start. It must not be running,
  * and must be charged by then; from POWERUP_PLAN.soonest to .latest ahead. Told in the alliance's chat.
  */
-export const planPowerup = async ({ allianceId, author, powerupId, tier: tier0, at }: PowerupActivation & { at: number }): Promise<Powerup[]> => {
+export const planPowerup = async ({ allianceId, author, powerupId, tier: tier0, at, target: target0, alliance }: PowerupActivation & { at: number }): Promise<Powerup[]> => {
   const powerups: Powerup[] = await alliancePowerup(allianceId);
   const powerup = powerups.find(({ rules }) => rules.powerup_id === powerupId);
   if (!powerup) throw powerupUnknownErr();
@@ -173,8 +205,8 @@ export const planPowerup = async ({ allianceId, author, powerupId, tier: tier0, 
   const tier = powerupTier(tier0);
   if (!at) {
     if (!status.plan_at) throw powerupNoPlanErr();
-    await powerupSql(`UPDATE bym.alliance_powerup SET plan_at = NULL, plan_tier = NULL, plan_by = NULL WHERE alliance_id = ? AND powerup = ? RETURNING 1`, [allianceId, rules.type]);
-    told(status, { plan_at: null, plan_tier: null, plan_by: null });
+    await powerupSql(`UPDATE bym.alliance_powerup SET plan_at = NULL, plan_tier = NULL, plan_by = NULL, plan_target = NULL WHERE alliance_id = ? AND powerup = ? RETURNING 1`, [allianceId, rules.type]);
+    told(status, { plan_at: null, plan_tier: null, plan_by: null, plan_target: null });
     await announceShout({ allianceId, author, type: AllianceMessageType.POWERUP_STATE, body: JSON.stringify({ powerup: rules.type, state: "unplanned" }) });
     return powerups;
   }
@@ -186,13 +218,26 @@ export const planPowerup = async ({ allianceId, author, powerupId, tier: tier0, 
   if (status.end_time > at) {
     throw powerupPlanChargeErr();
   }
+  // (Inferno-only, 15 December: a war power-up's planned start names its target; what can't change by then is checked
+  // now, the rest when it starts: war.ts)
+  let planTarget: Alliance | null = null;
+  if (rules.type === AlliancePowerupType.BLOOD_OATH || rules.type === AlliancePowerupType.INTEL_NETWORK) {
+    const own = alliance ?? (await postgres.em.findOne(Alliance, { id: allianceId }));
+    if (!own) throw powerupUnknownErr();
+    planTarget = rules.type === AlliancePowerupType.BLOOD_OATH ? await checkWarTarget(own, Number(target0) || 0, false) : await checkIntelTarget(own, Number(target0) || 0).catch(async (e) => {
+      // (a Foe flagged by then, or the rival of a war by then: only that it is there is checked now)
+      const t = Number(target0) ? await postgres.em.findOne(Alliance, { id: Number(target0) }) : null;
+      if (!t || t.id === own.id) throw e;
+      return t;
+    });
+  }
   const [row] = await powerupSql<{ plan_at: number }>(
-    `UPDATE bym.alliance_powerup SET plan_at = ?, plan_tier = ?, plan_by = ? WHERE alliance_id = ? AND powerup = ? AND NOT active AND end_time <= ? RETURNING plan_at`,
-    [at, tier, author.userid, allianceId, rules.type, at]
+    `UPDATE bym.alliance_powerup SET plan_at = ?, plan_tier = ?, plan_by = ?, plan_target = ? WHERE alliance_id = ? AND powerup = ? AND NOT active AND end_time <= ? RETURNING plan_at`,
+    [at, tier, author.userid, planTarget?.id ?? null, allianceId, rules.type, at]
   );
   if (!row) throw powerupRunningErr();
-  told(status, { plan_at: at, plan_tier: tier, plan_by: author.userid });
-  await announceShout({ allianceId, author, type: AllianceMessageType.POWERUP_STATE, body: JSON.stringify({ powerup: rules.type, state: "planned", at, tier, hours: Math.round(runTimeOf(rules, tier) / 3600) }) });
+  told(status, { plan_at: at, plan_tier: tier, plan_by: author.userid, plan_target: planTarget?.id ?? null });
+  await announceShout({ allianceId, author, type: AllianceMessageType.POWERUP_STATE, body: JSON.stringify({ powerup: rules.type, state: "planned", at, tier, hours: Math.round(runTimeOf(rules, tier) / 3600), ...(planTarget ? { rival: planTarget.name } : {}) }) });
   return powerups;
 };
 
@@ -203,8 +248,8 @@ export const planPowerup = async ({ allianceId, author, powerupId, tier: tier0, 
  */
 export const runPlannedPowerups = async (): Promise<number> => {
   const now = getCurrentDateTime();
-  const rows = await powerupSql<{ alliance_id: number; powerup: string; plan_at: number; plan_tier: number; plan_by: number }>(
-    `SELECT alliance_id, powerup, plan_at, plan_tier, plan_by FROM bym.alliance_powerup WHERE plan_at IS NOT NULL AND plan_at <= ?`,
+  const rows = await powerupSql<{ alliance_id: number; powerup: string; plan_at: number; plan_tier: number; plan_by: number; plan_target: number | null }>(
+    `SELECT alliance_id, powerup, plan_at, plan_tier, plan_by, plan_target FROM bym.alliance_powerup WHERE plan_at IS NOT NULL AND plan_at <= ?`,
     [now + POWERUP_PLAN.remindBefore]
   );
   let started = 0;
@@ -224,11 +269,34 @@ export const runPlannedPowerups = async (): Promise<number> => {
     }
     // (taken by one server only: the plan cleared as it's taken)
     const [took] = await powerupSql<{ plan_at: number }>(
-      `UPDATE bym.alliance_powerup SET plan_at = NULL, plan_tier = NULL, plan_by = NULL WHERE alliance_id = ? AND powerup = ? AND plan_at = ? RETURNING plan_at`,
+      `UPDATE bym.alliance_powerup SET plan_at = NULL, plan_tier = NULL, plan_by = NULL, plan_target = NULL WHERE alliance_id = ? AND powerup = ? AND plan_at = ? RETURNING plan_at`,
       [row.alliance_id, row.powerup, row.plan_at]
     );
     if (!took) continue;
     const tier = powerupTier(row.plan_tier);
+    // (Inferno-only, 15 December: a planned war, or Intel Network: started as a start now is, with its checks; when it
+    // can't start it is called off, and the alliance that planned it is told why)
+    if (row.powerup === AlliancePowerupType.BLOOD_OATH || row.powerup === AlliancePowerupType.INTEL_NETWORK) {
+      if (!author) continue;
+      const ok = await RequestContext.create(postgres.orm.em.fork(), async () => {
+        const alliance = await postgres.em.findOne(Alliance, { id: row.alliance_id });
+        const rival = row.plan_target ? await postgres.em.findOne(Alliance, { id: Number(row.plan_target) }) : null;
+        if (!alliance) return false;
+        try {
+          await startPowerup({ allianceId: row.alliance_id, author, powerupId: rules.powerup_id, tier, target: Number(row.plan_target) || 0, alliance });
+          if (row.powerup === AlliancePowerupType.INTEL_NETWORK) {
+            await announceShout({ allianceId: row.alliance_id, author, type: AllianceMessageType.POWERUP_STATE, body: JSON.stringify({ powerup: row.powerup, state: "plan_started", tier, hours: Math.round(runTimeOf(rules, tier) / 3600) }) });
+          }
+          return true;
+        } catch (e) {
+          const why = e instanceof Error ? e.message : "it couldn't start.";
+          await announceShout({ allianceId: row.alliance_id, author, type: AllianceMessageType.POWERUP_STATE, body: JSON.stringify({ powerup: row.powerup, state: row.powerup === AlliancePowerupType.BLOOD_OATH ? "war_plan_failed" : "plan_failed", rival: rival?.name ?? "", why }) });
+          return false;
+        }
+      });
+      if (ok) started++;
+      continue;
+    }
     const [ok] = await powerupSql<{ end_time: number }>(
       `UPDATE bym.alliance_powerup SET active = true, end_time = ?, tier = ?, updated_at = now()
         WHERE alliance_id = ? AND powerup = ? AND NOT active AND end_time <= ? RETURNING end_time`,
@@ -260,6 +328,9 @@ export const powerupRow = ({ rules, status }: Powerup) => ({
   tiers: [1, 2].map((t) => ({ tier: t, run: runTimeOf(rules, t), recharge: rechargeTimeOf(rules, t) })),
   plan_at: status.plan_at ?? 0,
   plan_tier: status.plan_tier ?? 0,
+  // (Inferno-only, 15 December: whom a war power-up's run, or planned start, is aimed at: war.ts withTargetNames names them)
+  target: status.active ? (status.target ?? 0) : 0,
+  plan_target: status.plan_target ?? 0,
 });
 
 /**
@@ -360,5 +431,15 @@ export const runningPowerups = async (allianceId: User["alliance_id"]): Promise<
     { fields: ["powerup", "end_time"] }
   );
 
-  return rows.map((row) => ({ id: row.powerup, endtime: row.end_time }));
+  const out: RunningPowerup[] = rows.map((row) => ({ id: row.powerup, endtime: row.end_time }));
+  // (Inferno-only, 15 December: a war's rival and scores for the top bar's Blood Oath icon; whom Intel Network watches,
+  // for the map)
+  if (out.some((p) => p.id === AlliancePowerupType.BLOOD_OATH || p.id === AlliancePowerupType.INTEL_NETWORK)) {
+    const extras = await runningExtras(allianceId).catch(() => ({ war: null, intel: 0 }));
+    for (const p of out) {
+      if (p.id === AlliancePowerupType.BLOOD_OATH && extras.war) p.war = extras.war;
+      if (p.id === AlliancePowerupType.INTEL_NETWORK && extras.intel) p.target = extras.intel;
+    }
+  }
+  return out;
 };

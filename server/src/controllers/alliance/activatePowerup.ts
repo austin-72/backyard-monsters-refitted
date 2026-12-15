@@ -4,6 +4,7 @@ import { ActivatePowerupSchema } from "../../schemas/AllianceSchemas.js";
 import { requireAlliancePerm } from "../../services/alliance/ioOfficerPerms.js";
 import { startPowerup, type PowerupActivation } from "../../services/alliance/powerups.js";
 import { powerupRow } from "../../services/alliance/powerups.js";
+import { withTargetNames } from "../../services/alliance/war.js";
 import { powerupLeaderOnlyErr } from "../../errors/errors.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { questBump } from "../../services/quests/questProgress.js";
@@ -25,19 +26,21 @@ export const activatePowerup: KoaController = async (ctx) => {
   // (Inferno-only, QoL #174: or an officer the leader lets start them; a member is refused as before)
   const alliance = await requireAlliancePerm(user, "powerups", powerupLeaderOnlyErr);
 
-  const { powerup_id, tier } = ActivatePowerupSchema.parse(ctx.request.body);
+  const { powerup_id, tier, target } = ActivatePowerupSchema.parse(ctx.request.body);
 
   const purchase: PowerupActivation = {
     allianceId: alliance.id,
     author: user,
     powerupId: powerup_id,
     tier,
+    target,
+    alliance,
   }
 
   const resolved = await startPowerup(purchase);
   void questBump(user.userid, "powerup");
 
-  const powerups = resolved.map(powerupRow);
+  const powerups = await withTargetNames(resolved.map(powerupRow));
 
   ctx.status = Status.OK;
   ctx.body = { error: 0, powerups };

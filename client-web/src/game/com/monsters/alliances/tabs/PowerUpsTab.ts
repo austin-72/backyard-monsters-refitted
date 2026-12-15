@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, MovieClip } from "flash/display";
 import { Event, MouseEvent, TimerEvent } from "flash/events";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { Timer } from "flash/utils";
-import { ALLIANCES, AllianceConstants, AllianceTabBase, Button_CLIP, GLOBAL, ImageCache, IoShopPicker, KEYS, PLEASEWAIT, POWERUPS, SOUNDS, SpeedUpPopup } from "@game";
+import { ALLIANCES, ALLIANCEWINDOW, AllianceConstants, AllianceTabBase, Button_CLIP, GLOBAL, ImageCache, IoScrollPane, IoShopPicker, KEYS, PLEASEWAIT, POWERUPS, SOUNDS, SpeedUpPopup } from "@game";
 
 /**
  * Alliance Power-Ups tab. Lists the alliance power-ups (Armament, Conquest,
@@ -201,18 +201,32 @@ export class PowerUpsTab extends AllianceTabBase {
 
         let panelH: int = (PowerUpsTab.ROW_H * this._data.length) | 0;
 
-        let panel: MovieClip = as3.as(this.addChild(new MovieClip()), MovieClip);
+        // (Inferno-only, 15 December: seven power-ups with Blood Oath and Intel Network: more than five rows scroll)
+        let host: any = this;
+        let pane: IoScrollPane = null;
+        PowerUpsTab.PANEL_W = (PowerUpsTab.CONTENT_W_C - PowerUpsTab.PAD * 2) | 0;
+        if (GLOBAL.INFERNO_ONLY && this._data.length > 5) {
+            pane = new IoScrollPane(PowerUpsTab.PANEL_W, (this.CONTENT_H - PowerUpsTab.PAD * 2) | 0);
+            pane.x = PowerUpsTab.PANEL_X;
+            pane.y = PowerUpsTab.PANEL_Y;
+            pane.name = "ioPowerupsPane";
+            this.addChild(pane);
+            host = pane.content;
+            PowerUpsTab.PANEL_W = (pane.innerWidth - 1) | 0;
+        }
+
+        let panel: MovieClip = as3.as(host.addChild(new MovieClip()), MovieClip);
         panel.mouseEnabled = false;
         panel.graphics.beginFill(16777215, 1);
         panel.graphics.lineStyle(1, 3355443, 1);
         panel.graphics.drawRect(0, 0, PowerUpsTab.PANEL_W, panelH);
         panel.graphics.endFill();
-        panel.x = PowerUpsTab.PANEL_X;
-        panel.y = PowerUpsTab.PANEL_Y;
+        panel.x = pane ? 0 : PowerUpsTab.PANEL_X;
+        panel.y = pane ? 0 : PowerUpsTab.PANEL_Y;
 
-        let container: MovieClip = as3.as(this.addChild(new MovieClip()), MovieClip);
-        container.x = PowerUpsTab.PANEL_X;
-        container.y = PowerUpsTab.PANEL_Y;
+        let container: MovieClip = as3.as(host.addChild(new MovieClip()), MovieClip);
+        container.x = panel.x;
+        container.y = panel.y;
 
         for (let i: int = 0; i < this._data.length; i++) {
             if (i > 0) {
@@ -221,6 +235,9 @@ export class PowerUpsTab extends AllianceTabBase {
                 container.graphics.lineTo(PowerUpsTab.PANEL_W, i * PowerUpsTab.ROW_H);
             }
             this._buildRow(container, i, this._data[i]);
+        }
+        if (pane) {
+            pane.refresh(panelH + 1);
         }
     }
 
@@ -329,6 +346,11 @@ export class PowerUpsTab extends AllianceTabBase {
             fraction = Number(remaining) / Number(data.total_running_time);
             colour = PowerUpsTab.BAR_ACTIVE;
             caption = KEYS.Get("powerup_active") + " " + this._formatTime(remaining) + " " + KEYS.Get("powerup_remaining");
+            // (Inferno-only, 15 December: whom the war power-ups are aimed at)
+            if (GLOBAL.INFERNO_ONLY && data.target_name && PowerUpsTab.ioIsWar(data)) {
+                caption = KEYS.Get(String(data.type) == POWERUPS.ALLIANCE_BLOODOATH ? "io_pu_bar_war" : "io_pu_bar_intel", { "v1": String(data.target_name), "v2": this._formatTime(remaining) });
+                colour = String(data.type) == POWERUPS.ALLIANCE_BLOODOATH ? 0xC8402A : colour;
+            }
         } else if (state == PowerUpsTab.STATE_READY) {
             fraction = 1;
             colour = PowerUpsTab.BAR_CHARGING;
@@ -341,7 +363,7 @@ export class PowerUpsTab extends AllianceTabBase {
 
         // (Inferno-only, 22 October: a planned start said on the bar)
         if (GLOBAL.INFERNO_ONLY && state != PowerUpsTab.STATE_ACTIVE && (data.plan_at | 0) > 0) {
-            caption = KEYS.Get(state == PowerUpsTab.STATE_READY ? "io_pu_bar_planned_ready" : "io_pu_bar_planned", { "v1": caption, "v2": GLOBAL.ioClock(data.plan_at | 0), "v3": (data.plan_tier | 0) == 2 ? KEYS.Get("io_pu_tier2_short") : "" });
+            caption = KEYS.Get(state == PowerUpsTab.STATE_READY ? "io_pu_bar_planned_ready" : "io_pu_bar_planned", { "v1": caption, "v2": GLOBAL.ioClock(data.plan_at | 0), "v3": ((data.plan_tier | 0) == 2 ? KEYS.Get("io_pu_tier2_short") : "") + (data.plan_target_name ? KEYS.Get("io_pu_bar_vs", { "v1": String(data.plan_target_name) }) : "") });
         }
         if (fraction < 0) {
             fraction = 0;
@@ -502,6 +524,27 @@ export class PowerUpsTab extends AllianceTabBase {
             // (Inferno-only, QoL #499: asked first, with how long it runs and how long it then recharges; a click
             // spent the charge at once)
             // (22 October, the user's pick "B": at Tier I or Tier II, each with how long it runs and then charges)
+            if (GLOBAL.INFERNO_ONLY && PowerUpsTab.ioIsWar(data)) {
+                // (15 December: Blood Oath and Intel Network: whom first, then the tier; a war is asked once more)
+                this._pickTarget(data, (target: int, name: string): void => {
+                    this._pickTier(data, KEYS.Get("io_pu_start_title", { "v1": KEYS.Get(String(data.type) + "_name") }), KEYS.Get("io_pu_start_pick_vs", { "v1": name }), (tier: int): void => {
+                        if (String(data.type) != POWERUPS.ALLIANCE_BLOODOATH) {
+                            this._activate(data, tier, target);
+                            return;
+                        }
+                        let hours: int = 0;
+                        for (let t of as3.values(data.tiers ?? [])) {
+                            if ((t.tier | 0) == tier) {
+                                hours = Math.round((t.run | 0) / 3600) | 0;
+                            }
+                        }
+                        GLOBAL.Message(KEYS.Get("io_war_confirm", { "v1": name, "v2": hours }), KEYS.Get("io_war_confirm_btn"), (): void => {
+                            this._activate(data, tier, target);
+                        }, null, KEYS.Get("io_powerup_not_now"), null);
+                    });
+                });
+                return;
+            }
             if (GLOBAL.INFERNO_ONLY) {
                 this._pickTier(data, KEYS.Get("io_pu_start_title", { "v1": KEYS.Get(String(data.type) + "_name") }), KEYS.Get("io_pu_start_pick"), (tier: int): void => {
                     this._activate(data, tier);
@@ -552,12 +595,79 @@ export class PowerUpsTab extends AllianceTabBase {
                 }, null, KEYS.Get("io_powerup_not_now"), null);
                 return;
             }
+            // (15 December: a war power-up's plan names whom it is aimed at, first)
+            if (PowerUpsTab.ioIsWar(data)) {
+                this._pickTarget(data, (target: int, name: string): void => {
+                    this._pickTime(data, target, name);
+                });
+                return;
+            }
             this._pickTime(data);
         });
     }
 
+    /** Inferno-only (15 December): Blood Oath and Intel Network, aimed at another alliance. */
+    public static ioIsWar(data: any): boolean {
+        let t: string = String(data ? data.type : "");
+        return t == POWERUPS.ALLIANCE_BLOODOATH || t == POWERUPS.ALLIANCE_INTELNETWORK;
+    }
+
+    /**
+     * Inferno-only (15 December): whom a war power-up is aimed at. Blood Oath: an alliance on the same world that can be
+     * made to fight now (the server's list). Intel Network: the Blood Oath rival when at war (no choice), else a Foe.
+     * then(id, name).
+     */
+    private _pickTarget(data: any, then: Function): void {
+        let war: boolean = String(data.type) == POWERUPS.ALLIANCE_BLOODOATH;
+        PLEASEWAIT.Show(KEYS.Get("msg_loading"));
+        ALLIANCES.ioWar("targets", (r: any): void => {
+            PLEASEWAIT.Hide();
+            if (r == null || r.error) {
+                GLOBAL.Message(r && r.error ? String(r.error) : KEYS.Get("alliance_err_generic"));
+                return;
+            }
+            let choices: any[] = [];
+            if (war) {
+                let blocked: int = 0;
+                for (let a of as3.values(r.alliances ?? [])) {
+                    if (a.why) {
+                        blocked++;
+                        continue;
+                    }
+                    let id: int = a.id | 0;
+                    let name: string = String(a.name);
+                    choices.push({ "label": KEYS.Get("io_war_pick_label", { "v1": name + (a.tag ? " [" + a.tag + "]" : ""), "v2": a.members | 0 }), "onPick": (): void => {
+                        then(id, name);
+                    } });
+                }
+                if (!choices.length) {
+                    GLOBAL.Message(KEYS.Get(blocked > 0 ? "io_war_no_targets_busy" : "io_war_no_targets"));
+                    return;
+                }
+                IoShopPicker.Show(KEYS.Get("io_war_pick_title"), KEYS.Get("io_war_pick_text"), choices);
+                return;
+            }
+            if (r.war) {
+                then(r.war.rival | 0, String(r.war.name));
+                return;
+            }
+            for (let f of as3.values(r.foes ?? [])) {
+                let fid: int = f.id | 0;
+                let fname: string = String(f.name);
+                choices.push({ "label": fname + (f.tag ? " [" + f.tag + "]" : ""), "onPick": (): void => {
+                    then(fid, fname);
+                } });
+            }
+            if (!choices.length) {
+                GLOBAL.Message(KEYS.Get("io_intel_no_foes"));
+                return;
+            }
+            IoShopPicker.Show(KEYS.Get("io_intel_pick_title"), KEYS.Get("io_intel_pick_text"), choices);
+        });
+    }
+
     /** The times a start can be planned for: from when it's charged (and 5 minutes on) to 7 days ahead, in the player's clock. */
-    private _pickTime(data: any): void {
+    private _pickTime(data: any, target: int = 0, targetName: string = ""): void {
         let now: number = GLOBAL.Timestamp();
         let ready: number = Math.max(now + 300, (data.endTime | 0) + 60);
         let last: number = now + 7 * 86400 - 60;
@@ -589,8 +699,8 @@ export class PowerUpsTab extends AllianceTabBase {
         }
         at.sort((a: any, b: any): number => a[0] - b[0]);
         let choices: any[] = at.map((a: any): any => ({ "label": a[1], "onPick": (): void => {
-            this._pickTier(data, KEYS.Get("io_pu_plan_title", { "v1": KEYS.Get(String(data.type) + "_name") }), KEYS.Get("io_pu_plan_pick_tier", { "v1": GLOBAL.ioClock(a[0]) }), (tier: int): void => {
-                this._plan(data, a[0], tier);
+            this._pickTier(data, KEYS.Get("io_pu_plan_title", { "v1": KEYS.Get(String(data.type) + "_name") }), KEYS.Get("io_pu_plan_pick_tier", { "v1": GLOBAL.ioClock(a[0]) }) + (targetName ? KEYS.Get("io_pu_bar_vs", { "v1": targetName }) : ""), (tier: int): void => {
+                this._plan(data, a[0], tier, target);
             });
         } }));
         if (!choices.length) {
@@ -600,7 +710,7 @@ export class PowerUpsTab extends AllianceTabBase {
         IoShopPicker.Show(KEYS.Get("io_pu_plan_title", { "v1": KEYS.Get(String(data.type) + "_name") }), KEYS.Get("io_pu_plan_pick_time"), choices);
     }
 
-    private _plan(data: any, at: number, tier: int): void {
+    private _plan(data: any, at: number, tier: int, target: int = 0): void {
         PLEASEWAIT.Show(KEYS.Get("msg_loading"));
         ALLIANCES.ioPlanPowerup(data.powerup_id | 0, at, tier, (response: any): void => {
             PLEASEWAIT.Hide();
@@ -613,10 +723,10 @@ export class PowerUpsTab extends AllianceTabBase {
                 this._render();
                 POWERUPS.ioFromRows(this._data); // (28 November, #50: the top bar's icon at once)
             }
-        });
+        }, target);
     }
 
-    private _activate(data: any, tier: int = 1): void {
+    private _activate(data: any, tier: int = 1, target: int = 0): void {
         PLEASEWAIT.Show(KEYS.Get("msg_loading"));
         ALLIANCES.ActivatePowerup(data.powerup_id | 0, (response: any): void => {
             PLEASEWAIT.Hide();
@@ -630,7 +740,11 @@ export class PowerUpsTab extends AllianceTabBase {
                 this._data = as3.as(response.powerups, Array);
                 this._render();
                 POWERUPS.ioFromRows(this._data); // (28 November, #50: the top bar's icon at once)
+                // (15 December: the War tab's label says a war is on)
+                if (GLOBAL.INFERNO_ONLY && PowerUpsTab.ioIsWar(data)) {
+                    ALLIANCEWINDOW.RefreshTabLabels();
+                }
             }
-        }, tier);
+        }, tier, target);
     }
 }

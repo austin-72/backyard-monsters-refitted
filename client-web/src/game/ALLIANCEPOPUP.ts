@@ -3,7 +3,7 @@ import { int } from "as3";
 import { MovieClip, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
-import { ALLIANCES, ALLIANCEWINDOW, AllianceConstants, AllianceTabBase, BrowseTab, ButtonBrown_CLIP, GLOBAL, InvitesTab, IoAllianceUi, IoBoardTab, IoMembersTab, IoOutpostsTab, IoOverviewTab, KEYS, MembersTab, MyAllianceTab, POPUPSETTINGS, PowerUpsTab, Quad, SOUNDS, SuggestedTab, TweenLite, frame_CLIP } from "@game";
+import { ALLIANCES, ALLIANCEWINDOW, AllianceConstants, AllianceTabBase, BrowseTab, ButtonBrown_CLIP, GLOBAL, InvitesTab, IoAllianceUi, IoBoardTab, IoMembersTab, IoOutpostsTab, IoOverviewTab, IoWarTab, KEYS, MembersTab, MyAllianceTab, POPUPSETTINGS, POWERUPS, PowerUpsTab, Quad, SOUNDS, SuggestedTab, TweenLite, frame_CLIP } from "@game";
 
 export class ALLIANCEPOPUP extends MovieClip {
     static {
@@ -49,6 +49,10 @@ export class ALLIANCEPOPUP extends MovieClip {
         this._contentY = ALLIANCEPOPUP.CONTENT_Y;
         super.$ctor();
         this._io = GLOBAL.INFERNO_ONLY;
+        // (Inferno-only, 15 December: the crests that wear a war frame, for the window's emblems)
+        if (this._io) {
+            ALLIANCES.ioLoadFrames();
+        }
         if (this._io) {
             this._tabY = (ALLIANCEPOPUP.IO_HEADER_Y + AllianceConstants.IO_HEADER_H + 8) | 0;
             this._contentY = (this._tabY + ALLIANCEPOPUP.TAB_H - 1) | 0;
@@ -120,7 +124,7 @@ export class ALLIANCEPOPUP extends MovieClip {
         shield.x = 8;
         shield.y = 6;
         this._header.addChild(shield);
-        IoAllianceUi.emblem(shield, data.image | 0, 52, data.crest);
+        IoAllianceUi.emblem(shield, data.image | 0, 52, data.crest, ALLIANCES._allianceID | 0);
         IoAllianceUi.addText(this._header, String(data.name), 70, 6, 18, AllianceConstants.IO_INK, true, 330);
         let role: string = ALLIANCES.ioRole();
         let line: string = KEYS.Get("io_alliance_header_line", { "v1": String(data.rank || "-"), "v2": String(data.avg_level), "v3": String(data.leader_name) });
@@ -380,6 +384,9 @@ export class ALLIANCEPOPUP extends MovieClip {
                 return KEYS.Get("alliance_tab_members", { "v1": String(ALLIANCES.OnlineCount()), "v2": String(ALLIANCES.MemberCount()) });
             case AllianceConstants.IO_TAB_INVITES:
                 return KEYS.Get("alliance_tab_invites", { "v1": String(ALLIANCES.PendingInviteCount()) });
+            // (15 December: the War tab says when a war is on)
+            case AllianceConstants.IO_TAB_WAR:
+                return KEYS.Get(POWERUPS.ioWar ? "io_alliance_tab_war_on" : "io_alliance_tab_war");
             default:
                 return KEYS.Get(String(AllianceConstants.IO_TAB_LABELS[i]));
         }
@@ -397,6 +404,8 @@ export class ALLIANCEPOPUP extends MovieClip {
                     return new IoBoardTab();
                 case AllianceConstants.IO_TAB_OUTPOSTS:
                     return new IoOutpostsTab();
+                case AllianceConstants.IO_TAB_WAR:
+                    return new IoWarTab();
             }
         }
         switch (idx) {

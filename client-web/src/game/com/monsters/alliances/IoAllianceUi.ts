@@ -160,7 +160,11 @@ export class IoAllianceUi extends ASObject {
     }
 
     /** The alliance's emblem, fitted into a square of `size`: its own crest when it has one (14 October: IoCrest). */
-    public static emblem(container: DisplayObjectContainer, id: int, size: int, crest: any = null): void {
+    public static emblem(container: DisplayObjectContainer, id: int, size: int, crest: any = null, allianceId: int = 0): void {
+        // (Inferno-only, 15 December: an alliance that won a war (Blood Oath) in the last 7 days: its crest in a war frame)
+        if (allianceId > 0 && ALLIANCES.ioWarFrames && ALLIANCES.ioWarFrames.indexOf(allianceId) >= 0) {
+            IoAllianceUi.warFrame(container, size);
+        }
         if (IoCrest.fit(container, crest, size)) {
             return;
         }
@@ -179,6 +183,32 @@ export class IoAllianceUi extends ASObject {
             }
             as3.cast(args[0], DisplayObjectContainer).addChild(bmp);
         }, true, 4, "", [container]);
+    }
+
+    /**
+     * Inferno-only (15 December): the war frame, behind an emblem of `size`: a dark red ring edged in gold, with two
+     * crossed blades at its foot (the alliance won a Blood Oath war in the last 7 days).
+     */
+    public static warFrame(container: DisplayObjectContainer, size: int): void {
+        let f: Sprite = new Sprite();
+        f.name = "ioWarFrame";
+        f.mouseEnabled = false;
+        let c: number = size / 2;
+        let r: number = size / 2 + Math.max(3, size * 0.08);
+        let g: Graphics = f.graphics;
+        g.beginFill(0xD9A93A, 1);
+        g.drawCircle(c, c, r + 2);
+        g.endFill();
+        g.beginFill(0x7A1410, 1);
+        g.drawCircle(c, c, r);
+        g.endFill();
+        let b: number = Math.max(5, size * 0.22);
+        g.lineStyle(Math.max(2, size * 0.05), 0xD9A93A, 1);
+        g.moveTo(c - b, c + r + b * 0.35);
+        g.lineTo(c + b, c + r - b * 0.9);
+        g.moveTo(c + b, c + r + b * 0.35);
+        g.lineTo(c - b, c + r - b * 0.9);
+        container.addChildAt(f, 0);
     }
 
     /** The server's answer as a message, when it is an error (true when it was). */

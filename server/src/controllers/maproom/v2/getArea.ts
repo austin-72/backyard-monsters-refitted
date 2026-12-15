@@ -1,3 +1,4 @@
+import { intelTargetOf } from "../../../services/alliance/war.js";
 import { z } from "zod";
 import { gzip } from "zlib";
 import { promisify } from "util";
@@ -191,6 +192,8 @@ export const getArea: KoaController = async (ctx) => {
 
   ctx.state.lastSeen = lastSeen;
   ctx.state.pendingInvites = pendingInvites;
+  // (Inferno-only, 15 December: the alliance the viewer's Intel Network watches, for userCell: services/alliance/war.ts)
+  ctx.state.ioIntelTarget = await intelTargetOf((ctx.authUser as { alliance_id?: number | null })?.alliance_id).catch(() => 0);
 
   const allianceIds = new Set<number>();
 

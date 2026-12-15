@@ -391,11 +391,15 @@ export class ALLIANCES extends ASObject {
      * @param {int} powerupId - Which power-up to start.
      * @param {Function} onDone - Receives the server response, carrying the refreshed rows.
      */
-    public static ActivatePowerup(powerupId: int, onDone: Function, tier: int = 1): void {
+    public static ActivatePowerup(powerupId: int, onDone: Function, tier: int = 1, target: int = 0): void {
         // (Inferno-only, 22 October: at a tier; 2 runs longer and charges longer after)
         let args: any[] = [["powerup_id", powerupId]];
         if (GLOBAL.INFERNO_ONLY && tier == 2) {
             args.push(["tier", 2]);
+        }
+        // (Inferno-only, 15 December: Blood Oath's rival, Intel Network's target)
+        if (GLOBAL.INFERNO_ONLY && target > 0) {
+            args.push(["target", target]);
         }
         new URLLoaderApi().load(GLOBAL._allianceURL + "activatepowerup", args, (response: any): void => {
             onDone(response);
@@ -416,13 +420,52 @@ export class ALLIANCES extends ASObject {
      * Inferno-only (22 October, the user's pick "C"): plans when a power-up starts (at: seconds; 0 cancels the plan),
      * at a tier. For whoever may start it; the server answers with the rows.
      */
-    public static ioPlanPowerup(powerupId: int, at: number, tier: int, onDone: Function): void {
-        new URLLoaderApi().load(GLOBAL._allianceURL + "planpowerup", [["powerup_id", powerupId], ["at", Math.floor(at)], ["tier", tier]], (response: any): void => {
+    public static ioPlanPowerup(powerupId: int, at: number, tier: int, onDone: Function, target: int = 0): void {
+        let args: any[] = [["powerup_id", powerupId], ["at", Math.floor(at)], ["tier", tier]];
+        if (target > 0) {
+            args.push(["target", target]);
+        }
+        new URLLoaderApi().load(GLOBAL._allianceURL + "planpowerup", args, (response: any): void => {
             onDone(response);
         }, (e: IOErrorEvent): void => {
             onDone(null);
         });
     }
+
+    /**
+     * Inferno-only (15 December): Blood Oath and Intel Network (server: services/alliance/war.ts). `op`: state (the War
+     * tab), targets (whom a Blood Oath can be sworn against; Intel Network's Foes), collect (a war chest: [["prize", id]]),
+     * frames. onDone(response or null).
+     */
+    public static ioWar(op: string, onDone: Function, args: any[] = null): void {
+        let vars: any[] = [["op", op]];
+        if (args) {
+            vars = vars.concat(args);
+        }
+        new URLLoaderApi().load(GLOBAL._allianceURL + "war", vars, (response: any): void => {
+            if (response && response.frames) {
+                ALLIANCES.ioWarFrames = as3.as(response.frames, Array) || [];
+            }
+            onDone(response);
+        }, (e: IOErrorEvent): void => {
+            onDone(null);
+        });
+    }
+
+    /** Inferno-only (15 December): the alliances whose crests wear the war frame (a war won, the last 7 days). */
+    public static ioWarFrames: any[] = [];
+
+    /** Asks for the war frames at most every 2 minutes (the alliance window opening). */
+    public static ioLoadFrames(): void {
+        let now: number = GLOBAL.Timestamp();
+        if (!GLOBAL.INFERNO_ONLY || now - ALLIANCES._ioFramesAt < 120) {
+            return;
+        }
+        ALLIANCES._ioFramesAt = now;
+        ALLIANCES.ioWar("frames", (r: any): void => {});
+    }
+
+    private static _ioFramesAt: number = 0;
 
     public static PurchasePowerup(powerupId: int, hours: int, onDone: Function): void {
         new URLLoaderApi().load(GLOBAL._allianceURL + "purchasepowerup", [["powerup_id", powerupId], ["purchase_hours", hours]], (response: any): void => {

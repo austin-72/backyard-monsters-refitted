@@ -855,7 +855,7 @@ export class BrowseTab extends AllianceTabBase {
         badge.x = PAD;
         badge.y = PAD;
         card.addChild(badge);
-        IoAllianceUi.emblem(badge, rowData.image | 0, BADGE, rowData.crest);
+        IoAllianceUi.emblem(badge, rowData.image | 0, BADGE, rowData.crest, rowData.alliance_id | 0);
         let close: MovieClip = IoAllianceUi.button("X", 22, 22, (e: MouseEvent): void => {
             SOUNDS.Play("close");
             this._dismissActivePopup();

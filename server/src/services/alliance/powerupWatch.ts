@@ -8,6 +8,7 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { announceShout } from "./allianceMessages.js";
 import { runPlannedPowerups } from "./powerups.js";
+import { endDueWars } from "./war.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 
 /** Events older than this when first seen (a server down a while, the first start) are not announced. */
@@ -70,5 +71,9 @@ export const startPowerupWatch = (): void => {
     setInterval(() => {
       runPlannedPowerups().catch((err) => logger.warn(`Alliance planned power-ups: ${err}`));
     }, 15_000).unref();
+    // (15 December: Blood Oath's wars past their end, or with an alliance gone, ended within a minute: war.ts)
+    setInterval(() => {
+      endDueWars().catch((err) => logger.warn(`Alliance wars: ${err}`));
+    }, 60_000).unref();
   }
 };

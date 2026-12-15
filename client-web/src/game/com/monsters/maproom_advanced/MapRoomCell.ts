@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { int, uint } from "as3";
-import { Bitmap, BitmapData, DisplayObject, MovieClip, Shape } from "flash/display";
+import { Bitmap, BitmapData, DisplayObject, MovieClip, Shape, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { ColorTransform, Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
@@ -9,7 +9,7 @@ import { ALLIANCES, AllyInfo, BUILDING5, CREATURES, GLOBAL, HellTileVariants, IM
 export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { _ioTint: -1, _ioBadge: null, _ioBadgeStance: 0, X: 0, Y: 0, _updated: false, _ioShownData: null, _dataAge: 0, _ioSnap: false, _ioUnder: false, _ioPortal: null, _base: 0, _baseID: NaN, _allianceID: 0, _alliance: null, _height: 0, _groundVariant: null, _mine: 0, _facebookID: NaN, _pic_square: null, _userID: 0, _online: 0, _friend: 0, _truce: 0, _name: null, _protected: 0, _resources: null, _hpResources: null, _monsterData: null, _flingerRange: null, _flingerLevel: null, _catapult: null, _level: 0, _destroyed: 0, _damaged: 0, _water: false, _monsters: null, _ticks: 0, _processed: false, _dirty: false, _locked: 0, _hpMonsterData: null, _hpMonsters: null, _invitePendingID: 0, _damage: 0, _workerBusy: false, _inRange: false, _over: false, _terrain: null, _hasWarned: 0, _value: 0, _smokeBMD: null, _smokeDO: null, _smokeRender: false, _smokeParticles: null, _frame: 0, depth: 0, inTest: false, _inAllianceProps: null, _soloProps: null, _picURLs: null, testAllianceIDs: null, _ioWorker2: null, _ioProtUntil: 0, _ioResetAt: 0 });
+        as3.fields(this, { _ioTint: -1, _ioBadge: null, _ioBadgeStance: 0, X: 0, Y: 0, _updated: false, _ioShownData: null, _dataAge: 0, _ioSnap: false, _ioUnder: false, _ioPortal: null, _base: 0, _baseID: NaN, _allianceID: 0, _alliance: null, _height: 0, _groundVariant: null, _mine: 0, _facebookID: NaN, _pic_square: null, _userID: 0, _online: 0, _friend: 0, _truce: 0, _name: null, _protected: 0, _resources: null, _hpResources: null, _monsterData: null, _flingerRange: null, _flingerLevel: null, _catapult: null, _level: 0, _destroyed: 0, _damaged: 0, _water: false, _monsters: null, _ticks: 0, _processed: false, _dirty: false, _locked: 0, _hpMonsterData: null, _hpMonsters: null, _invitePendingID: 0, _damage: 0, _workerBusy: false, _inRange: false, _over: false, _terrain: null, _hasWarned: 0, _value: 0, _smokeBMD: null, _smokeDO: null, _smokeRender: false, _smokeParticles: null, _frame: 0, depth: 0, inTest: false, _inAllianceProps: null, _soloProps: null, _picURLs: null, testAllianceIDs: null, _ioWorker2: null, _ioProtUntil: 0, _ioResetAt: 0, _ioIntel: 0, _ioUa: 0, _ioIntelMark: null, _ioIntelKind: "" });
     }
 
     public X: int;
@@ -321,9 +321,22 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
 
     public _ioResetAt: number;
 
+    /** Inferno-only (15 December): Intel Network watches this yard's alliance; it is being attacked now. */
+    public _ioIntel: int;
+
+    public _ioUa: int;
+
+    private _ioIntelMark: Sprite;
+
+    private _ioIntelKind: string;
+
     /** "Protected: 5h 12m" or "Resets in 7h 40m" (Inferno), or "". */
     public ioStatusLine(): string {
         let now: number = GLOBAL.Timestamp();
+        // (15 December: Intel Network's word, first)
+        if (this._ioIntel && this._ioUa) {
+            return KEYS.Get("io_cell_under_attack");
+        }
         if (this._protected && this._ioProtUntil > now) {
             return KEYS.Get("io_cell_protected", { "v1": GLOBAL.ioDuration(this._ioProtUntil - now) });
         }
@@ -423,6 +436,9 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
         // fresh, for the yard's popup and the refusal)
         this._ioProtUntil = Number(serverData.pu) || 0;
         this._ioResetAt = Number(serverData.rs) || 0;
+        // (Inferno-only, 15 December: Intel Network watches this yard's alliance (it); attacked now (ua))
+        this._ioIntel = serverData.it | 0;
+        this._ioUa = serverData.ua | 0;
         if (serverData.pi) {
             this._invitePendingID = serverData.pi | 0;
         } else {
@@ -1233,6 +1249,7 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
         }
         if (GLOBAL.INFERNO_ONLY) {
             this.ioRelationLook();
+            this.ioIntelLook();
         }
     }
 
@@ -1241,6 +1258,60 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
      * name bar blue and one in a hostile alliance orange (IoFormat.relColour), and a badge right of the bar says F, H
      * or A (your alliance). Cells are recycled, so it is put back as it was for every other yard.
      */
+    /**
+     * Inferno-only (15 December): Intel Network's marks on a yard of the alliance it watches: crossed blades while it is
+     * being attacked, a clock while its protection ends within the hour. Beside the name, as the stance badge is.
+     */
+    private ioIntelLook(): void {
+        let flag: any = this.mc && this.mc.mcPlayer ? this.mc.mcPlayer.mcFlag : null;
+        let kind: string = "";
+        if (flag && flag.nameBar && this._ioIntel && (this._base == 2 || this._base == 3)) {
+            let left: number = this._ioProtUntil - GLOBAL.Timestamp();
+            kind = this._ioUa ? "attack" : (this._protected && left > 0 && left <= 3600 ? "clock" : "");
+        }
+        if (!kind) {
+            if (this._ioIntelMark) {
+                this._ioIntelMark.visible = false;
+            }
+            return;
+        }
+        if (!this._ioIntelMark) {
+            this._ioIntelMark = new Sprite();
+            this._ioIntelMark.mouseEnabled = false;
+            this._ioIntelMark.mouseChildren = false;
+        }
+        let m: Sprite = this._ioIntelMark;
+        m.name = kind == "attack" ? "ioIntelAttack" : "ioIntelClock";
+        if (m.parent != flag) {
+            flag.addChild(m);
+        }
+        if (kind != this._ioIntelKind) {
+            let g: any = m.graphics;
+            g.clear();
+            g.lineStyle(1, 0x000000, 0.8);
+            g.beginFill(kind == "attack" ? 0xC8402A : 0xF2C14E, 1);
+            g.drawCircle(0, 0, 7);
+            g.endFill();
+            g.lineStyle(1.6, kind == "attack" ? 0xFFFFFF : 0x3A2200, 1);
+            if (kind == "attack") {
+                g.moveTo(-4, -4);
+                g.lineTo(4, 4);
+                g.moveTo(4, -4);
+                g.lineTo(-4, 4);
+            } else {
+                g.moveTo(0, 0);
+                g.lineTo(0, -4.5);
+                g.moveTo(0, 0);
+                g.lineTo(3, 1.5);
+            }
+            this._ioIntelKind = kind;
+        }
+        let edge: Rectangle = flag.nameBar.getBounds(flag);
+        m.x = Math.round(edge.x - 10);
+        m.y = Math.round(edge.y + edge.height / 2);
+        m.visible = true;
+    }
+
     private ioRelationLook(): void {
         let flag: any = this.mc && this.mc.mcPlayer ? this.mc.mcPlayer.mcFlag : null;
         if (!flag || !flag.nameBar) {

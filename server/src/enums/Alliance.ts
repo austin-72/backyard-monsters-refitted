@@ -86,4 +86,11 @@ export enum AlliancePowerupType {
   HARVEST_MOON = "ap_harvestmoon",
   /** Inferno-only: every member's builds and upgrades take 15% less time (the stronger of it and Sharper Tools). */
   BUILDERS_GUILD = "ap_buildersguild",
+  /**
+   * Inferno-only (15 December, the user's): a war on another alliance, forced on it (services/alliance/war.ts). It
+   * runs on both alliances' rows at once, at the same tier, and both charge again after.
+   */
+  BLOOD_OATH = "ap_bloodoath",
+  /** Inferno-only (15 December, the user's): the rival's (or a Foe's) power-ups, protection and raids seen (war.ts). */
+  INTEL_NETWORK = "ap_intelnetwork",
 }

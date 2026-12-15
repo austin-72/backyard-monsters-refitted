@@ -186,6 +186,7 @@ import { activatePowerup } from "./controllers/alliance/activatePowerup.js";
 import { isAdmin } from "./services/admin/admin.js";
 import { purchasePowerup } from "./controllers/alliance/purchasePowerup.js";
 import { planPowerupController } from "./controllers/alliance/planPowerup.js";
+import { warController } from "./controllers/alliance/war.js";
 import { deletePinController, getOutposts, getPins, movePinController, pinLifeController, savePinController, sentInvitesController, setOfficer } from "./controllers/alliance/ioAllianceBoard.js";
 
 const router = new Router();
@@ -571,6 +572,8 @@ router.post("/alliance/activatepowerup", verifyUserAuth, logRequest, activatePow
 router.post("/alliance/purchasepowerup", verifyUserAuth, logRequest, purchasePowerup);
 // (Inferno-only, 22 October: a power-up's planned start)
 router.post("/alliance/planpowerup", verifyUserAuth, logRequest, planPowerupController);
+// (Inferno-only, 15 December: Blood Oath and Intel Network, the War tab: controllers/alliance/war.ts)
+router.post("/alliance/war", verifyUserAuth, logRequest, warController);
 router.post("/alliance/changeinvitestatus", verifyUserAuth, logRequest, changeInviteStatus);
 router.get("/alliance/getmessages", verifyUserAuth, logRequest, getMessages);
 router.post("/alliance/deletemessages", verifyUserAuth, logRequest, deleteMessages);

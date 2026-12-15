@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, int, uint } from "as3";
-import { AllianceArmamentBuff, AllianceBuildersGuildBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, AutoBankBaseBuff, BaseBuff, BuildingDefenseBuff, Console, MonsterAttackDamageBuff, MonsterDamageBuff, MonsterDefenseDamageBuff, ResourceCapacityBaseBuff, TowerDamageBuff } from "@game";
+import { AllianceArmamentBuff, AllianceBloodOathBuff, AllianceBuildersGuildBuff, AllianceIntelNetworkBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, AutoBankBaseBuff, BaseBuff, BuildingDefenseBuff, Console, MonsterAttackDamageBuff, MonsterDamageBuff, MonsterDefenseDamageBuff, ResourceCapacityBaseBuff, TowerDamageBuff } from "@game";
 
 export class BaseBuffLibrary extends ASObject {
     public static readonly k_ATTACKING: string = "attacking";
@@ -25,6 +25,9 @@ export class BaseBuffLibrary extends ASObject {
         // (Inferno-only, 22 October)
         BaseBuffLibrary.addBaseBuff(AllianceHarvestMoonBuff.ID, new BuffData(AllianceHarvestMoonBuff));
         BaseBuffLibrary.addBaseBuff(AllianceBuildersGuildBuff.ID, new BuffData(AllianceBuildersGuildBuff));
+        // (Inferno-only, 15 December: the war power-ups' lines under the top bar's icons)
+        BaseBuffLibrary.addBaseBuff(AllianceBloodOathBuff.ID, new BuffData(AllianceBloodOathBuff));
+        BaseBuffLibrary.addBaseBuff(AllianceIntelNetworkBuff.ID, new BuffData(AllianceIntelNetworkBuff));
     }
 
     private static addBaseBuff(param1: uint, ...rest: any[]): void {

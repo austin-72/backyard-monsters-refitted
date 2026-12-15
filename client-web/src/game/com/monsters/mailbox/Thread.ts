@@ -3,7 +3,7 @@ import { int, uint } from "as3";
 import { Sprite, StageDisplayState } from "flash/display";
 import { Event, FocusEvent, FullScreenEvent, IOErrorEvent, KeyboardEvent, MouseEvent, TimerEvent } from "flash/events";
 import { Timer } from "flash/utils";
-import { ALLIANCES, Chat, Contact, GLOBAL, KEYS, LOGGER, LOGIN, MAPROOM, MailBox, MapRoomManager, SOUNDS, ScrollSet, ThreadData, ThreadMember, Thread_CLIP, UI2, URLLoaderApi, com_monsters_mailbox_Message as Message, com_monsters_maproom_advanced_MapRoom as MapRoom, frame, popup_report } from "@game";
+import { ALLIANCES, Chat, Contact, GLOBAL, IoWarChest, KEYS, LOGGER, LOGIN, MAPROOM, MailBox, MapRoomManager, SOUNDS, ScrollSet, ThreadData, ThreadMember, Thread_CLIP, UI2, URLLoaderApi, com_monsters_mailbox_Message as Message, com_monsters_maproom_advanced_MapRoom as MapRoom, frame, popup_report } from "@game";
 
 export class Thread extends Thread_CLIP {
     static {
@@ -332,6 +332,23 @@ export class Thread extends Thread_CLIP {
                 this.addChild(this.denyBtn);
             }
         }
+        // (Inferno-only, 15 December: a Blood Oath war chest's letter: Collect, as long as some of it is left)
+        let ioPrize: any = GLOBAL.INFERNO_ONLY ? this.ioPrizeOf() : null;
+        if (ioPrize) {
+            this.acceptBtn.SetupKey("io_war_collect");
+            this.acceptBtn.name = "ioWarCollectMail";
+            this.acceptBtn.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                IoWarChest.collect(ioPrize.id | 0, (r: any): void => {
+                    if (r && r.done && this.contains(this.acceptBtn)) {
+                        this.removeChild(this.acceptBtn);
+                    }
+                });
+            });
+            this.outline_mc.width = 230;
+            this.largeOutline_mc.width = 230;
+            this.msg_txt.width = 230;
+            this.addChild(this.acceptBtn);
+        }
         this.acceptBtn.Enabled = this.denyBtn.Enabled = this.sendBtn.Enabled = this.viewBtn.Enabled = false;
         this.msg_txt.htmlText = "";
         this.timer = new Timer(500);
@@ -466,6 +483,16 @@ export class Thread extends Thread_CLIP {
         this.Validate();
         this.acceptBtn.Enabled = this.denyBtn.Enabled = this.sendBtn.Enabled = this.viewBtn.Enabled = false;
         this.onMsgFocusOut();
+    }
+
+    /** Inferno-only (15 December): the war chest a letter to the player carries, not all collected yet (or null). */
+    private ioPrizeOf(): any {
+        for (let m of as3.values(this.data.convo ?? [])) {
+            if (m && m.io_prize && !m.io_prize.collected && Number(m.targetid) == Number(LOGIN._playerID)) {
+                return m.io_prize;
+            }
+        }
+        return null;
     }
 
     private migrateAccept(param1: MouseEvent): void {

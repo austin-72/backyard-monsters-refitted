@@ -7,6 +7,8 @@ import { requireAlliancePerm } from "../../services/alliance/ioOfficerPerms.js";
 import { setAllianceRelationship } from "../../services/alliance/relationships.js";
 import { cannotChangeRelationshipErr } from "../../errors/errors.js";
 import type { KoaController } from "../../utils/KoaController.js";
+import { atWarWith } from "../../services/alliance/war.js";
+import { ClientSafeError } from "../../middleware/clientSafeError.js";
 import { questBump } from "../../services/quests/questProgress.js";
 
 /**
@@ -36,6 +38,11 @@ export const changeRelationship: KoaController = async (ctx) => {
   if (!target) throw cannotChangeRelationshipErr();
 
   const mapVersionMismatch = target.map_version !== alliance.map_version;
+
+  // (Inferno-only, 15 December: two alliances at war (Blood Oath) stay Foes until it ends: services/alliance/war.ts)
+  if (await atWarWith(alliance.id, target.id)) {
+    throw new ClientSafeError({ message: `Your alliance is at war with ${target.name}: the flag stays Foe until the war is over.`, status: Status.CONFLICT, data: {}, isClientFriendly: true });
+  }
   
   if (mapVersionMismatch) throw cannotChangeRelationshipErr();
 

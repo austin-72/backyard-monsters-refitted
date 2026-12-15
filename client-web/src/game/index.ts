@@ -740,6 +740,8 @@ export { IoAllianceMembersPopup } from "./com/monsters/alliances/tabs/IoAlliance
 export { IoBoardTab } from "./com/monsters/alliances/tabs/IoBoardTab";
 export { IoMembersTab } from "./com/monsters/alliances/tabs/IoMembersTab";
 export { IoOutpostsTab } from "./com/monsters/alliances/tabs/IoOutpostsTab";
+export { IoWarTab } from "./com/monsters/alliances/tabs/IoWarTab";
+export { IoWarChest } from "./com/monsters/alliances/IoWarChest";
 export { IoOverviewTab } from "./com/monsters/alliances/tabs/IoOverviewTab";
 export { IoPinEditorPopup } from "./com/monsters/alliances/tabs/IoPinEditorPopup";
 export { MemberActionPopup } from "./com/monsters/alliances/tabs/MemberActionPopup";
@@ -786,6 +788,8 @@ export { AllianceConquestBuff } from "./com/monsters/baseBuffs/buffs/AllianceCon
 export { AllianceDeclareWarBuff } from "./com/monsters/baseBuffs/buffs/AllianceDeclareWarBuff";
 export { AllianceHarvestMoonBuff } from "./com/monsters/baseBuffs/buffs/AllianceHarvestMoonBuff";
 export { AllianceBuildersGuildBuff } from "./com/monsters/baseBuffs/buffs/AllianceBuildersGuildBuff";
+export { AllianceBloodOathBuff } from "./com/monsters/baseBuffs/buffs/AllianceBloodOathBuff";
+export { AllianceIntelNetworkBuff } from "./com/monsters/baseBuffs/buffs/AllianceIntelNetworkBuff";
 export { AutoBankBaseBuff } from "./com/monsters/baseBuffs/buffs/AutoBankBaseBuff";
 export { ArmorPropertyModifier } from "./com/monsters/monsters/components/modifiers/ArmorPropertyModifier";
 export { BuildingDefenseBuff } from "./com/monsters/baseBuffs/buffs/BuildingDefenseBuff";

@@ -33,6 +33,16 @@ export class AlliancePowerup {
   @Property({ type: "number", nullable: true })
   plan_by?: number | null = null;
 
+  /**
+   * Inferno-only (15 December): the alliance a run is aimed at (Blood Oath: the rival; Intel Network: who it watches),
+   * and a planned start's.
+   */
+  @Property({ type: "number", nullable: true })
+  target?: number | null = null;
+
+  @Property({ type: "number", nullable: true })
+  plan_target?: number | null = null;
+
   @Property({ type: Date, onUpdate: () => new Date() })
   updated_at: Date = new Date();
 }

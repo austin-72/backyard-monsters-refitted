@@ -1,6 +1,7 @@
 import { POWERUP_LABEL, SHOUT_TEXT, STANCE_LABEL } from "../../config/AllianceConfig.js";
 import { AllianceMessageType, type AllianceStance, type AlliancePowerupType } from "../../enums/Alliance.js";
 import type { Alliance } from "../../database/models/alliance.model.js";
+import { warShoutText } from "./warText.js";
 
 
 type ShoutTarget = Pick<Alliance, "name"> | null;
@@ -126,9 +127,13 @@ export const composeShout = (type: AllianceMessageType, username: string, body: 
         const { powerup, state, at, tier, hours } = JSON.parse(body) as { powerup?: string; state?: string; at?: number; tier?: number; hours?: number };
         const label = POWERUP_LABEL[powerup as AlliancePowerupType];
         if (!label) return "";
+        // (Inferno-only, 15 December: Blood Oath's war, Intel Network: services/alliance/warText.ts)
+        const war = warShoutText(username, JSON.parse(body) as Record<string, unknown>);
+        if (war) return war;
         // (Inferno-only, 22 October: planned starts. {at:N} is a time the game shows in the player's own clock)
         const tierWords = Number(tier) === 2 ? ` at Tier II (${Number(hours) || 0} hours)` : "";
-        if (state === "planned") return `${username} planned the ${label} Power-Up${tierWords} to start {at:${Number(at) || 0}}.`;
+        const against = (JSON.parse(body) as { rival?: string }).rival ? ` against ${(JSON.parse(body) as { rival?: string }).rival}` : "";
+        if (state === "planned") return `${username} planned the ${label} Power-Up${against}${tierWords} to start {at:${Number(at) || 0}}.`;
         if (state === "unplanned") return `${username} cancelled the planned start of the ${label} Power-Up.`;
         if (state === "soon") return `The ${label} Power-Up starts {in:${Number(at) || 0}}, as ${username} planned.`;
         if (state === "plan_started") return `The ${label} Power-Up has started${tierWords}, as ${username} planned!`;

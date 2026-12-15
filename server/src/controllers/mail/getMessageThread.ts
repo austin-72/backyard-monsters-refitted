@@ -8,6 +8,7 @@ import { countUnreadMessage } from "../../services/mail/countUnreadMessage.js";
 import { findUserMessages } from "../../services/mail/findUserMessages.js";
 import { Message } from "../../database/models/message.model.js";
 import { FilterFrontendKeys } from "../../utils/FrontendKey.js";
+import { prizesByMessage } from "../../services/alliance/war.js";
 
 /**
  * Controller to get multiple messages with single threadid.
@@ -48,10 +49,13 @@ export const getMessageThread: KoaController = async (ctx) => {
       await postgres.em.flush();
     }
 
+    // (Inferno-only, 15 December: a war chest's letter carries the chest, for the mail window's Collect button:
+    // services/alliance/war.ts)
+    const prizes = await prizesByMessage(user.userid, messages.filter((m) => m.targetid === user.userid).map((m) => String(m.id)));
     const thread = Object.fromEntries(
       messages.map((message: Message) => [
         message.messageid,
-        FilterFrontendKeys(message),
+        prizes.has(String(message.id)) ? { ...FilterFrontendKeys(message), io_prize: prizes.get(String(message.id)) } : FilterFrontendKeys(message),
       ])
     );
 
