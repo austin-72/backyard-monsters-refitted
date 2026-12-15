@@ -36,7 +36,7 @@ import { sendMailId } from "../mail/sendMail.js";
  *    button (and in the War tab). It goes in only as far as the storage has room; the rest waits for another Collect.
  *  - An alliance that disbands loses the war at once.
  *
- * Intel Network (72 hours, then 6 days; Tier II 144, then 12): aimed at the Blood Oath rival when at war, else at an
+ * Intel Network (24 hours, then 6 days; Tier II 48, then 12: the user's, later on 15 December): aimed at the Blood Oath rival when at war, else at an
  * alliance the members' alliance has flagged Foe. While it runs, the War tab shows that alliance's running power-ups
  * and when each of its members' yards' protection ends, and the map marks its yards being attacked now and those
  * whose protection ends within the hour. The alliance watched is shown that it is (an eye, in its War tab).

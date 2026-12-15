@@ -24,7 +24,7 @@
         {
           "area": "Alliances",
           "title": "New power-up: Intel Network",
-          "text": "Watch your Blood Oath rival, or, when you're not at war, an alliance you've flagged Foe. While it runs, the War tab shows their running power-ups and when each of their yards' protection ends, and the map marks their yards being attacked now (red) and those whose protection ends within the hour (a clock). They see that they're being watched. It lasts 72 hours, then recharges for 6 days (Tier II: 144 hours, then 12 days)."
+          "text": "Watch your Blood Oath rival, or, when you're not at war, an alliance you've flagged Foe. While it runs, the War tab shows their running power-ups and when each of their yards' protection ends, and the map marks their yards being attacked now (red) and those whose protection ends within the hour (a clock). They see that they're being watched. It lasts 24 hours, then recharges for 6 days (Tier II: 48 hours, then 12 days)."
         },
         {
           "area": "Alliances",
@@ -35,6 +35,11 @@
           "area": "Alliances",
           "title": "Seven power-ups in the tab",
           "text": "The Power-Ups tab scrolls now, to fit all seven."
+        },
+        {
+          "area": "Alliances",
+          "title": "Ready from the start",
+          "text": "Blood Oath and Intel Network are charged for every alliance that already exists, so the first wars can start today."
         }
       ]
     },

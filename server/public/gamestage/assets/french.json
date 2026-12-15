@@ -8867,7 +8867,7 @@
     "ap_intelnetwork": "Réseau d'espions",
     "ap_intelnetwork_name": "Réseau d'espions",
     "ap_intelnetwork_desc": "<b>Réseau d'espions</b><br>Ton alliance surveille un rival : vois l'onglet Guerre.",
-    "ap_intelnetwork_description": "Surveille ton rival du Serment de sang, ou un Ennemi : ses power-ups en cours, la fin de la protection de ses bases, et ses bases attaquées sur la carte. Dure 72 heures.",
+    "ap_intelnetwork_description": "Surveille ton rival du Serment de sang, ou un Ennemi : ses power-ups en cours, la fin de la protection de ses bases, et ses bases attaquées sur la carte. Dure 24 heures.",
     "io_alliance_tab_war": "Guerre",
     "io_alliance_tab_war_on": "Guerre !",
     "io_pu_bar_war": "En guerre contre #v1# : encore #v2#",

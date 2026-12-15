@@ -82,7 +82,8 @@ export const POWERUP_RULES: PowerupRules[] = [
           hourly_cost: infernoOnlyConfig.prices.powerupHour,
         },
         // (15 December, the user's: a war both alliances are in, forced on the rival, 72 h then 7 days' charge, or
-        // 144 h then 14 days at Tier II; and Intel Network, 72 h then 6 days, or 144 h then 12: services/alliance/war.ts)
+        // 144 h then 14 days at Tier II; and Intel Network, 72 h then 6 days, or 144 h then 12: services/alliance/war.ts;
+        // later that day, the user's: Intel Network 24 h, or 48 h at Tier II)
         {
           powerup_id: 6,
           type: AlliancePowerupType.BLOOD_OATH,
@@ -94,10 +95,10 @@ export const POWERUP_RULES: PowerupRules[] = [
         {
           powerup_id: 7,
           type: AlliancePowerupType.INTEL_NETWORK,
-          running_time: 72 * 3600,
+          running_time: 24 * 3600,
           recharge_time: 6 * 24 * 3600,
           hourly_cost: infernoOnlyConfig.prices.powerupHour,
-          tier2: { run: 144 * 3600, recharge: 12 * 24 * 3600 },
+          tier2: { run: 48 * 3600, recharge: 12 * 24 * 3600 },
         },
       ]
     : []),

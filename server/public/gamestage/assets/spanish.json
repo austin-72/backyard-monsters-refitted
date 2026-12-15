@@ -8868,7 +8868,7 @@
     "ap_intelnetwork": "Red de espías",
     "ap_intelnetwork_name": "Red de espías",
     "ap_intelnetwork_desc": "<b>Red de espías</b><br>Tu alianza vigila a un rival: mira la pestaña Guerra.",
-    "ap_intelnetwork_description": "Vigila a tu rival del Juramento de sangre, o a un Enemigo: sus potenciadores activos, cuándo acaba la protección de sus bases y sus bases atacadas en el mapa. Dura 72 horas.",
+    "ap_intelnetwork_description": "Vigila a tu rival del Juramento de sangre, o a un Enemigo: sus potenciadores activos, cuándo acaba la protección de sus bases y sus bases atacadas en el mapa. Dura 24 horas.",
     "io_alliance_tab_war": "Guerra",
     "io_alliance_tab_war_on": "¡Guerra!",
     "io_pu_bar_war": "En guerra con #v1#: quedan #v2#",
