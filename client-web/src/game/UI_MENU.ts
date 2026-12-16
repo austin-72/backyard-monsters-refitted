@@ -33,15 +33,27 @@ export class UI_MENU extends Sprite {
         this.bStore = new StoneButton();
         this.bMap = new StoneButton();
         if (GLOBAL.INFERNO_ONLY) {
+            // (16 December, the user's: all of the bar's buttons shorter)
+            for (let b of [this.bBuild, this.bQuests, this.bStore, this.bMap]) {
+                b.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
+            }
             this.bMap1 = new StoneButton();
+            this.bMap1.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
             if (GLOBAL._flags && GLOBAL._flags.io_mr3) {
                 this.bMap3 = new StoneButton();
+                this.bMap3.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
             }
         }
         if (BASE.isOutpostMapRoom2Only) {
             this.bKits = new StoneButton();
+            if (GLOBAL.INFERNO_ONLY) {
+                this.bKits.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
+            }
         }
     }
+
+    /** Inferno-only (16 December, the user's): the bar's buttons' height (36 before). */
+    public static readonly IO_BUTTON_HEIGHT: int = 28;
 
     public Setup(): void {
         let cbf1: Function = null;
@@ -102,7 +114,51 @@ export class UI_MENU extends Sprite {
         }
     }
 
+    /**
+     * Inferno-only (16 December, the user's: "make the MR1/MR2/MR3 buttons on a new line above buildings/quests/store"):
+     * two rows, the map rooms above, each row centred on the bar.
+     */
+    private ioSortTwoRows(): boolean {
+        let bottom: any[] = BASE.isOutpostMapRoom2Only ? [this.bKits, this.bBuild, this.bQuests, this.bStore] : GLOBAL.mode != GLOBAL._loadmode ? [this.bBuild, this.bStore] : [this.bBuild, this.bQuests, this.bStore];
+        let top: any[] = [this.bMap1, this.bMap];
+        if (this.bMap3) {
+            top.push(this.bMap3);
+        }
+        for (let b of bottom.concat(top)) {
+            if (!b || b._bm == null) {
+                return false;
+            }
+        }
+        let rowWidth = (row: any[]): number => {
+            let w: number = 0;
+            for (let b of row) {
+                w += b.getButtonWidth();
+            }
+            return w + this.buttonspacing * (row.length - 1);
+        };
+        let h: number = UI_MENU.IO_BUTTON_HEIGHT;
+        let pad: number = 7;
+        let gap: number = 4;
+        let width: number = Math.max(rowWidth(bottom), rowWidth(top)) + this.woodmargin * 2;
+        let place = (row: any[], y: number): void => {
+            let x: number = Math.round((width - rowWidth(row)) / 2);
+            for (let b of row) {
+                b.x = x;
+                b.y = y;
+                x += b.getButtonWidth() + this.buttonspacing;
+            }
+        };
+        place(top, pad);
+        place(bottom, pad + h + gap);
+        this.wood.setSize(width, pad * 2 + h * 2 + gap);
+        this._sorted = true;
+        return true;
+    }
+
     public sortAll(): boolean {
+        if (GLOBAL.INFERNO_ONLY && this.bMap1) {
+            return this.ioSortTwoRows();
+        }
         let _loc1_: any[] = null;
         let _loc2_: StoneButton = null;
         let _loc3_: StoneButton = null;

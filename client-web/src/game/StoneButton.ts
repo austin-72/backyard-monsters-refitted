@@ -6,7 +6,7 @@ import { GLOBAL, ImageCache, ImageText, KEYS, ScaleBitmap, button_alert } from "
 
 export class StoneButton extends Sprite {
     static {
-        as3.fields(this, { _enabled: true, _bmd: null, _bm: null, label: null, size: 0, _alert: "", _multiline: false, spinnerInset: 7, alertMC: null, _tgtWidth: 0, margin: 12 });
+        as3.fields(this, { _enabled: true, _bmd: null, _bm: null, label: null, size: 0, _alert: "", _multiline: false, spinnerInset: 7, alertMC: null, _tgtWidth: 0, margin: 12, ioHeight: 36 });
     }
 
     public static _bgKeys: any[] = [{ "key": "ui/stone1.png", "width": 54, "height": 36 }, { "key": "ui/stone2.png", "width": 59, "height": 36 }, { "key": "ui/stone3.png", "width": 79, "height": 36 }];
@@ -23,6 +23,9 @@ export class StoneButton extends Sprite {
     public alertMC: button_alert;
     private _tgtWidth: int;
     public margin: int;
+
+    /** Inferno-only (16 December, the user's): the button's height (the bottom bar's are shorter); 36 as before. */
+    public ioHeight: int;
 
     public $ctor(): void {
         super.$ctor();
@@ -122,7 +125,7 @@ export class StoneButton extends Sprite {
             let _loc4_: number = this._tgtWidth / _loc3_.width;
             let _loc5_: ScaleBitmap = null;
             (_loc5_ = new ScaleBitmap(_loc3_)).scale9Grid = new Rectangle(10, 10, 10, 10);
-            _loc5_.setSize(this._tgtWidth, 36);
+            _loc5_.setSize(this._tgtWidth, this.ioHeight > 0 ? this.ioHeight : 36);
             this._bmd = new BitmapData(_loc5_.width, _loc5_.height, true, 0);
             this._bmd.draw(as3.cast(_loc5_, IBitmapDrawable));
             let _loc6_: Matrix = null;
