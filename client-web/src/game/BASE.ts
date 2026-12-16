@@ -478,6 +478,12 @@ export class BASE extends ASObject {
         BASE._ioDeltaSeq = BASE.ioNewDeltaSeq();
     }
 
+    /** Inferno-only (15 December): the next load comes from Map Room 1 (MAPROOM_INFERNO's player handler sets it). */
+    public static ioMr1Next: boolean = false;
+
+    /** Inferno-only (15 December): the attack now was sent from Map Room 1: its end goes back there (ATTACK). */
+    public static ioFromMr1: boolean = false;
+
     public static LoadBase(url: string = null, userId: number = 0, baseId: number = 0, baseMode: string = "build", isError: boolean = false, baseType: int = -1, cellId: number = 0, keyValuePairs: any[] = null): boolean {
         // (Inferno-only, 27 November, Goldair1's report #4: the freeze recorder's steps: IoFreezeWatch)
         IoFreezeWatch.mark("LoadBase " + baseMode + " base " + baseId + " user " + userId + " type " + baseType + " cell " + cellId);
@@ -745,7 +751,14 @@ export class BASE extends ASObject {
         }
         requestData.push(["baseid", BASE._baseID]);
         requestData.push(["type", _loc7_]);
-        requestData.push(["mapversion", MapRoomManager.instance.mapRoomVersion]);
+        // (Inferno-only, 15 December: a load from Map Room 1 (an attack or a look at a player's yard) says so; the game
+        // itself stays on Map Room 2. ioFromMr1: an attack from it, for the way back after it.)
+        let ioMr1: boolean = GLOBAL.INFERNO_ONLY && BASE.ioMr1Next;
+        BASE.ioMr1Next = false;
+        if (GLOBAL.INFERNO_ONLY) {
+            BASE.ioFromMr1 = ioMr1 && _loc7_ == GLOBAL.e_BASE_MODE.ATTACK;
+        }
+        requestData.push(["mapversion", ioMr1 ? MapRoomManager.MAP_ROOM_VERSION_1 : MapRoomManager.instance.mapRoomVersion]);
         if (MapRoomManager.instance.viewOnly && (GLOBAL.mode == GLOBAL.e_BASE_MODE.VIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
             requestData.push(["worldid", MapRoomManager.instance.worldID]);
         }

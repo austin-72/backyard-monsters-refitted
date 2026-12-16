@@ -184,7 +184,14 @@ export class PlayerHandler extends Sprite {
             this._BRIDGE.setVisitingFriend(false);
         }
         _loc3_ = _loc2_.wm.Get() == 1 ? "iwmview" : "iview";
-        this._BRIDGE.LoadBase(null, null, this.player.data.baseid.Get(), _loc3_, false, EnumYardType.INFERNO_YARD);
+        // (Inferno-only, 15 December: Map Room 1's yards are players' main yards, seen as Map Room 2's are; the load
+        // says it comes from Map Room 1: BASE.ioMr1Next)
+        if (GLOBAL.INFERNO_ONLY) {
+            BASE.ioMr1Next = true;
+            this._BRIDGE.LoadBase(null, null, this.player.data.baseid.Get(), GLOBAL.e_BASE_MODE.VIEW, false, EnumYardType.MAIN_YARD);
+        } else {
+            this._BRIDGE.LoadBase(null, null, this.player.data.baseid.Get(), _loc3_, false, EnumYardType.INFERNO_YARD);
+        }
         if (this._BRIDGE && this._BRIDGE.MAPROOM && Boolean(this._BRIDGE.MAPROOM._mc)) {
             this._BRIDGE.MAPROOM._mc.Hide();
         }
@@ -289,8 +296,15 @@ export class PlayerHandler extends Sprite {
         } else {
             this._BRIDGE.setVisitingFriend(false);
         }
-        MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
-        BASE.LoadBase(null, 0, Number(param1), param2, false, EnumYardType.INFERNO_YARD);
+        // (Inferno-only, 15 December: an attack on a player's main yard, sent as Map Room 1's (no range: the server checks
+        // the yard is on the attacker's list); the game stays on Map Room 2 otherwise)
+        if (GLOBAL.INFERNO_ONLY) {
+            BASE.ioMr1Next = true;
+            BASE.LoadBase(null, 0, Number(param1), GLOBAL.e_BASE_MODE.ATTACK, false, EnumYardType.MAIN_YARD);
+        } else {
+            MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
+            BASE.LoadBase(null, 0, Number(param1), param2, false, EnumYardType.INFERNO_YARD);
+        }
         if (!MAPROOM_DESCENT.DescentPassed && param2 == "iwmattack") {
             LOGGER.Stat([87, _loc3_.level.Get(), "Attacked"]);
         }

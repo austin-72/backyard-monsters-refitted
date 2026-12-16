@@ -32,6 +32,10 @@ export class UI_BOTTOM extends ASObject {
         UI_BOTTOM._mc.bQuests.addEventListener(MouseEvent.CLICK, QUESTS.Show);
         UI_BOTTOM._mc.bStore.addEventListener(MouseEvent.CLICK, UI_BOTTOM.clickedStore);
         UI_BOTTOM._mc.bMap.addEventListener(MouseEvent.CLICK, GLOBAL.ShowMap);
+        // (Inferno-only, 15 December: Map Room 1)
+        if (UI_BOTTOM._mc.bMap1) {
+            UI_BOTTOM._mc.bMap1.addEventListener(MouseEvent.CLICK, GLOBAL.ioShowMap1);
+        }
         if (UI_BOTTOM._missions) {
             GLOBAL._layerUI.addChild(UI_BOTTOM._missions);
         }
@@ -116,6 +120,9 @@ export class UI_BOTTOM extends ASObject {
                 UI_BOTTOM._mc.bStore.Enabled = BASE.isMainYardInfernoOnly || GLOBAL.INFERNO_ONLY && BASE.isMainYard;
             }
         }
+        if (UI_BOTTOM._mc.bMap1) {
+            UI_BOTTOM._mc.bMap1.Enabled = Boolean(GLOBAL._bMap) || !BASE.isMainYard;
+        }
         if (Boolean(GLOBAL._bMap) || !BASE.isMainYard) {
             UI_BOTTOM._mc.bMap.Enabled = true;
         } else {
@@ -153,6 +160,9 @@ export class UI_BOTTOM extends ASObject {
             UI_BOTTOM._mc.bQuests.removeEventListener(MouseEvent.CLICK, QUESTS.Show);
             UI_BOTTOM._mc.bStore.removeEventListener(MouseEvent.CLICK, STORE.Show(1, 1));
             UI_BOTTOM._mc.bMap.removeEventListener(MouseEvent.CLICK, GLOBAL.ShowMap);
+            if (UI_BOTTOM._mc.bMap1) {
+                UI_BOTTOM._mc.bMap1.removeEventListener(MouseEvent.CLICK, GLOBAL.ioShowMap1);
+            }
             UI_BOTTOM._mc.parent.removeChild(UI_BOTTOM._mc);
             UI_BOTTOM._mc = null;
         }

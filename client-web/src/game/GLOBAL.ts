@@ -8,7 +8,7 @@ import { SharedObject, URLLoader, URLRequest, URLRequestMethod, URLVariables, na
 import { TextField, TextFormat } from "flash/text";
 import { Capabilities } from "flash/system";
 import { getTimer, setTimeout } from "flash/utils";
-import { IoShinyLock, IoWin, ABTest, ACADEMY, ArcadeWindow, ATTACK, BASE, BFOUNDATION, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING14, BUILDING16, BUILDING5, BUILDING9, Bunker, BYMConfig, CasinoWindow, CellData, ChampionBase, CHAMPIONCAGE, Chat, Console, CREATURELOCKER, CREATURES, CREEPS, Cubic, EFFECTS, EnumBaseMode, EnumYardType, ERRORMESSAGE, Fire, FIREBALLS, GAME, HATCHERY, HATCHERYCC, HOUSING, ICoreBuilding, ImageCache, IMapRoomCell, INFERNOQUAKETOWER, INFERNOYARDPROPS, InstanceManager, IoBugReport, IOBuild, IoPets, IoShop, IoPinchZoom, IoReplayPlayer, IoReplayRecorder, IoSiege, BUILDINGINFO, IoTilt, IoToast, IoMaintenance, ITickable, KEYS, LOGGER, LOGIN, MAILBOX, MAP, MAPROOM, MapRoom3AssetCache, MapRoom3TileSetManager, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, md5, MESSAGE, MONSTERBAITER, MonsterBase, MONSTERBUNKER, OUTPOST_YARD_PROPS, PATHING, Player, PLEASEWAIT, popup_bg, popup_bg2, POPUPS, POPUPSETTINGS, POWERUPS, print, PROJECTILES, PROTIP_CLIP, QUEUE, Rndm, SecNum, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SOUNDS, STORE, Timekeeper, TUTORIAL, TweenLite, UI2, UI_BOTTOM, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, YARD_PROPS, IoSynergy, IoCrucible, SOULCRUCIBLE, IoDevil } from "@game";
+import { IoShinyLock, IoWin, ABTest, ACADEMY, ArcadeWindow, ATTACK, BASE, BFOUNDATION, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING14, BUILDING16, BUILDING5, BUILDING9, Bunker, BYMConfig, CasinoWindow, CellData, ChampionBase, CHAMPIONCAGE, Chat, Console, CREATURELOCKER, CREATURES, CREEPS, Cubic, EFFECTS, EnumBaseMode, EnumYardType, ERRORMESSAGE, Fire, FIREBALLS, GAME, HATCHERY, HATCHERYCC, HOUSING, ICoreBuilding, ImageCache, IMapRoomCell, INFERNOQUAKETOWER, INFERNOYARDPROPS, InstanceManager, IoBugReport, IOBuild, IoPets, IoShop, IoPinchZoom, IoReplayPlayer, IoReplayRecorder, IoSiege, BUILDINGINFO, BUILDINGS, IoTilt, IoToast, IoMaintenance, ITickable, KEYS, LOGGER, LOGIN, MAILBOX, MAP, MAPROOM, MapRoom3AssetCache, MapRoom3TileSetManager, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, md5, MESSAGE, MONSTERBAITER, MonsterBase, MONSTERBUNKER, OUTPOST_YARD_PROPS, PATHING, Player, PLEASEWAIT, popup_bg, popup_bg2, POPUPS, POPUPSETTINGS, POWERUPS, print, PROJECTILES, PROTIP_CLIP, QUEUE, Rndm, SecNum, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SOUNDS, STORE, Timekeeper, TUTORIAL, TweenLite, UI2, UI_BOTTOM, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, YARD_PROPS, IoSynergy, IoCrucible, SOULCRUCIBLE, IoDevil } from "@game";
 import { CONFIG } from "@config";
 
 export class GLOBAL extends ASObject {
@@ -2659,7 +2659,12 @@ export class GLOBAL extends ASObject {
 
     private static _ioMapWait: Sprite = null;
 
-    public static ShowMap(param1: MouseEvent = null): void {
+    /** Inferno-only (15 December, the user's): the bottom bar's MR1 button: Map Room 1 (the Inferno Map Room's list). */
+    public static ioShowMap1(param1: MouseEvent = null): void {
+        GLOBAL.ShowMap(null, 1);
+    }
+
+    public static ShowMap(param1: MouseEvent = null, ioWhich: int = 2): void {
         // Inferno-only (10 October): a save still to go (a monster just hatched, a building just placed) goes first:
         // with the map open the yard isn't saved (BASE.SaveB: opening the map unloads it), and the map reads the yards
         // from their last save, so monsters hatched a moment ago were missing from it and from attacks.
@@ -2700,12 +2705,12 @@ export class GLOBAL extends ASObject {
                 GLOBAL._ioMapWait.removeEventListener(Event.ENTER_FRAME, waiting);
                 GLOBAL._ioMapWait = null;
                 PLEASEWAIT.Hide();
-                GLOBAL.ioOpenMap();
+                GLOBAL.ioOpenMap(ioWhich);
             };
             GLOBAL._ioMapWait.addEventListener(Event.ENTER_FRAME, waiting);
             return;
         }
-        GLOBAL.ioOpenMap();
+        GLOBAL.ioOpenMap(ioWhich);
     }
 
     /**
@@ -2722,8 +2727,29 @@ export class GLOBAL extends ASObject {
     public static readonly IO_MAP_WAIT_MS: int = 5000;
 
     /** Opens the map now (ShowMap, once the yard is saved). */
-    private static ioOpenMap(): void {
+    private static ioOpenMap(ioWhich: int = 2): void {
         if (!BASE._loading) {
+            // (Inferno-only, 15 December: Map Room 1, beside Map Room 2: the Inferno Map Room's list of players' main
+            // yards near the player's level (server: services/maproom/v1/ioMapRoom1.ts))
+            if (GLOBAL.INFERNO_ONLY && ioWhich == 1) {
+                if (GLOBAL.isMapOpen() || WMATTACK._inProgress || Boolean(MONSTERBAITER._attacking)) {
+                    return;
+                }
+                // (as Map Room 2: in the main yard, a Map Room first; a wrecked one still opens it: ioMapRoomWorks)
+                if (BASE.isMainYard && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !GLOBAL.ioMapRoomWorks()) {
+                    if (!GLOBAL._bMap) {
+                        BUILDINGS.ioNeed(KEYS.Get("map_msg_notbuilt"), 11);
+                        return;
+                    }
+                    if (!GLOBAL._bMap._canFunction) {
+                        GLOBAL.Message(KEYS.Get("map_msg_damaged"));
+                        return;
+                    }
+                }
+                MAPROOM_INFERNO.Setup();
+                MAPROOM_INFERNO.Show();
+                return;
+            }
             if (BASE.usesInfernoBackend) {
                 BASE._needCurrentCell = false;
                 MAPROOM_INFERNO.Setup();

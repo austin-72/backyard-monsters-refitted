@@ -6,7 +6,7 @@ import { Point, Rectangle } from "flash/geom";
 import { SharedObject } from "flash/net";
 import { TextFieldAutoSize } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
-import { Button_CLIP, IoBrag, IoTestMode, IoToast, IoTrapRearm, ACHIEVEMENTS, ALLIANCES, AttackEvent, BASE, BFOUNDATION, BMUSHROOM, BRESOURCE, BSTORAGE, BUILDING14, BYMChat, BYMConfig, IoGauntlet, IoMapUi, IoReplays, CHAMPIONCAGE, CREATURELOCKER, CREATURES, CREEPS, ChampionBase, DROPZONE, EnumYardType, GLOBAL, IAttackable, INFERNOPORTAL, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_EMERGENCE_POPUPS, InstanceManager, IoQuests, IoReplayRecorder, IoSiege, KEYS, Krallen, LOGGER, LOGIN, MAP, MAPROOM, MAPROOM_DESCENT, MapRoom3AttackFinishedPopup, MapRoomManager, MonsterBase, MonsterData, POPUPS, POWERUPS, ParticleDamageItem, ParticleLoot, ParticleText, ParticleVacuumLoot, Player, ResourceBombs, SOUNDS, SPECIALEVENT, STORE, ScrollSet, SecNum, SiegeWeapons, TRIBES, TUTORIAL, UI2, WMATTACK, WMBASE, YARD_PROPS, frame, popup_attack_log, popup_attackend, popup_damaged_ai, popup_defense, popup_taunt_friend } from "@game";
+import { Button_CLIP, IoBrag, IoTestMode, IoToast, IoTrapRearm, ACHIEVEMENTS, ALLIANCES, AttackEvent, BASE, BFOUNDATION, BMUSHROOM, BRESOURCE, BSTORAGE, BUILDING14, BYMChat, BYMConfig, IoGauntlet, IoMapUi, IoReplays, CHAMPIONCAGE, CREATURELOCKER, CREATURES, CREEPS, ChampionBase, DROPZONE, EnumYardType, GLOBAL, IAttackable, INFERNOPORTAL, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_EMERGENCE_POPUPS, InstanceManager, IoQuests, IoReplayRecorder, IoSiege, KEYS, Krallen, LOGGER, LOGIN, MAP, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoom3AttackFinishedPopup, MapRoomManager, MonsterBase, MonsterData, POPUPS, POWERUPS, ParticleDamageItem, ParticleLoot, ParticleText, ParticleVacuumLoot, Player, ResourceBombs, SOUNDS, SPECIALEVENT, STORE, ScrollSet, SecNum, SiegeWeapons, TRIBES, TUTORIAL, UI2, WMATTACK, WMBASE, YARD_PROPS, frame, popup_attack_log, popup_attackend, popup_damaged_ai, popup_defense, popup_taunt_friend } from "@game";
 
 export class ATTACK extends ASObject {
     public static USE_CUMULATIVE_FLINGER_CAPACITY: boolean; // const
@@ -1279,7 +1279,13 @@ export class ATTACK extends ASObject {
             if (ioWatch) {
                 BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
             } else {
-                GLOBAL.ShowMap();
+                // (Inferno-only, 15 December: an attack from Map Room 1 goes home, then Map Room 1 opens again)
+                if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr1) {
+                    MAPROOM_INFERNO.ioOpenWhenHome = true;
+                    BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+                } else {
+                    GLOBAL.ShowMap();
+                }
             }
         } else if (GLOBAL._loadmode == GLOBAL.mode) {
             BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);

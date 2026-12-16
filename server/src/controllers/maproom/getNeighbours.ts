@@ -9,6 +9,8 @@ import { BaseType } from "../../enums/Base.js";
 import { findInfernoNeighbours } from "../../services/maproom/inferno/findInfernoNeighbours.js";
 import { findOverworldNeighbours } from "../../services/maproom/v1/findOverworldNeighbours.js";
 import { updateNeighbourData } from "../../services/maproom/updateNeighbourData.js";
+import { ioMr1Neighbours } from "../../services/maproom/v1/ioMapRoom1.js";
+import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 
 type NeighbourCache = { neighborsLastCalculated?: Date; neighbors: unknown[] };
 
@@ -32,6 +34,15 @@ const RETRY_CACHE_MINUTES = 30;
  */
 export const getNeighbours: KoaController = async (ctx) => {
   const { type } = GetNeighboursSchema.parse(ctx.request.body);
+
+  // (Inferno-only, 15 December: Map Room 1 beside Map Room 2: services/maproom/v1/ioMapRoom1.ts)
+  if (infernoOnlyConfig.enabled && type === "mr1") {
+    const user: User = ctx.authUser;
+    await postgres.em.populate(user, ["save"]);
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, wmbases: [], bases: user.save ? await ioMr1Neighbours(user, user.save) : [] };
+    return;
+  }
 
   if (type === BaseType.INFERNO) {
     return getInfernoNeighbours(ctx);

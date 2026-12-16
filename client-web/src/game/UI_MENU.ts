@@ -6,7 +6,7 @@ import { BASE, GLOBAL, ImageCache, MapRoomManager, ScaleBitmap, StoneButton, UI_
 
 export class UI_MENU extends Sprite {
     static {
-        as3.fields(this, { woodmargin: 10, wood: null, bBuild: null, bQuests: null, bStore: null, bMap: null, bKits: null, buttonspacing: 3, _loaded: false, _sorted: false, wood_mc: null });
+        as3.fields(this, { woodmargin: 10, wood: null, bBuild: null, bQuests: null, bStore: null, bMap: null, bMap1: null, bKits: null, buttonspacing: 3, _loaded: false, _sorted: false, wood_mc: null });
     }
 
     public woodmargin: int;
@@ -15,6 +15,8 @@ export class UI_MENU extends Sprite {
     public bQuests: StoneButton;
     public bStore: StoneButton;
     public bMap: StoneButton;
+    /** Inferno-only (15 December): Map Room 1, left of the Map Room 2 button (which reads MR2 then). */
+    public bMap1: StoneButton;
     public bKits: StoneButton;
     public buttonspacing: int;
     public _loaded: boolean;
@@ -27,6 +29,9 @@ export class UI_MENU extends Sprite {
         this.bQuests = new StoneButton();
         this.bStore = new StoneButton();
         this.bMap = new StoneButton();
+        if (GLOBAL.INFERNO_ONLY) {
+            this.bMap1 = new StoneButton();
+        }
         if (BASE.isOutpostMapRoom2Only) {
             this.bKits = new StoneButton();
         }
@@ -48,6 +53,9 @@ export class UI_MENU extends Sprite {
                     this.addChild(this.bQuests);
                 }
                 this.addChild(this.bStore);
+                if (this.bMap1) {
+                    this.addChild(this.bMap1);
+                }
                 this.addChild(this.bMap);
                 if (BASE.isOutpostMapRoom2Only) {
                     this.addChild(this.bKits);
@@ -62,7 +70,10 @@ export class UI_MENU extends Sprite {
                 this.bQuests.SetupKey("ui_topquests", 12);
             }
             this.bStore.SetupKey("ui_topstore", 12);
-            this.bMap.SetupKey("ui_topmap", 12);
+            this.bMap.SetupKey(GLOBAL.INFERNO_ONLY ? "io_ui_mr2" : "ui_topmap", 12);
+            if (this.bMap1) {
+                this.bMap1.SetupKey("io_ui_mr1", 12);
+            }
             if (BASE.isOutpostMapRoom2Only) {
                 this.bKits.SetupKey("btn_kits", 12);
             }
@@ -90,6 +101,10 @@ export class UI_MENU extends Sprite {
             _loc1_ = [this.bBuild, this.bStore, this.bMap];
         } else {
             _loc1_ = [this.bBuild, this.bQuests, this.bStore, this.bMap];
+        }
+        // (Inferno-only, 15 December: MR1 just left of MR2)
+        if (this.bMap1) {
+            _loc1_.splice(_loc1_.length - 1, 0, this.bMap1);
         }
         for (_loc3_ of as3.values(_loc1_)) {
             if (_loc3_._bm == null) {

@@ -13,6 +13,7 @@ import { getCurrentDateTime } from "../../../../utils/getCurrentDateTime.js";
 import { isUnder } from "../../../../services/maproom/v2/underworld.js";
 import { underworldConfig } from "../../../../config/UnderworldConfig.js";
 import { validateRange } from "../../../../services/maproom/v2/validateRange.js";
+import { ioMr1CheckTarget } from "../../../../services/maproom/v1/ioMapRoom1.js";
 import { getGeneratedCells, cellKey } from "../../../../services/maproom/v3/generateCells.js";
 import { infernoOnlyConfig } from "../../../../config/InfernoOnlyConfig.js";
 import { createAttackLog } from "../../../../services/base/createAttackLog.js";
@@ -59,6 +60,9 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
     throw new ClientSafeError({ message: "That attack request isn't valid (no map version).", status: Status.BAD_REQUEST, data: {}, isClientFriendly: true });
   let save: Save | null = null;
 
+  // (Inferno-only, 15 December: Map Room 1 has no wild monster yards: services/maproom/v1/ioMapRoom1.ts)
+  if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V1 && MR1_TRIBE_IDS.has(baseid))
+    throw new ClientSafeError({ message: "There are no wild monster yards on Map Room 1: find them on Map Room 2.", status: Status.CONFLICT, data: {}, isClientFriendly: true });
   if (mapversion === MapRoomVersion.V1 && MR1_TRIBE_IDS.has(baseid)) {
     save = await tribeSaveHandler(baseid, mapversion, null, user);
   } else {
@@ -75,7 +79,11 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   // attacker's protection gone, the yard marked under attack) and failed with a 500.
   // (13 October) a player's yard is on the Map Room 2 map whatever version the attacker's game says: with mapversion=1
   // sent, the range wasn't checked at all (any yard on any world could be attacked)
-  const rangeV2 = mapversion === MapRoomVersion.V2 || (infernoOnlyConfig.enabled && (save.type === BaseType.MAIN || save.type === BaseType.OUTPOST));
+  // (Inferno-only, 15 December: from Map Room 1, a player's main yard on the attacker's list, at any distance: no Map
+  // Room 2 range; anything else from it is refused: services/maproom/v1/ioMapRoom1.ts)
+  const ioMr1 = infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V1;
+  if (ioMr1 && !practice) await ioMr1CheckTarget(user, save);
+  const rangeV2 = !ioMr1 && (mapversion === MapRoomVersion.V2 || (infernoOnlyConfig.enabled && (save.type === BaseType.MAIN || save.type === BaseType.OUTPOST)));
   if (!practice && rangeV2) {
     const at =
       (await postgres.em.findOne(WorldMapCell, { baseid })) ??
@@ -207,5 +215,5 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
     await createAttackLog(user, null, save);
   }
 
-  return rangeV2 ? save : await validateRange(user, save, mapversion, { baseid });
+  return rangeV2 || ioMr1 ? save : await validateRange(user, save, mapversion, { baseid });
 };

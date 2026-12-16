@@ -109,7 +109,8 @@ export class PlayerLayer extends Sprite {
                 GLOBAL.WaitHide();
                 if (serverData.error == 0) {
                     serverData.wmbases = [];
-                    aib = this._BRIDGE.WMBASE._bases;
+                    // (Inferno-only, 15 December: Map Room 1 has players only, no wild monster yards)
+                    aib = GLOBAL.INFERNO_ONLY ? null : this._BRIDGE.WMBASE._bases;
                     try {
                         if (aib) {
                             for (ai in aib) {
@@ -165,7 +166,8 @@ export class PlayerLayer extends Sprite {
         ++this._gets;
         if (this._gets > 12) {
         }
-        loadVars = [["baseid", 0], ["type", "inferno"]];
+        // (Inferno-only, 15 December: Map Room 1's list: players' main yards near the player's level)
+        loadVars = [["baseid", 0], ["type", GLOBAL.INFERNO_ONLY ? "mr1" : "inferno"]];
         r = new URLLoaderApi();
         r.load(GLOBAL._apiURL + "bm/neighbours/get", loadVars, handleLoadSuccessful, handleLoadError);
     }

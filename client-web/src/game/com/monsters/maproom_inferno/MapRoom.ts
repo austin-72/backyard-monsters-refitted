@@ -117,7 +117,7 @@ export class MapRoom extends old_maproom {
 
     public Hide(...rest: any[]): void {
         let _loc2_: Function = null;
-        if (MapRoom.BRIDGE.Hide) {
+        if (MapRoom.BRIDGE && MapRoom.BRIDGE.Hide) {
             Obstruction.Clear();
             this.mv.Clear();
             this.players = null;

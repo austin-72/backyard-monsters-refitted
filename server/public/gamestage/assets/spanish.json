@@ -8925,5 +8925,7 @@
     "io_res_coal": "carbón",
     "io_res_sulfur": "azufre",
     "io_res_magma": "magma",
-    "io_cell_under_attack": "¡Atacada ahora!"
+    "io_cell_under_attack": "¡Atacada ahora!",
+    "io_ui_mr1": "MR1",
+    "io_ui_mr2": "MR2"
 }

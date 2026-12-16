@@ -43,11 +43,12 @@ const NEIGHBOUR_USER_FIELDS = ["userid", "username", "pic_square"] as const;
  * @param {Base.MAIN | Base.INFERNO} baseType - Which save type to query for live updates
  * @returns {Promise<NeighbourData[]>} - Updated neighbour data with current attack permissions
  */
-export const updateNeighbourData = async (cachedNeighbours: NeighbourData[], baseType: Base, _currentUserId?: number): Promise<NeighbourData[]> => {
+export const updateNeighbourData = async (cachedNeighbours: NeighbourData[], baseType: Base, _currentUserId?: number, anyMapVersion = false): Promise<NeighbourData[]> => {
   if (!cachedNeighbours.length) return cachedNeighbours;
 
   const userIds = cachedNeighbours.map((neighbour) => neighbour.userid);
-  const mr1Filter = baseType === BaseType.MAIN ? { mapversion: MapRoomVersion.V1 } : {};
+  // (Inferno-only, 15 December: every main yard is on Map Room 1 too, whatever its version)
+  const mr1Filter = baseType === BaseType.MAIN && !anyMapVersion ? { mapversion: MapRoomVersion.V1 } : {};
 
   const [neighbourUsers, neighbourSaves, lastSeens] = await Promise.all([
     postgres.em.find(

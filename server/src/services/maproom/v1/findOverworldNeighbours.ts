@@ -20,7 +20,7 @@ import type { NeighbourData } from "../../../types/NeighbourData.js";
  * @param {Save} save - The user's main save
  * @returns {Promise<NeighbourData[]>} - Array of neighbour data suitable for caching
  */
-export const findOverworldNeighbours = async (user: User, save: Save): Promise<NeighbourData[]> => {
+export const findOverworldNeighbours = async (user: User, save: Save, opts: { anyMapVersion?: boolean; exclude?: number[] } = {}): Promise<NeighbourData[]> => {
   const userLevel = calculateBaseLevel(save.points, save.basevalue);
   const levelRange = 7;
   const minLevel = Math.max(1, userLevel - levelRange);
@@ -30,8 +30,10 @@ export const findOverworldNeighbours = async (user: User, save: Save): Promise<N
     Save,
     {
       type: BaseType.MAIN,
-      userid: { $ne: user.userid },
-      mapversion: MapRoomVersion.V1,
+      // (Inferno-only, 15 December: Map Room 1 lists every player's main yard, all of them on Map Room 2 as well;
+      // the players a player can't attack anyway (`exclude`: admins, banned) are left out)
+      userid: { $nin: [user.userid, ...(opts.exclude ?? [])] },
+      ...(opts.anyMapVersion ? {} : { mapversion: MapRoomVersion.V1 }),
     },
     {
       fields: NEIGHBOUR_SEARCH_SAVE_FIELDS,

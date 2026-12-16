@@ -2,7 +2,7 @@ import { ASObject, int } from "as3";
 import { Event, IOErrorEvent } from "flash/events";
 import { FileFilter, FileReference, URLRequest, navigateToURL } from "flash/net";
 import { System } from "flash/system";
-import { BASE, BYMChat, Base64, Chat, EnumYardType, GLOBAL, IoReplayPlayer, IoSaveWait, IoToast, KEYS, PLEASEWAIT, SOUNDS, TUTORIAL, URLLoaderApi } from "@game";
+import { BASE, BYMChat, Base64, Chat, EnumYardType, GLOBAL, IoReplayPlayer, IoSaveWait, IoToast, KEYS, MAPROOM_INFERNO, PLEASEWAIT, SOUNDS, TUTORIAL, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: attack replays, the ways in (server: services/replays/replays.ts). From the attack logs (IoAttackLogs)
@@ -166,6 +166,8 @@ export class IoReplays extends ASObject {
         if (!GLOBAL.INFERNO_ONLY) {
             return;
         }
+        // (15 December: Map Room 1 again after an attack sent from it)
+        MAPROOM_INFERNO.ioHomeStep();
         if (!IoReplays._ioLinkRead) {
             IoReplays._ioLinkRead = true;
             IoReplays._ioLinkKey = IoReplays.linkInAddress();

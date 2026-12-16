@@ -54,7 +54,8 @@ export class MAPROOM_INFERNO extends ASObject {
         MAPROOM_INFERNO.bridge_obj._lastSort = MAPROOM_INFERNO._lastSort;
         MAPROOM_INFERNO.bridge_obj._lastSortReversed = MAPROOM_INFERNO._lastSortReversed;
         MAPROOM_INFERNO.andShow = true;
-        if (GLOBAL._flags.infernoMapBlocked == 0) {
+        // (Inferno-only, 15 December: this is Map Room 1 there, open to everyone with a Map Room, not the Inferno's)
+        if (GLOBAL._flags.infernoMapBlocked == 0 && !GLOBAL.INFERNO_ONLY) {
             GLOBAL.Message(KEYS.Get("map_msg_disabled"));
             return;
         }
@@ -93,15 +94,55 @@ export class MAPROOM_INFERNO extends ASObject {
     }
 
     public static Hide(param1: MouseEvent = null): void {
+        // (io: Show puts a new map on the top layer, not the windows layer, so it leaves whichever it's on; the map's own
+        // close button comes here through its bridge with the bridge already cleared, so each step is on its own)
+        const mc: any = MAPROOM_INFERNO._mc;
+        if (!mc && !MAPROOM_INFERNO._open) {
+            return;
+        }
+        MAPROOM_INFERNO._open = false;
+        MAPROOM_INFERNO._mc = null;
+        MAPROOM_INFERNO.loadState = 0;
         try {
             GLOBAL.BlockerRemove();
             SOUNDS.Play("close");
-            GLOBAL._layerWindows.removeChild(MAPROOM_INFERNO._mc);
-            MAPROOM_INFERNO._open = false;
-            MAPROOM_INFERNO._mc.Hide();
-            MAPROOM_INFERNO._mc = null;
-            MAPROOM_INFERNO.loadState = 0;
         } catch (e) {
+        }
+        try {
+            if (mc && mc.parent) {
+                mc.parent.removeChild(mc);
+            }
+        } catch (e) {
+        }
+        try {
+            if (mc) {
+                mc.Hide();
+            }
+        } catch (e) {
+        }
+    }
+
+    /** Inferno-only (15 December): after an attack from Map Room 1, it opens again once the player's yard is up. */
+    public static ioOpenWhenHome: boolean = false;
+
+    private static _ioHomeSteps: int = 0;
+
+    /** Every game step (IoReplays.ioLinkStep's caller): Map Room 1 again, a second after the yard is back. */
+    public static ioHomeStep(): void {
+        if (!MAPROOM_INFERNO.ioOpenWhenHome) {
+            return;
+        }
+        if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD || BASE._loading || !BASE.isMainYard) {
+            MAPROOM_INFERNO._ioHomeSteps = 0;
+            return;
+        }
+        if (++MAPROOM_INFERNO._ioHomeSteps < 40) {
+            return;
+        }
+        MAPROOM_INFERNO.ioOpenWhenHome = false;
+        MAPROOM_INFERNO._ioHomeSteps = 0;
+        if (!GLOBAL.isMapOpen()) {
+            GLOBAL.ShowMap(null, 1);
         }
     }
 

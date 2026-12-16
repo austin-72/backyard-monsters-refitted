@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-12-15",
-      "headline": "Alliance wars: two new power-ups, Blood Oath and Intel Network, and a War tab",
+      "headline": "Alliance wars: two new power-ups, Blood Oath and Intel Network, and a War tab; Map Room 1 is back beside Map Room 2",
       "items": [
         {
           "area": "Alliances",
@@ -40,6 +40,16 @@
           "area": "Alliances",
           "title": "Ready from the start",
           "text": "Blood Oath and Intel Network are charged for every alliance that already exists, so the first wars can start today."
+        },
+        {
+          "area": "Map",
+          "title": "Map Room 1 is back",
+          "text": "The bottom bar now has two map buttons: MR1, and MR2 (the old Map button). MR1 opens the Inferno Map Room with up to 25 players' main yards near your level, and you can attack any of them from there, wherever they are on Map Room 2 and whatever your Flinger's range. A player who attacks you from Map Room 1 is added to your list, so you can take revenge. You're on both maps at once, with the same yard and monsters. Outposts and wild monster yards are only on Map Room 2."
+        },
+        {
+          "area": "Map",
+          "title": "Attacks from Map Room 1",
+          "text": "They count just as attacks from Map Room 2 do: damage protection, the attack log, quests and leaderboards, and Blood Oath war points. When the attack ends you go home and Map Room 1 opens again. Like Map Room 2, it needs a Map Room in your main yard. Your list is refreshed every two weeks, or sooner while it's short. After 10 attacks between the same two players in a day, each drops off the other's list."
         }
       ]
     },
@@ -190,7 +200,10 @@
           "area": "Fixes",
           "title": "Apprentices and lent workers go home on time",
           "text": "An Apprentice or the Devil's lent worker whose time was up could be given a new job before going home, and came back for it at your next visit, so the extra workers piled up. Now one whose time is up only finishes the job it was on, then goes home. Jobs already started still get finished.",
-          "later": { "date": "2026-12-04", "note": "one could still come back for a different job when you had more jobs than workers; now only for his own" }
+          "later": {
+            "date": "2026-12-04",
+            "note": "one could still come back for a different job when you had more jobs than workers; now only for his own"
+          }
         },
         {
           "area": "Battles",
@@ -314,7 +327,10 @@
           "area": "Buildings",
           "title": "A new look for level 6 walls",
           "text": "Level 6 walls have a new look: a faceted block of white crystal with faint lilac depth and low quartz points on top.",
-          "later": { "date": "2026-11-30", "note": "a newer look, with four patterns" }
+          "later": {
+            "date": "2026-11-30",
+            "note": "a newer look, with four patterns"
+          }
         },
         {
           "area": "D.A.V.E. Club",
@@ -721,7 +737,10 @@
           "area": "Yard",
           "title": "The ten bargains",
           "text": "Furnace Pact: bone and coal production +40% for 24 hours, but no sulfur or magma for 72 hours. Hoarder's Seal: storage +25% for 48 hours; when it ends, anything over 90% of your normal storage burns away. Merchant's Due: everything bought with resources 25% cheaper for 24 hours, but Shiny to finish things early costs 25% more. Second Shift: an extra worker for 24 hours (he stays until his last job is done), but no resource production at all for 24 hours. Bloodlust: your attacking monsters deal 10% more damage and take 15% more. Swift Horde: your attacking monsters are 15% faster with 20% less health. Thin the Ranks: monster housing +25%, but monsters cost 50% more to make, and any over your normal housing run off when it ends. Bone Bastion: your towers deal 20% more damage with 25% less range, against any attacker. Wrath Traps: your traps deal double damage for 48 hours, but re-arming them costs 50 times as much. Kitbinder: outpost kits 5% cheaper for 24 hours, but kits built then start with no damage protection. Champions are never affected.",
-          "later": { "date": "2026-12-05", "note": "Merchant's Due no longer lowers outpost kits; Kitbinder takes 15% off" }
+          "later": {
+            "date": "2026-12-05",
+            "note": "Merchant's Due no longer lowers outpost kits; Kitbinder takes 15% off"
+          }
         }
       ]
     },

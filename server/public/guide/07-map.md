@@ -15,6 +15,14 @@ Worlds are 400 x 400 cells with up to 625 players. The map room window was rebui
 - **Keys:** the arrows or W A S D move, + and - zoom, H goes home, B bookmarks the place in the middle, and F puts the cursor in Find.
 - **Share a place in chat:** from an empty place or a yard's popup, post it to Global or Alliance chat; anyone can click it to open the map there. Leaders and officers can pin it to the alliance board too.
 
+## Map Room 1 {#map-room-1}
+
+- The bottom bar has two map buttons: **MR2** opens the world map described here, and **MR1**, just left of it, opens Map Room 1, the Inferno Map Room. You're on both at once, with the same yard and monsters.
+- Map Room 1 shows up to 25 players' main yards near your level. Attack any of them from there, wherever they are on Map Room 2: your Flinger's range doesn't matter. A player who attacks you from Map Room 1 is added to your list, so you can take revenge.
+- Outposts and wild monster yards are only on Map Room 2.
+- Attacks from it count as any other: damage protection, the attack log, quests and leaderboards, and Blood Oath war points. When the attack ends you go home and Map Room 1 opens again.
+- Like Map Room 2, it needs a Map Room in your main yard. Your list is refreshed every two weeks, or sooner while it's short. After 10 attacks between the same two players in a day, each drops off the other's list.
+
 ## A yard's popup {#popups}
 
 - A protected yard's popup says how long its protection lasts ("Protected: 5h 12m"); a damaged tribe yard says when it resets.

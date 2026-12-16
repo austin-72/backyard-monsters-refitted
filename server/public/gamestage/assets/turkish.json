@@ -9013,5 +9013,7 @@
     "io_res_coal": "kömür",
     "io_res_sulfur": "kükürt",
     "io_res_magma": "magma",
-    "io_cell_under_attack": "Su an saldiri altinda!"
+    "io_cell_under_attack": "Su an saldiri altinda!",
+    "io_ui_mr1": "MR1",
+    "io_ui_mr2": "MR2"
 }

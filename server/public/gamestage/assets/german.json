@@ -9013,5 +9013,7 @@
     "io_res_coal": "Kohle",
     "io_res_sulfur": "Sulfur",
     "io_res_magma": "Magma",
-    "io_cell_under_attack": "Wird gerade angegriffen!"
+    "io_cell_under_attack": "Wird gerade angegriffen!",
+    "io_ui_mr1": "MR1",
+    "io_ui_mr2": "MR2"
 }
