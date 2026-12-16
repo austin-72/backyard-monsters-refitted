@@ -8926,5 +8926,14 @@
     "io_res_magma": "magma",
     "io_cell_under_attack": "Attaquée en ce moment !",
     "io_ui_mr1": "MR1",
-    "io_ui_mr2": "MR2"
+    "io_ui_mr2": "MR2",
+    "io_mr1_war_points": "Serment de sang : #v1# points",
+    "io_mr1_war_none": "Serment de sang : aucun point (détruite à 90 %+)",
+    "io_mr1_attackable": "Attaquables maintenant",
+    "io_mr1_col_online": "En ligne",
+    "io_mr1_col_level": "Niveau",
+    "io_mr1_col_player": "Joueur",
+    "io_mr1_col_battles": "Combats",
+    "io_mr1_col_alliance": "Alliance",
+    "io_mr1_col_protection": "Protection"
 }

@@ -8926,5 +8926,14 @@
     "io_res_magma": "magma",
     "io_cell_under_attack": "Sob ataque agora!",
     "io_ui_mr1": "MR1",
-    "io_ui_mr2": "MR2"
+    "io_ui_mr2": "MR2",
+    "io_mr1_war_points": "Juramento de sangue: #v1# pontos",
+    "io_mr1_war_none": "Juramento de sangue: sem pontos (destruída a 90%+)",
+    "io_mr1_attackable": "Atacáveis agora",
+    "io_mr1_col_online": "Online",
+    "io_mr1_col_level": "Nível",
+    "io_mr1_col_player": "Jogador",
+    "io_mr1_col_battles": "Batalhas",
+    "io_mr1_col_alliance": "Aliança",
+    "io_mr1_col_protection": "Proteção"
 }

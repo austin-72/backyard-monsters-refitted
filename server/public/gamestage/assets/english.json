@@ -8926,5 +8926,14 @@
     "io_res_magma": "magma",
     "io_cell_under_attack": "Under attack now!",
     "io_ui_mr1": "MR1",
-    "io_ui_mr2": "MR2"
+    "io_ui_mr2": "MR2",
+    "io_mr1_war_points": "Blood Oath: #v1# points",
+    "io_mr1_war_none": "Blood Oath: no points (90%+ wrecked)",
+    "io_mr1_attackable": "Attackable now",
+    "io_mr1_col_online": "Online",
+    "io_mr1_col_level": "Level",
+    "io_mr1_col_player": "Player",
+    "io_mr1_col_battles": "Battles",
+    "io_mr1_col_alliance": "Alliance",
+    "io_mr1_col_protection": "Protection"
 }

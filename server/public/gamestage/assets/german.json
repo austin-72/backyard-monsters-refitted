@@ -9015,5 +9015,14 @@
     "io_res_magma": "Magma",
     "io_cell_under_attack": "Wird gerade angegriffen!",
     "io_ui_mr1": "MR1",
-    "io_ui_mr2": "MR2"
+    "io_ui_mr2": "MR2",
+    "io_mr1_war_points": "Blutschwur: #v1# Punkte",
+    "io_mr1_war_none": "Blutschwur: keine Punkte (zu 90 %+ zerstört)",
+    "io_mr1_attackable": "Jetzt angreifbar",
+    "io_mr1_col_online": "Online",
+    "io_mr1_col_level": "Stufe",
+    "io_mr1_col_player": "Spieler",
+    "io_mr1_col_battles": "Kämpfe",
+    "io_mr1_col_alliance": "Allianz",
+    "io_mr1_col_protection": "Schutz"
 }

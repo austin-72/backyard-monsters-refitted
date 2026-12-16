@@ -238,7 +238,10 @@ export class PlayerLayer extends Sprite {
                     for (_loc4_ of as3.values(this.baseData)) {
                         if (_loc4_.baseid.Get() == _loc2_.baseid) {
                             _loc4_.Update(_loc2_);
-                            _loc4_.online = _loc2_.saved >= GLOBAL.Timestamp() - 62;
+                            // (Inferno-only: online as others see them, from the server: BaseObject.ioDetails)
+                            if (!GLOBAL.INFERNO_ONLY || _loc2_.io_online === undefined) {
+                                _loc4_.online = _loc2_.saved >= GLOBAL.Timestamp() - 62;
+                            }
                             _loc3_ = true;
                             break;
                         }

@@ -9015,5 +9015,14 @@
     "io_res_magma": "magma",
     "io_cell_under_attack": "Su an saldiri altinda!",
     "io_ui_mr1": "MR1",
-    "io_ui_mr2": "MR2"
+    "io_ui_mr2": "MR2",
+    "io_mr1_war_points": "Kan Yemini: #v1# puan",
+    "io_mr1_war_none": "Kan Yemini: puan yok (%90+ yikik)",
+    "io_mr1_attackable": "Simdi saldirilabilir",
+    "io_mr1_col_online": "Çevrimiçi",
+    "io_mr1_col_level": "Seviye",
+    "io_mr1_col_player": "Oyuncu",
+    "io_mr1_col_battles": "Savaslar",
+    "io_mr1_col_alliance": "Ittifak",
+    "io_mr1_col_protection": "Koruma"
 }

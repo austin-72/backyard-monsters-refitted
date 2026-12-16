@@ -1,7 +1,8 @@
 import * as as3 from "as3";
+import { int } from "as3";
 import { DisplayObject, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
-import { BASE, Contact, DescentMapRoom, EnumYardType, GLOBAL, KEYS, LOGGER, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, SOUNDS, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, com_monsters_maproom_inferno_model_BaseObject as BaseObject } from "@game";
+import { BASE, Contact, DescentMapRoom, EnumYardType, GLOBAL, IoMapUi, KEYS, LOGGER, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, SOUNDS, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, com_monsters_maproom_inferno_model_BaseObject as BaseObject } from "@game";
 
 export class PlayerHandler extends Sprite {
     static {
@@ -9,6 +10,77 @@ export class PlayerHandler extends Sprite {
     }
 
     public static currentBase: BaseObject = null;
+
+    /**
+     * Inferno-only Map Room 1 (15 December, the user's picks): the owner's relation as Map Room 2 shows it (IoMapUi's
+     * order: 1 your alliance, 2 Friendly, 3 Hostile, 4 other alliances, 5 no alliance; the server works it out).
+     */
+    public static ioRel(data: BaseObject): int {
+        let r: int = data.io_rel | 0;
+        return r >= 1 && r <= 5 ? r : IoMapUi.NONE;
+    }
+
+    /** The relation's colour, "#RRGGBB" for HTML text: Map Room 2's name bar colours. */
+    public static ioRelHtml(data: BaseObject): string {
+        let hex: string = (IoMapUi.relationColour(PlayerHandler.ioRel(data)) & 0xFFFFFF).toString(16).toUpperCase();
+        while (hex.length < 6) {
+            hex = "0" + hex;
+        }
+        return "#" + hex;
+    }
+
+    /** "[TAG]" for a player in an alliance, else "". */
+    public static ioTag(data: BaseObject): string {
+        return data.io_aid > 0 && data.io_tag ? "[" + IoMapUi.escape(data.io_tag) + "]" : "";
+    }
+
+    /** In a Blood Oath war, the rival's yard: what an attack on it scores now ("" otherwise). */
+    public static ioWarText(data: BaseObject): string {
+        if (data.io_war < 0) {
+            return "";
+        }
+        return data.io_war > 0 ? KEYS.Get("io_mr1_war_points", { "v1": data.io_war }) : KEYS.Get("io_mr1_war_none");
+    }
+
+    /**
+     * There are no truces in the game: the Truce button is taken off a row or a popup, and the buttons after it close
+     * up (a row of buttons: those before it move right one place, so the row stays against its right edge; a column:
+     * those after it move up one place, and the popup's back is drawn for three).
+     */
+    public static ioDropTruce(holder: any): void {
+        let truce: any = holder ? holder.truceBtn : null;
+        if (!truce || holder.ioTruceDropped) {
+            return;
+        }
+        holder.ioTruceDropped = true;
+        let others: any[] = [holder.attackBtn, holder.helpBtn, holder.msgBtn].filter((b: any) => b && b !== truce);
+        let row: boolean = others.every((b: any) => Math.abs(b.y - truce.y) < 4);
+        if (row) {
+            let left: any[] = others.filter((b: any) => b.x < truce.x).sort((a: any, b: any) => a.x - b.x);
+            let right: any[] = others.filter((b: any) => b.x > truce.x).sort((a: any, b: any) => a.x - b.x);
+            let step: number = right.length ? right[0].x - truce.x : (left.length ? truce.x - left[left.length - 1].x : 0);
+            for (let b of left) {
+                b.x += step;
+            }
+        } else {
+            let after: any[] = others.filter((b: any) => b.y > truce.y).sort((a: any, b: any) => a.y - b.y);
+            let at: number = truce.y;
+            for (let b of after) {
+                let was: number = b.y;
+                b.y = at;
+                at = was;
+            }
+            if (holder.popUp && holder.popUp.setHeightForButtons) {
+                holder.popUp.setHeightForButtons(3);
+            } else if (holder.setHeightForButtons) {
+                holder.setHeightForButtons(3);
+            }
+        }
+        truce.visible = false;
+        if (truce.parent) {
+            truce.parent.removeChild(truce);
+        }
+    }
 
     private static readonly MODE_IATTACK: string = "iattack";
 
@@ -148,6 +220,18 @@ export class PlayerHandler extends Sprite {
             this.player.attackBtn.Enabled = true;
             this.player.helpBtn.Enabled = true;
         }
+        // (Inferno-only, 15 December: Map Room 1's status is the owner's alliance relation, as Map Room 2 colours it, or
+        // what an attack scores on a Blood Oath rival's yard; no Truce button: there are no truces)
+        if (GLOBAL.INFERNO_ONLY && this.data.wm.Get() == 0) {
+            PlayerHandler.ioDropTruce(this.player);
+            if (this.data.io_war >= 0) {
+                _loc7_ = PlayerHandler.ioWarText(this.data);
+                _loc8_ = "#B00000";
+            } else {
+                _loc7_ = IoMapUi.relationName(PlayerHandler.ioRel(this.data));
+                _loc8_ = PlayerHandler.ioRelHtml(this.data);
+            }
+        }
         return { "OKattack": _loc2_, "OKview": _loc3_, "status": _loc4_, "extraStatus": _loc5_, "relation": _loc7_, "relationColor": _loc8_, "extraStatusColor": _loc6_ };
     }
 
@@ -223,6 +307,11 @@ export class PlayerHandler extends Sprite {
                         _loc3_ = true;
                         if (BASE._isProtected > GLOBAL.Timestamp()) {
                             _loc4_ = KEYS.Get("map_msg_protection", { "v1": GLOBAL.ToTime((BASE._isProtected - GLOBAL.Timestamp()) | 0, false, false) });
+                        } else if (GLOBAL.INFERNO_ONLY && PlayerHandler.ioRel(_loc2_) == IoMapUi.ALLY) {
+                            // (Inferno-only, 15 December: as Map Room 2 asks before attacking your alliance or a Friendly one)
+                            _loc4_ = KEYS.Get("map_attack_ally", { "v1": _loc2_.ownerName });
+                        } else if (GLOBAL.INFERNO_ONLY && PlayerHandler.ioRel(_loc2_) == IoMapUi.FRIENDLY) {
+                            _loc4_ = KEYS.Get("map_attack_allyfriend", { "v1": _loc2_.ownerName });
                         } else if (_loc2_.friend.Get()) {
                             _loc4_ = KEYS.Get("map_msg_attackfriend", { "v1": _loc2_.ownerName });
                         } else {

@@ -8,7 +8,7 @@ import { SecNum } from "@game";
 
 export class BaseObject extends ASObject {
     static {
-        as3.fields(this, { baseid: null, attackpermitted: null, seentime: null, friend: null, attacker: null, helpsto: null, baseseed: null, attacksto: null, helpsfrom: null, basename: null, attacksfrom: null, saved: null, online: false, pic: null, ownerName: null, trucestate: "", truceexpire: 0, userid: null, level: null, wm: null, description: null, type: 0, retaliatecount: 0, destroyed: 0, dsp: null, loader: null, loaded: 0 });
+        as3.fields(this, { baseid: null, attackpermitted: null, seentime: null, friend: null, attacker: null, helpsto: null, baseseed: null, attacksto: null, helpsfrom: null, basename: null, attacksfrom: null, saved: null, online: false, pic: null, ownerName: null, trucestate: "", truceexpire: 0, userid: null, level: null, wm: null, description: null, type: 0, retaliatecount: 0, destroyed: 0, dsp: null, loader: null, loaded: 0, io_aid: 0, io_tag: "", io_aimg: 0, io_crest: null, io_rel: 5, io_war: -1 });
     }
 
     public baseid: SecNum;
@@ -35,6 +35,15 @@ export class BaseObject extends ASObject {
     public type: int;
     public retaliatecount: int;
     public destroyed: int;
+    /** Inferno-only Map Room 1 (15 December; server: ioMr1Details): the owner's alliance (0: none), its tag and emblem. */
+    public io_aid: int;
+    public io_tag: string;
+    public io_aimg: int;
+    public io_crest: any;
+    /** How the player stands with the owner, in IoMapUi's order (1 your alliance ... 5 no alliance). */
+    public io_rel: int;
+    /** In the player's Blood Oath war, a yard of the rival's: the points a 90% attack on it scores now; -1 otherwise. */
+    public io_war: int;
     private dsp: EventDispatcher;
     public loader: Loader;
     public loaded: uint;
@@ -77,6 +86,21 @@ export class BaseObject extends ASObject {
         if (param1.destroyed) {
             this.destroyed = param1.destroyed | 0;
         }
+        this.ioDetails(param1);
+    }
+
+    /** Inferno-only Map Room 1: the alliance, Blood Oath and online fields the server adds (ioMr1Details). */
+    private ioDetails(param1: any): void {
+        if (param1 == null || param1.io_aid === undefined) {
+            return;
+        }
+        this.io_aid = param1.io_aid | 0;
+        this.io_tag = as3.str(param1.io_tag || "");
+        this.io_aimg = param1.io_aimg | 0;
+        this.io_crest = param1.io_crest ? String(param1.io_crest) : null;
+        this.io_rel = param1.io_rel === undefined ? 5 : param1.io_rel | 0;
+        this.io_war = param1.io_war === undefined || param1.io_war === null ? -1 : param1.io_war | 0;
+        this.online = (param1.io_online | 0) == 1;
     }
 
     public Clear(): void {
@@ -110,6 +134,7 @@ export class BaseObject extends ASObject {
             this.attacker = as3.str(param1.attacker);
             this.attackpermitted.Set(param1.attackpermitted | 0);
             this.friend.Set(param1.friend | 0);
+            this.ioDetails(param1);
             this.dsp.dispatchEvent(new Event(Event.CHANGE));
         }
     }

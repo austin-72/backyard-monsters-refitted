@@ -8,6 +8,12 @@ import { postgres } from "../../../server.js";
 import type { NeighbourData } from "../../../types/NeighbourData.js";
 import { findOverworldNeighbours } from "./findOverworldNeighbours.js";
 import { updateNeighbourData } from "../updateNeighbourData.js";
+import { tagOf } from "../../alliance/allianceTag.js";
+import { runningWarOf } from "../../alliance/war.js";
+import { WAR_RULES } from "../../../config/AllianceConfig.js";
+import { onlineNow } from "../../user/presence.js";
+import { findRelationships } from "../../alliance/relationships.js";
+import { AllianceStance } from "../../../enums/Alliance.js";
 
 /**
  * Inferno-only (15 December, the user's): Map Room 1 back beside Map Room 2. Every player is on both: Map Room 2's grid
@@ -65,7 +71,78 @@ export const ioMr1Neighbours = async (user: User, save: Save): Promise<Neighbour
     postgres.em.persist(row);
     await postgres.em.flush();
   }
-  return updateNeighbourData(row.neighbors ?? [], BaseType.MAIN, user.userid, true);
+  const list = row.neighbors ?? [];
+  // (the yards' damage as an attack would begin, read before updateNeighbourData clears run-out protection)
+  const before = await startDamages(list.map((n) => Number(n.userid)));
+  const bases = await updateNeighbourData(list, BaseType.MAIN, user.userid, true);
+  return ioMr1Details(user, bases, before);
+};
+
+/** Each player's main yard's damage (%) as an attack on it would begin now (createAttackLog's startDamage). */
+const startDamages = async (userIds: number[]): Promise<Map<number, number>> => {
+  const out = new Map<number, number>();
+  if (!userIds.length) return out;
+  const now = Math.floor(Date.now() / 1000);
+  const rows = await postgres.em.getConnection().execute<{ saveuserid: number; damage: number | null; protected: number | null }[]>(
+    `SELECT saveuserid, damage, protected FROM bym.save WHERE type = 'main' AND saveuserid IN (${userIds.map(() => "?").join(",")})`,
+    userIds
+  );
+  for (const r of rows) {
+    const expired = Number(r.protected) > 0 && Number(r.protected) <= now;
+    out.set(Number(r.saveuserid), expired ? 0 : Math.max(0, Math.min(100, Math.round(Number(r.damage) || 0))));
+  }
+  return out;
+};
+
+/**
+ * Inferno-only (15 December, the user's picks for a better Map Room 1): what each listed player's pin and row show
+ * besides the old fields.
+ * - io_aid, io_tag, io_aimg, io_crest: their alliance (none: io_aid 0), its tag and its emblem.
+ * - io_rel: how the viewer stands with them, in the game's IoMapUi order (1 your alliance, 2 Friendly, 3 Hostile,
+ *   4 other alliances, 5 no alliance), from the viewer's alliance's flags as Map Room 2 colours them (the game's own
+ *   copy of the flags isn't loaded until Map Room 2 has been opened).
+ * - io_war: in the viewer's Blood Oath war, a yard of the rival's: the points a 90% attack on it scores now (5 for a
+ *   main yard; 0 when it is already 90% or more wrecked). Absent otherwise.
+ * - io_online: online now as others see them (not those appearing offline).
+ */
+export const ioMr1Details = async (user: User, bases: NeighbourData[], before: Map<number, number>): Promise<NeighbourData[]> => {
+  if (!bases.length) return bases;
+  const ids = bases.map((b) => Number(b.userid));
+  const [rows, war, online] = await Promise.all([
+    postgres.em.getConnection().execute<{ userid: number; id: number | null; name: string | null; tag: string | null; image: number | null; crest: string | null }[]>(
+      `SELECT u.userid, a.id, a.name, a.tag, a.image, a.crest FROM bym."user" u LEFT JOIN bym.alliance a ON a.id = u.alliance_id
+        WHERE u.userid IN (${ids.map(() => "?").join(",")})`,
+      ids
+    ),
+    runningWarOf(user.alliance_id).catch(() => null),
+    onlineNow(),
+  ]);
+  const byUser = new Map(rows.map((r) => [Number(r.userid), r]));
+  const mine = user.alliance_id ? Number(user.alliance_id) : 0;
+  const stances = await findRelationships(mine || null, [...new Set(rows.map((r) => Number(r.id) || 0).filter((id) => id > 0 && id !== mine))]);
+  const relOf = (aid: number): number => {
+    if (!aid) return 5;
+    if (!mine) return 4;
+    if (aid === mine) return 1;
+    const st = stances.get(aid);
+    return st === AllianceStance.FRIENDLY ? 2 : st === AllianceStance.HOSTILE ? 3 : 4;
+  };
+  const rival = war ? (war.a_id === user.alliance_id ? war.b_id : war.a_id) : 0;
+  return bases.map((b) => {
+    const a = byUser.get(Number(b.userid));
+    const aid = a?.id ? Number(a.id) : 0;
+    const out: NeighbourData = {
+      ...b,
+      io_aid: aid,
+      io_tag: aid ? tagOf({ name: String(a?.name ?? ""), tag: a?.tag }) : "",
+      io_aimg: aid ? Number(a?.image) || 1 : 0,
+      io_crest: aid ? (a?.crest ?? null) : null,
+      io_rel: relOf(aid),
+      io_online: online.has(Number(b.userid)) ? 1 : 0,
+    };
+    if (rival && aid === rival) out.io_war = (before.get(Number(b.userid)) ?? 0) >= WAR_RULES.destroyed ? 0 : WAR_RULES.main;
+    return out;
+  });
 };
 
 /**

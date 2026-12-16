@@ -2,11 +2,11 @@ import * as as3 from "as3";
 import { int, uint } from "as3";
 import { DisplayObject, MovieClip, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
-import { DescentMapRoom, ListView_CLIP, MAPROOM_DESCENT, MAPROOM_INFERNO, SOUNDS, TweenLite, com_monsters_maproom_inferno_MapRoom as MapRoom, com_monsters_maproom_inferno_PlayerLayer as PlayerLayer, com_monsters_maproom_inferno_model_BaseObject as BaseObject, com_monsters_maproom_inferno_views_ListViewArrow as ListViewArrow, com_monsters_maproom_inferno_views_ListViewItem as ListViewItem, com_monsters_maproom_inferno_views_WMListViewItem as WMListViewItem } from "@game";
+import { DescentMapRoom, GLOBAL, IoMapUi, KEYS, ListView_CLIP, MAPROOM_DESCENT, MAPROOM_INFERNO, SOUNDS, TweenLite, com_monsters_maproom_inferno_MapRoom as MapRoom, com_monsters_maproom_inferno_PlayerLayer as PlayerLayer, com_monsters_maproom_inferno_model_BaseObject as BaseObject, com_monsters_maproom_inferno_views_ListViewArrow as ListViewArrow, com_monsters_maproom_inferno_views_ListViewItem as ListViewItem, com_monsters_maproom_inferno_views_WMListViewItem as WMListViewItem } from "@game";
 
 export class ListView extends ListView_CLIP {
     static {
-        as3.fields(this, { players: null, rows: null, gotFirstData: false, shell: null, bNext: null, bPrevious: null, currentSort: null, sortedData: null, reversed: false, currentPage: 0, pageLimit: 0, currentSorter: null, rowsPerPage: 7, btns: null, _BRIDGE: null });
+        as3.fields(this, { players: null, rows: null, gotFirstData: false, shell: null, bNext: null, bPrevious: null, currentSort: null, sortedData: null, reversed: false, currentPage: 0, pageLimit: 0, currentSorter: null, rowsPerPage: 7, btns: null, _BRIDGE: null, ioShown: null, ioBar: null, ioProtBtn: null, ioNavOn: false });
     }
 
     public players: PlayerLayer;
@@ -24,6 +24,14 @@ export class ListView extends ListView_CLIP {
     private rowsPerPage: uint;
     private btns: any[];
     private _BRIDGE: any;
+    /** Inferno-only Map Room 1 (15 December, the user's picks): the rows shown (Attackable now), its switch, the Protection header. */
+    private ioShown: any[];
+    private ioBar: Sprite;
+    private ioProtBtn: MovieClip;
+    private ioNavOn: boolean;
+
+    /** Attackable now: kept for the session, as the sort is. */
+    public static ioOnlyAttackable: boolean = false;
 
     public $ctor(): void {
         let _loc1_: MovieClip = null;
@@ -48,7 +56,86 @@ export class ListView extends ListView_CLIP {
         this.addChild(this.bNext);
         this.bNext.visible = this.bPrevious.visible = false;
         this.bPrevious.buttonMode = this.bNext.buttonMode = true;
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioSetupBar();
+        }
     }
+
+    /**
+     * Inferno-only Map Room 1 (15 December, the user's picks): the columns' names on their headers (each sorts, as
+     * before: Alliance is the status column's, now sorted by the owner's alliance), a Protection header (the status
+     * column's second line; the sixth of `btns`, so the bridge keeps it as the last sort like the others), and an
+     * Attackable now switch over the list.
+     */
+    private ioSetupBar(): void {
+        // (the online column is only the dot's width: the dot is its name)
+        let names: any[] = [[this.levelBtn, "io_mr1_col_level"], [this.nameBtn, "io_mr1_col_player"], [this.winBtn, "io_mr1_col_battles"], [this.statusBtn, "io_mr1_col_alliance"]];
+        for (let pair of names) {
+            let btn: MovieClip = pair[0];
+            if (!btn) {
+                continue;
+            }
+            let narrow: boolean = btn.width < 60;
+            let w: int = Math.max(20, (btn.width - (narrow ? 10 : 16)) | 0) | 0;
+            let t: any = IoMapUi.label(KEYS.Get(pair[1]), narrow ? 9 : 10, 0x333333, true, w, "center");
+            t.x = narrow ? 0 : 2;
+            t.y = (((btn.height - 17) / 2) | 0) + (narrow ? 1 : 0);
+            btn.addChild(t);
+        }
+        // (Protection: a header of its own, in the strip's free end; its arrow drawn as the others' frames: 1 none,
+        // 2 down, 3 up)
+        let sb: MovieClip = this.statusBtn;
+        let pw: int = 110;
+        this.ioProtBtn = new MovieClip();
+        this.ioProtBtn.x = sb.x + sb.width + 2;
+        this.ioProtBtn.y = sb.y;
+        let ph: number = sb.height;
+        this.ioProtBtn.graphics.beginFill(0, 0);
+        this.ioProtBtn.graphics.drawRect(0, 0, pw, ph);
+        this.ioProtBtn.graphics.endFill();
+        let pt: any = IoMapUi.label(KEYS.Get("io_mr1_col_protection"), 10, 0x333333, true, pw - 16, "center");
+        pt.y = ((ph - 17) / 2) | 0;
+        this.ioProtBtn.addChild(pt);
+        let arrow: MovieClip = new MovieClip();
+        arrow.x = pw - 12;
+        arrow.y = ph / 2;
+        (arrow as any).gotoAndStop = (f: any): void => {
+            arrow.graphics.clear();
+            let up: boolean = (f | 0) == 3;
+            let on: boolean = (f | 0) >= 2;
+            arrow.graphics.beginFill(on ? 0x111111 : 0x888888, 1);
+            if (up) {
+                arrow.graphics.moveTo(-4, 2);
+                arrow.graphics.lineTo(4, 2);
+                arrow.graphics.lineTo(0, -3);
+            } else {
+                arrow.graphics.moveTo(-4, -2);
+                arrow.graphics.lineTo(4, -2);
+                arrow.graphics.lineTo(0, 3);
+            }
+            arrow.graphics.endFill();
+        };
+        (arrow as any).gotoAndStop(1);
+        this.ioProtBtn.addChild(arrow);
+        (this.ioProtBtn as any).sorter_mc = arrow;
+        this.ioProtBtn.mouseChildren = false;
+        this.ioProtBtn.buttonMode = this.ioProtBtn.useHandCursor = true;
+        this.ioProtBtn.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.sortHandler));
+        this.addChild(this.ioProtBtn);
+        this.btns.push(this.ioProtBtn);
+        // (Attackable now, over the list, right of the tabs)
+        this.ioBar = new Sprite();
+        this.ioBar.x = 560;
+        this.ioBar.y = -36;
+        this.addChild(this.ioBar);
+        let check: MovieClip = IoMapUi.checkbox(KEYS.Get("io_mr1_attackable"), ListView.ioOnlyAttackable, (on: boolean): void => {
+            ListView.ioOnlyAttackable = on;
+            this.displayArray(this.sortedData || this.rows);
+            this.scrollToPage(0);
+        }, 150);
+        this.ioBar.addChild(check);
+    }
+
 
     public Setup(): void {
         let _loc2_: MovieClip = null;
@@ -108,7 +195,12 @@ export class ListView extends ListView_CLIP {
             if (this._BRIDGE._lastSortReversed == 1) {
                 this.btns[this._BRIDGE._lastSort].dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN));
             }
-            if (this.players.baseData.length > 7) {
+            if (GLOBAL.INFERNO_ONLY && !this.ioNavOn) {
+                // (Inferno-only: the pages follow the rows shown (Attackable now): displayArray sets them)
+                this.ioNavOn = true;
+                this.bNext.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.nextDown));
+                this.bPrevious.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.prevDown));
+            } else if (this.players.baseData.length > 7) {
                 this.bNext.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.nextDown));
                 this.bPrevious.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.prevDown));
                 this.pageLimit = Math.floor((this.players.baseData.length - 1) / 7) >>> 0;
@@ -150,10 +242,11 @@ export class ListView extends ListView_CLIP {
             this.bNext.Trigger(false);
         }
         let _loc2_: uint = (this.currentPage * this.rowsPerPage) >>> 0;
-        let _loc3_: uint = (this.currentPage + 1) * this.rowsPerPage > this.rows.length ? this.rows.length : ((this.currentPage + 1) * this.rowsPerPage) >>> 0;
+        let shown: any[] = GLOBAL.INFERNO_ONLY && this.ioShown ? this.ioShown : this.rows;
+        let _loc3_: uint = (this.currentPage + 1) * this.rowsPerPage > shown.length ? shown.length : ((this.currentPage + 1) * this.rowsPerPage) >>> 0;
         let _loc4_: uint = _loc2_;
         while (_loc4_ < _loc3_) {
-            this.rows[_loc4_].Display();
+            shown[_loc4_].Display();
             _loc4_++;
         }
     }
@@ -161,6 +254,15 @@ export class ListView extends ListView_CLIP {
     private displayArray(param1: any[]): void {
         let _loc3_: any = undefined;
         this.cleanup();
+        if (GLOBAL.INFERNO_ONLY) {
+            param1 = ListView.ioOnlyAttackable ? param1.filter((r: any): boolean => !(r instanceof ListViewItem) || Boolean((r as any).ioCanAttack)) : param1.concat();
+            this.ioShown = param1;
+            this.pageLimit = Math.max(0, Math.floor((param1.length - 1) / this.rowsPerPage)) >>> 0;
+            if (this.currentPage > this.pageLimit) {
+                this.currentPage = this.pageLimit;
+            }
+            this.bNext.visible = this.bPrevious.visible = param1.length > this.rowsPerPage;
+        }
         let _loc2_: uint = 0;
         while (_loc2_ < param1.length) {
             _loc3_ = param1[_loc2_];
@@ -188,12 +290,18 @@ export class ListView extends ListView_CLIP {
                 _loc2_ = "attackStarPoints";
                 break;
             case this.statusBtn:
-                _loc2_ = "status";
+                // (Inferno-only: the status column is the owner's alliance relation: sorted by it, then the tag)
+                _loc2_ = GLOBAL.INFERNO_ONLY ? "ioAlliance" : "status";
                 break;
             case this.levelBtn:
                 _loc2_ = "level";
+                break;
+            default:
+                if (this.ioProtBtn && param1.target == this.ioProtBtn) {
+                    _loc2_ = "ioProt";
+                }
         }
-        let _loc3_: boolean = _loc2_ == "ownerName" || _loc2_ == "status" ? true : false;
+        let _loc3_: boolean = _loc2_ == "ownerName" || _loc2_ == "status" || _loc2_ == "ioAlliance" ? true : false;
         let _loc4_: uint = _loc3_ ? Array.CASEINSENSITIVE : Array.NUMERIC;
         if (this.currentSort == _loc2_) {
             this.reversed = !this.reversed;
@@ -201,7 +309,7 @@ export class ListView extends ListView_CLIP {
                 _loc4_ = (_loc4_ | Array.DESCENDING) >>> 0;
             }
         } else {
-            if (_loc2_ != "ownerName" && _loc2_ != "status") {
+            if (_loc2_ != "ownerName" && _loc2_ != "status" && _loc2_ != "ioAlliance") {
                 _loc4_ = (_loc4_ | Array.DESCENDING) >>> 0;
             }
             this.reversed = false;

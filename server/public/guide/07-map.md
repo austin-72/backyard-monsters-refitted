@@ -20,6 +20,9 @@ Worlds are 400 x 400 cells with up to 625 players. The map room window was rebui
 - The bottom bar has two map buttons: **MR2** opens the world map described here, and **MR1**, just left of it, opens Map Room 1, the Inferno Map Room. You're on both at once, with the same yard and monsters.
 - Map Room 1 shows up to 25 players' main yards near your level. Attack any of them from there, wherever they are on Map Room 2: your Flinger's range doesn't matter. A player who attacks you from Map Room 1 is added to your list, so you can take revenge.
 - Outposts and wild monster yards are only on Map Room 2.
+- Each player shows their alliance's tag and emblem, and their name bar takes Map Room 2's colours (your alliance, Friendly, Hostile, other alliances, no alliance). Attacking your own alliance or a Friendly one asks first.
+- In a Blood Oath war, your rival's yards say what an attack scores now: "Blood Oath: 5 points", or no points when the yard is already 90% or more wrecked.
+- The List tab sorts by any column you click (Level, Player, Battles, Alliance, Protection, or the online dot), and **Attackable now** hides yards that are protected or being attacked.
 - Attacks from it count as any other: damage protection, the attack log, quests and leaderboards, and Blood Oath war points. When the attack ends you go home and Map Room 1 opens again.
 - Like Map Room 2, it needs a Map Room in your main yard. Your list is refreshed every two weeks, or sooner while it's short. After 10 attacks between the same two players in a day, each drops off the other's list.
 

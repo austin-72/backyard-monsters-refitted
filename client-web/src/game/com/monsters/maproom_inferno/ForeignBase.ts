@@ -5,12 +5,13 @@ import { Event, IOErrorEvent, MouseEvent, TimerEvent } from "flash/events";
 import { URLRequest } from "flash/net";
 import { LoaderContext } from "flash/system";
 import { TextFieldAutoSize } from "flash/text";
+import { ColorTransform } from "flash/geom";
 import { Timer } from "flash/utils";
-import { Button, DescentMapRoom, ForeignBaseInferno_CLIP, KEYS, com_monsters_maproom_inferno_PlayerHandler as PlayerHandler, com_monsters_maproom_inferno_PushPin as PushPin, com_monsters_maproom_inferno_model_BaseObject as BaseObject, com_monsters_maproom_inferno_views_MapBasePopup as MapBasePopup } from "@game";
+import { Button, DescentMapRoom, ForeignBaseInferno_CLIP, GLOBAL, IoAllianceUi, IoMapUi, KEYS, com_monsters_maproom_inferno_PlayerHandler as PlayerHandler, com_monsters_maproom_inferno_PushPin as PushPin, com_monsters_maproom_inferno_model_BaseObject as BaseObject, com_monsters_maproom_inferno_views_MapBasePopup as MapBasePopup } from "@game";
 
 export class ForeignBase extends ForeignBaseInferno_CLIP {
     static {
-        as3.fields(this, { mapX: 0, mapY: 0, attackBtn: null, helpBtn: null, truceBtn: null, msgBtn: null, loadingImage: false, offState: null, nameMargin: 10, _state: null, mouseTimer: null, pin: null, currentHitArea: null, data: null, colorCode: 0, image: null, nameBox: null, popUp: null, handler: null, loader: null, imageLoadState: 0 });
+        as3.fields(this, { mapX: 0, mapY: 0, attackBtn: null, helpBtn: null, truceBtn: null, msgBtn: null, loadingImage: false, offState: null, nameMargin: 10, _state: null, mouseTimer: null, pin: null, currentHitArea: null, data: null, colorCode: 0, image: null, nameBox: null, popUp: null, handler: null, loader: null, imageLoadState: 0, ioEmblem: null, ioWar: null, ioKey: "" });
     }
 
     public mapX: uint;
@@ -34,6 +35,10 @@ export class ForeignBase extends ForeignBaseInferno_CLIP {
     public handler: PlayerHandler;
     public loader: Loader;
     private imageLoadState: uint;
+    /** Inferno-only Map Room 1 (15 December): the alliance emblem by the name, the Blood Oath line under it. */
+    private ioEmblem: Sprite;
+    private ioWar: any;
+    private ioKey: string;
 
     public $ctor(): void {
         super.$ctor();
@@ -166,5 +171,71 @@ export class ForeignBase extends ForeignBaseInferno_CLIP {
 
     public Update(param1: Event = null): void {
         this.handler.configure(this);
+        if (GLOBAL.INFERNO_ONLY && this.data && this.data.wm.Get() == 0) {
+            this.ioDecorate();
+        }
+    }
+
+    /**
+     * Inferno-only Map Room 1 (15 December, the user's picks): the name bar as Map Room 2's, "[TAG] NAME" on the
+     * relation's colour (yours, your alliance, Friendly, Hostile, other alliances, no alliance), the alliance's
+     * emblem at its left, and on a Blood Oath rival's yard what an attack scores now, in red under it.
+     */
+    private ioDecorate(): void {
+        let tag: string = PlayerHandler.ioTag(this.data);
+        let key: string = tag + "|" + this.data.io_rel + "|" + this.data.io_war + "|" + this.data.io_aimg + "|" + (this.data.io_crest || "");
+        if (key == this.ioKey) {
+            return;
+        }
+        this.ioKey = key;
+        let colour: uint = IoMapUi.relationColour(PlayerHandler.ioRel(this.data)) & 0xFFFFFF;
+        let r: int = (colour >> 16) & 255;
+        let g: int = (colour >> 8) & 255;
+        let b: int = colour & 255;
+        let dark: boolean = r * 0.299 + g * 0.587 + b * 0.114 < 140;
+        this.box_mc.transform.colorTransform = new ColorTransform(0, 0, 0, 1, r, g, b, 0);
+        this.name_txt.htmlText = "<b><font color='" + (dark ? "#FFFFFF" : "#1A1A1A") + "'>" + (tag ? tag + " " : "") + IoMapUi.escape(this.data.ownerName.toUpperCase()) + "</font></b>";
+        // (the field as wide as its text, so the text sits where the field does, centred on the pin)
+        this.name_txt.width = this.name_txt.textWidth + 5;
+        this.name_txt.x = -this.name_txt.width / 2;
+        // (and by where it really draws: the stock field draws away from its x)
+        let drawn: any = this.name_txt.getBounds(this.nameBox);
+        this.name_txt.x -= drawn.x + drawn.width / 2;
+        let width: number = this.name_txt.textWidth + 2 * 7;
+        this.box_mc.width = Number(width < 51 ? 51 : width);
+        // (the bar centred on the name by what each draws, whatever their registration)
+        let tb: any = this.name_txt.getBounds(this.nameBox);
+        let bb: any = this.box_mc.getBounds(this.nameBox);
+        this.box_mc.x += tb.x + tb.width / 2 - (bb.x + bb.width / 2);
+        if (!this.ioEmblem) {
+            this.ioEmblem = new Sprite();
+            this.ioEmblem.mouseEnabled = this.ioEmblem.mouseChildren = false;
+            this.nameBox.addChild(this.ioEmblem);
+        }
+        this.ioEmblem.removeChildren();
+        if (this.data.io_aid > 0) {
+            IoAllianceUi.emblem(this.ioEmblem, this.data.io_aimg, 18, this.data.io_crest, this.data.io_aid);
+        }
+        // (the name bar's own bounds: its drawing isn't left-aligned at its x)
+        let bar: any = this.box_mc.getBounds(this.nameBox);
+        this.ioEmblem.x = bar.x - 20;
+        this.ioEmblem.y = bar.y + (bar.height - 18) / 2;
+        let war: string = PlayerHandler.ioWarText(this.data);
+        if (war) {
+            if (!this.ioWar) {
+                this.ioWar = IoMapUi.label("", 10, 0xFFFFFF, true, 160, "center");
+                this.ioWar.background = true;
+                this.ioWar.backgroundColor = 0x8B0000;
+                this.nameBox.addChild(this.ioWar);
+            }
+            this.ioWar.text = war;
+            this.ioWar.width = this.ioWar.textWidth + 10;
+            this.ioWar.x = -this.ioWar.width / 2;
+            let below: any = this.box_mc.getBounds(this.nameBox);
+            this.ioWar.y = below.y + below.height + 1;
+            this.ioWar.visible = true;
+        } else if (this.ioWar) {
+            this.ioWar.visible = false;
+        }
     }
 }

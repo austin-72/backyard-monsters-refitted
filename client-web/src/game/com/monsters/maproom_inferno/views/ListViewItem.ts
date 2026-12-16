@@ -1,14 +1,14 @@
 import * as as3 from "as3";
 import { int, uint } from "as3";
-import { Bitmap, Loader } from "flash/display";
+import { Bitmap, Loader, Sprite } from "flash/display";
 import { Event, IOErrorEvent } from "flash/events";
 import { URLRequest } from "flash/net";
 import { LoaderContext } from "flash/system";
-import { GLOBAL, KEYS, LOGGER, ListViewItem_CLIP, com_monsters_maproom_inferno_PlayerHandler as PlayerHandler, com_monsters_maproom_inferno_model_BaseObject as BaseObject } from "@game";
+import { GLOBAL, IoAllianceUi, IoMapUi, KEYS, LOGGER, ListViewItem_CLIP, com_monsters_maproom_inferno_PlayerHandler as PlayerHandler, com_monsters_maproom_inferno_model_BaseObject as BaseObject } from "@game";
 
 export class ListViewItem extends ListViewItem_CLIP {
     static {
-        as3.fields(this, { loaded: false, portrait: null, data: null, attackStarPoints: NaN, helpStarPoints: NaN, online: NaN, ownerName: null, status: null, level: 0, loader: null, helpStars: null, attackStars: null, handler: null });
+        as3.fields(this, { loaded: false, portrait: null, data: null, attackStarPoints: NaN, helpStarPoints: NaN, online: NaN, ownerName: null, status: null, level: 0, loader: null, helpStars: null, attackStars: null, handler: null, ioAlliance: "", ioProt: 0, ioCanAttack: false, ioEmblem: null, ioEmblemKey: "" });
     }
 
     private loaded: boolean;
@@ -24,6 +24,12 @@ export class ListViewItem extends ListViewItem_CLIP {
     public helpStars: any[];
     public attackStars: any[];
     public handler: PlayerHandler;
+    /** Inferno-only Map Room 1 (15 December): sort keys (ListView) and the Attackable now switch's test. */
+    public ioAlliance: string;
+    public ioProt: number;
+    public ioCanAttack: boolean;
+    private ioEmblem: Sprite;
+    private ioEmblemKey: string;
 
     public $ctor(): void {
         super.$ctor();
@@ -85,6 +91,49 @@ export class ListViewItem extends ListViewItem_CLIP {
         this.status_txt.htmlText = "<font color=\'" + _loc2_.relationColor + "\'>" + _loc2_.relation;
         this.extraStatus_txt.htmlText = "<b><font color=\'" + _loc2_.extraStatusColor + "\'>" + _loc2_.extraStatus;
         this.levelStar.lv_txt.htmlText = "<b>" + this.level;
+        if (GLOBAL.INFERNO_ONLY && this.data.wm.Get() == 0) {
+            this.ioUpdate(_loc2_);
+        }
+    }
+
+    /**
+     * Inferno-only Map Room 1 (15 December, the user's picks): the owner's alliance under the name (its emblem and tag
+     * in the relation's colour, where the user ID was), online as others see them, and the List tab's sort keys.
+     */
+    private ioUpdate(state: any): void {
+        let tag: string = PlayerHandler.ioTag(this.data);
+        let colour: string = PlayerHandler.ioRelHtml(this.data);
+        if (!this.ioEmblem) {
+            this.ioEmblem = new Sprite();
+            this.ioEmblem.mouseEnabled = this.ioEmblem.mouseChildren = false;
+            this.ioEmblem.x = this.userid_txt.x + 1;
+            this.ioEmblem.y = this.userid_txt.y + 1;
+            this.addChild(this.ioEmblem);
+            this.userid_txt.x += 19;
+        }
+        let key: string = this.data.io_aid + "|" + this.data.io_aimg + "|" + (this.data.io_crest || "");
+        if (key != this.ioEmblemKey) {
+            this.ioEmblemKey = key;
+            this.ioEmblem.removeChildren();
+            if (this.data.io_aid > 0) {
+                IoAllianceUi.emblem(this.ioEmblem, this.data.io_aimg, 16, this.data.io_crest, this.data.io_aid);
+            }
+        }
+        this.userid_txt.htmlText = tag ? "<b><font color='" + colour + "'>" + tag + "</font></b>" : "<font color='#888888'>" + IoMapUi.escape(IoMapUi.relationName(IoMapUi.NONE)) + "</font>";
+        if (this.data.online) {
+            this.dot.gotoAndStop(2);
+        } else {
+            this.dot.gotoAndStop(1);
+        }
+        this.online = (this.data.online ? 10000000000 : 0) + this.data.saved.Get();
+        // (Alliance: a Blood Oath rival first, then Hostile, other alliances, no alliance, Friendly, your alliance;
+        // by tag within each)
+        let order: int = this.data.io_war >= 0 ? 0 : [9, 6, 5, 1, 2, 3][PlayerHandler.ioRel(this.data)] | 0;
+        this.ioAlliance = order + (this.data.io_tag || "~").toLowerCase();
+        // (Protection: attackable first, then under attack, damage protection, starter protection)
+        let p: int = this.data.attackpermitted.Get() | 0;
+        this.ioProt = p == 6 ? 0 : (p == 5 ? 1 : (p == 7 ? 2 : 3));
+        this.ioCanAttack = Boolean(state.OKattack) && Boolean(state.OKview);
     }
 
     private setStars(param1: any, param2: any[], param3: any[]): void {
