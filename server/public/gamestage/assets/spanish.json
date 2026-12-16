@@ -8945,5 +8945,7 @@
     "io_mr3_intro": "¡Bienvenido al Centro de observación 3! Es un tercer mapa junto a los Centros 1 y 2, y tu patio se queda donde está. Ataca desde aquí a jugadores y a fortalezas y celdas de recursos del Infierno: todo lo que esté al alcance de tu base (10 celdas) o de una estructura que tengas es gratis; más lejos cuesta recursos o shiny. Las celdas de recursos que tomes añaden producción y almacenamiento a tu patio principal.",
     "io_mr3_share": "Compartir",
     "io_mr3_intel_attacked": "Bajo ataque",
-    "io_mr3_intel_prot": "Protección: #v1# min"
+    "io_mr3_intel_prot": "Protección: #v1# min",
+    "io_mr3_price_failed": "No se pudo calcular el precio de ese ataque. Inténtalo de nuevo.",
+    "io_mr3_no_bookmarks": "Aún no hay marcadores. Abre la ficha de un lugar en el mapa y pulsa la estrella para añadir uno."
 }

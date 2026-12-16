@@ -8944,5 +8944,7 @@
     "io_mr3_intro": "Bienvenue dans l'Observatoire 3 ! C'est une troisième carte à côté des Observatoires 1 et 2, et ta base reste où elle est. Attaque des joueurs, des forteresses et des cellules de ressources de l'Enfer depuis ici : tout ce qui est à portée de ta base (10 cases) ou d'une structure que tu tiens est gratuit, plus loin ça coûte des ressources ou des shiny. Les cellules de ressources que tu prends ajoutent de la production et du stockage à ta base principale.",
     "io_mr3_share": "Partager",
     "io_mr3_intel_attacked": "Attaquée",
-    "io_mr3_intel_prot": "Protection : #v1# min"
+    "io_mr3_intel_prot": "Protection : #v1# min",
+    "io_mr3_price_failed": "Le prix de cette attaque n'a pas pu être calculé. Réessaie.",
+    "io_mr3_no_bookmarks": "Pas encore de favoris. Ouvre la fiche d'un endroit sur la carte et appuie sur l'étoile pour en ajouter un."
 }

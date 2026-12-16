@@ -284,7 +284,8 @@ export class MapRoom3CellMouseover extends Sprite {
             return;
         }
         if (param1.isOwnedByWildMonster) {
-            ImageCache.GetImageWithCallBack("worldmap/rollover/tribe_" + param1.name.toLowerCase() + ".png", as3.bind(this, this.OnWildMonsterPortraitLoaded), true, 1);
+            // (Inferno-only: the Inferno tribe's own picture, not the overworld one)
+            ImageCache.GetImageWithCallBack(GLOBAL.INFERNO_ONLY ? MapRoom3AssetCache.ioTribePortrait(param1.name) : "worldmap/rollover/tribe_" + param1.name.toLowerCase() + ".png", as3.bind(this, this.OnWildMonsterPortraitLoaded), true, 1);
             this.m_WildMonsterPortrait.visible = true;
         } else {
             this.m_ProfilePicture.load(new URLRequest(param1.picSquare));

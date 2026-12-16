@@ -8944,5 +8944,7 @@
     "io_mr3_intro": "Bem-vindo à Sala de Mapas 3! É um terceiro mapa ao lado das Salas 1 e 2, e seu pátio fica onde está. Ataque daqui jogadores e fortalezas e células de recursos do Inferno: tudo ao alcance da sua base (10 células) ou de uma estrutura sua é grátis; mais longe custa recursos ou shiny. As células de recursos que você toma somam produção e armazenamento ao seu pátio principal.",
     "io_mr3_share": "Compartilhar",
     "io_mr3_intel_attacked": "Sob ataque",
-    "io_mr3_intel_prot": "Proteção: #v1# min"
+    "io_mr3_intel_prot": "Proteção: #v1# min",
+    "io_mr3_price_failed": "Não foi possível calcular o preço desse ataque. Tente de novo.",
+    "io_mr3_no_bookmarks": "Ainda não há favoritos. Abra o cartão de um lugar no mapa e toque na estrela para adicionar um."
 }

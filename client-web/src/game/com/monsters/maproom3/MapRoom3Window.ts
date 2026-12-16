@@ -3,7 +3,7 @@ import { Vector, int, uint } from "as3";
 import { BitmapData, Sprite } from "flash/display";
 import { MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
-import { Matrix, Point , ColorTransform } from "flash/geom";
+import { ColorTransform, Matrix, Point } from "flash/geom";
 import { Timer } from "flash/utils";
 import { ArrowKeyState, GLOBAL, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
@@ -111,21 +111,21 @@ export class MapRoom3Window extends Sprite {
         this.m_CellOverlayLayer.mouseEnabled = false;
         this.m_ScrollingCanvas.addChild(this.m_CellOverlayLayer);
         this.m_TileLayer = new Sprite();
-        // (Inferno-only, the user's #14: the ground and scenery tinted red-orange until Map Room 3's own art. The reach
-        // layers' masks don't draw here (their white shapes covered the map): the reach is a faint light on its cells
-        // instead, its shapes themselves, and the darkening and glow layers are left out.)
+        // (Inferno-only, 16 December: the reach drawn without masks or knocked-out glows, which don't draw right here
+        // (the white over the map the user saw): its area a faint ember light, its edge an ember line (MapRoom3CellGraphic
+        // IO_REACH_EDGE))
         if (GLOBAL.INFERNO_ONLY) {
-            let tint: ColorTransform = new ColorTransform(1.05, 0.5, 0.28, 1, 40, 0, 0, 0);
-            this.m_TileLayer.transform.colorTransform = tint;
-            this.m_BaseLayer.transform.colorTransform = new ColorTransform(1.05, 0.5, 0.28, 1, 40, 0, 0, 0);
             this.m_RangeAlphaLayer.mask = null;
             this.m_MouseoverRangeAlphaLayer.mask = null;
             this.m_RangeAlphaLayer.visible = false;
             this.m_MouseoverRangeAlphaLayer.visible = false;
-            this.m_RangeGlowLayer.visible = false;
-            this.m_MouseoverRangeGlowLayer.visible = false;
-            this.m_RangeLayer.alpha = 0.13;
-            this.m_MouseoverRangeLayer.alpha = 0.1;
+            this.m_RangeGlowLayer.filters = [];
+            this.m_MouseoverRangeGlowLayer.filters = [];
+            this.m_RangeLayer.transform.colorTransform = new ColorTransform(1, 0.5, 0.18, 1, 0, 0, 0, 0);
+            this.m_MouseoverRangeLayer.transform.colorTransform = new ColorTransform(1, 0.5, 0.18, 1, 0, 0, 0, 0);
+            this.m_RangeLayer.alpha = 0.1;
+            this.m_MouseoverRangeLayer.alpha = 0.08;
+            this.m_MouseoverRangeGlowLayer.alpha = 0.7;
         }
         this.m_TileLayer.mouseEnabled = false;
         this.m_ScrollingCanvas.addChild(this.m_TileLayer);
@@ -529,8 +529,7 @@ export class MapRoom3Window extends Sprite {
             _loc15_ = null;
         }
         as3.vsetLength(_loc18_, 0);
-        // (Inferno-only: never shown, its white shapes drawn whole here: see the layers' making)
-        this.m_RangeGlowLayer.visible = !GLOBAL.INFERNO_ONLY;
+        this.m_RangeGlowLayer.visible = true;
         if (this.m_RangeGlowLayer.height >= MapRoom3Window.k_MAX_FILTER_SIZE || this.m_RangeGlowLayer.width >= MapRoom3Window.k_MAX_FILTER_SIZE || this.m_RangeGlowLayer.width * this.m_RangeGlowLayer.height >= MapRoom3Window.k_MAX_FILTER_TOTAL_SIZE) {
             this.m_RangeGlowLayer.visible = false;
         }
@@ -653,10 +652,13 @@ export class MapRoom3Window extends Sprite {
         this.m_ScrollingCanvas.y += _loc3_;
         this.RANGE_GLOW_FILTER.blurX = MapRoom3Window.RANGE_GLOW_BLUR_X * this.m_ScrollingCanvas.scaleX;
         this.RANGE_GLOW_FILTER.blurY = MapRoom3Window.RANGE_GLOW_BLUR_Y * this.m_ScrollingCanvas.scaleY;
-        this.m_RangeGlowLayer.filters = [this.RANGE_GLOW_FILTER];
         this.MOUSEOVER_RANGE_GLOW_FILTER.blurX = MapRoom3Window.RANGE_GLOW_BLUR_X * this.m_ScrollingCanvas.scaleX;
         this.MOUSEOVER_RANGE_GLOW_FILTER.blurY = MapRoom3Window.RANGE_GLOW_BLUR_Y * this.m_ScrollingCanvas.scaleY;
-        this.m_MouseoverRangeGlowLayer.filters = [this.MOUSEOVER_RANGE_GLOW_FILTER];
+        // (Inferno-only: the reach's edge is a plain ember line, without the glow: see the layers' making)
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.m_RangeGlowLayer.filters = [this.RANGE_GLOW_FILTER];
+            this.m_MouseoverRangeGlowLayer.filters = [this.MOUSEOVER_RANGE_GLOW_FILTER];
+        }
         this.Resize();
     }
 
@@ -699,16 +701,21 @@ export class MapRoom3Window extends Sprite {
         return param1;
     }
 
-    /** Inferno-only (15 December, the user's #14): Map Room 3 tinted red-orange until its own art; its ground. */
-    public static readonly IO_GROUND: uint = 0x5A2410;
+    /** Inferno-only: the ground's colour while its picture is still loading. */
+    public static readonly IO_GROUND: uint = 0x3A1E15;
 
     private DrawBackground(): void {
-        if (GLOBAL.INFERNO_ONLY) {
-            this.graphics.clear();
-            this.graphics.beginFill(MapRoom3Window.IO_GROUND, 1);
-            this.graphics.drawRect(GLOBAL.StageX, GLOBAL.StageY, GLOBAL.StageWidth, GLOBAL.StageHeight);
-            this.graphics.endFill();
-            return;
+        // (Inferno-only, 16 December: the ground picture may arrive after the window is made (the white the user saw on
+        // 16 December was no ground at all): taken when it is there, a plain dark ground until then)
+        if (GLOBAL.INFERNO_ONLY && this.m_BackgroundImage == null) {
+            this.m_BackgroundImage = MapRoom3TileSetManager.instance.currentBackground;
+            if (this.m_BackgroundImage == null) {
+                this.graphics.clear();
+                this.graphics.beginFill(MapRoom3Window.IO_GROUND, 1);
+                this.graphics.drawRect(GLOBAL.StageX, GLOBAL.StageY, GLOBAL.StageWidth, GLOBAL.StageHeight);
+                this.graphics.endFill();
+                return;
+            }
         }
         if (this.m_BackgroundImage == null) {
             return;

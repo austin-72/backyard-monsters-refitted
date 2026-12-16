@@ -6,7 +6,7 @@ import { Bookmark, MapRoom3, ScrollSetV } from "@game";
 
 export class BookmarksDisplayList extends Sprite {
     static {
-        as3.fields(this, { m_BookmarksToDisplay: null, m_BookmarkDisplays: null, m_BookmarkDisplayFactory: null, m_Container: null, m_ScrollMask: null, m_ScrollBar: null, m_MaxDisplayListHeight: NaN, m_LastSelectedBookmarkIndex: -1 });
+        as3.fields(this, { ioMaxItems: -1, m_BookmarksToDisplay: null, m_BookmarkDisplays: null, m_BookmarkDisplayFactory: null, m_Container: null, m_ScrollMask: null, m_ScrollBar: null, m_MaxDisplayListHeight: NaN, m_LastSelectedBookmarkIndex: -1 });
     }
 
     private m_BookmarksToDisplay: Vector<Bookmark>;
@@ -25,9 +25,23 @@ export class BookmarksDisplayList extends Sprite {
         this.m_Container = new Sprite();
         this.addChild(this.m_Container);
         this.CreateBookmarkDisplays();
+        this.ioMaxItems = param3;
+        this.ioMakeScroll();
+    }
+
+    private ioMaxItems: int;
+
+    /**
+     * The scroll mask and bar (16 December: with no bookmarks the list has no size and the scroll bar worked out NaN,
+     * which hid the whole Bookmarks window: none then, made once there is something to scroll: Refresh).
+     */
+    private ioMakeScroll(): void {
         this.m_MaxDisplayListHeight = this.m_Container.height;
-        if (param3 != -1 && param3 < this.m_BookmarkDisplays.length) {
-            this.m_MaxDisplayListHeight = param3 * as3.vget(this.m_BookmarkDisplays, 0).height;
+        if (this.ioMaxItems != -1 && this.m_BookmarkDisplays && this.ioMaxItems < this.m_BookmarkDisplays.length) {
+            this.m_MaxDisplayListHeight = this.ioMaxItems * as3.vget(this.m_BookmarkDisplays, 0).height;
+        }
+        if (!(this.m_MaxDisplayListHeight > 0) || !(this.m_Container.width > 0)) {
+            return;
         }
         this.m_ScrollMask = new Sprite();
         this.m_ScrollMask.graphics.beginFill(16777215, 0.01);
@@ -47,8 +61,12 @@ export class BookmarksDisplayList extends Sprite {
 
     public Clear(): void {
         this.ClearBookmarkDisplays();
-        this.removeChild(this.m_ScrollBar);
-        this.removeChild(this.m_ScrollMask);
+        if (this.m_ScrollBar) {
+            this.removeChild(this.m_ScrollBar);
+        }
+        if (this.m_ScrollMask) {
+            this.removeChild(this.m_ScrollMask);
+        }
         this.removeChild(this.m_Container);
         this.m_ScrollBar = null;
         this.m_ScrollMask = null;
@@ -60,7 +78,11 @@ export class BookmarksDisplayList extends Sprite {
     public Refresh(): void {
         this.ClearBookmarkDisplays();
         this.CreateBookmarkDisplays();
-        this.m_ScrollBar.checkResize();
+        if (this.m_ScrollBar) {
+            this.m_ScrollBar.checkResize();
+        } else {
+            this.ioMakeScroll();
+        }
     }
 
     private CreateBookmarkDisplays(): void {

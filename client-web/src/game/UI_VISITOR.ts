@@ -3,7 +3,7 @@ import { Vector, int } from "as3";
 import { DisplayObject, MovieClip, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
-import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet } from "@game";
+import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
 
 export class UI_VISITOR extends UI_VISITOR_CLIP {
     static {
@@ -295,6 +295,27 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         }
         if (_loc2_.isInAttackRange) {
             this.loadAttack();
+        } else if (GLOBAL.INFERNO_ONLY && !_loc2_.ioPrice) {
+            // (Inferno-only, 16 December: the price is the server's (worldmapv3/ioprice), asked for first)
+            let cell: MapRoom3Cell = _loc2_;
+            PLEASEWAIT.Show(KEYS.Get("wait_processing"));
+            new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioprice", [["x", cell.cellX], ["y", cell.cellY]], (data: any): void => {
+                PLEASEWAIT.Hide();
+                if (!data || (data.error && data.error !== 0)) {
+                    GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_price_failed"));
+                    return;
+                }
+                if (!(Number(data.past) > 0)) {
+                    this.loadAttack();
+                    return;
+                }
+                let each: int = Number(data.each) | 0;
+                cell.ioPrice = [each, each, each, 0];
+                this.AttackMR3(param1);
+            }, (e: any): void => {
+                PLEASEWAIT.Hide();
+                GLOBAL.Message(KEYS.Get("io_mr3_price_failed"));
+            });
         } else {
             if (!this.attackCostPopup) {
                 this.attackCostPopup = new Maproom3AttackCostPopup(_loc2_);

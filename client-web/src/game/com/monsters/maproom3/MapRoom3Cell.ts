@@ -6,7 +6,7 @@ import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMap
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioPrice: null, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -176,8 +176,16 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public get attackCost(): any[] {
+        // (Inferno-only, 16 December: the server's own price (worldmapv3/ioprice, UI_VISITOR.AttackMR3): worked out
+        // here it came to 0 while another yard was on screen)
+        if (GLOBAL.INFERNO_ONLY && this.ioPrice) {
+            return this.ioPrice.concat();
+        }
         return this.CalculateAttackCosts();
     }
+
+    /** Inferno-only: the server's price of an attack on this cell, [bone, coal, sulfur, magma], once asked for. */
+    public ioPrice: any[];
 
     public get containsValidBase(): boolean {
         return this.baseID != 0;
@@ -243,6 +251,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         let cellHeight: int = 0;
         let cellType: int = 0;
         if (GLOBAL.INFERNO_ONLY && cellData) {
+            this.ioPrice = null;
             this.ioIntel = cellData.it | 0;
             this.ioUnderAttack = cellData.ua | 0;
             this.ioProtEnds = Number(cellData.pe) || 0;

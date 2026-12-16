@@ -8944,5 +8944,7 @@
     "io_mr3_intro": "Welcome to Map Room 3! It's a third map beside Map Room 1 and 2, and your yard stays where it is. Attack players and Inferno strongholds and resource cells from here: anything within reach of your home (10 cells) or a structure you hold is free, anything further costs resources or shiny. Resource cells you take add production and storage to your main yard.",
     "io_mr3_share": "Share",
     "io_mr3_intel_attacked": "Being attacked",
-    "io_mr3_intel_prot": "Protection: #v1#m"
+    "io_mr3_intel_prot": "Protection: #v1#m",
+    "io_mr3_price_failed": "The price of that attack couldn't be worked out. Please try again.",
+    "io_mr3_no_bookmarks": "No bookmarks yet. Open a place's card on the map and press the star to add one."
 }

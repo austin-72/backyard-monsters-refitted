@@ -82,9 +82,16 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_InfoLayer.mouseChildren = false;
     }
 
-    private static DrawProceduralRangeHexagon(param1: Graphics, param2: uint, param3: number, param4: number, param5: number, param6: number): void {
-        param1.lineStyle(0, 0, 0);
-        param1.beginFill(param2, param3);
+    /** Inferno-only: the reach's edge, an ember line (no masks or knocked-out glows: MapRoom3Window's reach layers). */
+    public static readonly IO_REACH_EDGE: uint = 0xFF7A26;
+
+    private static DrawProceduralRangeHexagon(param1: Graphics, param2: uint, param3: number, param4: number, param5: number, param6: number, ioEdge: boolean = false): void {
+        if (ioEdge) {
+            param1.lineStyle(3, MapRoom3CellGraphic.IO_REACH_EDGE, 0.85);
+        } else {
+            param1.lineStyle(0, 0, 0);
+            param1.beginFill(param2, param3);
+        }
         param1.moveTo(-(param4 * 2) + param6, -param6);
         param1.lineTo(-param4 - param6, -param5 + param6);
         param1.curveTo(-param4, -param5, -param4 + 2 * param6, -param5);
@@ -98,7 +105,9 @@ export class MapRoom3CellGraphic extends Sprite {
         param1.curveTo(-param4, param5, -param4 - param6, param5 - param6);
         param1.lineTo(-(param4 * 2) + param6, param6);
         param1.curveTo(-(param4 * 2), 0, -(param4 * 2) + param6, -param6);
-        param1.endFill();
+        if (!ioEdge) {
+            param1.endFill();
+        }
     }
 
     private static DrawProceduralHexagon(param1: Graphics, param2: uint, param3: number = 0.5, param4: Point = null): void {
@@ -116,9 +125,14 @@ export class MapRoom3CellGraphic extends Sprite {
         param1.endFill();
     }
 
-    private static DrawProceduralEllipse(param1: Graphics, param2: uint, param3: number = 0.5, param4: Point = null): void {
+    private static DrawProceduralEllipse(param1: Graphics, param2: uint, param3: number = 0.5, param4: Point = null, ioEdge: boolean = false): void {
         let _loc5_: int = !(!param4) ? param4.x | 0 : MapRoom3CellGraphic.HEX_WIDTH | 0;
         let _loc6_: int = !(!param4) ? param4.y | 0 : MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP | 0;
+        if (ioEdge) {
+            param1.lineStyle(3, MapRoom3CellGraphic.IO_REACH_EDGE, 0.85);
+            param1.drawEllipse(0, 0, _loc5_, _loc6_);
+            return;
+        }
         param1.lineStyle(0, 0, 0);
         param1.beginFill(param2, param3);
         param1.drawEllipse(0, 0, _loc5_, _loc6_);
@@ -293,6 +307,10 @@ export class MapRoom3CellGraphic extends Sprite {
                 break;
             case EnumBaseRelationship.k_RELATIONSHIP_ENEMY:
                 this.m_CellOverlayLayer.addChild(new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_OVERLAY_GLOW_RED)));
+                // (Inferno-only: softer on the red ground for the tribes' own yards, which are everywhere)
+                if (GLOBAL.INFERNO_ONLY && this.m_Cell.isOwnedByWildMonster) {
+                    this.m_CellOverlayLayer.getChildAt(this.m_CellOverlayLayer.numChildren - 1).alpha = 0.55;
+                }
                 break;
             case EnumBaseRelationship.k_RELATIONSHIP_NONE:
             default:
@@ -354,7 +372,7 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_RangeGlowLayer.x = _loc3_;
         this.m_RangeGlowLayer.y = _loc4_;
         MapRoom3CellGraphic.DrawProceduralEllipse(this.m_RangeLayer.graphics, 16777215, 1, _loc2_);
-        MapRoom3CellGraphic.DrawProceduralEllipse(this.m_RangeGlowLayer.graphics, 16777215, 1, _loc2_);
+        MapRoom3CellGraphic.DrawProceduralEllipse(this.m_RangeGlowLayer.graphics, 16777215, 1, _loc2_, GLOBAL.INFERNO_ONLY);
         if (this.m_Cell.hasCellsInAttackRange == true) {
             MapRoom3.mapRoom3Window.rangeLayer.addChild(this.m_RangeLayer);
             MapRoom3.mapRoom3Window.rangeGlowLayer.addChild(this.m_RangeGlowLayer);
@@ -383,7 +401,7 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_RangeGlowLayer.x = _loc5_;
         this.m_RangeGlowLayer.y = _loc6_;
         MapRoom3CellGraphic.DrawProceduralRangeHexagon(this.m_RangeLayer.graphics, 16777215, 1, _loc3_, _loc4_, _loc2_);
-        MapRoom3CellGraphic.DrawProceduralRangeHexagon(this.m_RangeGlowLayer.graphics, 16777215, 1, _loc3_, _loc4_, _loc2_);
+        MapRoom3CellGraphic.DrawProceduralRangeHexagon(this.m_RangeGlowLayer.graphics, 16777215, 1, _loc3_, _loc4_, _loc2_, GLOBAL.INFERNO_ONLY);
         if (this.m_Cell.hasCellsInAttackRange == true) {
             MapRoom3.mapRoom3Window.rangeLayer.addChild(this.m_RangeLayer);
             MapRoom3.mapRoom3Window.rangeGlowLayer.addChild(this.m_RangeGlowLayer);
@@ -424,7 +442,9 @@ export class MapRoom3CellGraphic extends Sprite {
                 break;
             case EnumYardType.EMPTY:
                 if (this.m_Cell.isOwnedByWildMonster) {
-                    _loc1_ = new Bitmap(MapRoom3AssetCache.instance.GetAsset(this.m_Cell.isDestroyed ? MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE : MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE));
+                    // (Inferno-only: the tribe's own Under Hall: MapRoom3AssetCache.ioWildMonsterBase)
+                    let ioTribeBase: BitmapData = GLOBAL.INFERNO_ONLY ? MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.ioWildMonsterBase(this.m_Cell.wildMonsterTribeId)) : null;
+                    _loc1_ = new Bitmap(ioTribeBase || MapRoom3AssetCache.instance.GetAsset(this.m_Cell.isDestroyed ? MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE : MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE));
                 }
         }
         if (_loc2_) {
@@ -600,6 +620,10 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_BuffEffect.x = Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc5_.width) * 0.5);
         this.m_BuffEffect.y = Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc5_.height) * 0.5) + MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_OFFSET_Y;
         this.m_BuffEffect.gotoAndPlay(this.m_Cell.currentBuffEffectFrame);
+        // (Inferno-only: the tribes' own strongholds' light is fainter on the red ground: their defenders are everywhere)
+        if (GLOBAL.INFERNO_ONLY && !_loc2_) {
+            this.m_BuffEffect.alpha = 0.45;
+        }
         this.m_IconLayer.addChildAt(this.m_BuffEffect, 0);
     }
 

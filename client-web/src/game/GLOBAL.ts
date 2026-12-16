@@ -1943,7 +1943,12 @@ export class GLOBAL extends ASObject {
         ImageCache.prependImagePath = GLOBAL._storageURL;
         MapRoom3AssetCache.instance.Load();
         let tileSet: any[] = MapRoom3TileSetManager.DEFAULT_TILE_SET;
-        MapRoom3TileSetManager.instance.SetCurrentTileSet(tileSet);
+        // (Inferno-only, 16 December: Map Room 3's own Inferno scenery and ground)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3TileSetManager.instance.SetCurrentTileSet(MapRoom3TileSetManager.INFERNO_TILE_SET, MapRoom3TileSetManager.INFERNO_BACKGROUND);
+        } else {
+            MapRoom3TileSetManager.instance.SetCurrentTileSet(tileSet);
+        }
         if (!GLOBAL._timekeeper) {
             GLOBAL._timekeeper = new Timekeeper();
         }

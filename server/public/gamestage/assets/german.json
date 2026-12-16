@@ -9033,5 +9033,7 @@
     "io_mr3_intro": "Willkommen in Kartenraum 3! Das ist eine dritte Karte neben Kartenraum 1 und 2, und dein Hof bleibt, wo er ist. Greif von hier Spieler, Festungen und Ressourcenfelder der Hölle an: Alles in Reichweite deiner Heimat (10 Felder) oder eines Bauwerks, das du hältst, ist kostenlos, alles weiter weg kostet Ressourcen oder Shiny. Ressourcenfelder, die du einnimmst, geben deinem Haupthof Produktion und Lager dazu.",
     "io_mr3_share": "Teilen",
     "io_mr3_intel_attacked": "Wird angegriffen",
-    "io_mr3_intel_prot": "Schutz: #v1# Min."
+    "io_mr3_intel_prot": "Schutz: #v1# Min.",
+    "io_mr3_price_failed": "Der Preis dieses Angriffs konnte nicht berechnet werden. Versuch es noch einmal.",
+    "io_mr3_no_bookmarks": "Noch keine Lesezeichen. Öffne die Karte eines Ortes und drück auf den Stern, um eins hinzuzufügen."
 }

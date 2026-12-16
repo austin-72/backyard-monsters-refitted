@@ -3,7 +3,7 @@ import { ASObject, Vector, int, uint } from "as3";
 import { BitmapData } from "flash/display";
 import { Point, Rectangle } from "flash/geom";
 import { Dictionary } from "flash/utils";
-import { ImageCache, SingletonLock, SpriteData } from "@game";
+import { ImageCache, SingletonLock, SpriteData , GLOBAL } from "@game";
 
 export class MapRoom3AssetCache extends ASObject {
     static {
@@ -151,12 +151,52 @@ export class MapRoom3AssetCache extends ASObject {
         return this.m_AreAssetsLoaded;
     }
 
+    /**
+     * Inferno-only (16 December, the user's "make the art"): the pictures Map Room 3 has its own Inferno art for, under
+     * worldmap/inferno/ with the same names (made from the Inferno's own buildings: the Under Hall for a player's home,
+     * the Magma Harvester for a resource cell, the Inferno Outpost for a stronghold, the Magma Tower and spiked walls
+     * for a stronghold's defenders), kept under their usual keys.
+     */
+    private static readonly IO_INFERNO: any[] = [MapRoom3AssetCache.CELL_ICON_PLAYER_BASE, MapRoom3AssetCache.CELL_ICON_RESOURCE_CELL, MapRoom3AssetCache.CELL_ICON_STRONGHOLD, MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE, MapRoom3AssetCache.CELL_ICON_FORTIFICATION, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_EAST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_WEST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_NORTH_EAST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_NORTH_WEST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_SOUTH_EAST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_SOUTH_WEST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_BLUE, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_GREEN, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_RED, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_YELLOW, MapRoom3AssetCache.HUD_BOOKMARK_THUMBNAIL_RESOURCE, MapRoom3AssetCache.HUD_BOOKMARK_THUMBNAIL_STRONGHOLD, MapRoom3AssetCache.HUD_BUTTONS_BAR_BACKGROUND, MapRoom3AssetCache.MOUSEOVER_BACKGROUND];
+
+    /** Inferno-only: a tribe outpost shows its tribe's own Under Hall; by MapRoom3Cell.wildMonsterTribeId (the server's tid). */
+    private static readonly IO_TRIBES: any[] = ["legionnaire", "kozu", "abunakki", "dreadnaut"];
+
+    public static ioWildMonsterBase(tribeId: int): string {
+        let name: string = MapRoom3AssetCache.IO_TRIBES[tribeId] || MapRoom3AssetCache.IO_TRIBES[0];
+        return "worldmap/inferno/icons/wild_monster_base_" + name + ".png";
+    }
+
+    /** Inferno-only: a tribe's picture (the Inferno's own: monsters/tribe_<tribe>_30.jpg, 60 x 60). */
+    public static ioTribePortrait(tribeName: string): string {
+        let key: string = String(tribeName || "").toLowerCase();
+        if (key == "dreadnought") {
+            key = "dreadnaut";
+        }
+        return "monsters/tribe_" + key + "_30.jpg";
+    }
+
+    private m_IoKeyOf: any = null;
+
     public Load(): void {
         if (this.m_LoadedAssets != null) {
             return;
         }
         this.m_LoadedAssets = new Dictionary();
-        ImageCache.GetImageGroupWithCallBack("map_room_3_assets", MapRoom3AssetCache.IMAGES_TO_LOAD, as3.bind(this, this.OnAssetsLoaded));
+        let list: any[] = MapRoom3AssetCache.IMAGES_TO_LOAD;
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_IoKeyOf = {};
+            list = [];
+            for (let key of MapRoom3AssetCache.IMAGES_TO_LOAD) {
+                let path: string = MapRoom3AssetCache.IO_INFERNO.indexOf(key) >= 0 ? String(key).replace("worldmap/", "worldmap/inferno/") : key;
+                this.m_IoKeyOf[path] = key;
+                list.push(path);
+            }
+            for (let i: int = 0; i < MapRoom3AssetCache.IO_TRIBES.length; i++) {
+                list.push(MapRoom3AssetCache.ioWildMonsterBase(i));
+            }
+        }
+        ImageCache.GetImageGroupWithCallBack("map_room_3_assets", list, as3.bind(this, this.OnAssetsLoaded));
     }
 
     private OnAssetsLoaded(param1: any[], param2: string): void {
@@ -166,6 +206,9 @@ export class MapRoom3AssetCache extends ASObject {
         let _loc6_: uint = 0;
         while (_loc6_ < _loc5_) {
             _loc3_ = String(param1[_loc6_][0]);
+            if (this.m_IoKeyOf && this.m_IoKeyOf[_loc3_]) {
+                _loc3_ = String(this.m_IoKeyOf[_loc3_]);
+            }
             _loc4_ = as3.cast(param1[_loc6_][1], BitmapData);
             this.m_LoadedAssets.set(_loc3_, _loc4_);
             _loc6_++;

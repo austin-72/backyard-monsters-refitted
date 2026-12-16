@@ -9033,5 +9033,7 @@
     "io_mr3_intro": "Harita Odasi 3'e hos geldin! Harita Odasi 1 ve 2'nin yaninda üçüncü bir harita, bahçen oldugu yerde kalir. Buradan oyunculara, Cehennem kalelerine ve kaynak hücrelerine saldir: evinin (10 hücre) ya da tuttugun bir yapinin menzilindeki her sey ücretsiz, daha uzagi kaynak ya da shiny tutar. Aldigin kaynak hücreleri ana bahçene üretim ve depo ekler.",
     "io_mr3_share": "Paylas",
     "io_mr3_intel_attacked": "Saldiri altinda",
-    "io_mr3_intel_prot": "Koruma: #v1# dk"
+    "io_mr3_intel_prot": "Koruma: #v1# dk",
+    "io_mr3_price_failed": "Bu saldirinin bedeli hesaplanamadi. Lütfen tekrar dene.",
+    "io_mr3_no_bookmarks": "Henüz yer imi yok. Haritada bir yerin kartini aç ve eklemek için yildiza bas."
 }
