@@ -90,7 +90,8 @@ export class BookmarksManager extends ASObject {
         _loc1_[BookmarksManager.BOOKMARKS_ENEMIES_SAVE_DATA_FIELD] = this.SaveBookmarksOfType(BookmarksManager.TYPE_ENEMIES);
         _loc1_[BookmarksManager.BOOKMARKS_FRIENDS_SAVE_DATA_FIELD] = this.SaveBookmarksOfType(BookmarksManager.TYPE_FRIENDS);
         MapRoomManager.instance.bookmarkData = _loc1_;
-        let _loc2_: any = GLOBAL._apiURL + "player/savebookmarks";
+        // (Inferno-only: Map Room 3's bookmarks are kept apart from Map Room 2's: services/maproom/v3/ioMr3.ts)
+        let _loc2_: any = GLOBAL.INFERNO_ONLY ? MapRoomManager.instance.mapRoom3URL + "iobookmarks" : GLOBAL._apiURL + "player/savebookmarks";
         let _loc3_: any[] = [["bookmarks", JSON.stringify(_loc1_)]];
         new URLLoaderApi().load(as3.str(_loc2_), _loc3_, as3.bind(this, this.OnBookmarksSaved), as3.bind(this, this.OnBookmarksSavedError));
     }

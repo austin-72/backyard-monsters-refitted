@@ -1,4 +1,4 @@
-import { postgres } from "../../server.js";
+import { postgres, redis } from "../../server.js";
 
 /**
  * Inferno-only: an account deleted from the admin panel (the user's), with everything that is the
@@ -67,6 +67,9 @@ export const deleteAccount = async (userid: number) =>
     await q(`UPDATE bym."user" SET referred_by = NULL WHERE referred_by = ? RETURNING userid`, [userid]);
     await q(`UPDATE bym.casino_jackpot SET last_winner_user_id = NULL WHERE last_winner_user_id = ? RETURNING id`, [userid]);
     await q(`DELETE FROM bym."user" WHERE userid = ? RETURNING userid`, [userid]);
+    // (Inferno-only Map Room 3: the resource cells' clock and the move wait; the home and held cells went with the
+    // map cells above: services/maproom/v3/ioMr3.ts)
+    await Promise.all(["bank", "moved", "home"].map((k) => redis.del(`mr3:${k}:${userid}`).catch(() => 0)));
 
     return { username: user.username, email: user.email, details: `${saves.length} yard(s), ${cells.length} map cell(s), ${mail.length} message(s)${alliance}` };
   });

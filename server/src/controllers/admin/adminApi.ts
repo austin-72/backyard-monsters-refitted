@@ -81,6 +81,8 @@ import { ADMIN_ROLES, adminMayRun, adminRole, endPanelSessionsOf, isConfigOwner,
 import { cancelResetToken, makeResetToken, RESET_LINK_HOURS, RESET_PAGE_PATH, resetLinkExpiry } from "../../services/user/passwordReset.js";
 import { playSessionsOf } from "../../services/user/sessionStore.js";
 import { savedLoginsOf } from "../../services/user/savedLogins.js";
+import { MapRoomVersion } from "../../enums/MapRoom.js";
+import { moveMr3Home, mr3Card, mr3Status, setMr3Public } from "../../services/maproom/v3/ioMr3.js";
 
 /** Inferno-only chat moderators (user.chat_mod; 0 rows before the 20261005 migration). */
 const chatModerators = async (): Promise<{ id: number; username: string }[]> =>
@@ -230,7 +232,27 @@ const actions: Record<string, Action> = {
       announcement: await getAnnouncement(),
       gauntlet: await gauntletWindow(),
       hfo: await hfoCounts(),
+      mr3: await mr3Status(),
     };
+  },
+
+  // Map Room 3 (services/maproom/v3/ioMr3.ts): open to everyone, or to admins and moderators only
+  mr3Public: async (admin, body) => {
+    const state = str(body.state, 4);
+    if (state !== "on" && state !== "off") throw new AdminError("on or off.");
+    await setMr3Public(state === "on");
+    await logAdminAction(admin, state === "on" ? "mr3-public-on" : "mr3-public-off", null, "");
+    return { mr3: await mr3Status() };
+  },
+
+  // A player's Map Room 3 home moved somewhere free (no wait, theirs isn't started)
+  mr3Move: async (admin, body) => {
+    const user = await findUser(body);
+    if (!user.save?.worldid) throw new AdminError("The player has no map world.");
+    const before = await mr3Card(user.userid, user.save.worldid);
+    const home = await moveMr3Home(user, user.save, true);
+    await logAdminAction(admin, "mr3-move", target(user), `${before?.home ? before.home.join(",") : "none"} -> ${home.x},${home.y}`);
+    return { home: [home.x, home.y] };
   },
 
   // Hell Freezes Over (services/events/hfo.ts): on (players start once they qualify) or off (nobody new starts;
@@ -349,7 +371,9 @@ const actions: Record<string, Action> = {
     const inviter = user.referred_by
       ? await em().findOne(User, { userid: user.referred_by }, { fields: ["userid", "username"] })
       : null;
+    const mr3 = await mr3Card(user.userid, save?.worldid).catch(() => null);
     return {
+      mr3,
       id: user.userid,
       username: user.username,
       banned: user.banned,
@@ -786,7 +810,7 @@ const actions: Record<string, Action> = {
     if (tribeForCell(save.worldid, x, y).tribe === Tribe.MOLOCH) throw new AdminError("That cell is a Moloch stronghold.");
 
     const fork = em();
-    if (await fork.findOne(WorldMapCell, { world: save.worldid, x, y })) throw new AdminError("That cell is taken.");
+    if (await fork.findOne(WorldMapCell, { world: save.worldid, x, y, map_version: MapRoomVersion.V2 })) throw new AdminError("That cell is taken.");
     const home = await fork.findOne(WorldMapCell, { uid: user.userid, base_type: MapRoomCell.HOMECELL, world: save.worldid });
     if (!home) throw new AdminError("The player's home cell was not found.");
     const from = `${home.x},${home.y}`;
@@ -937,7 +961,7 @@ const actions: Record<string, Action> = {
     const world = await worldOf(body);
     const x = int(body.x);
     const y = int(body.y);
-    const record = await em().findOne(WorldMapCell, { world: world.uuid, x, y });
+    const record = await em().findOne(WorldMapCell, { world: world.uuid, x, y, map_version: MapRoomVersion.V2 });
     const save = record?.baseid ? await em().findOne(Save, { baseid: record.baseid }) : null;
     const owner = record?.uid ? await em().findOne(User, { userid: record.uid }, { fields: ["userid", "username"] }) : null;
     const tribe = tribeForCell(world.uuid, x, y);
@@ -978,14 +1002,14 @@ const actions: Record<string, Action> = {
         .filter((baseid) => isGauntletBaseId(baseid));
       const leave = [...busy, ...gauntletYards];
       const saves = await fork.nativeDelete(Save, { type: BaseType.TRIBE, ...(leave.length ? { baseid: { $nin: leave } } : {}) });
-      const cells = await fork.nativeDelete(WorldMapCell, { base_type: MapRoomCell.WM, ...keep });
+      const cells = await fork.nativeDelete(WorldMapCell, { base_type: MapRoomCell.WM, map_version: MapRoomVersion.V2, ...keep });
       await logAdminAction(admin, "reset-tribes", null, `all: ${saves} yards, ${cells} cells` + (busy.length ? `, ${busy.length} under attack left` : ""));
       return { yards: saves, underAttack: busy.length };
     }
     const world = await worldOf(body);
     const x = int(body.x);
     const y = int(body.y);
-    const record = await fork.findOne(WorldMapCell, { world: world.uuid, x, y, base_type: MapRoomCell.WM });
+    const record = await fork.findOne(WorldMapCell, { world: world.uuid, x, y, base_type: MapRoomCell.WM, map_version: MapRoomVersion.V2 });
     if (!record) throw new AdminError("No stored tribe yard on that cell (it is generated fresh already).");
     if (record.baseid) {
       const busy = await fork.count(Save, { baseid: record.baseid, type: BaseType.TRIBE, attackid: { $ne: 0 }, savetime: { $gte: busySince } });

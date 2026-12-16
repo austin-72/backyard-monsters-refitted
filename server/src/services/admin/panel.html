@@ -98,6 +98,12 @@
     <div class="row"><button class="act" onclick="gauntletSet('open')">Open now</button><button class="act bad" onclick="gauntletSet('closed')">Close now</button><button class="act plain" onclick="gauntletSet('auto')">Calendar</button></div>
   </div>
   <div class="card">
+    <h2>Map Room 3</h2>
+    <p class="dim">A third map beside Map Room 1 and 2 (the MR3 button). Admins and moderators always have it; this switch opens it to every player. It never moves anyone's yard: their main yard and outposts stay on Map Room 2.</p>
+    <div id="mr3State" class="row"></div>
+    <div class="row"><button class="act" onclick="mr3Set('on')">Open to everyone</button><button class="act bad" onclick="mr3Set('off')">Admins and moderators only</button></div>
+  </div>
+  <div class="card">
     <h2>Hell Freezes Over</h2>
     <p class="dim">The one-time story event. While it is on, it starts for each player once every monster on Strongbox pages 1-5 is unlocked. Turning it off stops new players starting; players who started keep going. A player's card can start it, move it on a day, or clear it.</p>
     <div id="hfoState" class="row"></div>
@@ -315,6 +321,8 @@ async function loadStatus() {
   $("maintState").innerHTML = s.maintenance ? `<span class="bad">ON</span>: ${esc(s.maintenance)}` : `<span class="good">Off</span>`;
   $("maintPlan").innerHTML = s.maintenancePlan ? `Planned for <b>${when(s.maintenancePlan.at)}</b>: ${esc(s.maintenancePlan.message)}` : "";
   $("annState").innerHTML = s.announcement ? `Showing now: "${esc(s.announcement.text)}"` : "No announcement is showing.";
+  const m3 = s.mr3;
+  $("mr3State").innerHTML = !m3 ? "" : `${m3.public ? '<span class="good">Open to everyone</span>' : '<span class="dim">Admins and moderators only</span>'} · ${Number(m3.homes)} player(s) have a home there`;
   const h = s.hfo;
   $("hfoState").innerHTML = !h ? "" : `${h.enabled ? '<span class="good">On</span>' : '<span class="dim">Off</span>'} · ${Number(h.started)} started · ${Number(h.waves)} on the waves · ${Number(h.done)} freed Rimegrave`;
   loadTestMode();
@@ -378,6 +386,7 @@ function backupStat(b) {
   return `<div class="stat"><span class="dim">Newest backup</span><b style="font-size:14px" class="${bad ? "bad" : "good"}">${b.newest ? `${esc(when(b.newest.at))} · ${esc(size)}` : "none"}</b>
     <span class="dim" style="font-size:12px">${num(b.count)} kept${b.failed ? ` · <span class="bad">the last one failed: ${esc(b.failed)}</span>` : age > 26 && b.newest ? ' · <span class="bad">over a day old</span>' : ""}</span></div>`;
 }
+const mr3Set = (state) => { if (confirm(state === "on" ? "Open Map Room 3 to every player? The MR3 button appears for them on their next yard load." : "Close Map Room 3 to players? Only admins and moderators keep it.")) act("mr3Public", { state }, loadStatus); };
 const hfoSet = (state) => { if (confirm(state === "on" ? "Turn Hell Freezes Over on? Players start once they qualify." : "Turn Hell Freezes Over off? Nobody new starts; players who started keep going.")) act("hfo", { state }, loadStatus); };
 const hfoLine = (h) => {
   if (!h) return '<span class="dim">not started</span>';
@@ -621,6 +630,8 @@ async function openPlayer(id) {
       ${p.hfo && p.hfo.day < 4 ? `<button class="act plain" onclick="if(confirm('Start the next day on this player\\'s next load of their yard, whatever the time and tasks?'))act('hfoNextDay',{id:${p.id}},()=>openPlayer(${p.id}))">Next day</button>` : ""}
       ${p.hfo ? `<button class="act bad" onclick="if(confirm('Clear this player\\'s Hell Freezes Over progress? It starts again when they qualify (or Start now). Shiny already paid is not paid again; a Rimegrave unlocked stays.'))act('hfoReset',{id:${p.id}},()=>openPlayer(${p.id}))">Reset</button>` : ""}</div>
     <div class="row" id="fmiRow">Frozen Monster Invasion: <span class="dim">loading…</span></div>
+    <div class="row">Map Room 3: ${!p.mr3 ? '<span class="dim">not on the map yet</span>' : `${p.mr3.home ? `home at ${Number(p.mr3.home[0])},${Number(p.mr3.home[1])}` : '<span class="dim">no home yet (made when they first open it)</span>'} · ${Number(p.mr3.resource)} resource cell(s), ${Number(p.mr3.stronghold)} stronghold(s)${p.mr3.perHour ? ` · ${Number(p.mr3.perHour).toLocaleString()} of each resource an hour, +${Number(p.mr3.storage).toLocaleString()} storage` : ""}${p.mr3.moveWait ? ` · may move their home again in ${Math.ceil(Number(p.mr3.moveWait) / 3600)}h` : ""}
+      ${p.mr3.home ? `<button class="act plain" onclick="if(confirm('Move this player\'s Map Room 3 home to a free place? Their yard and outposts stay where they are.'))act('mr3Move',{id:${p.id}},()=>openPlayer(${p.id}))">Move MR3 home</button>` : ""}`}</div>
     <div class="row">Move main yard to X <input id="mvX" type="number" style="width:80px"> Y <input id="mvY" type="number" style="width:80px"> <button class="act" onclick="doRelocate()">Move</button></div>
     <p class="dim">The target must be free land in the player's own world. Their outposts stay where they are.</p>
   </div>

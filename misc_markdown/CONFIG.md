@@ -117,7 +117,7 @@ The main file: almost every rule of the Inferno-only game. The table in `INFERNO
 | `ReplayConfig.ts` | Attack replays: days kept, the newest kept per defender, size limits, how long an imported replay stays. | `keepDays` |
 | `UnderworldConfig.ts` | The Depths of Hell: size and place of the layer, portal count, cell height, outpost and exit range, levels by distance from a portal, loot and caps, the takeover cost multiplier. Server restart only. | Rarely |
 | `MapRoom2Config.ts` | Map Room 2 terrain: noise scale, terrain scale, edge smoothing, the largest storage. Changing the terrain numbers changes every world's map. | No |
-| `MapRoom3Config.ts` | Map Room 3's cell generation. Map Room 3 is off on this server (`mapRoom3: false`). | No |
+| `MapRoom3Config.ts` | Map Room 3's cell generation, and `IO_MR3_ECONOMY` (Inferno-only, 16 December): what a held resource cell adds to its owner's main yard, by the cell's level: `perHour` of each of bone, coal and sulfur (magma `magmaShare` of it), the best `fullCells` cells in full and the rest at `laterShare`, at most `maxPerHour`; `storage` added to each resource, at most `maxStorage`; at most `maxBankHours` banked at once. Map Room 3 itself is opened to everyone from the admin panel (Status, Map Room 3), not here. | `perHour`, `storage` |
 | `GameConfig.ts` | `devConfig`: the base project's development switches (sandbox bases, debug console, event overrides, allowed message types). | No |
 | `ChatConfig.ts` | The names of the chat channels in Redis. | No |
 | `MailConfig.ts` | The SMTP connection, built from the `SMTP_*` keys in `.env`. | No: set `.env` instead |

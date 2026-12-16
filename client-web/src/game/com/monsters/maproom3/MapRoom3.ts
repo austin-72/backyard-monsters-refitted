@@ -4,7 +4,7 @@ import { Event, IOErrorEvent, SecurityErrorEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { URLLoader, URLRequest, URLRequestHeader, URLRequestMethod, URLVariables } from "flash/net";
 import { Dictionary } from "flash/utils";
-import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, UI2 } from "@game";
+import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, UI2 , KEYS } from "@game";
 
 export class MapRoom3 extends ASObject implements IMapRoom {
     static {
@@ -71,6 +71,17 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         return this.m_Open;
     }
 
+    /** Inferno-only: the player's Map Room 3 home cell, once the map's data is in. */
+    public get ioHomeCell(): MapRoom3Cell {
+        return this.m_MapRoom3Data ? as3.as(this.m_MapRoom3Data.homeCell, MapRoom3Cell) : null;
+    }
+
+    /** Inferno-only: where the map opens next (a place shared in chat: IoMapShare.Open), once. */
+    public static ioFocus: Point = null;
+
+    /** Inferno-only: the world Map Room 3 is on (its header), for places shared in chat (IoMapShare.Token3). */
+    public static ioWorld: string = "";
+
     public set mapWidth(param1: int) {
     }
 
@@ -87,6 +98,15 @@ export class MapRoom3 extends ASObject implements IMapRoom {
 
     public OnHeightMapLoaded(param1: Event): void {
         let serverData: any = JSON.parse(as3.str(this.m_HeightMapLoader.data));
+        // (Inferno-only: the map's header is worldmapv3/ioheader (services/maproom/v3/ioMr3.ts): its size, the home, and
+        // Map Room 3's own bookmarks, kept apart from Map Room 2's)
+        if (GLOBAL.INFERNO_ONLY && serverData) {
+            if (serverData.error && serverData.error !== 0) {
+                GLOBAL.Message(as3.str(serverData.error));
+            }
+            this.m_CurrentBookmarkData = serverData.io_bookmarks || {};
+            MapRoom3.ioWorld = String(serverData.world || "");
+        }
         this.m_MapRoom3Data = new MapRoom3Data(serverData);
         this.m_MapRoom3Data.LoadInitialCellData(this.m_LastCenterPoint);
     }
@@ -130,7 +150,16 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         if (this.m_LastCenterPoint == null) {
             this.m_LastCenterPoint = new Point(this.m_MapRoom3Data.homeCell.cellX, this.m_MapRoom3Data.homeCell.cellY);
         }
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.ioFocus) {
+            this.m_LastCenterPoint = MapRoom3.ioFocus;
+            MapRoom3.ioFocus = null;
+        }
         MapRoom3.m_MapRoom3Window.Init(this.m_LastCenterPoint);
+        // (Inferno-only, the user's #42: a short word the first time, in place of the original's tutorial)
+        if (GLOBAL.INFERNO_ONLY && GLOBAL.StatGet("io_mr3_intro") < 1) {
+            GLOBAL.StatSet("io_mr3_intro", 1);
+            GLOBAL.Message(KEYS.Get("io_mr3_intro"));
+        }
     }
 
     public Hide(): void {

@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { MovieClip } from "flash/display";
 import { MouseEvent, ProgressEvent } from "flash/events";
-import { BASE, GLOBAL, HOUSING, KEYS, LOGGER, LOGIN, MAPROOM, PLEASEWAIT, POPUPS, SOUNDS, TRIBES, TUTORIAL, URLLoaderApi, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, popup_truce, popup_truce_accept, popup_truce_sent } from "@game";
+import { BASE, GLOBAL, HOUSING, KEYS, LOGGER, LOGIN, MAPROOM, MapRoomManager, PLEASEWAIT, POPUPS, SOUNDS, TRIBES, TUTORIAL, URLLoaderApi, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, popup_truce, popup_truce_accept, popup_truce_sent } from "@game";
 
 export class MAPROOM_INFERNO extends ASObject {
     public static _mc: MapRoom = null;
@@ -127,9 +127,13 @@ export class MAPROOM_INFERNO extends ASObject {
 
     private static _ioHomeSteps: int = 0;
 
-    /** Every game step (IoReplays.ioLinkStep's caller): Map Room 1 again, a second after the yard is back. */
+    /**
+     * Every game step (IoReplays.ioLinkStep's caller): Map Room 1 again, a second after the yard is back (or Map Room 3,
+     * after an attack from it: MapRoomManager.ioOpenMr3WhenHome).
+     */
     public static ioHomeStep(): void {
-        if (!MAPROOM_INFERNO.ioOpenWhenHome) {
+        let mr3: boolean = MapRoomManager.instance.ioOpenMr3WhenHome;
+        if (!MAPROOM_INFERNO.ioOpenWhenHome && !mr3) {
             return;
         }
         if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD || BASE._loading || !BASE.isMainYard) {
@@ -140,9 +144,10 @@ export class MAPROOM_INFERNO extends ASObject {
             return;
         }
         MAPROOM_INFERNO.ioOpenWhenHome = false;
+        MapRoomManager.instance.ioOpenMr3WhenHome = false;
         MAPROOM_INFERNO._ioHomeSteps = 0;
         if (!GLOBAL.isMapOpen()) {
-            GLOBAL.ShowMap(null, 1);
+            GLOBAL.ShowMap(null, mr3 ? 3 : 1);
         }
     }
 

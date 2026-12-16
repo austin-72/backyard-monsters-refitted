@@ -8936,5 +8936,14 @@
     "io_mr1_col_player": "Jugador",
     "io_mr1_col_battles": "Batallas",
     "io_mr1_col_alliance": "Alianza",
-    "io_mr1_col_protection": "Protección"
+    "io_mr1_col_protection": "Protección",
+    "io_ui_mr3": "MR3",
+    "io_mr3_closed": "El Centro de observación 3 aún no está abierto.",
+    "io_mr3_move": "Mudarse",
+    "io_mr3_move_ask": "¿Mudar tu base del Centro de observación 3 a un lugar libre? Puedes hacerlo una vez al día. Tu patio y tus puestos avanzados se quedan donde están.",
+    "io_mr3_move_failed": "No se pudo mudar tu base del Centro de observación 3. Inténtalo más tarde.",
+    "io_mr3_intro": "¡Bienvenido al Centro de observación 3! Es un tercer mapa junto a los Centros 1 y 2, y tu patio se queda donde está. Ataca desde aquí a jugadores y a fortalezas y celdas de recursos del Infierno: todo lo que esté al alcance de tu base (10 celdas) o de una estructura que tengas es gratis; más lejos cuesta recursos o shiny. Las celdas de recursos que tomes añaden producción y almacenamiento a tu patio principal.",
+    "io_mr3_share": "Compartir",
+    "io_mr3_intel_attacked": "Bajo ataque",
+    "io_mr3_intel_prot": "Protección: #v1# min"
 }

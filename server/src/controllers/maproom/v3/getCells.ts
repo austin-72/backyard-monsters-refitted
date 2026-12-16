@@ -11,6 +11,9 @@ import { createCellData } from "../../../services/maproom/v3/createCellData.js";
 import { getDefenderCoords, isDefensiveStructure } from "../../../services/maproom/v3/getDefenderCoords.js";
 import { logger } from "../../../utils/logger.js";
 import { loadFailureErr, mapRoomDisabledErr } from "../../../errors/errors.js";
+import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
+import { intelTargetOf } from "../../../services/alliance/war.js";
+import { mr3AllianceTags } from "../../../services/maproom/v3/ioMr3.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import type { CellData } from "../../../types/CellData.js";
 import { getCellBounds, type Coord } from "../../../services/maproom/v3/utils/getCellBounds.js";
@@ -33,6 +36,12 @@ const CELL_OWNER_FIELDS = [
   "alliance_id",
   "save.points",
   "save.basevalue",
+  // Inferno-only: a Map Room 3 home isn't the save's cell (services/maproom/v3/ioMr3.ts): its protection, damage and
+  // attack come from the owner's main yard (playerCell)
+  "save.protected",
+  "save.damage",
+  "save.attackid",
+  "save.attacks",
 ] as const;
 
 /**
@@ -194,7 +203,8 @@ export const getMapRoomCells: KoaController = async (ctx) => {
 
     for (const dbCell of dbCells) {
       // Handle any player-owned defensive structure (PLAYER, STRONGHOLD, RESOURCE)
-      if (dbCell.uid && isDefensiveStructure(dbCell.base_type)) {
+      // (Inferno-only: no defender cells around a player's home, the user's #11)
+      if (dbCell.uid && isDefensiveStructure(dbCell.base_type) && !(infernoOnlyConfig.enabled && dbCell.base_type === EnumYardType.PLAYER)) {
         const defenderCoords = getDefenderCoords(dbCell.x, dbCell.y);
         const defenderLevels = getDefenderLevels(dbCell.base_type);
 
@@ -236,6 +246,12 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     const alliancedata = await getAllianceRoster([...allianceIds]);
 
     ctx.state.relationships = await findRelationships(user.alliance_id, [...allianceIds]);
+
+    // (Inferno-only: tags and Intel Network's marks for playerCell)
+    if (infernoOnlyConfig.enabled) {
+      ctx.state.ioIntelTarget = await intelTargetOf(user.alliance_id).catch(() => 0);
+      ctx.state.allianceTags = await mr3AllianceTags([...allianceIds]);
+    }
 
     // =========================================================================
     // PHASE 5: Build cell data for all coordinates

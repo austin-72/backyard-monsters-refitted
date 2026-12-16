@@ -65,7 +65,7 @@ export const tribeSaveV2 = (baseid: string, worldid: string | null | undefined) 
  * @param {number} level - The level of the wild monster.
  * @returns {object} - An object containing the tribe save data.
  */
-const fetchTribeData = (tribeIndex: number, level: number) => {
+export const fetchTribeData = (tribeIndex: number, level: number) => {
   const tribeSave = tribeTemplate(tribeIndex, level);
   // Inferno-only: a layout an admin designed for this tribe and level (services/admin/designs.ts) replaces
   // the stock buildings, and the monsters the admin put in its Compounds (with their levels) the stock ones;

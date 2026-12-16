@@ -101,7 +101,7 @@ const validateRangeV2 = async (user: User, save: Save, options: RangeOptions) =>
 
   // First, retrieve the cell under attack
   if (!attackCell && options?.baseid) {
-    attackCell = await postgres.em.findOne(WorldMapCell, { baseid: options.baseid });
+    attackCell = await postgres.em.findOne(WorldMapCell, { baseid: options.baseid, map_version: MapRoomVersion.V2 });
   }
 
   if (!attackCell) throw new Error("Attack cell not found.");

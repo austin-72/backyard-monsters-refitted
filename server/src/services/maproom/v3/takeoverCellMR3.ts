@@ -16,6 +16,8 @@ import { getHexNeighborOffsets } from "./getHexNeighborOffsets.js";
 import { isMR3Structure } from "./utils/isMR3Structure.js";
 import { logger } from "../../../utils/logger.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
+import { questCellTaken } from "../../quests/questHooks.js";
 
 interface ResourceTakeover {
   level: number;
@@ -91,7 +93,16 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
     { populate: ["save"] },
   );
 
-  if (previousOwner?.save) {
+  // (Inferno-only: Map Room 3's holdings are their cells, never in the save's outpost list, Map Room 2's:
+  // services/maproom/v3/ioMr3.ts; a cell taken counts for the quests as Map Room 2's do)
+  if (infernoOnlyConfig.enabled) {
+    cell.uid = user.userid;
+    cell.base_type = wmid;
+    postgres.em.persist([cell, baseSave, userSave]);
+    await postgres.em.flush();
+    // (Map Room 3's places told apart from Map Room 2's in the quests' "lost and found" list: x past 10000)
+    await questCellTaken(user.userid, { x: cell.x + 10000, y: cell.y }, { tribe: previousSaveUserId <= 0, level, owner: previousSaveUserId > 0 ? previousSaveUserId : 0 }, false);
+  } else if (previousOwner?.save) {
     const { outposts } = previousOwner.save;
     
     previousOwner.save.outposts = outposts.filter(
@@ -105,13 +116,15 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
     postgres.em.persist(previousOwner);
   }
 
-  // Update world map cell
-  cell.uid = user.userid;
-  cell.base_type = wmid;
+  if (!infernoOnlyConfig.enabled) {
+    // Update world map cell
+    cell.uid = user.userid;
+    cell.base_type = wmid;
 
-  userSave.outposts.push([cell.x, cell.y, baseSave.baseid]);
-  postgres.em.persist([cell, userSave]);
-  await postgres.em.flush();
+    userSave.outposts.push([cell.x, cell.y, baseSave.baseid]);
+    postgres.em.persist([cell, userSave]);
+    await postgres.em.flush();
+  }
 
   switch (wmid) {
     case EnumYardType.RESOURCE:

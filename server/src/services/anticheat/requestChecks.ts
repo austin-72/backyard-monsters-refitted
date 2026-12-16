@@ -18,6 +18,9 @@ export const checkAttackLoad = async (user: User, mapversion: unknown, attackcos
   const v = Number(mapversion);
   const cost = attackcost != null && attackcost !== "" ? attackcost : null;
   if (v !== 3 && cost == null) return true;
+  // (15 December: Map Room 3 is a map beside Map Room 2 now, its attacks priced by the server, which reads only whether
+  // resources or shiny pay: services/maproom/v3/ioMr3.ts, baseModeAttack)
+  if (v === 3) return true;
   const refuse = anticheatRefuses();
   await flagCheat(who(user), "map_room_3_cost", { baseid: String(baseid ?? ""), mapversion: mapversion ?? null, attackcost: cost }, { refused: refuse });
   return !refuse;

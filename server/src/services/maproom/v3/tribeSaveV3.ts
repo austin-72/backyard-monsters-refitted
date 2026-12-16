@@ -13,6 +13,9 @@ import { getDefenderLevels } from "./getDefenderLevels.js";
 import { getHexNeighborOffsets } from "./getHexNeighborOffsets.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
+import { fetchTribeData } from "../v2/tribeSaveV2.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 
 /**
  * Generates a Save entity for an MR3 procedural structure (stronghold, resource,
@@ -44,7 +47,8 @@ export const tribeSaveV3 = async (baseid: string, worldid: string): Promise<Save
     y: cellY + dy,
   }));
 
-  const parentCell = await postgres.em.findOne(WorldMapCell, {
+  // (Inferno-only: no defender cells around a player's home, the user's #11)
+  const parentCell = infernoOnlyConfig.enabled ? null : await postgres.em.findOne(WorldMapCell, {
     $and: [
       { $or: neighborCoords },
       {
@@ -80,6 +84,28 @@ export const tribeSaveV3 = async (baseid: string, worldid: string): Promise<Save
 
   const genCell = getGeneratedCells().get(cellKey(cellX, cellY));
   const structureType = genCell?.type;
+
+  // Inferno-only (15 December, the user's #13): every Map Room 3 yard is an Inferno tribe's, the same yards as Map Room
+  // 2's wild yards (tribeSaveV2's fetchTribeData: the devil versions, with any layout an admin designed), at the
+  // structure's own level; the tribe is the original's for the cell ((x + y) % 4). The save keeps the structure's own
+  // wmid (RESOURCE, STRONGHOLD, FORTIFICATION; a tribe outpost its tribe's), which baseSave's takeover reads; the game
+  // is sent the tribe's (baseLoad).
+  if (infernoOnlyConfig.enabled && structureType !== undefined) {
+    const tribeIndex = (cellX + cellY) % Tribes.length;
+    const level =
+      structureType === EnumYardType.OUTPOST || structureType === EnumYardType.FORTIFICATION
+        ? genCell!.level ?? 45
+        : calculateStructureLevel(cellX, cellY, structureType);
+    const { tribeSave } = fetchTribeData(tribeIndex, level);
+    return postgres.em.create(Save, {
+      ...tribeSave,
+      baseid,
+      level,
+      wmid: structureType === EnumYardType.OUTPOST ? tribeIndex * 10 + 1 : structureType,
+      worldid,
+      savetime: getCurrentDateTime(),
+    }, { partial: true });
+  }
 
   if (structureType === EnumYardType.OUTPOST) {
     const tribeIndex = (cellX + cellY) % Tribes.length;

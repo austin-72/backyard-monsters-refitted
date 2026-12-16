@@ -10,6 +10,7 @@ import { PLAYER_RANGE, STRUCTURE_RANGE } from "../../../../config/MapRoom3Config
 import { EnumYardType } from "../../../../enums/EnumYardType.js";
 import { getCurrentDateTime } from "../../../../utils/getCurrentDateTime.js";
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
+import { infernoOnlyConfig } from "../../../../config/InfernoOnlyConfig.js";
 
 export type PlayerCellFields = "*" | "save.level" | "save.protected" | "save.damage" | "save.attackid" | "save.attacks";
 
@@ -41,7 +42,8 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
   const mine = currentUser.userid === cell.uid;
   const cellOwner = mine ? currentUser : cellOwners.get(cell.uid);
 
-  const cellSave = cell.save;
+  // (Inferno-only: a Map Room 3 home isn't the save's cell, services/maproom/v3/ioMr3.ts: its yard is the owner's main yard)
+  const cellSave = (cell.save ?? (infernoOnlyConfig.enabled && cell.base_type === EnumYardType.PLAYER ? cellOwner?.save : null)) as typeof cell.save;
 
   // We render an empty cell if the owner is not found or doesn't have save data
   if (!cellSave || !cellOwner?.save) return { x: cell.x, y: cell.y, i: 0 };
@@ -76,10 +78,17 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
   const isUnderAttack = homeCell && isAttackActive(cellSave);
 
   let locked = 0;
-  if (online || isUnderAttack) locked = 1;
+  // (Inferno-only: a player who is online can be attacked, as on Map Room 2; one being attacked can't)
+  if ((online && !infernoOnlyConfig.enabled) || isUnderAttack) locked = 1;
   if (mine) locked = 0;
 
   const allianceId = cellOwner.alliance_id ?? 0;
+
+  // (Inferno-only, the user's #39 and #40: the owner's alliance tag before their name, as on Map Room 2; and while the
+  // viewer's alliance's Intel Network watches the owner's alliance, their yard being attacked now (ua) and when its
+  // protection ends (pe): services/alliance/war.ts)
+  const tag = infernoOnlyConfig.enabled && allianceId ? (ctx.state.allianceTags as Map<number, string> | undefined)?.get(allianceId) ?? "" : "";
+  const intelOn = infernoOnlyConfig.enabled && !mine && Number(ctx.state.ioIntelTarget) > 0 && Number(allianceId) === Number(ctx.state.ioIntelTarget);
 
   const relationship = mine
     ? EnumBaseRelationship.SELF
@@ -89,7 +98,7 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
     uid: cellOwner.userid,
     b: cell.base_type,
     bid: cell.baseid,
-    n: cellOwner.username,
+    n: tag ? `[${tag}] ${cellOwner.username}` : cellOwner.username,
     tid: 0,
     x: cell.x,
     y: cell.y,
@@ -107,5 +116,6 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
     rel: relationship,
     aid: allianceId || undefined,
     pic_square: cellOwner.pic_square ?? undefined,
+    ...(intelOn && { it: 1, ua: isUnderAttack || (!homeCell && isAttackActive(cellSave)) ? 1 : 0, pe: isProtected ? Number(cellSave.protected) : 0 }),
   };
 };

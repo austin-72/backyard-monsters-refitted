@@ -9,6 +9,7 @@ import { tribeForCell } from "./tribeForCell.js";
 import { isOver } from "./underworld.js";
 import { molochStrongholds } from "./tribeTerritories.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
+import { MapRoomVersion } from "../../../enums/MapRoom.js";
 
 /**
  * Interface representing a single cell
@@ -58,7 +59,7 @@ export const findFreeCell = async (world: World, em: EntityManager<PostgreSqlDri
   const taken = new Set<string>();
   const players: { x: number; y: number; uid: number; base_type: number }[] = [];
 
-  for (const cell of await em.find(WorldMapCell, { world }, { fields: ["x", "y", "uid", "base_type"] })) {
+  for (const cell of await em.find(WorldMapCell, { world, map_version: MapRoomVersion.V2 }, { fields: ["x", "y", "uid", "base_type"] })) {
     taken.add(`${cell.x},${cell.y}`);
     // (the underworld's outposts are not near anywhere up here: services/maproom/v2/underworld.ts)
     if (cell.uid > 0 && isOver(cell.x, cell.y) && (cell.base_type === MapRoomCell.HOMECELL || cell.base_type === MapRoomCell.OUTPOST)) players.push(cell);

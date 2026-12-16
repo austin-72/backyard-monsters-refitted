@@ -16,9 +16,11 @@ export enum MapRoom2 {
  * @enum {number}
  */
 export enum MapRoom3 {
-  WIDTH = 500,
-  HEIGHT = 500,
-  MAX_PLAYERS = 1000,
+  // Inferno-only (15 December, the user's: a quarter of the original's 500 x 500, as Map Room 2's 800 x 800 became
+  // 400 x 400; 625 players, as Map Room 2's worlds; structures are generated in proportion: generateCells.ts)
+  WIDTH = 250,
+  HEIGHT = 250,
+  MAX_PLAYERS = 625,
 }
 
 /**

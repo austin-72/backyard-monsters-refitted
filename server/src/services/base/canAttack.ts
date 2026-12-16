@@ -2,6 +2,7 @@ import { EnumYardType } from "../../enums/EnumYardType.js";
 import { MapRoomVersion } from "../../enums/MapRoom.js";
 import { calculateBaseLevel } from "./calculateBaseLevel.js";
 import type { Save } from "../../database/models/save.model.js";
+import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 
 /**
  * Determines whether an attacker is allowed to attack a given base.
@@ -20,8 +21,10 @@ export const canAttack = (attackerSave: Save, defenderSave: Save, mapversion?: M
    * Tribe resource outpost restriction: high-level players (32+) cannot attack
    * low-level (≤20) MR3 resource outposts.
    */
+  // (Inferno-only: all can attack all on Map Room 3, the user's #29)
   if (
     mapversion === MapRoomVersion.V3 &&
+    !infernoOnlyConfig.enabled &&
     attackerLevel >= 32 &&
     defenderSave.wmid === EnumYardType.RESOURCE &&
     defenderSave.level <= 20

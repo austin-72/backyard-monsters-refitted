@@ -324,6 +324,16 @@ The `backup` service backs up the database every day at 4:00 (Chicago time by de
 - **Classified events:** the Status tab and the player card also show a second classified event's state, read
   only (see its section in `INFERNO-ONLY-NOTES.md`); its dates come from the config.
 
+## 10d. Map Room 3 (16 December)
+
+- Map Room 3 is a third map beside Map Rooms 1 and 2. At first only admins and moderators see its **MR3** button.
+- **Status, Map Room 3**: **Open to everyone** turns it on for all players (it asks first); **Admins and moderators
+  only** turns it back off. The card says which it is and how many players have a home there. When you open it to
+  everyone, post an announcement (section 8); the Change Log entry goes in that day.
+- A player's card has a **Map Room 3** row: their home, the resource cells and strongholds they hold, what the cells
+  add an hour and to storage, and how long before they may move their home again. **Move MR3 home** moves it to a
+  free place now (for a player stuck or boxed in), without starting their own once-a-day wait.
+
 ## 11. Not supported
 
 Briefly, so you don't look for them:

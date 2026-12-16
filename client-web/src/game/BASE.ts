@@ -8,7 +8,7 @@ import { SharedObject, URLRequest, netHooks } from "flash/net";
 import { System } from "flash/system";
 import { TextField } from "flash/text";
 import { Dictionary, getTimer, setTimeout } from "flash/utils";
-import { IoSaveWait, IoUnderHallSkins, IoBaiter, IoBrag, IoLiveWatch, IoWatch, IoVisitUi, IoDave, IoFmi, IoFmiWaves, IoTrophies, IoTrophy, ACADEMY, ACHIEVEMENTS, ALLIANCES, ATTACK, AutoBankManager, BDECORATION, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING1, BUILDING10, BUILDING11, BUILDING112, BUILDING113, BUILDING115, BUILDING117, BUILDING118, BUILDING12, BUILDING13, BUILDING14, BUILDING15, BUILDING16, BUILDING17, BUILDING18, BUILDING19, BUILDING2, BUILDING20, BUILDING21, BUILDING22, BUILDING23, BUILDING24, BUILDING25, BUILDING26, BUILDING27, BUILDING3, BUILDING4, BUILDING5, BUILDING51, BUILDING52, BUILDING6, BUILDING7, BUILDING8, BUILDING9, BUILDINGINFO, BUILDINGS, BUY, BWALL, BYMConfig, BaseBuffHandler, BaseTemplate, BaseTemplateNode, BlackSpurtzCannon, BuildingOverlay, Bunker, CASINO, CHAMPIONCAGE, CHAMPIONCHAMBER, CHECKER, CREATURELOCKER, CREATURES, CREEPS, CUSTOMATTACKS, CellData, ChampionBase, Chat, Console, EFFECTS, Elastic, EnumYardType, FBPROMO_711_CLIP, FIREBALLS, Fire, FrontPageHandler, GAME, GIBLETS, GIFTS, GLOBAL, GRID, HATCHERYCC, GuardTower, HOUSING, HOUSINGBUNKER, ICoreBuilding, IHandler, INFERNOPORTAL, INFERNOQUAKETOWER, INFERNO_CANNON_TOWER, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_MAGMA_TOWER, InstanceManager, InventoryManager, IoAttackLogs, IoBugReport, IoChangelog, IoWhosOnline, IoDailyPopup, IoDesigner, IoGauntlet, IoHfo, IoHfoIce, IoHfoWaves, IoLeaderboards, IoOutpostsPopup, IoPets, IoTerrainPopup, IoQuests, IoQuestBook, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoTestMode, IoUnderworld, KEYS, LOGGER, LOGIN, MAP, MAPBG, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MARKETING, MONSTERBAITER, MONSTERLAB, MUSHROOMS, MapRoom3, MapRoom3OutpostSecured, MapRoom3Tutorial, MapRoomCell, MapRoomManager, MonsterMadness, MouseWheelEnabler, NewPopupSystem, OutpostDefender, PATHING, PLEASEWAIT, POPUPS, POWERUPS, PROJECTILES, ParticleText, PlannerTemplate, Player, PopupLostMainBase, QUESTS, QUEUE, RADIO, RasterData, ReplayableEventHandler, ResourceBombs, ResourceCapacityBaseBuff, ResourceOutpost, ResourcePackages, RewardHandler, SOUNDS, SPECIALEVENT, SPECIALEVENT_WM1, SPRITES, STORE, SecNum, SiegeBuilding, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SpurtzCannon, TRIBES, TUTORIAL, Targeting, TweenLite, UI2, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, com_monsters_maproom_advanced_MapRoom as MapRoom, md5, popup_attackedme, popup_damaged, popup_damagedbase_onvisit, popup_levelup, popup_loot, popup_prefab, popup_prefab_help, print, IoSign, IoTd2Tower, IoTilt, IoToast, MAILBOX, IoAllianceBanner, IoChampionStatue, IoShop, IoTot, IoSynergy, IoDevil, IoYardHelp, IoJobs, IoFreezeWatch } from "@game";
+import { MapRoom3Cell, IoSaveWait, IoUnderHallSkins, IoBaiter, IoBrag, IoLiveWatch, IoWatch, IoVisitUi, IoDave, IoFmi, IoFmiWaves, IoTrophies, IoTrophy, ACADEMY, ACHIEVEMENTS, ALLIANCES, ATTACK, AutoBankManager, BDECORATION, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING1, BUILDING10, BUILDING11, BUILDING112, BUILDING113, BUILDING115, BUILDING117, BUILDING118, BUILDING12, BUILDING13, BUILDING14, BUILDING15, BUILDING16, BUILDING17, BUILDING18, BUILDING19, BUILDING2, BUILDING20, BUILDING21, BUILDING22, BUILDING23, BUILDING24, BUILDING25, BUILDING26, BUILDING27, BUILDING3, BUILDING4, BUILDING5, BUILDING51, BUILDING52, BUILDING6, BUILDING7, BUILDING8, BUILDING9, BUILDINGINFO, BUILDINGS, BUY, BWALL, BYMConfig, BaseBuffHandler, BaseTemplate, BaseTemplateNode, BlackSpurtzCannon, BuildingOverlay, Bunker, CASINO, CHAMPIONCAGE, CHAMPIONCHAMBER, CHECKER, CREATURELOCKER, CREATURES, CREEPS, CUSTOMATTACKS, CellData, ChampionBase, Chat, Console, EFFECTS, Elastic, EnumYardType, FBPROMO_711_CLIP, FIREBALLS, Fire, FrontPageHandler, GAME, GIBLETS, GIFTS, GLOBAL, GRID, HATCHERYCC, GuardTower, HOUSING, HOUSINGBUNKER, ICoreBuilding, IHandler, INFERNOPORTAL, INFERNOQUAKETOWER, INFERNO_CANNON_TOWER, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_MAGMA_TOWER, InstanceManager, InventoryManager, IoAttackLogs, IoBugReport, IoChangelog, IoWhosOnline, IoDailyPopup, IoDesigner, IoGauntlet, IoHfo, IoHfoIce, IoHfoWaves, IoLeaderboards, IoOutpostsPopup, IoPets, IoTerrainPopup, IoQuests, IoQuestBook, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoTestMode, IoUnderworld, KEYS, LOGGER, LOGIN, MAP, MAPBG, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MARKETING, MONSTERBAITER, MONSTERLAB, MUSHROOMS, MapRoom3, MapRoom3OutpostSecured, MapRoom3Tutorial, MapRoomCell, MapRoomManager, MonsterMadness, MouseWheelEnabler, NewPopupSystem, OutpostDefender, PATHING, PLEASEWAIT, POPUPS, POWERUPS, PROJECTILES, ParticleText, PlannerTemplate, Player, PopupLostMainBase, QUESTS, QUEUE, RADIO, RasterData, ReplayableEventHandler, ResourceBombs, ResourceCapacityBaseBuff, ResourceOutpost, ResourcePackages, RewardHandler, SOUNDS, SPECIALEVENT, SPECIALEVENT_WM1, SPRITES, STORE, SecNum, SiegeBuilding, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SpurtzCannon, TRIBES, TUTORIAL, Targeting, TweenLite, UI2, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, com_monsters_maproom_advanced_MapRoom as MapRoom, md5, popup_attackedme, popup_damaged, popup_damagedbase_onvisit, popup_levelup, popup_loot, popup_prefab, popup_prefab_help, print, IoSign, IoTd2Tower, IoTilt, IoToast, MAILBOX, IoAllianceBanner, IoChampionStatue, IoShop, IoTot, IoSynergy, IoDevil, IoYardHelp, IoJobs, IoFreezeWatch } from "@game";
 
 export class BASE extends ASObject {
     public static _baseID: number;
@@ -484,6 +484,19 @@ export class BASE extends ASObject {
     /** Inferno-only (15 December): the attack now was sent from Map Room 1: its end goes back there (ATTACK). */
     public static ioFromMr1: boolean = false;
 
+    /** Inferno-only (15 December): the next load comes from Map Room 3 (LoadBase sets it: MapRoomManager.ioMr3). */
+    public static ioMr3Next: boolean = false;
+
+    /**
+     * Inferno-only (15 December): what the player's Map Room 3 resource cells add to each resource's storage, and make of
+     * bone, coal and sulfur an hour (the server banks it as the main yard loads: io_mr3, services/maproom/v3/ioMr3.ts).
+     */
+    public static ioMr3Storage: number = 0;
+    public static ioMr3PerHour: number = 0;
+
+    /** Inferno-only (15 December): the yard on screen came from Map Room 3 (a look or an attack): its way back is there. */
+    public static ioFromMr3: boolean = false;
+
     public static LoadBase(url: string = null, userId: number = 0, baseId: number = 0, baseMode: string = "build", isError: boolean = false, baseType: int = -1, cellId: number = 0, keyValuePairs: any[] = null): boolean {
         // (Inferno-only, 27 November, Goldair1's report #4: the freeze recorder's steps: IoFreezeWatch)
         IoFreezeWatch.mark("LoadBase " + baseMode + " base " + baseId + " user " + userId + " type " + baseType + " cell " + cellId);
@@ -504,6 +517,39 @@ export class BASE extends ASObject {
                 baseType = EnumYardType.MAIN_YARD;
             } else if (baseType == EnumYardType.INFERNO_OUTPOST) {
                 baseType = EnumYardType.OUTPOST;
+            }
+        }
+        // (Inferno-only, 15 December: a yard loaded from Map Room 3 (MapRoomManager.ioMr3) is loaded as Map Room 2
+        // loads yards, with Map Room 2's rules, and says to the server it comes from Map Room 3: a player's home there is
+        // their main yard, a structure of theirs an outpost (looked at, never built on: the user's #2), a wild one a
+        // wild yard; going home leaves it. The window closes first, as for any map.)
+        if (GLOBAL.INFERNO_ONLY) {
+            let mm: MapRoomManager = MapRoomManager.instance;
+            let mr3Cell: boolean = GLOBAL._currentCell instanceof MapRoom3Cell;
+            let ownHome: boolean = (baseMode == GLOBAL.e_BASE_MODE.BUILD || baseMode == GLOBAL.e_BASE_MODE.IBUILD) && (baseId == 0 || baseId == GLOBAL._homeBaseID || baseType == EnumYardType.PLAYER);
+            let fromMr3: boolean = !ownHome && mr3Cell && (mm.ioInMr3 || BASE.ioFromMr3);
+            if (mm.ioInMr3) {
+                if (mm.isOpen) {
+                    mm.Hide();
+                }
+                mm.ioMr3Leave();
+            }
+            // (known now, before the yard's buttons are made (GLOBAL.Setup, before the request): UI_VISITOR)
+            BASE.ioFromMr3 = fromMr3;
+            if (fromMr3) {
+                BASE.ioMr3Next = true;
+                if (baseMode == GLOBAL.e_BASE_MODE.BUILD || baseMode == GLOBAL.e_BASE_MODE.HELP) {
+                    baseMode = GLOBAL.e_BASE_MODE.VIEW;
+                }
+                if (baseType == EnumYardType.PLAYER) {
+                    baseType = EnumYardType.MAIN_YARD;
+                } else if (baseMode == GLOBAL.e_BASE_MODE.VIEW || baseMode == GLOBAL.e_BASE_MODE.ATTACK) {
+                    baseType = EnumYardType.OUTPOST;
+                } else {
+                    baseType = EnumYardType.MAIN_YARD;
+                }
+            } else if (baseType == EnumYardType.PLAYER) {
+                baseType = EnumYardType.MAIN_YARD;
             }
         }
         if (MapRoomManager.instance.isInMapRoom2or3 && MapRoomManager.instance.isOpen) {
@@ -755,10 +801,14 @@ export class BASE extends ASObject {
         // itself stays on Map Room 2. ioFromMr1: an attack from it, for the way back after it.)
         let ioMr1: boolean = GLOBAL.INFERNO_ONLY && BASE.ioMr1Next;
         BASE.ioMr1Next = false;
+        // (and from Map Room 3: mapversion 3 for that load only; ioFromMr3 while that yard is on screen)
+        let ioMr3: boolean = GLOBAL.INFERNO_ONLY && BASE.ioMr3Next && !ioMr1;
+        BASE.ioMr3Next = false;
         if (GLOBAL.INFERNO_ONLY) {
             BASE.ioFromMr1 = ioMr1 && _loc7_ == GLOBAL.e_BASE_MODE.ATTACK;
+            BASE.ioFromMr3 = ioMr3;
         }
-        requestData.push(["mapversion", ioMr1 ? MapRoomManager.MAP_ROOM_VERSION_1 : MapRoomManager.instance.mapRoomVersion]);
+        requestData.push(["mapversion", ioMr1 ? MapRoomManager.MAP_ROOM_VERSION_1 : ioMr3 ? MapRoomManager.MAP_ROOM_VERSION_3 : MapRoomManager.instance.mapRoomVersion]);
         if (MapRoomManager.instance.viewOnly && (GLOBAL.mode == GLOBAL.e_BASE_MODE.VIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
             requestData.push(["worldid", MapRoomManager.instance.worldID]);
         }
@@ -996,6 +1046,11 @@ export class BASE extends ASObject {
                 }
                 if (serverData && serverData.player && Boolean(serverData.player.buffs)) {
                     BASE.s_resourceCells = serverData.player.buffs.resources;
+                }
+                // (Inferno-only, 15 December: the player's own main yard: Map Room 3's resource cells, BASE.ioMr3Storage)
+                if (GLOBAL.INFERNO_ONLY && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && serverData && serverData.type == "main") {
+                    BASE.ioMr3Storage = serverData.io_mr3 ? Number(serverData.io_mr3.storage) || 0 : 0;
+                    BASE.ioMr3PerHour = serverData.io_mr3 ? Number(serverData.io_mr3.perhour) || 0 : 0;
                 }
                 if (MapRoomManager.instance.isInMapRoom3) {
                     BASE._baseID = Number(BASE.loadObject.baseid);
@@ -5289,6 +5344,10 @@ export class BASE extends ASObject {
                 if (MapRoomManager.instance.isInMapRoom2 && !BASE.usesInfernoBackend) {
                     // (Inferno-only, 14 November: Hoarder's Seal on the outposts' share too, as on the yard's above)
                     GLOBAL._resources["r" + _loc8_ + "max"] = GLOBAL._yardResources["r" + _loc8_ + "max"] + Math.floor(GLOBAL._mapOutpost.length * GLOBAL._outpostCapacity.Get() * (GLOBAL.INFERNO_ONLY && IoDevil.ownYard() ? IoDevil.mul("storage") : 1));
+                    // (Inferno-only, 15 December: and Map Room 3's resource cells' storage, BASE.ioMr3Storage)
+                    if (GLOBAL.INFERNO_ONLY) {
+                        GLOBAL._resources["r" + _loc8_ + "max"] += BASE.ioMr3Storage;
+                    }
                     BASE._resources["r" + _loc8_ + "max"] = GLOBAL._resources["r" + _loc8_ + "max"];
                 } else {
                     GLOBAL._resources["r" + _loc8_ + "max"] = GLOBAL._yardResources["r" + _loc8_ + "max"];

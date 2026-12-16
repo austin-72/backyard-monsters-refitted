@@ -8935,5 +8935,14 @@
     "io_mr1_col_player": "Joueur",
     "io_mr1_col_battles": "Combats",
     "io_mr1_col_alliance": "Alliance",
-    "io_mr1_col_protection": "Protection"
+    "io_mr1_col_protection": "Protection",
+    "io_ui_mr3": "MR3",
+    "io_mr3_closed": "L'Observatoire 3 n'est pas encore ouvert.",
+    "io_mr3_move": "Déménager",
+    "io_mr3_move_ask": "Déménager ta base de l'Observatoire 3 vers un endroit libre ? Tu peux le faire une fois par jour. Ta base et tes avant-postes restent où ils sont.",
+    "io_mr3_move_failed": "Ta base de l'Observatoire 3 n'a pas pu être déménagée. Réessaie plus tard.",
+    "io_mr3_intro": "Bienvenue dans l'Observatoire 3 ! C'est une troisième carte à côté des Observatoires 1 et 2, et ta base reste où elle est. Attaque des joueurs, des forteresses et des cellules de ressources de l'Enfer depuis ici : tout ce qui est à portée de ta base (10 cases) ou d'une structure que tu tiens est gratuit, plus loin ça coûte des ressources ou des shiny. Les cellules de ressources que tu prends ajoutent de la production et du stockage à ta base principale.",
+    "io_mr3_share": "Partager",
+    "io_mr3_intel_attacked": "Attaquée",
+    "io_mr3_intel_prot": "Protection : #v1# min"
 }

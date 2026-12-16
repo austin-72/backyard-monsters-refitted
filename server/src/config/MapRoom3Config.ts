@@ -161,3 +161,24 @@ export const DEFENDER_LEVELS = {
     50: [40, 40, 45, 45, 50, 50],
   },
 };
+
+/**
+ * Inferno-only (15 December, the user's #20 and #21: resource cells add production and storage to the main yard, "in a
+ * balanced way"): the original's 1 to 23 a second of each resource per cell, with no limit on cells, was far past the
+ * Inferno's economy (a top Bone Harvester makes about 40,000 an hour). Here, per resource cell held:
+ * - each of bone, coal and sulfur an hour by its level, magma a quarter of that;
+ * - the best `fullCells` count in full, each one after at `laterShare`; at most `maxPerHour` of a resource in all;
+ * - banked into the main yard when its owner loads it, for at most `maxBankHours` since the last time;
+ * - storage of each resource added to the main yard's by level, at most `maxStorage` in all.
+ * services/maproom/v3/ioMr3.ts (ioMr3Bank); the game adds the storage (BASE.CalcResources, io_mr3).
+ */
+export const IO_MR3_ECONOMY = {
+  perHour: { 10: 2000, 20: 4000, 30: 8000, 40: 14000, 50: 24000 } as Record<number, number>,
+  magmaShare: 0.25,
+  fullCells: 3,
+  laterShare: 0.5,
+  maxPerHour: 100000,
+  maxBankHours: 24,
+  storage: { 10: 50000, 20: 100000, 30: 250000, 40: 600000, 50: 1200000 } as Record<number, number>,
+  maxStorage: 5000000,
+};

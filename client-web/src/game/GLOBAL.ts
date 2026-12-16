@@ -2664,6 +2664,11 @@ export class GLOBAL extends ASObject {
         GLOBAL.ShowMap(null, 1);
     }
 
+    /** Inferno-only (15 December, the user's): the bottom bar's MR3 button: Map Room 3 (MapRoomManager.ioMr3). */
+    public static ioShowMap3(param1: MouseEvent = null): void {
+        GLOBAL.ShowMap(null, 3);
+    }
+
     public static ShowMap(param1: MouseEvent = null, ioWhich: int = 2): void {
         // Inferno-only (10 October): a save still to go (a monster just hatched, a building just placed) goes first:
         // with the map open the yard isn't saved (BASE.SaveB: opening the map unloads it), and the map reads the yards
@@ -2749,6 +2754,37 @@ export class GLOBAL extends ASObject {
                 MAPROOM_INFERNO.Setup();
                 MAPROOM_INFERNO.Show();
                 return;
+            }
+            // (Inferno-only, 15 December: Map Room 3, beside Map Room 1 and 2, for those the server opens it to (flag
+            // io_mr3): its own map window; Map Room 2 stays the game's map (MapRoomManager.ioMr3Enter))
+            if (GLOBAL.INFERNO_ONLY && ioWhich == 3) {
+                if (!GLOBAL._flags || !GLOBAL._flags.io_mr3) {
+                    GLOBAL.Message(KEYS.Get("io_mr3_closed"));
+                    return;
+                }
+                if (GLOBAL.isMapOpen() || WMATTACK._inProgress || Boolean(MONSTERBAITER._attacking)) {
+                    return;
+                }
+                if (BASE.isMainYard && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !GLOBAL.ioMapRoomWorks()) {
+                    if (!GLOBAL._bMap) {
+                        BUILDINGS.ioNeed(KEYS.Get("map_msg_notbuilt"), 11);
+                        return;
+                    }
+                    if (!GLOBAL._bMap._canFunction) {
+                        GLOBAL.Message(KEYS.Get("map_msg_damaged"));
+                        return;
+                    }
+                }
+                BASE._needCurrentCell = false;
+                MapRoomManager.instance.ioMr3Enter();
+                MapRoomManager.instance.SetupAndShow();
+                return;
+            }
+            // (Map Room 2 asked for: Map Room 3's window, if it was the current map, gives way; the yard on screen is
+            // no longer Map Room 3's)
+            if (GLOBAL.INFERNO_ONLY) {
+                BASE.ioFromMr3 = false;
+                MapRoomManager.instance.ioMr3Leave();
             }
             if (BASE.usesInfernoBackend) {
                 BASE._needCurrentCell = false;

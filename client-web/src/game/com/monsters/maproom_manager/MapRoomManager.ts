@@ -2,11 +2,11 @@ import * as as3 from "as3";
 import { ASObject, Vector, int } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { Dictionary } from "flash/utils";
-import { ALLIANCES, BASE, BUILDINGS, CModifiableProperty, com_monsters_maproom_advanced_MapRoom as MapRoom, GLOBAL, IMapRoom, IMapRoomCell, INFERNO_DESCENT_POPUPS, KEYS, LOGGER, MapRoom3, MapRoom3Cell, MONSTERBAITER, PLEASEWAIT, SingletonLock, URLLoaderApi, WMATTACK } from "@game";
+import { ALLIANCES, BASE, EnumYardType, BUILDINGS, CModifiableProperty, com_monsters_maproom_advanced_MapRoom as MapRoom, GLOBAL, IMapRoom, IMapRoomCell, INFERNO_DESCENT_POPUPS, KEYS, LOGGER, MapRoom3, MapRoom3Cell, MONSTERBAITER, PLEASEWAIT, SingletonLock, URLLoaderApi, WMATTACK } from "@game";
 
 export class MapRoomManager extends ASObject {
     static {
-        as3.fields(this, { m_CurrentMapRoom: null, m_MapRoom3URL: null, m_MapRoomVersion: 1, m_AttackCostMultiplier: null });
+        as3.fields(this, { m_CurrentMapRoom: null, m_MapRoom3URL: null, m_MapRoomVersion: 1, m_AttackCostMultiplier: null, ioMr3: null, ioMr2Kept: null, ioMr2Version: 2, ioOpenMr3WhenHome: false });
     }
 
     private static s_Instance: MapRoomManager = null;
@@ -24,6 +24,85 @@ export class MapRoomManager extends ASObject {
     public $ctor(param1?: SingletonLock): void {
         this.m_AttackCostMultiplier = new CModifiableProperty(Number.MAX_VALUE, Number.MIN_VALUE, 1);
         super.$ctor();
+    }
+
+    /**
+     * Inferno-only Map Room 3 (15 December, the user's): a third map beside Map Room 1 and 2, never a move. Its own
+     * MapRoom3 (ioMr3) is the current map only while its window is open (ioMr3Enter); every yard loaded from it is
+     * loaded as Map Room 2 loads yards (BASE.LoadBase: ioMr3Leave), with Map Room 2's rules, and says to the server it
+     * comes from Map Room 3 (BASE.ioMr3Next). Map Room 3's own rules (the stock game's isInMapRoom3: monsters' costs,
+     * housing, the store...) never apply to a yard.
+     */
+    public ioMr3: MapRoom3;
+    private ioMr2Kept: IMapRoom;
+    private ioMr2Version: int;
+    /** After an attack from Map Room 3: home, then Map Room 3 again (MAPROOM_INFERNO.ioHomeStep). */
+    public ioOpenMr3WhenHome: boolean;
+
+    /** Map Room 3's window is the current map. */
+    public get ioInMr3(): boolean {
+        return this.ioMr3 != null && this.m_CurrentMapRoom === this.ioMr3;
+    }
+
+    /** A yard from Map Room 3 is on screen (looked at or attacked): its buttons are Map Room 3's (UI_VISITOR). */
+    public get ioViewingMr3(): boolean {
+        return GLOBAL.INFERNO_ONLY && Boolean(BASE.ioFromMr3) && GLOBAL._currentCell instanceof MapRoom3Cell;
+    }
+
+    /** The stock game's Map Room 3 checks that are about the map and its cells (not a yard's rules). */
+    public get ioMr3Like(): boolean {
+        return this.isInMapRoom3 || this.ioViewingMr3;
+    }
+
+    public ioMr3Enter(): void {
+        if (!this.ioMr3) {
+            this.ioMr3 = new MapRoom3(this.m_MapRoom3URL + "ioheader");
+        }
+        if (this.m_CurrentMapRoom !== this.ioMr3) {
+            this.ioMr2Kept = this.m_CurrentMapRoom;
+            this.ioMr2Version = this.m_MapRoomVersion;
+            this.m_CurrentMapRoom = as3.cast(this.ioMr3, IMapRoom);
+            this.m_MapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_3;
+        }
+    }
+
+    public ioMr3Leave(): void {
+        if (this.ioMr3 && this.m_CurrentMapRoom === this.ioMr3) {
+            this.m_CurrentMapRoom = this.ioMr2Kept || new MapRoom();
+            this.m_MapRoomVersion = this.ioMr2Version || MapRoomManager.MAP_ROOM_VERSION_2;
+            this.ioMr2Kept = null;
+        }
+    }
+
+    /**
+     * Inferno-only: the Map Room 3 home moved (MapRoom3WindowHUD's Move Home): its map made again from the server, after
+     * a trip home (the yard isn't loaded while the map is open), then Map Room 3 opens there.
+     */
+    public ioMr3Moved(): void {
+        if (this.ioInMr3) {
+            if (this.isOpen) {
+                this.Hide();
+            }
+            this.ioMr3Leave();
+        }
+        this.ioMr3 = null;
+        GLOBAL._currentCell = null;
+        BASE.ioFromMr3 = false;
+        this.ioOpenMr3WhenHome = true;
+        BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+    }
+
+    /**
+     * Before a map opens: Map Room 3 when the yard on screen came from it (its Open Map, an attack's end). Map Room 3's
+     * cells are asked for again when it becomes the current map here (`setup`: Show alone, which doesn't).
+     */
+    private ioPickMap(setup: boolean = false): void {
+        if (GLOBAL.INFERNO_ONLY && this.ioViewingMr3 && !this.ioInMr3) {
+            this.ioMr3Enter();
+            if (setup) {
+                this.ioMr3.Setup();
+            }
+        }
     }
 
     public static get instance(): MapRoomManager {
@@ -91,11 +170,19 @@ export class MapRoomManager extends ASObject {
     }
 
     public get playerOwnedCells(): Vector<IMapRoomCell> {
-        return this.m_CurrentMapRoom.playerOwnedCells;
+        return this.ioCellMap.playerOwnedCells;
     }
 
     public get allianceDataById(): Dictionary {
-        return this.m_CurrentMapRoom.allianceDataById;
+        return this.ioCellMap.allianceDataById;
+    }
+
+    /**
+     * Inferno-only: the map a Map Room 3 cell's questions go to (its id, its neighbours, the player's own cells for its
+     * reach and price): Map Room 3's own while one of its yards is on screen, though Map Room 2 is the current map then.
+     */
+    private get ioCellMap(): IMapRoom {
+        return this.ioMr3 && this.ioViewingMr3 ? as3.cast(this.ioMr3, IMapRoom) : this.m_CurrentMapRoom;
     }
 
     public init(onMapRoom3: boolean, mapRoom3HeaderURL: string): void {
@@ -126,6 +213,7 @@ export class MapRoomManager extends ASObject {
     }
 
     public SetupAndShow(): void {
+        this.ioPickMap();
         this.m_CurrentMapRoom.Setup();
         this.Show();
     }
@@ -135,6 +223,7 @@ export class MapRoomManager extends ASObject {
      * again (its Attack, Take over, Message), not the map alone.
      */
     public ioSetupAndShowYard(): void {
+        this.ioPickMap();
         this.m_CurrentMapRoom.Setup();
         let cell: any = GLOBAL._currentCell;
         if (this.isInMapRoom2 && cell && !cell._mine) {
@@ -144,6 +233,7 @@ export class MapRoomManager extends ASObject {
     }
 
     public Show(): void {
+        this.ioPickMap(true);
         if (GLOBAL.mode === "build") {
             GLOBAL.m_mapRoomFunctional = true;
         }
@@ -208,7 +298,7 @@ export class MapRoomManager extends ASObject {
     }
 
     public FindCell(param1: int, param2: int): IMapRoomCell {
-        return this.m_CurrentMapRoom.FindCell(param1, param2);
+        return this.ioCellMap.FindCell(param1, param2);
     }
 
     public LoadCell(param1: int, param2: int, param3: boolean = false): void {
@@ -216,17 +306,17 @@ export class MapRoomManager extends ASObject {
     }
 
     public CalculateCellId(param1: int, param2: int): int {
-        return this.m_CurrentMapRoom.CalculateCellId(param1, param2);
+        return this.ioCellMap.CalculateCellId(param1, param2);
     }
 
     public GetHexCellsInRange(param1: int, param2: int, param3: int): Vector<MapRoom3Cell> {
         let _loc4_: MapRoom3 = null;
-        return !(!(_loc4_ = as3.as(this.m_CurrentMapRoom, MapRoom3))) ? _loc4_.GetHexCellsInRange(param1, param2, param3) : new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
+        return !(!(_loc4_ = as3.as(this.ioCellMap, MapRoom3))) ? _loc4_.GetHexCellsInRange(param1, param2, param3) : new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
     }
 
     public GetClosestCell(param1: int, param2: int, param3: int): MapRoom3Cell {
         let _loc4_: MapRoom3 = null;
-        return !(!(_loc4_ = as3.as(this.m_CurrentMapRoom, MapRoom3))) ? _loc4_.GetClosestCell(param1, param2, param3) : null;
+        return !(!(_loc4_ = as3.as(this.ioCellMap, MapRoom3))) ? _loc4_.GetClosestCell(param1, param2, param3) : null;
     }
 
     public UpgradeToMapRoom3(): void {

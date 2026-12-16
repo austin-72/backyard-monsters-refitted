@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { BitmapFilterQuality, GlowFilter } from "flash/filters";
 import { Point } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { EnumBaseRelationship, EnumYardType, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation } from "@game";
+import { EnumBaseRelationship, EnumYardType, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL } from "@game";
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
@@ -671,6 +671,23 @@ export class MapRoom3CellGraphic extends Sprite {
         _loc1_.x = _loc1_.x + this.x;
         _loc1_.y = _loc1_.y + this.y;
         this.m_InfoLayer.addChild(_loc1_);
+        // (Inferno-only, the user's #40: Intel Network's marks, as on Map Room 2: attacked now, or protection ending
+        // within the hour)
+        if (GLOBAL.INFERNO_ONLY && this.m_Cell.ioIntel) {
+            let left: number = this.m_Cell.ioProtEnds - GLOBAL.Timestamp();
+            let mark: string = this.m_Cell.ioUnderAttack ? KEYS.Get("io_mr3_intel_attacked") : left > 0 && left <= 3600 ? KEYS.Get("io_mr3_intel_prot", { "v1": Math.max(1, Math.ceil(left / 60)) }) : "";
+            if (mark) {
+                let t: TextField = new TextField();
+                t.defaultTextFormat = new TextFormat("Verdana", 10, this.m_Cell.ioUnderAttack ? 0xFF4A3A : 0xFFC04A, true, null, null, null, null, TextFormatAlign.CENTER);
+                t.width = _loc1_.width;
+                t.height = 16;
+                t.x = _loc1_.x;
+                t.y = _loc1_.y - 14;
+                t.text = mark;
+                t.filters = [new GlowFilter(0, 1, 2, 2, 4, BitmapFilterQuality.HIGH)];
+                this.m_InfoLayer.addChild(t);
+            }
+        }
         MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
     }
 

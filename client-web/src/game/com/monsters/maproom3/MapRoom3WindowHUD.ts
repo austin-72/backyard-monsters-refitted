@@ -3,11 +3,11 @@ import { Vector, int, uint } from "as3";
 import { Bitmap, BitmapData, Sprite, StageDisplayState } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
-import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 } from "@game";
+import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
     static {
-        as3.fields(this, { m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
+        as3.fields(this, { ioMoveButton: null, ioFrames: 0, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
     }
 
     private static readonly MENU_BUTTONS_BAR_MARGIN_WIDTH: uint = 10;
@@ -136,6 +136,16 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_EnterBaseButton.SetupKey("mr3_exit_to_base", 12);
         this.m_EnterBaseButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.OnEnterBaseButtonClicked));
         this.m_RightMenuButtonsBar.addChild(this.m_EnterBaseButton);
+        // (Inferno-only, 15 December: Move Home, between them: the player's Map Room 3 home moves somewhere free, once a
+        // day; their yard stays where it is: services/maproom/v3/ioMr3.ts)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioMoveButton = new StoneButton();
+            this.ioMoveButton.SetupKey("io_mr3_move", 12);
+            this.ioMoveButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioMoveClicked));
+            this.m_RightMenuButtonsBar.addChild(this.ioMoveButton);
+            // (and the resources at the top kept up: their parts may load after this is made)
+            this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.ioTick));
+        }
         _loc3_ = (this.m_LeftMenuButtonsContainerBackground.height * 0.5) | 0;
         _loc4_ = (this.m_BookmarksButton.getButtonHeight() * 0.5) | 0;
         _loc5_ = (_loc3_ - _loc4_) | 0;
@@ -154,6 +164,11 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_FindBaseButton.x = _loc6_;
         this.m_FindBaseButton.y = _loc5_;
         _loc6_ = (_loc6_ + (this.m_FindBaseButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        if (this.ioMoveButton) {
+            this.ioMoveButton.x = _loc6_;
+            this.ioMoveButton.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.ioMoveButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        }
         this.m_EnterBaseButton.x = _loc6_;
         this.m_EnterBaseButton.y = _loc5_;
         _loc6_ = (_loc6_ + (this.m_EnterBaseButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH)) | 0;
@@ -263,12 +278,28 @@ export class MapRoom3WindowHUD extends Sprite {
         let _loc3_: number = NaN;
         let _loc4_: number = NaN;
         let _loc1_: uint = 1;
+        // (Inferno-only: the Inferno frame's four parts have no names in the art: in order, bone, coal, sulfur, magma)
+        let ioParts: any[] = [];
+        if (GLOBAL.INFERNO_ONLY && !this.m_ResourcesDisplay["resourceDisplay1"]) {
+            for (let i: int = 0; i < this.m_ResourcesDisplay.numChildren; i++) {
+                let part: any = this.m_ResourcesDisplay.getChildAt(i);
+                if (part && part.tR && part.mcBar) {
+                    ioParts.push(part);
+                }
+            }
+        }
         while (_loc1_ <= 4) {
+            let display: any = this.m_ResourcesDisplay["resourceDisplay" + _loc1_] || ioParts[_loc1_ - 1];
+            // (Inferno-only: the display's parts may not be there yet on the first call, its art still loading)
+            if (!display || !GLOBAL._resources["r" + _loc1_]) {
+                _loc1_++;
+                continue;
+            }
             _loc2_ = Number(GLOBAL._resources["r" + _loc1_].Get());
             _loc3_ = Number(GLOBAL._resources["r" + _loc1_ + "max"]);
             _loc4_ = Math.max(0, Math.min(1, _loc2_ / _loc3_));
-            this.m_ResourcesDisplay["resourceDisplay" + _loc1_].tR.htmlText = "<b>" + GLOBAL.FormatNumber(_loc2_) + "</b>";
-            this.m_ResourcesDisplay["resourceDisplay" + _loc1_].mcBar.width = MapRoom3WindowHUD.REOURCE_BAR_WIDTH * _loc4_;
+            display.tR.htmlText = "<b>" + GLOBAL.FormatNumber(_loc2_) + "</b>";
+            display.mcBar.width = MapRoom3WindowHUD.REOURCE_BAR_WIDTH * _loc4_;
             _loc1_++;
         }
     }
@@ -321,6 +352,33 @@ export class MapRoom3WindowHUD extends Sprite {
         }
     }
 
+    private ioMoveButton: StoneButton;
+    private ioFrames: int;
+
+    private ioTick(param1: Event): void {
+        if (++this.ioFrames % 20 == 0) {
+            this.UpdateResourcesDisplay();
+        }
+    }
+
+    /** Inferno-only: Move Home asked first, then the server picks a free place; home, then Map Room 3 again, there. */
+    private ioMoveClicked(param1: MouseEvent): void {
+        GLOBAL.Message(KEYS.Get("io_mr3_move_ask"), KEYS.Get("io_mr3_move"), (): void => {
+            PLEASEWAIT.Show(KEYS.Get("wait_relocating"));
+            new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "relocate", [], (data: any): void => {
+                PLEASEWAIT.Hide();
+                if (!data || (data.error && data.error !== 0)) {
+                    GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_move_failed"));
+                    return;
+                }
+                MapRoomManager.instance.ioMr3Moved();
+            }, (e: any): void => {
+                PLEASEWAIT.Hide();
+                GLOBAL.Message(KEYS.Get("io_mr3_move_failed"));
+            });
+        });
+    }
+
     private OnBookmarksButtonClicked(param1: MouseEvent): void {
         this.m_BookmarksPopup.Show(BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM));
     }
@@ -341,6 +399,12 @@ export class MapRoom3WindowHUD extends Sprite {
     }
 
     private OnFindBaseButtonClicked(param1: MouseEvent): void {
+        // (Inferno-only: the Map Room 3 home, not the Map Room 2 one in GLOBAL._mapHome)
+        let ioHome: any = GLOBAL.INFERNO_ONLY && MapRoomManager.instance.ioMr3 ? MapRoomManager.instance.ioMr3.ioHomeCell : null;
+        if (ioHome) {
+            MapRoom3.mapRoom3Window.NavigateToCell(ioHome);
+            return;
+        }
         if (GLOBAL._mapHome != null) {
             MapRoom3.mapRoom3Window.NavigateToIndex(GLOBAL._mapHome);
         }

@@ -6,7 +6,7 @@ import { BASE, GLOBAL, ImageCache, MapRoomManager, ScaleBitmap, StoneButton, UI_
 
 export class UI_MENU extends Sprite {
     static {
-        as3.fields(this, { woodmargin: 10, wood: null, bBuild: null, bQuests: null, bStore: null, bMap: null, bMap1: null, bKits: null, buttonspacing: 3, _loaded: false, _sorted: false, wood_mc: null });
+        as3.fields(this, { woodmargin: 10, wood: null, bBuild: null, bQuests: null, bStore: null, bMap: null, bMap1: null, bMap3: null, bKits: null, buttonspacing: 3, _loaded: false, _sorted: false, wood_mc: null });
     }
 
     public woodmargin: int;
@@ -17,6 +17,9 @@ export class UI_MENU extends Sprite {
     public bMap: StoneButton;
     /** Inferno-only (15 December): Map Room 1, left of the Map Room 2 button (which reads MR2 then). */
     public bMap1: StoneButton;
+
+    /** Inferno-only (15 December, the user's): Map Room 3, just right of MR2, for those the server opens it to. */
+    public bMap3: StoneButton;
     public bKits: StoneButton;
     public buttonspacing: int;
     public _loaded: boolean;
@@ -31,6 +34,9 @@ export class UI_MENU extends Sprite {
         this.bMap = new StoneButton();
         if (GLOBAL.INFERNO_ONLY) {
             this.bMap1 = new StoneButton();
+            if (GLOBAL._flags && GLOBAL._flags.io_mr3) {
+                this.bMap3 = new StoneButton();
+            }
         }
         if (BASE.isOutpostMapRoom2Only) {
             this.bKits = new StoneButton();
@@ -57,6 +63,9 @@ export class UI_MENU extends Sprite {
                     this.addChild(this.bMap1);
                 }
                 this.addChild(this.bMap);
+                if (this.bMap3) {
+                    this.addChild(this.bMap3);
+                }
                 if (BASE.isOutpostMapRoom2Only) {
                     this.addChild(this.bKits);
                 }
@@ -73,6 +82,9 @@ export class UI_MENU extends Sprite {
             this.bMap.SetupKey(GLOBAL.INFERNO_ONLY ? "io_ui_mr2" : "ui_topmap", 12);
             if (this.bMap1) {
                 this.bMap1.SetupKey("io_ui_mr1", 12);
+            }
+            if (this.bMap3) {
+                this.bMap3.SetupKey("io_ui_mr3", 12);
             }
             if (BASE.isOutpostMapRoom2Only) {
                 this.bKits.SetupKey("btn_kits", 12);
@@ -106,6 +118,10 @@ export class UI_MENU extends Sprite {
         if (this.bMap1) {
             _loc1_.splice(_loc1_.length - 1, 0, this.bMap1);
         }
+        // (MR3 just right of MR2)
+        if (this.bMap3) {
+            _loc1_.push(this.bMap3);
+        }
         for (_loc3_ of as3.values(_loc1_)) {
             if (_loc3_._bm == null) {
                 return false;
@@ -118,7 +134,7 @@ export class UI_MENU extends Sprite {
             _loc3_.y = this.wood.height * 0.5 - _loc3_.getButtonHeight() * 0.5;
             _loc2_ = _loc3_;
         }
-        _loc4_ = this.bMap.x + this.bMap.width + this.woodmargin;
+        _loc4_ = (this.bMap3 ? this.bMap3.x + this.bMap3.width : this.bMap.x + this.bMap.width) + this.woodmargin;
         this.wood.setSize(_loc4_, this.wood.height);
         this._sorted = true;
         return true;

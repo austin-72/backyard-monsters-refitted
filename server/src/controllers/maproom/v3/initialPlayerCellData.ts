@@ -7,6 +7,8 @@ import { postgres } from "../../../server.js";
 import { playerCell } from "./cells/playerCell.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { logger } from "../../../utils/logger.js";
+import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
+import { mr3Home } from "../../../services/maproom/v3/ioMr3.js";
 
 /**
  * Save fields fetched for the player's own cells.
@@ -46,6 +48,10 @@ export const initialPlayerCellData: KoaController = async (ctx) => {
   
   if (!worldid) throw new Error(`${user.username} has no world ID.`);
 
+  // Inferno-only: Map Room 3 is a map beside Map Room 2 (services/maproom/v3/ioMr3.ts): the home is made the first time
+  // it opens, and it isn't the save's cell (the main yard's save is read through the owner, below)
+  if (infernoOnlyConfig.enabled) await mr3Home(user, user.save!);
+
   // Fetch all player-owned cells
   const playerCells = await postgres.em.find(
     WorldMapCell,
@@ -71,7 +77,7 @@ export const initialPlayerCellData: KoaController = async (ctx) => {
 
   const celldata = await Promise.all(
     playerCells
-      .sort((cell) => (cell.base_type === EnumYardType.PLAYER ? -1 : 1))
+      .sort((a, b) => Number(b.base_type === EnumYardType.PLAYER) - Number(a.base_type === EnumYardType.PLAYER))
       .map((cell) => playerCell(ctx, cell, cellOwners)),
   );
 

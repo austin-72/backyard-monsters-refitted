@@ -1,15 +1,16 @@
 import * as as3 from "as3";
+import { Point, Rectangle } from "flash/geom";
 import { int, uint } from "as3";
 import { Bitmap, BitmapData, DisplayObject, Loader, Sprite } from "flash/display";
 import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter } from "flash/filters";
 import { URLRequest } from "flash/net";
 import { TextField, TextFormat } from "flash/text";
-import { ALLIANCES, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message } from "@game";
+import { ALLIANCES, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare } from "@game";
 
 export class MapRoom3CellMouseover extends Sprite {
     static {
-        as3.fields(this, { m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
+        as3.fields(this, { ioShareButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
     }
 
     private static readonly PORTRAIT_WIDTH: int = 50;
@@ -39,6 +40,7 @@ export class MapRoom3CellMouseover extends Sprite {
     private m_ButtonDisplay: Sprite;
     private m_TextDisplay: Sprite;
     private m_ScoutAttackButton: MapRoom3CellMouseoverButton;
+    private ioShareButton: any;
     private m_EnterOwnedCellButton: MapRoom3CellMouseoverButton;
     private m_AddBookmarkButton: MapRoom3CellMouseoverButton;
     private m_RemoveBookmarkButton: MapRoom3CellMouseoverButton;
@@ -347,7 +349,8 @@ export class MapRoom3CellMouseover extends Sprite {
                 if (ALLIANCES._myAlliance != null && param1.allianceID != ALLIANCES._allianceID) {
                     this.m_ButtonDisplay.addChild(this.m_InviteToAllianceButton);
                 }
-                if (param1.hasTruce == false) {
+                // (Inferno-only: there are no truces)
+                if (param1.hasTruce == false && !GLOBAL.INFERNO_ONLY) {
                     this.m_ButtonDisplay.addChild(this.m_RequestTruceButton);
                 }
             }
@@ -356,6 +359,23 @@ export class MapRoom3CellMouseover extends Sprite {
             this.m_ButtonDisplay.addChild(this.m_RemoveBookmarkButton);
         } else {
             this.m_ButtonDisplay.addChild(this.m_AddBookmarkButton);
+        }
+        // (Inferno-only, the user's #43: Share, the place in chat as Map Room 2's are: IoMapShare, a [map:x,y:m3...] token)
+        if (GLOBAL.INFERNO_ONLY) {
+            if (!this.ioShareButton) {
+                this.ioShareButton = IoMapUi.button(KEYS.Get("io_mr3_share"), 64, 30, (e: MouseEvent): void => {
+                    e.stopPropagation();
+                    let c: MapRoom3Cell = this.m_SelectedCell;
+                    if (!c || !this.stage) {
+                        return;
+                    }
+                    let at: Point = this.localToGlobal(new Point(0, -this.height));
+                    let host: any = MapRoom3.mapRoom3Window;
+                    let local: Point = host.globalToLocal(at);
+                    IoMapShare.ShowChooser(host, local.x, local.y, new Rectangle(GLOBAL.StageX, GLOBAL.StageY, GLOBAL.StageWidth, GLOBAL.StageHeight), c.cellX, c.cellY, true);
+                }, "grey", 11);
+            }
+            this.m_ButtonDisplay.addChild(this.ioShareButton);
         }
         this.m_TruceIcon.visible = this.m_SelectedCell.hasTruce;
         let _loc5_: int = 0;

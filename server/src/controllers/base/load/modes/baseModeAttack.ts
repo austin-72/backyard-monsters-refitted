@@ -25,6 +25,7 @@ import { registerAttacker } from "../../../../services/maproom/v1/registerAttack
 import { isShinyLocked } from "../../../../services/user/shinyLock.js";
 import { checkAttackTarget } from "../../../../services/maproom/v2/attackRefusal.js";
 import { isTestMode } from "../../../../services/admin/testMode.js";
+import { mr3Allowed, mr3AttackPrice, mr3Refusal, ioMr3Target, type Mr3Price } from "../../../../services/maproom/v3/ioMr3.js";
 import {
   generateNoise,
   getTerrainHeight,
@@ -83,10 +84,36 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   // Room 2 range; anything else from it is refused: services/maproom/v1/ioMapRoom1.ts)
   const ioMr1 = infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V1;
   if (ioMr1 && !practice) await ioMr1CheckTarget(user, save);
-  const rangeV2 = !ioMr1 && (mapversion === MapRoomVersion.V2 || (infernoOnlyConfig.enabled && (save.type === BaseType.MAIN || save.type === BaseType.OUTPOST)));
+  // (Inferno-only, 15 December: from Map Room 3, a player's main yard (at their Map Room 3 home) or a Map Room 3 yard
+  // on the attacker's world, priced by the server: free within reach, else paid (services/maproom/v3/ioMr3.ts); no
+  // Map Room 2 range)
+  const ioMr3 = infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3;
+  let mr3Price: Mr3Price | null = null;
+  let mr3PayShiny = false;
+  if (ioMr3) {
+    if (!(await mr3Allowed(user))) throw mr3Refusal("Map Room 3 isn't open yet.");
+    const at = await ioMr3Target(user, userSave, save, baseid);
+    if (!practice) {
+      mr3Price = await mr3AttackPrice(user, userSave, at.x, at.y);
+      if (mr3Price.past > 0) {
+        mr3PayShiny = Boolean(attackCost && Number(attackCost.shiny) > 0);
+        const paying = attackCost && (mr3PayShiny || Array.isArray(attackCost.resources));
+        if (!paying) throw mr3Refusal("That yard is out of reach: open it again on Map Room 3 to see what attacking it costs.");
+        if (mr3PayShiny) {
+          if (isShinyLocked(user)) throw shinyLockedErr();
+          if ((Number(userSave.credits) || 0) < mr3Price.shiny) throw mr3Refusal(`Attacking that yard costs ${mr3Price.shiny} shiny.`);
+        } else {
+          const res = (userSave.resources ?? {}) as Record<string, number>;
+          if (["r1", "r2", "r3"].some((k) => (Number(res[k]) || 0) < mr3Price!.each))
+            throw mr3Refusal(`Attacking that yard costs ${mr3Price.each.toLocaleString("en-US")} each of bone, coal and sulfur.`);
+        }
+      }
+    }
+  }
+  const rangeV2 = !ioMr1 && !ioMr3 && (mapversion === MapRoomVersion.V2 || (infernoOnlyConfig.enabled && (save.type === BaseType.MAIN || save.type === BaseType.OUTPOST)));
   if (!practice && rangeV2) {
     const at =
-      (await postgres.em.findOne(WorldMapCell, { baseid })) ??
+      (await postgres.em.findOne(WorldMapCell, { baseid, map_version: MapRoomVersion.V2 })) ??
       ({ x: parseInt(baseid.slice(-6, -3)), y: parseInt(baseid.slice(-3)), baseid } as unknown as WorldMapCell);
     await validateRange(user, save, MapRoomVersion.V2, { attackCell: at });
   } else if (!practice && infernoOnlyConfig.enabled && save.type === BaseType.TRIBE && mapversion === MapRoomVersion.V1) {
@@ -136,7 +163,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
 
   if (mapversion !== MapRoomVersion.V1) {
     // (16 October: the yard's own cell when it has one, else the oldest: a yard made twice had two, bug report #96)
-    let cell = save.cell ?? (await postgres.em.findOne(WorldMapCell, { baseid }, { orderBy: { cellid: "asc" } }));
+    // (a main yard's Map Room 3 home has its base id too: the cell of the map attacked from, services/maproom/v3/ioMr3.ts)
+    let cell = save.cell ?? (await postgres.em.findOne(WorldMapCell, { baseid, map_version: mapversion === MapRoomVersion.V3 ? MapRoomVersion.V3 : MapRoomVersion.V2 }, { orderBy: { cellid: "asc" } }));
 
     if (!cell) {
       const cellX = parseInt(baseid.slice(-6, -3));
@@ -171,7 +199,13 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   }
 
   // Handle attack cost for MR3 attack range
-  if (mapversion === MapRoomVersion.V3 && attackCost) {
+  // (Inferno-only: the server's own price, checked above; what the game sends only says resources or shiny)
+  if (ioMr3) {
+    if (mr3Price && mr3Price.past > 0) {
+      if (mr3PayShiny) userSave.credits = Math.max(0, (Number(userSave.credits) || 0) - mr3Price.shiny);
+      else updateResources({ r1: mr3Price.each, r2: mr3Price.each, r3: mr3Price.each }, userSave.resources!, Operation.SUBTRACT);
+    }
+  } else if (mapversion === MapRoomVersion.V3 && attackCost) {
     if (attackCost.resources) {
       const [r1, r2, r3] = attackCost.resources;
       updateResources({ r1, r2, r3 }, userSave.resources!, Operation.SUBTRACT);

@@ -8935,5 +8935,14 @@
     "io_mr1_col_player": "Player",
     "io_mr1_col_battles": "Battles",
     "io_mr1_col_alliance": "Alliance",
-    "io_mr1_col_protection": "Protection"
+    "io_mr1_col_protection": "Protection",
+    "io_ui_mr3": "MR3",
+    "io_mr3_closed": "Map Room 3 isn't open yet.",
+    "io_mr3_move": "Move Home",
+    "io_mr3_move_ask": "Move your Map Room 3 home somewhere free? You can do this once a day. Your yard and outposts stay where they are.",
+    "io_mr3_move_failed": "Your Map Room 3 home couldn't be moved. Please try again later.",
+    "io_mr3_intro": "Welcome to Map Room 3! It's a third map beside Map Room 1 and 2, and your yard stays where it is. Attack players and Inferno strongholds and resource cells from here: anything within reach of your home (10 cells) or a structure you hold is free, anything further costs resources or shiny. Resource cells you take add production and storage to your main yard.",
+    "io_mr3_share": "Share",
+    "io_mr3_intel_attacked": "Being attacked",
+    "io_mr3_intel_prot": "Protection: #v1#m"
 }

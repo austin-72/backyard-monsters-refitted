@@ -20,7 +20,7 @@ export const movedYardIds = async (worldid: string): Promise<Set<string>> => {
   if (hit && now - hit.at < MAX_AGE_MS) return hit.ids;
   const rows = await postgres.em.getConnection().execute<{ baseid: string }[]>(
     `SELECT s.baseid FROM bym.save s JOIN bym.world_map_cell c ON c.baseid = s.baseid
-      WHERE c.world_id = ? AND s.type IN ('main', 'outpost') AND length(s.baseid) BETWEEN 14 AND 15
+      WHERE c.world_id = ? AND c.map_version = 2 AND s.type IN ('main', 'outpost') AND length(s.baseid) BETWEEN 14 AND 15
         AND s.baseid ~ '^[0-9]+$'
         AND (substr(s.baseid, length(s.baseid) - 5, 3)::int <> c.x OR right(s.baseid, 3)::int <> c.y)`,
     [worldid]

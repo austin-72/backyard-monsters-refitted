@@ -72,6 +72,7 @@ import { td2Info } from "../../../services/td/hellgate2.js";
 import { isSiegeBaseId, siegeYard } from "../../../services/arcade/siege.js";
 import { isAdmin } from "../../../services/admin/admin.js";
 import { withYardLock } from "../../../services/maproom/yardLock.js";
+import { ioMr3Bank, isMr3StructureWmid, mr3Allowed, mr3Refusal, mr3TribeWmid } from "../../../services/maproom/v3/ioMr3.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 
@@ -154,6 +155,8 @@ const baseLoadOne: KoaController = async (ctx) => {
         }
         break;
       }
+      // (Inferno-only: Map Room 3's yards for those who have it: services/maproom/v3/ioMr3.ts)
+      if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3 && !(await mr3Allowed(user))) throw mr3Refusal("Map Room 3 isn't open yet.");
       baseSave = await baseModeView(baseid, mapversion, user.save!.worldid, user);
       break;
 
@@ -201,6 +204,7 @@ const baseLoadOne: KoaController = async (ctx) => {
 
     case BaseMode.WMVIEW:
       await refusePlayerYardAsWild(baseid);
+      if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3 && !(await mr3Allowed(user))) throw mr3Refusal("Map Room 3 isn't open yet.");
       baseSave = await baseModeView(baseid, mapversion, user.save!.worldid, user);
       break;
 
@@ -300,6 +304,8 @@ const baseLoadOne: KoaController = async (ctx) => {
   if (infernoOnlyConfig.enabled) {
     flags.maproom2 = 1;
     flags.mr2upgraded = 1;
+    // (15 December: Map Room 3's button, for admins and moderators, and everyone once it is open: services/maproom/v3/ioMr3.ts)
+    (flags as Record<string, unknown>).io_mr3 = (await mr3Allowed(user)) ? 1 : 0;
   }
 
   let totalResourceRate = 0;
@@ -310,7 +316,8 @@ const baseLoadOne: KoaController = async (ctx) => {
 
   if (mapversion === MapRoomVersion.V3) {
     // Sum production rate and storage capacity from all player-owned MR3 resource outposts.
-    if (isOwner && !isInferno) {
+    // (Inferno-only: never here, where the game isn't on Map Room 3 for its own yard: ioMr3Bank, below)
+    if (isOwner && !isInferno && !infernoOnlyConfig.enabled) {
       const resourceOutposts = await postgres.em.find(
         Save,
         {
@@ -386,8 +393,10 @@ const baseLoadOne: KoaController = async (ctx) => {
         return bonus;
       };
 
-      totalStrongholdBonus = strongholdBonus(attackerStrongholds);
-      totalDefenderStrongholdBonus = strongholdBonus(defenderStrongholds);
+      // (Inferno-only: never on a player's yard, the user's #22: only Map Room 3's structures)
+      const playersYard = infernoOnlyConfig.enabled && baseSave.type === BaseType.MAIN;
+      totalStrongholdBonus = playersYard ? 0 : strongholdBonus(attackerStrongholds);
+      totalDefenderStrongholdBonus = playersYard ? 0 : strongholdBonus(defenderStrongholds);
     }
   }
 
@@ -494,6 +503,20 @@ const baseLoadOne: KoaController = async (ctx) => {
   if (defenderReduction > 0) {
     response.player = { buffs: { 1: defenderReduction } };
   }
+
+  // Inferno-only Map Room 3: the owner's resource cells' production banked, and their storage, for the game (the user's
+  // #20, #21: services/maproom/v3/ioMr3.ts, ioMr3Bank)
+  if (infernoOnlyConfig.enabled && isOwnMainYard) {
+    const eco = type === BaseMode.BUILD ? await ioMr3Bank(user, userSave).catch(() => null) : null;
+    if (eco) {
+      response.io_mr3 = { perhour: eco.perHour, storage: eco.storage, cells: eco.cells };
+      if (userSave.resources) response.resources = { ...(response.resources as object), ...userSave.resources };
+    }
+  }
+
+  // Inferno-only Map Room 3 (services/maproom/v3/ioMr3.ts): a Map Room 3 structure is an Inferno tribe's yard to the
+  // game (tribeSaveV3), which knows tribes by their wmid; the save keeps the structure's own
+  if (infernoOnlyConfig.enabled && isMr3StructureWmid(Number(baseSave.wmid))) response.wmid = mr3TribeWmid(baseSave.baseid);
 
   // Inferno-only: a Moloch stronghold tells the client how much its silos and hall may pay out.
   if (infernoOnlyConfig.enabled && baseSave.type === BaseType.TRIBE && baseSave.wmid === MOLOCH_WMID) {

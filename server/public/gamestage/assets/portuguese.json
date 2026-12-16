@@ -8935,5 +8935,14 @@
     "io_mr1_col_player": "Jogador",
     "io_mr1_col_battles": "Batalhas",
     "io_mr1_col_alliance": "Aliança",
-    "io_mr1_col_protection": "Proteção"
+    "io_mr1_col_protection": "Proteção",
+    "io_ui_mr3": "MR3",
+    "io_mr3_closed": "A Sala de Mapas 3 ainda não está aberta.",
+    "io_mr3_move": "Mudar",
+    "io_mr3_move_ask": "Mudar a sua base da Sala de Mapas 3 para um lugar livre? Você pode fazer isso uma vez por dia. Seu pátio e seus postos avançados ficam onde estão.",
+    "io_mr3_move_failed": "Não foi possível mudar a sua base da Sala de Mapas 3. Tente de novo mais tarde.",
+    "io_mr3_intro": "Bem-vindo à Sala de Mapas 3! É um terceiro mapa ao lado das Salas 1 e 2, e seu pátio fica onde está. Ataque daqui jogadores e fortalezas e células de recursos do Inferno: tudo ao alcance da sua base (10 células) ou de uma estrutura sua é grátis; mais longe custa recursos ou shiny. As células de recursos que você toma somam produção e armazenamento ao seu pátio principal.",
+    "io_mr3_share": "Compartilhar",
+    "io_mr3_intel_attacked": "Sob ataque",
+    "io_mr3_intel_prot": "Proteção: #v1# min"
 }

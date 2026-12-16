@@ -70,7 +70,9 @@ import {
   questLimiter,
 } from "./middleware/rateLimiters.js";
 import { Status } from "./enums/StatusCodes.js";
-import { alliancesEnabled, mapRoom3Enabled } from "./config/InfernoOnlyConfig.js";
+import { alliancesEnabled, infernoOnlyConfig, mapRoom3Enabled } from "./config/InfernoOnlyConfig.js";
+import { requireMr3 } from "./services/maproom/v3/ioMr3.js";
+import { ioMr3BookmarksCtl, ioMr3Header, ioMr3PriceCtl } from "./controllers/maproom/v3/ioMr3.js";
 import { permissionErr } from "./errors/errors.js";
 
 import { init } from "./controllers/init.js";
@@ -452,17 +454,25 @@ router.post("/api/:apiVersion/player/savebookmarks", apiVersion, verifyUserAuth,
 /**  ────────────────────────────────────────────────
 * 📦 Map Room 3
 * ──────────────────────────────────────────────── */
-// Inferno-only: Map Room 3 can be switched off entirely in config/InfernoOnlyConfig.ts
+// Inferno-only: Map Room 3 can be switched off entirely in config/InfernoOnlyConfig.ts; on an Inferno-only server it is
+// a map beside Map Room 1 and 2 (services/maproom/v3/ioMr3.ts) for admins and moderators, and for everyone once the
+// panel's switch is on (requireMr3, after the sign-in, on each of its requests). Never a move: setmapversion still
+// refuses 3 there.
 router.use("/worldmapv3", async (_ctx, next) => {
-  if (!mapRoom3Enabled()) throw permissionErr();
+  if (!infernoOnlyConfig.enabled && !mapRoom3Enabled()) throw permissionErr();
   await next();
 });
 
-router.post("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, logRequest, initialPlayerCellData);
-router.get("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, logRequest, initialPlayerCellData);
-router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, getCellsLimiter, logRequest, getMapRoomCells);
-router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, logRequest, relocate);
-router.get("/worldmapv3/getfriendinfo", verifyUserAuth, verifyAccountStatus, getFriendInfo);
+router.get("/worldmapv3/ioheader", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3Header);
+router.post("/worldmapv3/ioheader", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3Header);
+router.post("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, initialPlayerCellData);
+router.get("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, initialPlayerCellData);
+router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, requireMr3, getCellsLimiter, logRequest, getMapRoomCells);
+router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
+router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
+router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3PriceCtl);
+router.post("/worldmapv3/iobookmarks", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3BookmarksCtl);
+router.get("/worldmapv3/getfriendinfo", verifyUserAuth, verifyAccountStatus, requireMr3, getFriendInfo);
 router.get("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
 router.post("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
 

@@ -5,7 +5,7 @@ import { MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { TextField } from "flash/text";
 import { Dictionary } from "flash/utils";
-import { ALLIANCES, ArcadeWindow, BASE, BYMChat, Chat, GLOBAL, IoMapSnapshot, IoMapUi, IoPinEditorPopup, IoPlanShare, IoQuests, IoReplays, IoUnderworld, KEYS, SOUNDS, TweenLite, com_monsters_maproom_advanced_MapRoom as MapRoom } from "@game";
+import { ALLIANCES, ArcadeWindow, BASE, BYMChat, Chat, GLOBAL, IoMapSnapshot, IoMapUi, IoPinEditorPopup, IoPlanShare, IoQuests, IoReplays, IoUnderworld, KEYS, SOUNDS, TweenLite, com_monsters_maproom_advanced_MapRoom as MapRoom , MapRoom3, MapRoomManager } from "@game";
 
 /**
  * Inferno-only: sharing a place on the map in chat.
@@ -41,12 +41,25 @@ export class IoMapShare extends ASObject {
         return "[map:" + cellX + "," + cellY + (tag ? ":" + tag : "") + "]";
     }
 
+    /**
+     * Inferno-only (15 December, the user's #43): a place on Map Room 3: the same token, its tag "m3" and the world's
+     * tag ([map:x,y:m3ab12cd]), so older games show it as a place and this one opens Map Room 3 there (Open).
+     */
+    public static Token3(cellX: int, cellY: int): string {
+        return "[map:" + cellX + "," + cellY + ":m3" + IoMapShare.worldTag3() + "]";
+    }
+
+    /** The world's short tag (IoMapSnapshot.worldTag's), from Map Room 3's header when Map Room 2 isn't loaded. */
+    private static worldTag3(): string {
+        return IoMapSnapshot.worldTag || MapRoom3.ioWorld.replace(/[^0-9a-zA-Z]/g, "").substr(0, 6);
+    }
+
     // ---- sharing from the map
     /**
      * Asks where to share a place: a small bubble at (x, y) of the host, kept inside `area` (the host's
      * map area).
      */
-    public static ShowChooser(host: DisplayObjectContainer, x: number, y: number, area: Rectangle, cellX: int, cellY: int): void {
+    public static ShowChooser(host: DisplayObjectContainer, x: number, y: number, area: Rectangle, cellX: int, cellY: int, ioMr3: boolean = false): void {
         let bubble: Sprite = null;
         bubble = new Sprite();
         let title: TextField = null;
@@ -56,7 +69,8 @@ export class IoMapShare extends ASObject {
         let inAlliance: boolean = ALLIANCES._allianceID > 0;
         // The leader and officers can also pin the place to the alliance board (2 October). Before the
         // player's role has loaded the button shows for any member: the server says who may.
-        let canPin: boolean = inAlliance && (ALLIANCES.ioIsStaff() || ALLIANCES.ioRole() == "");
+        // (not for a Map Room 3 place: the board's pins are Map Room 2's)
+        let canPin: boolean = !ioMr3 && inAlliance && (ALLIANCES.ioIsStaff() || ALLIANCES.ioRole() == "");
         if (inAlliance && ALLIANCES.ioRole() == "") {
             ALLIANCES.LoadMyAlliance(null);
         }
@@ -81,13 +95,13 @@ export class IoMapShare extends ASObject {
         });
         bubble.addChild(close);
         global = IoMapUi.button(KEYS.Get("io_t3m_ch_tab_global"), 104, 26, (e: MouseEvent): void => {
-            IoMapShare.share(host, area, BYMChat.IO_GLOBAL, cellX, cellY);
+            IoMapShare.share(host, area, BYMChat.IO_GLOBAL, cellX, cellY, ioMr3);
         }, "gold");
         global.x = 10;
         global.y = 32;
         bubble.addChild(global);
         alliance = IoMapUi.button(KEYS.Get("io_t3m_ch_tab_alliance"), 104, 26, (e: MouseEvent): void => {
-            IoMapShare.share(host, area, BYMChat.IO_ALLIANCE, cellX, cellY);
+            IoMapShare.share(host, area, BYMChat.IO_ALLIANCE, cellX, cellY, ioMr3);
         }, "grey");
         alliance.x = 122;
         alliance.y = 32;
@@ -140,8 +154,8 @@ export class IoMapShare extends ASObject {
         }
     }
 
-    private static share(host: DisplayObjectContainer, area: Rectangle, mode: string, cellX: int, cellY: int): void {
-        let error: string = Chat._bymChat ? Chat._bymChat.ioShareLocation(mode, IoMapShare.Token(cellX, cellY)) : KEYS.Get("io_t3m_ch_not_connected");
+    private static share(host: DisplayObjectContainer, area: Rectangle, mode: string, cellX: int, cellY: int, ioMr3: boolean = false): void {
+        let error: string = Chat._bymChat ? Chat._bymChat.ioShareLocation(mode, ioMr3 ? IoMapShare.Token3(cellX, cellY) : IoMapShare.Token(cellX, cellY)) : KEYS.Get("io_t3m_ch_not_connected");
         IoMapShare.HideChooser();
         if (error) {
             GLOBAL.Message(error);
@@ -207,7 +221,9 @@ export class IoMapShare extends ASObject {
             let cellX: int = match[1] | 0;
             let cellY: int = match[2] | 0;
             // (non-breaking spaces: the pin and its numbers stay on one line; the Depths' cells their own numbers)
-            let label: string = IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + IoMapUi.coord(cellX, cellY).split(" ").join(IoMapShare.NBSP) + IoMapShare.NBSP;
+            // (Inferno-only: a Map Room 3 place says so: its tag starts "m3", Token3)
+            let mr3: boolean = Boolean(match[3]) && String(match[3]).indexOf("m3") == 0;
+            let label: string = IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + (mr3 ? KEYS.Get("io_ui_mr3") + IoMapShare.NBSP : "") + (mr3 ? cellX + "," + cellY : IoMapUi.coord(cellX, cellY).split(" ").join(IoMapShare.NBSP)) + IoMapShare.NBSP;
             links.push({ "x": cellX, "y": cellY, "tag": match[3] ? String(match[3]) : "", "label": label });
             return "<font color=\"#6A3F00\"><b>" + label + "</b></font>";
         });
@@ -342,6 +358,29 @@ export class IoMapShare extends ASObject {
     /** Opens the map at a place from chat (or moves the open map there). */
     public static Open(cellX: int, cellY: int, tag: string): void {
         let where: Point = new Point(cellX, cellY);
+        // (Inferno-only: a Map Room 3 place (Token3): Map Room 3, there, for those who have it)
+        if (GLOBAL.INFERNO_ONLY && tag && tag.indexOf("m3") == 0) {
+            let w3: string = tag.substr(2);
+            if (w3 && IoMapShare.worldTag3() && w3 != IoMapShare.worldTag3()) {
+                GLOBAL.Message(KEYS.Get("io_t3m_ms_other_world"));
+                return;
+            }
+            if (!GLOBAL._flags || !GLOBAL._flags.io_mr3) {
+                GLOBAL.Message(KEYS.Get("io_mr3_closed"));
+                return;
+            }
+            if (MapRoomManager.instance.ioInMr3 && MapRoomManager.instance.isOpen && MapRoom3.mapRoom3Window) {
+                MapRoom3.mapRoom3Window.NavigateToIndex(where);
+                return;
+            }
+            if (BASE.ioAttackRunning() || GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {
+                GLOBAL.Message(KEYS.Get("io_t3m_ms_not_attack"));
+                return;
+            }
+            MapRoom3.ioFocus = where;
+            GLOBAL.ShowMap(null, 3);
+            return;
+        }
         if (tag && IoMapSnapshot.world && tag != IoMapSnapshot.worldTag) {
             GLOBAL.Message(KEYS.Get("io_t3m_ms_other_world"));
             return;

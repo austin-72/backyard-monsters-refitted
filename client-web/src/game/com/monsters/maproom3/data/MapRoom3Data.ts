@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Point } from "flash/geom";
 import { Dictionary, getTimer } from "flash/utils";
-import { Bookmark, EnumYardType, IMapRoomCell, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, URLLoaderApi } from "@game";
+import { Bookmark, EnumYardType, IMapRoomCell, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, URLLoaderApi , GLOBAL } from "@game";
 
 export class MapRoom3Data extends ASObject {
     static {
@@ -43,6 +43,9 @@ export class MapRoom3Data extends ASObject {
         super.$ctor();
         if (serverData == null) {
             serverData = MapRoom3Data.GenerateDefaultMapData();
+        } else if (GLOBAL.INFERNO_ONLY && !serverData.data) {
+            // (Inferno-only: the header (worldmapv3/ioheader) carries no height map: the cells bring their heights)
+            serverData.data = MapRoom3Data.GenerateDefaultMapData().data;
         }
         this.m_Width = serverData.width | 0;
         this.m_Height = serverData.height | 0;
@@ -62,7 +65,8 @@ export class MapRoom3Data extends ASObject {
 
     private static GenerateDefaultMapData(): any {
         let _loc4_: int = 0;
-        let _loc1_: int = 500;
+        // (Inferno-only: Map Room 3 is 250 x 250 here, a quarter of the original's, as the server's)
+        let _loc1_: int = GLOBAL.INFERNO_ONLY ? 250 : 500;
         let _loc2_: any = {};
         _loc2_.width = _loc1_;
         _loc2_.height = _loc1_;

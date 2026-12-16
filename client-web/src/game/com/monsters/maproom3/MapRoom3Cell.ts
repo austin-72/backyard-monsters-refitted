@@ -6,7 +6,7 @@ import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMap
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -231,9 +231,22 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         return this.isOwnedByWildMonster && this.cellType == EnumYardType.EMPTY;
     }
 
+    /**
+     * Inferno-only (15 December, the user's #40): while the player's alliance's Intel Network watches the owner's
+     * alliance: the yard being attacked now, and when its protection ends (server: playerCell, it / ua / pe).
+     */
+    public ioIntel: int;
+    public ioUnderAttack: int;
+    public ioProtEnds: number;
+
     public Setup(cellData: any): void {
         let cellHeight: int = 0;
         let cellType: int = 0;
+        if (GLOBAL.INFERNO_ONLY && cellData) {
+            this.ioIntel = cellData.it | 0;
+            this.ioUnderAttack = cellData.ua | 0;
+            this.ioProtEnds = Number(cellData.pe) || 0;
+        }
         if (cellData.hasOwnProperty("i")) {
             cellHeight = cellData.i | 0;
             this.m_CellHeaderBitField = (this.m_CellHeaderBitField & ~(MapRoom3Cell.MAX_VALUE_CELL_HEIGHT << MapRoom3Cell.BIT_SHIFT_CELL_HEIGHT)) >>> 0;
@@ -271,7 +284,13 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
 
     public AddCellInAttackRange(param1: MapRoom3Cell): void {
         let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        let _loc3_: Vector<MapRoom3Cell> = as3.cast(MapRoom3Cell.s_CellsInAttackRange.set(_loc2_, MapRoom3Cell.s_CellsInAttackRange.get(_loc2_) || new Vector<MapRoom3Cell>(0, false, MapRoom3Cell)), Vector);
+        // (the stock translation used the dictionary's set() as the value it stored: null, so it threw; Inferno-only
+        // Map Room 3 is the first to run it)
+        let _loc3_: Vector<MapRoom3Cell> = MapRoom3Cell.s_CellsInAttackRange.get(_loc2_);
+        if (!_loc3_) {
+            _loc3_ = new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
+            MapRoom3Cell.s_CellsInAttackRange.set(_loc2_, _loc3_);
+        }
         if (_loc3_.indexOf(param1) == -1) {
             _loc3_.push(param1);
         }
@@ -279,7 +298,13 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
 
     public AddInAttackRangeOf(param1: MapRoom3Cell): void {
         let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        let _loc3_: Vector<MapRoom3Cell> = as3.cast(MapRoom3Cell.s_InAttackRangeOfCells.set(_loc2_, MapRoom3Cell.s_InAttackRangeOfCells.get(_loc2_) || new Vector<MapRoom3Cell>(0, false, MapRoom3Cell)), Vector);
+        // (the stock translation used the dictionary's set() as the value it stored: null, so it threw; Inferno-only
+        // Map Room 3 is the first to run it)
+        let _loc3_: Vector<MapRoom3Cell> = MapRoom3Cell.s_InAttackRangeOfCells.get(_loc2_);
+        if (!_loc3_) {
+            _loc3_ = new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
+            MapRoom3Cell.s_InAttackRangeOfCells.set(_loc2_, _loc3_);
+        }
         if (_loc3_.indexOf(param1) == -1) {
             _loc3_.push(param1);
         }
@@ -287,7 +312,13 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
 
     public AddInRangeOfStronghold(param1: MapRoom3Cell): void {
         let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        let _loc3_: Vector<MapRoom3Cell> = as3.cast(MapRoom3Cell.s_InRangeOfStrongholds.set(_loc2_, MapRoom3Cell.s_InRangeOfStrongholds.get(_loc2_) || new Vector<MapRoom3Cell>(0, false, MapRoom3Cell)), Vector);
+        // (the stock translation used the dictionary's set() as the value it stored: null, so it threw; Inferno-only
+        // Map Room 3 is the first to run it)
+        let _loc3_: Vector<MapRoom3Cell> = MapRoom3Cell.s_InRangeOfStrongholds.get(_loc2_);
+        if (!_loc3_) {
+            _loc3_ = new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
+            MapRoom3Cell.s_InRangeOfStrongholds.set(_loc2_, _loc3_);
+        }
         if (_loc3_.indexOf(param1) == -1) {
             _loc3_.push(param1);
         }
@@ -437,6 +468,10 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     private GetABTestAttackCostMultiplier(): number {
+        // (Inferno-only: the server prices the attack itself at the original's (services/maproom/v3/ioMr3.ts), no test)
+        if (GLOBAL.INFERNO_ONLY) {
+            return 1;
+        }
         let _loc1_: int = ABTest.lastTwoDigits(ABTest.UserMD5("flingercosts"));
         if (_loc1_ >= 256) {
             return 1;

@@ -39,26 +39,29 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             this.mc.bAttack.visible = false;
         } else if (MapRoomManager.instance.isInMapRoom2or3 && GLOBAL._currentCell && !BASE.usesInfernoBackend) {
             this.mc.bReturn.SetupKey("btn_openmap");
-            if ((GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || MapRoomManager.instance.isInMapRoom3) && !MapRoomManager.instance.viewOnly && GLOBAL._currentCell && (MapRoomManager.instance.flingerInRange || GLOBAL.ioTestMode())) {
+            // (Inferno-only, 15 December: a yard from Map Room 3 (MapRoomManager.ioViewingMr3) has Map Room 3's Attack:
+            // its reach and price, AttackMR3)
+            let ioMr3: boolean = MapRoomManager.instance.ioMr3Like;
+            if ((GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || ioMr3) && (ioMr3 || !MapRoomManager.instance.viewOnly) && GLOBAL._currentCell && (ioMr3 || MapRoomManager.instance.flingerInRange || GLOBAL.ioTestMode())) {
                 if (GLOBAL._currentCell.isDestroyed && GLOBAL._currentCell.baseType != 2) {
                     this.mc.bAttack.SetupKey("newmap_take_btn");
                 } else {
                     this.mc.bAttack.SetupKey("map_attack_btn");
                 }
                 this.mc.bAttack.visible = true;
-                if (MapRoomManager.instance.isInMapRoom3) {
+                if (ioMr3) {
                     this.mc.bAttack.addEventListener(MouseEvent.CLICK, as3.bind(this, this.AttackMR3));
                 } else {
                     this.mc.bAttack.addEventListener(MouseEvent.CLICK, as3.bind(this, this.Attack));
                 }
-                if ((GLOBAL._currentCell.isLocked || this.isLevelLimited || !ATTACK.hasCreaturesToAttackWith) && !GLOBAL.ioTestMode()) {
+                if ((GLOBAL._currentCell.isLocked || (!ioMr3 && this.isLevelLimited) || !ATTACK.hasCreaturesToAttackWith) && !GLOBAL.ioTestMode()) {
                     this.mc.bAttack.Enabled = false;
                 } else {
                     this.mc.bAttack.Enabled = true;
                 }
             } else {
                 this.mc.bAttack.visible = false;
-                if (GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || MapRoomManager.instance.isInMapRoom3) {
+                if (GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || ioMr3) {
                     this.mc.mcBG.width = 100;
                 }
             }
@@ -278,7 +281,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             GLOBAL.Message(KEYS.Get("mr3_base_locked_cannot_attack"));
             return;
         }
-        if (this.isLevelLimited) {
+        if (this.isLevelLimited && !GLOBAL.INFERNO_ONLY) {
             GLOBAL.Message(KEYS.Get("map_msg_leveltoolow"));
             return;
         }

@@ -8,6 +8,7 @@ import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { anticheatRefuses, checked, flagCheat } from "./cheatReports.js";
 import { checkProgress } from "./progressChecks.js";
+import { mr3StorageOf } from "../maproom/v3/ioMr3.js";
 
 /**
  * Inferno-only: the cheat detector's checks of a yard save (/base/save, controllers/base/save/baseSave.ts), run
@@ -132,8 +133,9 @@ export const storageCeiling = async (userid: number) => {
   const most = Math.max(...silo.capacity);
   const count = Math.max(...(silo.quantity ?? [0]), 0);
   const perOutpost = Math.max(Number(infernoOnlyConfig.outpostCapacity) || 0, p!.outpostCapacity || 0, 5_000_000);
-  const [outposts, packing] = await Promise.all([outpostsOf(userid), packingOf(userid)]);
-  return ((BASE_STORAGE + most * count) * packing + outposts * perOutpost) * devilStorage();
+  const [outposts, packing, mr3] = await Promise.all([outpostsOf(userid), packingOf(userid), mr3StorageOf(userid)]);
+  // (and Map Room 3's resource cells' storage: services/maproom/v3/ioMr3.ts)
+  return ((BASE_STORAGE + most * count) * packing + outposts * perOutpost + mr3) * devilStorage();
 };
 
 const parseObject = (v: unknown): Record<string, unknown> | null => {

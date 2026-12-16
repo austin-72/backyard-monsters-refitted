@@ -68,7 +68,8 @@ export const validateAttack = async (user: User, attackData: AttackData, mapVers
     throw loadFailureErr();
   }
 
-  const isInMaproom3 = mapVersion === MapRoomVersion.V3;
+  // (Inferno-only: Map Room 3 is a map beside Map Room 2, its attacks with the monsters' usual stats, the user's #3)
+  const isInMaproom3 = mapVersion === MapRoomVersion.V3 && !infernoOnlyConfig.enabled;
 
   if (attackData.monsters.length > 0) {
     for (const monster of attackData.monsters) {
