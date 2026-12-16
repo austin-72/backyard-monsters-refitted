@@ -1,0 +1,463 @@
+import * as as3 from "as3";
+import { int, uint } from "as3";
+import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
+import { Event, MouseEvent } from "flash/events";
+import { Point } from "flash/geom";
+import { getTimer } from "flash/utils";
+import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi } from "@game";
+
+/**
+ * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's minimap,
+ * under its zoom buttons, as Map Room 2's (IoMapMinimap). The whole map small: the strongholds, resource places,
+ * defenders and tribe outposts in dim ember colours, what players hold in the colours of the name plates (you blue,
+ * your alliance and friendly ones green, hostile red, neutral gold; homes bigger), and a box round the part the map
+ * shows. Click or drag in it to move the map there. Its header folds it away (kept for the session).
+ *
+ * Data: the server's worldmapv3/iominimap (one byte a cell), asked for when the map opens and every 2 minutes while
+ * it is open; the box follows the map on the HUD's tick (update).
+ */
+export class IoMr3Minimap extends Sprite {
+    static {
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null });
+    }
+
+    /** Folded away (its header clicked), for the session. */
+    public static folded: boolean = false;
+
+    private static readonly HEAD: int = 16;
+
+    private static readonly REFRESH_MS: int = 120000;
+
+    private _size: int;
+    private _w: int;
+    private _h: int;
+    private _body: Sprite;
+    private _cells: Bitmap;
+    private _bmd: BitmapData;
+    private _view: Shape;
+    private _head: Sprite;
+    private _dragging: boolean;
+    private _askedAt: number;
+    private _asking: boolean;
+    private _gone: boolean;
+    private _lastBox: string;
+
+    /** (16 December, the critics': one pixel a cell drew nothing you could see) what matters, as dots over the map:
+     * strongholds, tribe outposts in their tribe's colour, players' places, homes, your bookmarks and your reach. */
+    private _marks: Shape;
+
+    private _markData: any;
+
+    private _tick: int;
+
+    /** The stage a drag listens on (taken away from it, even off the stage by then). */
+    private _stage: any;
+
+    /** The header's words (with the place under the pointer while it is over the map). */
+    private _headText: any;
+
+    /** The map's zoom ("50%"), in the header while the pointer isn't over the minimap. */
+    private _zoomText: string;
+
+    public set zoomText(v: string) {
+        this._zoomText = v;
+        if (this._headText) {
+            this._headText.text = v;
+        }
+    }
+
+    public $ctor(size?: int): void {
+        super.$ctor();
+        this._size = size;
+        this._w = 250;
+        this._h = 250;
+        this.name = "ioMr3Minimap";
+        this._head = new Sprite();
+        this._head.buttonMode = true;
+        this._head.mouseChildren = false;
+        this.addChild(this._head);
+        this._head.addEventListener(MouseEvent.CLICK, as3.bind(this, this.onFold));
+        this._body = new Sprite();
+        this._body.name = "ioMr3MinimapBody";
+        this._body.buttonMode = true;
+        this._body.mouseChildren = false;
+        this._body.y = IoMr3Minimap.HEAD;
+        this.addChild(this._body);
+        this._cells = new Bitmap();
+        this._body.addChild(this._cells);
+        this._marks = new Shape();
+        this._body.addChild(this._marks);
+        this._view = new Shape();
+        this._body.addChild(this._view);
+        // (16 December, loop 3: the marks kept inside the frame near the map's edges: they spilled past it)
+        let clip: Shape = new Shape();
+        clip.graphics.beginFill(0, 1);
+        clip.graphics.drawRect(0, 0, size, size);
+        clip.graphics.endFill();
+        this._body.addChild(clip);
+        this._marks.mask = clip;
+        // and an ember line inside the frame
+        let edge: Shape = new Shape();
+        edge.graphics.lineStyle(1, 0xFF7A26, 0.55);
+        edge.graphics.drawRect(0.5, 0.5, size - 1, size - 1);
+        this._body.addChild(edge);
+        IoMapUi.hitArea(this._body.graphics, size, size);
+        this._body.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.onDown));
+        // (the place under the pointer, in the header: where a click would go)
+        this._body.addEventListener(MouseEvent.MOUSE_MOVE, (e: MouseEvent): void => {
+            if (this._headText && this._bmd) {
+                let at: Point = this.cellUnderMouse();
+                this._headText.text = at.x + "," + at.y;
+            }
+        });
+        this._body.addEventListener(MouseEvent.ROLL_OUT, (e: MouseEvent): void => {
+            if (this._headText) {
+                this._headText.text = this._zoomText;
+            }
+        });
+        this.addEventListener(MouseEvent.MOUSE_WHEEL, (e: MouseEvent): void => {
+            e.stopPropagation();
+        });
+        // (a press on it is no drag of the map under it)
+        this.addEventListener(MouseEvent.MOUSE_DOWN, (e: MouseEvent): void => {
+            e.stopPropagation();
+        });
+        this.drawFrame();
+        this.ask();
+    }
+
+    public get size(): int {
+        return this._size;
+    }
+
+    /** Its height as it is drawn now (folded: the header only). */
+    public get shownHeight(): number {
+        return IoMr3Minimap.folded ? IoMr3Minimap.HEAD : IoMr3Minimap.HEAD + this._size;
+    }
+
+    /** Put away (the map closes): no more asking, no listeners left. */
+    public Clear(): void {
+        this._gone = true;
+        this.stopDragging();
+        if (this._bmd) {
+            this._bmd.dispose();
+            this._bmd = null;
+        }
+        if (this.parent) {
+            this.parent.removeChild(this);
+        }
+    }
+
+    /** The box round the part of the map shown, and the data asked for again when it is old (the HUD's tick). */
+    public update(): void {
+        if (this._gone) {
+            return;
+        }
+        if (getTimer() - this._askedAt > IoMr3Minimap.REFRESH_MS) {
+            this.ask();
+        }
+        // (bookmarks and your places may have changed: the dots again every few seconds)
+        if (++this._tick % 40 == 0) {
+            this.drawMarks();
+        }
+        this.drawView();
+    }
+
+    private drawFrame(): void {
+        let g: Graphics = this.graphics;
+        g.clear();
+        IoMapUi.roundBox(g, -3, -3, this._size + 6, this.shownHeight + 6, 0x170B06, 0.92, 0x8A4A26, 4, 2);
+        this._head.graphics.clear();
+        this._head.graphics.beginFill(0x2A140B, 1);
+        this._head.graphics.drawRect(0, 0, this._size, IoMr3Minimap.HEAD - 2);
+        this._head.graphics.endFill();
+        while (this._head.numChildren) {
+            this._head.removeChildAt(0);
+        }
+        let t: any = IoMapUi.label((IoMr3Minimap.folded ? "▸ " : "▾ ") + KEYS.Get("io_mr3_minimap"), 10, 0xF2C14E, true, this._size - 6, "left");
+        t.x = 3;
+        t.y = -1;
+        this._head.addChild(t);
+        this._headText = IoMapUi.label(this._zoomText, 10, 0xFFF3E2, false, this._size - 6, "right");
+        this._headText.x = 3;
+        this._headText.y = -1;
+        this._head.addChild(this._headText);
+        this._body.visible = !IoMr3Minimap.folded;
+    }
+
+    private onFold(e: MouseEvent): void {
+        e.stopPropagation();
+        IoMr3Minimap.folded = !IoMr3Minimap.folded;
+        this.drawFrame();
+        // (the panel under it moves with it)
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.Resize();
+        }
+    }
+
+    private ask(): void {
+        if (this._asking || this._gone || !MapRoomManager.instance.mapRoom3URL) {
+            return;
+        }
+        this._asking = true;
+        this._askedAt = getTimer();
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iominimap", [], as3.bind(this, this.onData), (): void => {
+            // (no answer: asked again at the next refresh)
+            this._asking = false;
+        });
+    }
+
+    private onData(data: any): void {
+        this._asking = false;
+        if (this._gone || !data || data.error != 0 || !data.map) {
+            return;
+        }
+        this._w = Math.max(1, data.width | 0);
+        this._h = Math.max(1, data.height | 0);
+        let raw: string = atob(String(data.map));
+        if (this._bmd) {
+            this._bmd.dispose();
+        }
+        this._bmd = new BitmapData(this._w, this._h, false, IoMr3Minimap.GROUND);
+        let homes: any[] = [];
+        let marks: any = { "sh": [], "op": [], "pl": [] };
+        let i: int = 0;
+        let n: int = Math.min(raw.length, this._w * this._h);
+        this._bmd.lock();
+        for (i = 0; i < n; i++) {
+            let code: int = raw.charCodeAt(i);
+            if (code == 0) {
+                continue;
+            }
+            let x: int = i % this._w;
+            let y: int = (i / this._w) | 0;
+            if (code >= 20) {
+                homes.push([x, y, code - 10]);
+                continue;
+            }
+            if (code == 2) {
+                marks.sh.push([x, y]);
+            } else if (code == 4) {
+                marks.op.push([x, y]);
+            } else if (code >= 11) {
+                marks.pl.push([x, y, code]);
+            }
+            // (a tribe's outpost: its tribe's colour, dimmed: there are many, and they're no landmarks)
+            this._bmd.setPixel(x, y, code == 4 ? IoMr3Minimap.dim(IoMr3Minimap.TRIBE_COLOUR[((x + y) % 4 + 4) % 4]) : IoMr3Minimap.colour(code));
+        }
+        // homes: 3 x 3, over the rest
+        for (let h of homes) {
+            let c: uint = IoMr3Minimap.colour(h[2] == 10 ? 11 : h[2]);
+            for (let dy: int = -1; dy <= 1; dy++) {
+                for (let dx: int = -1; dx <= 1; dx++) {
+                    let px: int = (h[0] + dx) | 0;
+                    let py: int = (h[1] + dy) | 0;
+                    if (px >= 0 && py >= 0 && px < this._w && py < this._h) {
+                        this._bmd.setPixel(px, py, c);
+                    }
+                }
+            }
+        }
+        this._bmd.unlock();
+        marks.homes = homes;
+        this._markData = marks;
+        this.drawMarks();
+        this._cells.bitmapData = this._bmd;
+        this._cells.smoothing = false;
+        this._cells.scaleX = this._size / this._w;
+        this._cells.scaleY = this._size / this._h;
+        this._lastBox = null;
+        this.drawView();
+    }
+
+    /** The tribes' colours (the tribe of a place is (x + y) % 4, as the server's: Legionnaire, Kozu, Abunakki, Dreadnaut). */
+    private static readonly TRIBE_COLOUR: any[] = [0xB8B0A8, 0xB070E0, 0xE8A040, 0x60D060];
+
+    /** The ground's colour (16 December, loop 3: lighter, a lava brown; the dots on it were lost on near-black). */
+    private static readonly GROUND: uint = 0x5A2E1C;
+
+    /** A colour halfway to the ground's. */
+    private static dim(c: uint): uint {
+        let r: int = (((c >> 16) & 255) * 0.45 + 0x5A * 0.55) | 0;
+        let g: int = (((c >> 8) & 255) * 0.45 + 0x2E * 0.55) | 0;
+        let b: int = ((c & 255) * 0.45 + 0x1C * 0.55) | 0;
+        return ((r << 16) | (g << 8) | b) >>> 0;
+    }
+
+    /** The dots over the map (drawn again when the data or your bookmarks change). */
+    private drawMarks(): void {
+        let m: any = this._markData;
+        let g: Graphics = this._marks.graphics;
+        g.clear();
+        if (!m) {
+            return;
+        }
+        let sx: number = this._size / this._w;
+        let sy: number = this._size / this._h;
+        let dot = (x: number, y: number, r: number, c: uint, a: number = 1): void => {
+            g.beginFill(c, a);
+            g.drawCircle((x + 0.5) * sx, (y + 0.5) * sy, r);
+            g.endFill();
+        };
+        // your reach round your home (its range) and your places, faint
+        let w: any = MapRoom3.mapRoom3Window;
+        let data: any = w ? w.m_MapData : null;
+        if (data && data.playerOwnedCells) {
+            g.lineStyle(1, 0xFF7A26, 0.55);
+            for (let c of as3.values(data.playerOwnedCells)) {
+                let r: number = Math.max(1, c.attackRange | 0);
+                g.drawEllipse((c.cellX + 0.5 - r) * sx, (c.cellY + 0.5 - r) * sy, 2 * r * sx, 2 * r * sy);
+            }
+            g.lineStyle();
+        }
+        // (16 December, loop 3: bigger, each with a dark edge, so they read on the ground)
+        g.lineStyle(1, 0x1A0A05, 0.7);
+        for (let p of m.sh) {
+            dot(p[0], p[1], 1.7, 0xF0B848, 0.95);
+        }
+        for (let p of m.pl) {
+            dot(p[0], p[1], 2, IoMr3Minimap.colour(p[2]));
+        }
+        for (let h of m.homes) {
+            let c: uint = IoMr3Minimap.colour(h[2] == 10 ? 11 : h[2]);
+            dot(h[0], h[1], h[2] == 10 ? 3.4 : 2.6, c);
+        }
+        g.lineStyle();
+        for (let h of m.homes) {
+            if (h[2] == 10) {
+                g.lineStyle(1.5, 0xFFFFFF, 0.95);
+                g.drawCircle((h[0] + 0.5) * sx, (h[1] + 0.5) * sy, 6);
+                g.lineStyle();
+            }
+        }
+        // your bookmarks: small gold diamonds
+        let bms: any = BookmarksManager.instance ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
+        for (let b of as3.values(bms ?? [])) {
+            let bx: number = (b.cellX + 0.5) * sx;
+            let by: number = (b.cellY + 0.5) * sy;
+            g.lineStyle(1, 0x2A140B, 1);
+            g.beginFill(0xFFD86A, 1);
+            g.moveTo(bx, by - 3);
+            g.lineTo(bx + 3, by);
+            g.lineTo(bx, by + 3);
+            g.lineTo(bx - 3, by);
+            g.lineTo(bx, by - 3);
+            g.endFill();
+            g.lineStyle();
+        }
+    }
+
+    /** A code's colour (the server's: ioMr3MinimapCtl), players' as the name plates' edges (colour-blind: theirs). */
+    private static colour(code: int): uint {
+        let cb: boolean = GLOBAL.INFERNO_ONLY && IoFormat.colourBlind;
+        switch (code) {
+            case 1:
+                return 0x8A5A2C;
+            case 2:
+                return 0xC89A40;
+            case 3:
+                return 0x3A2216;
+            case 4:
+                return 0x6A3024;
+            case 5:
+                // (a lava lake: a landmark here too)
+                return 0xC0500F;
+            case 10:
+            case 11:
+                return cb ? 0xFFFFFF : 0x5EC8FF;
+            case 12:
+                return cb ? IoFormat.relColour(1, 0x72D65E, true) : 0x72D65E;
+            case 13:
+                return cb ? IoFormat.relColour(-1, 0xFF5040, true) : 0xFF5040;
+            case 14:
+                return 0xD8A84A;
+        }
+        return 0x2A1510;
+    }
+
+    /** The part of the map shown, in cells. */
+    private viewBox(): any[] {
+        let w: any = MapRoom3.mapRoom3Window;
+        if (!w || !w.centerPoint) {
+            return null;
+        }
+        let scale: number = w.ioScale;
+        let cw: number = GLOBAL.StageWidth / (MapRoom3CellGraphic.HEX_WIDTH * scale);
+        let ch: number = GLOBAL.StageHeight / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * scale);
+        return [w.centerPoint.x - cw * 0.5, w.centerPoint.y - ch * 0.5, cw, ch];
+    }
+
+    private drawView(): void {
+        let box: any[] = this.viewBox();
+        if (!box) {
+            return;
+        }
+        let key: string = box.map((v: number) => v.toFixed(1)).join(",");
+        if (key == this._lastBox) {
+            return;
+        }
+        this._lastBox = key;
+        let sx: number = this._size / this._w;
+        let sy: number = this._size / this._h;
+        let g: Graphics = this._view.graphics;
+        g.clear();
+        g.lineStyle(1.5, 0xFFF3E2, 0.95, true);
+        // (clipped to the map at its edges)
+        let x0: number = Math.max(0, box[0] * sx);
+        let y0: number = Math.max(0, box[1] * sy);
+        let x1: number = Math.min(this._size, (box[0] + box[2]) * sx);
+        let y1: number = Math.min(this._size, (box[1] + box[3]) * sy);
+        g.drawRect(x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0));
+    }
+
+    private cellUnderMouse(): Point {
+        let x: int = Math.max(0, Math.min(this._w - 1, Math.floor(this._body.mouseX / (this._size / this._w)))) | 0;
+        let y: int = Math.max(0, Math.min(this._h - 1, Math.floor(this._body.mouseY / (this._size / this._h)))) | 0;
+        return new Point(x, y);
+    }
+
+    private onDown(e: MouseEvent): void {
+        e.stopPropagation();
+        if (!this.stage || !this._bmd) {
+            return;
+        }
+        // (Back comes back to where the map was before the drag, not to somewhere along it)
+        if (MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.ioRemember();
+        }
+        this._dragging = true;
+        this._stage = this.stage;
+        this.stage.addEventListener(MouseEvent.MOUSE_MOVE, as3.bind(this, this.onMove));
+        this.stage.addEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.onUp));
+        this.stage.addEventListener(Event.MOUSE_LEAVE, as3.bind(this, this.onUp));
+        this.onMove(null);
+    }
+
+    private onMove(e: MouseEvent): void {
+        if (this._gone || !MapRoom3.mapRoom3Window) {
+            return;
+        }
+        MapRoom3.mapRoom3Window.ioJumpTo(this.cellUnderMouse());
+        this.drawView();
+    }
+
+    private onUp(e: Event): void {
+        let at: Point = this.cellUnderMouse();
+        this.stopDragging();
+        if (!this._gone && MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.ioJumpTo(at);
+            this.drawView();
+        }
+    }
+
+    private stopDragging(): void {
+        this._dragging = false;
+        let st: any = this._stage || this.stage;
+        this._stage = null;
+        if (st) {
+            st.removeEventListener(MouseEvent.MOUSE_MOVE, as3.bind(this, this.onMove));
+            st.removeEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.onUp));
+            st.removeEventListener(Event.MOUSE_LEAVE, as3.bind(this, this.onUp));
+        }
+    }
+}

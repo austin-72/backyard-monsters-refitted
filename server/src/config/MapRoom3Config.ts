@@ -182,3 +182,6 @@ export const IO_MR3_ECONOMY = {
   storage: { 10: 50000, 20: 100000, 30: 250000, 40: 600000, 50: 1200000 } as Record<number, number>,
   maxStorage: 5000000,
 };
+
+/** The damage (%) an attack must reach to take a Map Room 3 place over (baseSave's takeover test; told on the card). */
+export const MR3_TAKEOVER_DAMAGE = 90;

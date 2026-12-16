@@ -4,7 +4,7 @@ import { DisplayObject, DisplayObjectContainer, InteractiveObject, Sprite, Stage
 import { Event, MouseEvent, TouchEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { Multitouch, MultitouchInputMode } from "flash/ui";
-import { ArcadeGame, BASE, GLOBAL, MAP, MapRoomManager, TUTORIAL, com_monsters_maproom_advanced_MapRoom as MapRoom } from "@game";
+import { ArcadeGame, BASE, GLOBAL, MAP, MapRoom3, MapRoomManager, TUTORIAL, com_monsters_maproom_advanced_MapRoom as MapRoom } from "@game";
 import { getTimer } from "flash/utils";
 
 /**
@@ -692,6 +692,13 @@ export class IoPinchZoom extends ASObject {
 
     private static mapStep(zoomIn: boolean): void {
         let at: Point = IoPinchZoom.middle();
+        // (16 December: Map Room 3 too, one of its steps towards the fingers)
+        if (MapRoomManager.instance.ioInMr3) {
+            if (MapRoom3.mapRoom3Window && MapRoom3.mapRoom3Window.ioZoomStep(zoomIn ? 1 : -1, at ? at.x : NaN, at ? at.y : NaN)) {
+                IoPinchZoom.restart();
+            }
+            return;
+        }
         if (MapRoom.ioPinch(zoomIn, at ? at.x : NaN, at ? at.y : NaN)) {
             // One step per pinch, towards the fingers; pinching on goes on stepping.
             IoPinchZoom.restart();

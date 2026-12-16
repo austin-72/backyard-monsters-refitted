@@ -3,6 +3,7 @@ import { Vector, int } from "as3";
 import { DisplayObject, MovieClip, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
+import { getTimer } from "flash/utils";
 import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
 
 export class UI_VISITOR extends UI_VISITOR_CLIP {
@@ -311,12 +312,19 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 }
                 let each: int = Number(data.each) | 0;
                 cell.ioPrice = [each, each, each, 0];
+                cell.ioPriceAt = getTimer();
                 this.AttackMR3(param1);
             }, (e: any): void => {
                 PLEASEWAIT.Hide();
                 GLOBAL.Message(KEYS.Get("io_mr3_price_failed"));
             });
         } else {
+            // (Inferno-only, 16 December, loop 3: a popup left by a cancel was shown again for another place, with that
+            // place's price: one made for this place each time)
+            if (GLOBAL.INFERNO_ONLY && this.attackCostPopup) {
+                this.attackCostPopup.removeEventListener(Maproom3AttackCostPopup.k_LOAD_ATTACK, as3.bind(this, this.clickedLoadAttack));
+                this.attackCostPopup = null;
+            }
             if (!this.attackCostPopup) {
                 this.attackCostPopup = new Maproom3AttackCostPopup(_loc2_);
                 this.attackCostPopup.addEventListener(Maproom3AttackCostPopup.k_LOAD_ATTACK, as3.bind(this, this.clickedLoadAttack));

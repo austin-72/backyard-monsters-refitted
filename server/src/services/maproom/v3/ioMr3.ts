@@ -1,4 +1,5 @@
 import { postgres, redis } from "../../../server.js";
+import { roleOf } from "../../../chat/chatModeration.js";
 import { User } from "../../../database/models/user.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import { World } from "../../../database/models/world.model.js";
@@ -28,7 +29,7 @@ import { generateBaseId } from "../../../utils/generateBaseId.js";
  *   (mr3Home); it is not the save's cell, which stays Map Room 2's. No defender cells around it (the user's #11).
  * - What they take there (resource cells, strongholds) are their Map Room 3 holdings: cells of theirs with map_version
  *   3, never in the save's outpost list (Map Room 2's).
- * - Admins and moderators (any panel role) have it at once; everyone else once the panel's switch is on (mr3Public).
+ * - Admins and moderators (any panel role, and the chat's moderators) have it at once; everyone else once the panel's switch is on (mr3Public).
  */
 
 // ---- who has it --------------------------------------------------------------------------------------------------
@@ -60,7 +61,9 @@ export const setMr3Public = async (on: boolean): Promise<void> => {
 export const mr3Allowed = async (user?: User | null): Promise<boolean> => {
   if (!infernoOnlyConfig.enabled) return mapRoom3Enabled();
   if (!user) return false;
-  return isStaff(user) || (await mr3Public());
+  // (16 December, the user's: "Make sure mods can enter MR3": the chat's moderators too (user.chat_mod, the panel's
+  // Mod switch), not only the panel's roles)
+  return isStaff(user) || (await mr3Public()) || (await roleOf(user.userid, user.username ?? "").catch(() => null)) != null;
 };
 
 export const mr3Refusal = (message: string, status = Status.CONFLICT) =>
@@ -80,6 +83,8 @@ const EDGE_MARGIN = 3;
 const freeForHome = (db: { base_type: number; uid: number } | undefined, x: number, y: number): boolean => {
   if (db) return db.base_type === EnumYardType.OUTPOST && !db.uid;
   const gen = getGeneratedCells().get(cellKey(x, y));
+  // (Inferno-only: not in a lava lake)
+  if (gen?.lake) return false;
   return gen?.type === undefined || gen.type === EnumYardType.OUTPOST;
 };
 
@@ -176,13 +181,20 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Prom
     const m = Math.ceil((left % 3600) / 60);
     throw mr3Refusal(`You can move your Map Room 3 home again in ${h ? `${h}h ` : ""}${m}m.`);
   }
-  const home = await mr3Home(user, save);
-  const { x, y } = await findHomePlace(save.worldid, user.userid);
-  postgres.em.remove(home);
-  await postgres.em.flush();
-  const moved = await placeHome(user, save, x, y);
-  if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
-  return moved;
+  // (loop 5, the critics': one move at a time: two at once both passed the wait and both put a home down)
+  const lock = `mr3:movelock:${user.userid}`;
+  if ((await redis.set(lock, "1", "EX", "30", "NX")) !== "OK") throw mr3Refusal("Your home is already moving.");
+  try {
+    const home = await mr3Home(user, save);
+    const { x, y } = await findHomePlace(save.worldid, user.userid);
+    postgres.em.remove(home);
+    await postgres.em.flush();
+    const moved = await placeHome(user, save, x, y);
+    if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
+    return moved;
+  } finally {
+    await redis.del(lock);
+  }
 };
 
 /** Seconds left before the home may move again (0: now). */
@@ -398,8 +410,8 @@ export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | nu
   const eco = mr3Economy(await mr3Holdings(user.userid, save.worldid));
   const key = `mr3:bank:${user.userid}`;
   const now = getCurrentDateTime();
-  const last = Number(await redis.get(key)) || 0;
-  await redis.set(key, String(now));
+  // (16 December, loop 5, the critics': the clock taken in one step, so two loads at once can't both be paid the same hours)
+  const last = Number(await redis.getset(key, String(now))) || 0;
   if (!eco.cells) return null;
   if (last > 0 && eco.perHour > 0) {
     const hours = Math.min(IO_MR3_ECONOMY.maxBankHours, Math.max(0, now - last) / 3600);

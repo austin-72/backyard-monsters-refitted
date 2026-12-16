@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
-import { EnumYardType, KEYS, MapRoom3Cell } from "@game";
+import { EnumYardType, GLOBAL, KEYS, MapRoom3Cell } from "@game";
 
 export class Bookmark extends ASObject {
     static {
@@ -29,6 +29,10 @@ export class Bookmark extends ASObject {
             case EnumYardType.EMPTY:
             default:
                 if (param1.isOwnedByWildMonster) {
+                    // (Inferno-only, 16 December: its level too, as the outposts' and strongholds' have)
+                    if (GLOBAL.INFERNO_ONLY) {
+                        return KEYS.Get("bm_wild_monster_cell_name") + " (" + param1.baseLevel + ")";
+                    }
                     return KEYS.Get("bm_wild_monster_cell_name");
                 }
                 return "";

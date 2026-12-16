@@ -1537,6 +1537,21 @@ export class GLOBAL extends ASObject {
         }
         GLOBAL._ioPropsTuned = true;
         let _loc4_: any[] = INFERNOYARDPROPS._infernoYardProps;
+        // (16 December, the user's: Map Room 3's yards are its own layouts, turned Inferno, tribeSaveV3) the Spurtz
+        // Cannons, the Stronghold, the Resource Outpost and the Outpost Defender were empty slots in the Inferno table
+        // (no class, no art, 100 hit points); they are the overworld's entries, never buildable (blocked, none allowed).
+        let ioMr3Id: int = 0;
+        for (ioMr3Id = 136; ioMr3Id <= 140; ioMr3Id++) {
+            if (_loc4_[ioMr3Id - 1] && !_loc4_[ioMr3Id - 1].cls && YARD_PROPS._yardProps[ioMr3Id - 1] && YARD_PROPS._yardProps[ioMr3Id - 1].id == ioMr3Id) {
+                _loc4_[ioMr3Id - 1] = GLOBAL.copyBuildingProps(YARD_PROPS._yardProps[ioMr3Id - 1]);
+                _loc4_[ioMr3Id - 1].block = true;
+                // the hearts' Inferno art: the overworld's, its blues and greens turned to embers (tools/mr3-art/mr3_hearts_tint.py)
+                if (ioMr3Id >= 138 && _loc4_[ioMr3Id - 1].imageData && _loc4_[ioMr3Id - 1].imageData.baseurl) {
+                    _loc4_[ioMr3Id - 1].imageData = GLOBAL.copyBuildingProps(_loc4_[ioMr3Id - 1].imageData);
+                    _loc4_[ioMr3Id - 1].imageData.baseurl = String(_loc4_[ioMr3Id - 1].imageData.baseurl).replace("buildings/", "buildings/i");
+                }
+            }
+        }
         // What each Inferno defence hits, as the overworld table records it (1 ground, 2 air, 3 both).
         // The Inferno table left it out, so the Yard Planner drew no range circle for any Inferno
         // tower (only traps, which it finds another way). Taken from the towers' own targeting:

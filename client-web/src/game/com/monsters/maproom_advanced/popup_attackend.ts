@@ -58,7 +58,8 @@ export class popup_attackend extends popup_attackend_CLIP {
                 }
                 // Inferno-only (bug report B6): what it takes, said, as the Under Hall falling is not enough
                 if (GLOBAL.INFERNO_ONLY && (GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || BASE.isOutpost)) {
-                    this.tMessage.htmlText = KEYS.Get("io_attackend_needed", { "v1": BASE._percentDamaged });
+                    // (16 December: a Map Room 3 place has no Under Hall: its own words)
+                    this.tMessage.htmlText = KEYS.Get(BASE.ioFromMr3 ? "io_attackend_needed3" : "io_attackend_needed", { "v1": BASE._percentDamaged });
                     GLOBAL.ioFitHeight(this.tMessage);
                 }
             } else if (GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {

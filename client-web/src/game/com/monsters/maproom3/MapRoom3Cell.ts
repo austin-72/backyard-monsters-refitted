@@ -1,12 +1,12 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
-import { Dictionary } from "flash/utils";
+import { Dictionary, getTimer } from "flash/utils";
 import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
 
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { ioPrice: null, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioPrice: null, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -187,6 +187,13 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     /** Inferno-only: the server's price of an attack on this cell, [bone, coal, sulfur, magma], once asked for. */
     public ioPrice: any[];
 
+    /** Inferno-only: when ioPrice came; when the server last said there's no price (in reach); asked and not answered */
+    public ioPriceAt: number;
+
+    public ioPriceNone: number;
+
+    public ioPriceAsking: boolean;
+
     public get containsValidBase(): boolean {
         return this.baseID != 0;
     }
@@ -251,7 +258,10 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         let cellHeight: int = 0;
         let cellType: int = 0;
         if (GLOBAL.INFERNO_ONLY && cellData) {
-            this.ioPrice = null;
+            // (the price kept through a refresh of the cell for a minute: loop 3, it was asked again on every one)
+            if (getTimer() - this.ioPriceAt > 60000) {
+                this.ioPrice = null;
+            }
             this.ioIntel = cellData.it | 0;
             this.ioUnderAttack = cellData.ua | 0;
             this.ioProtEnds = Number(cellData.pe) || 0;
@@ -392,7 +402,11 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         PLEASEWAIT.Show(KEYS.Get("msg_loading"));
         let _loc2_: int = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
         let _loc3_: any[] = [["cellids", JSON.stringify([_loc2_])]];
-        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc3_, param1);
+        // (Inferno-only, 16 December: no answer took "Loading..." down never)
+        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc3_, param1, GLOBAL.INFERNO_ONLY ? (e: any): void => {
+            PLEASEWAIT.Hide();
+            GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
+        } : null);
     }
 
     public OnLoadedForAttack(param1: any): void {

@@ -1,16 +1,17 @@
 import * as as3 from "as3";
+import { getTimer } from "flash/utils";
 import { Point, Rectangle } from "flash/geom";
 import { int, uint } from "as3";
-import { Bitmap, BitmapData, DisplayObject, Loader, Sprite } from "flash/display";
+import { Bitmap, BitmapData, DisplayObject, Loader, Shape, Sprite } from "flash/display";
 import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter } from "flash/filters";
 import { URLRequest } from "flash/net";
 import { TextField, TextFormat } from "flash/text";
-import { ALLIANCES, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare } from "@game";
+import { ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare } from "@game";
 
 export class MapRoom3CellMouseover extends Sprite {
     static {
-        as3.fields(this, { ioShareButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
+        as3.fields(this, { ioExtraLines: 0, ioPanel: null, ioStatus: null, ioPortraitKey: null, ioAllianceKey: null, ioShareButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
     }
 
     private static readonly PORTRAIT_WIDTH: int = 50;
@@ -47,6 +48,8 @@ export class MapRoom3CellMouseover extends Sprite {
     private m_SendMessageButton: MapRoom3CellMouseoverButton;
     private m_InviteToAllianceButton: MapRoom3CellMouseoverButton;
     private m_RequestTruceButton: MapRoom3CellMouseoverButton;
+    private ioPortraitKey: string;
+    private ioAllianceKey: string;
     private m_Portrait: Sprite;
     private m_ProfilePicture: Loader;
     private m_WildMonsterPortrait: Bitmap;
@@ -66,7 +69,15 @@ export class MapRoom3CellMouseover extends Sprite {
         this.mouseEnabled = false;
         this.mouseChildren = false;
         this.m_InfoDisplay = new Sprite();
-        this.m_InfoDisplay.addChild(new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BACKGROUND)));
+        // (Inferno-only, loop 5: a panel drawn to fit its lines (ioSizeCard), wider: the yield line was cut off on the
+        // fixed 200 x 55 picture)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioPanel = new Shape();
+            this.m_InfoDisplay.addChild(this.ioPanel);
+            IoMapUi.roundBox(this.ioPanel.graphics, 0, 0, 200, 55, 0x1A0C06, 0.95, 0x8A4A26, 6, 2);
+        } else {
+            this.m_InfoDisplay.addChild(new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BACKGROUND)));
+        }
         this.m_InfoDisplay.x = -(this.m_InfoDisplay.width * 0.5);
         this.m_InfoDisplay.y = MapRoom3CellMouseover.INFO_DISPLAY_OFFSET_Y - this.m_InfoDisplay.height;
         this.m_InfoDisplay.mouseEnabled = false;
@@ -166,6 +177,79 @@ export class MapRoom3CellMouseover extends Sprite {
         this.m_InfoTextBuff2.filters = [_loc1_];
         this.m_InfoTextBuff2.selectable = false;
         this.m_InfoTextBuff2.textColor = MapRoom3CellMouseover.INFO_TEXT_COLOR_BUFF_RED;
+        // (Inferno-only, 16 December, the critics': what a player decides on, on the card: in reach or not, damaged,
+        // protected)
+        this.ioStatus = new TextField();
+        this.ioStatus.defaultTextFormat = _loc4_;
+        this.ioStatus.x = 56;
+        this.ioStatus.width = 150;
+        this.ioStatus.height = 20;
+        this.ioStatus.filters = [_loc1_];
+        this.ioStatus.selectable = false;
+    }
+
+    /** Inferno-only: the card's status line (in reach, damaged, protected). */
+    private ioStatus: TextField;
+
+    private ioStatusLine(c: MapRoom3Cell): string {
+        let bits: any[] = [];
+        if (!c.isOwnedByPlayer || c.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF) {
+            if (c.isInAttackRange) {
+                bits.push("<font color=\"#9BE37A\">" + KEYS.Get("io_mr3_card_inreach") + "</font>");
+            } else if (c.ioPrice && c.ioPrice[0] > 0) {
+                bits.push("<font color=\"#FFB347\">" + KEYS.Get("io_mr3_card_costs", { "v1": GLOBAL.FormatNumber(c.ioPrice[0]) }) + "</font>");
+            } else {
+                bits.push("<font color=\"#FFB347\">" + KEYS.Get("io_mr3_card_outreach") + "</font>");
+            }
+        }
+        if (c.damage > 0) {
+            bits.push("<font color=\"#FF8A5C\">" + KEYS.Get("io_map3_camp_damaged", { "v1": c.damage }) + "</font>");
+        }
+        if (c.hasDamageProtection) {
+            bits.push("<font color=\"#8FD3FF\">" + KEYS.Get("io_mr3_targets_protected") + "</font>");
+        }
+        return bits.join(" \u00B7 ");
+    }
+
+    private ioPanel: Shape;
+
+    private ioExtraLines: int = 0;
+
+    /** Inferno-only: the card's panel as tall as its lines and wide enough for them, its pieces placed to match. */
+    private ioSizeCard(lines: int): void {
+        let w: int = 250;
+        let h: int = Math.max(55, 8 + lines * 12 + 10) | 0;
+        this.ioPanel.graphics.clear();
+        IoMapUi.roundBox(this.ioPanel.graphics, 0, 0, w, h, 0x1A0C06, 0.95, 0x8A4A26, 6, 2);
+        this.m_InfoDisplay.x = -(w * 0.5);
+        this.m_InfoDisplay.y = MapRoom3CellMouseover.INFO_DISPLAY_OFFSET_Y - h;
+        this.m_DamageBarIcon.y = h - MapRoom3CellMouseover.PORTRAIT_OFFSET_Y - this.m_DamageBarIcon.height;
+        for (let i: int = 0; i < this.m_TextDisplay.numChildren; i++) {
+            let tf: TextField = as3.as(this.m_TextDisplay.getChildAt(i), TextField);
+            if (tf && tf != this.m_InfoTextCellName) {
+                tf.width = w - tf.x - 6;
+            }
+        }
+    }
+
+    private ioYieldLine(c: MapRoom3Cell): string {
+        let rules: any = MapRoom3.ioRules;
+        if (!rules || c.isDestroyed) {
+            return "";
+        }
+        let bits: any[] = [];
+        if (c.cellType == EnumYardType.RESOURCE && rules.perHour && rules.perHour[c.baseLevel]) {
+            bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_gives", { "v1": GLOBAL.FormatNumber(rules.perHour[c.baseLevel]) }) + "</font>");
+        }
+        // (loop 5: a defender says what it's for; and is taken at 90% too: baseSave's isMR3Structure)
+        if (c.cellType == EnumYardType.FORTIFICATION) {
+            bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_guards") + "</font>");
+        }
+        if ((c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.FORTIFICATION) && c.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && rules.takeover) {
+            bits.push("<font color=\"#E8C8A0\">" + KEYS.Get("io_mr3_card_take", { "v1": rules.takeover }) + "</font>");
+        }
+        // (one a line: side by side they ran off the card)
+        return bits.join("<br>");
     }
 
     private static MakeFacebookProfilePictureURL(param1: string): string {
@@ -227,6 +311,41 @@ export class MapRoom3CellMouseover extends Sprite {
         this.SetPosition(param2, param3);
         this.visible = true;
         this.ShowButtons(param4);
+        // (Inferno-only, 16 December, the critics': what attacking a place out of reach costs, on its card once it is
+        // opened (not on every hover): the server's price, as the attack asks (UI_VISITOR.AttackMR3), kept on the cell)
+        // (16 December, loop 3: asked once per place at a time, and a place the server says is in reach isn't asked
+        // again for a minute)
+        if (GLOBAL.INFERNO_ONLY && param4 && param1 && !param1.isInAttackRange && !param1.ioPrice && param1.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && !param1.ioPriceAsking && getTimer() - param1.ioPriceNone > 60000) {
+            let cell: MapRoom3Cell = param1;
+            cell.ioPriceAsking = true;
+            new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioprice", [["x", cell.cellX], ["y", cell.cellY]], (data: any): void => {
+                cell.ioPriceAsking = false;
+                if (!data || data.error && data.error !== 0 || !(Number(data.past) > 0)) {
+                    cell.ioPriceNone = getTimer();
+                    return;
+                }
+                let each: int = Number(data.each) | 0;
+                cell.ioPrice = [each, each, each, 0];
+                cell.ioPriceAt = getTimer();
+                if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
+                    this.ioStatus.htmlText = this.ioStatusLine(cell);
+                }
+            }, (e: any): void => {
+                cell.ioPriceAsking = false;
+            });
+        }
+    }
+
+    /**
+     * Inferno-only (16 December, loop 3): the open card kept through the map's refresh (cells loading, a takeover):
+     * moved to where its place now is and its status line brought up to date, not built again (a press on one of its
+     * buttons was lost when it was).
+     */
+    public ioKeep(cell: MapRoom3Cell, x: number, y: number): void {
+        this.SetPosition(x, y);
+        if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
+            this.ioStatus.htmlText = this.ioStatusLine(cell);
+        }
     }
 
     public Hide(): void {
@@ -285,7 +404,8 @@ export class MapRoom3CellMouseover extends Sprite {
         }
         if (param1.isOwnedByWildMonster) {
             // (Inferno-only: the Inferno tribe's own picture, not the overworld one)
-            ImageCache.GetImageWithCallBack(GLOBAL.INFERNO_ONLY ? MapRoom3AssetCache.ioTribePortrait(param1.name) : "worldmap/rollover/tribe_" + param1.name.toLowerCase() + ".png", as3.bind(this, this.OnWildMonsterPortraitLoaded), true, 1);
+            this.ioPortraitKey = GLOBAL.INFERNO_ONLY ? MapRoom3AssetCache.ioTribePortrait(param1.name) : "worldmap/rollover/tribe_" + param1.name.toLowerCase() + ".png";
+            ImageCache.GetImageWithCallBack(this.ioPortraitKey, as3.bind(this, this.OnWildMonsterPortraitLoaded), true, 1);
             this.m_WildMonsterPortrait.visible = true;
         } else {
             this.m_ProfilePicture.load(new URLRequest(param1.picSquare));
@@ -296,17 +416,52 @@ export class MapRoom3CellMouseover extends Sprite {
         let _loc2_: int = param1.baseLevel;
         let _loc3_: int = !(!param1.playerLevel) ? param1.playerLevel : _loc2_;
         this.m_InfoTextCellName.htmlText = "<b>" + param1.name + " (" + _loc3_.toString() + ")</b>";
+        // (Inferno-only, 16 December: the name as text (a name is never markup), and a long one cut short with "…" so the
+        // level still shows; it ran off the card)
+        if (GLOBAL.INFERNO_ONLY) {
+            let nm: string = String(param1.name || "");
+            let esc = (t: string): string => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+            for (let pass: int = 0; pass < 40; pass++) {
+                this.m_InfoTextCellName.htmlText = "<b>" + esc(nm) + " (" + _loc3_.toString() + ")</b>";
+                if (this.m_InfoTextCellName.textWidth + 6 <= this.m_InfoTextCellName.width || nm.length <= 3) {
+                    break;
+                }
+                nm = nm.replace(/\u2026$/, "");
+                nm = nm.substr(0, nm.length - 1) + "\u2026";
+            }
+        }
         this.m_TextDisplay.addChild(this.m_InfoTextCellName);
         let _loc4_: MapRoom3AllianceData = null;
         if ((_loc4_ = param1.GetAllianceData()) != null) {
             this.m_InfoTextAlliance.htmlText = _loc4_.name;
+            // (Inferno-only: as the name above: as text, cut short when long)
+            if (GLOBAL.INFERNO_ONLY) {
+                let an: string = String(_loc4_.name || "");
+                for (let pass: int = 0; pass < 40; pass++) {
+                    this.m_InfoTextAlliance.text = an;
+                    if (this.m_InfoTextAlliance.textWidth + 6 <= this.m_InfoTextAlliance.width || an.length <= 3) {
+                        break;
+                    }
+                    an = an.replace(/\u2026$/, "");
+                    an = an.substr(0, an.length - 1) + "\u2026";
+                }
+            }
             this.m_TextDisplay.addChild(this.m_InfoTextAlliance);
             _loc11_ = "alliances/" + _loc4_.imageId + "_small.png";
+            this.ioAllianceKey = as3.str(_loc11_);
             ImageCache.GetImageWithCallBack(as3.str(_loc11_), as3.bind(this, this.OnAllianceIconLoaded), true, 1);
             this.m_AllianceIcon.visible = true;
         }
-        this.m_InfoTextCellType.htmlText = param1.GetLocalisedCellTypeName() + " (" + _loc2_.toString() + ")";
+        // (Inferno-only, loop 4: the level once, on the name's line: "Dreadnaut (50) / Wild Monster Yard (50)" said it twice)
+        this.m_InfoTextCellType.htmlText = GLOBAL.INFERNO_ONLY && _loc3_ == _loc2_ ? param1.GetLocalisedCellTypeName() : param1.GetLocalisedCellTypeName() + " (" + _loc2_.toString() + ")";
         this.m_TextDisplay.addChild(this.m_InfoTextCellType);
+        if (GLOBAL.INFERNO_ONLY && this.ioStatus) {
+            let st: string = this.ioStatusLine(param1);
+            if (st) {
+                this.ioStatus.htmlText = st;
+                this.m_TextDisplay.addChild(this.ioStatus);
+            }
+        }
         if (param1.isInRangeOfStronghold) {
             _loc12_ = 0;
             _loc13_ = 0;
@@ -336,9 +491,24 @@ export class MapRoom3CellMouseover extends Sprite {
                 this.m_InfoTextBuff1.htmlText = KEYS.Get("mr3_shbuff_tower", { "v1": _loc13_ });
                 this.m_TextDisplay.addChild(this.m_InfoTextBuff1);
             }
-            if (_loc14_ > 0) {
+            // (Inferno-only, 16 December, the critics': a tribe's place near the tribe's stronghold said its towers did more
+            // damage, but the server only gives strongholds' bonuses to players (baseLoad): not said here)
+            if (_loc14_ > 0 && !GLOBAL.INFERNO_ONLY) {
                 this.m_InfoTextBuff2.htmlText = KEYS.Get("mr3_shbuff_tower", { "v1": _loc14_ });
                 this.m_TextDisplay.addChild(this.m_InfoTextBuff2);
+            }
+        }
+        // (Inferno-only, 16 December, loop 3, the critics': what a place is worth, and when it's yours: a resource place's
+        // yield an hour, and "Yours at 90%" for a place that is taken over (the server's rules: ioheader's io_rules))
+        if (GLOBAL.INFERNO_ONLY) {
+            let yl: string = this.ioYieldLine(param1);
+            this.ioExtraLines = 0;
+            if (yl) {
+                this.m_InfoTextBuff2.multiline = true;
+                this.m_InfoTextBuff2.height = 32;
+                this.m_InfoTextBuff2.htmlText = yl;
+                this.m_TextDisplay.addChild(this.m_InfoTextBuff2);
+                this.ioExtraLines = yl.split("<br>").length - 1;
             }
         }
         if (param1.isOwnedByPlayer) {
@@ -374,7 +544,7 @@ export class MapRoom3CellMouseover extends Sprite {
                     let host: any = MapRoom3.mapRoom3Window;
                     let local: Point = host.globalToLocal(at);
                     IoMapShare.ShowChooser(host, local.x, local.y, new Rectangle(GLOBAL.StageX, GLOBAL.StageY, GLOBAL.StageWidth, GLOBAL.StageHeight), c.cellX, c.cellY, true);
-                }, "grey", 11);
+                }, "dark", 11);
             }
             this.m_ButtonDisplay.addChild(this.ioShareButton);
         }
@@ -397,6 +567,9 @@ export class MapRoom3CellMouseover extends Sprite {
             _loc10_ += 12;
             _loc8_++;
         }
+        if (GLOBAL.INFERNO_ONLY && this.ioPanel) {
+            this.ioSizeCard(_loc9_ + this.ioExtraLines);
+        }
     }
 
     private GetPercentageBuffFromStrongholdLevel(param1: uint): int {
@@ -416,6 +589,9 @@ export class MapRoom3CellMouseover extends Sprite {
     }
 
     private OnProfilePictureLoaded(param1: Event): void {
+        if (GLOBAL.INFERNO_ONLY && !this.m_ProfilePicture) {
+            return;
+        }
         this.m_ProfilePicture.width = MapRoom3CellMouseover.PORTRAIT_WIDTH;
         this.m_ProfilePicture.height = MapRoom3CellMouseover.PORTRAIT_HEIGHT;
     }
@@ -446,12 +622,20 @@ export class MapRoom3CellMouseover extends Sprite {
     }
 
     private OnWildMonsterPortraitLoaded(param1: string, param2: BitmapData): void {
+        // (Inferno-only, 16 December: a picture that comes after the card was put away (the map closed: TypeError), or
+        // after it moved on to another place (the wrong tribe's picture))
+        if (GLOBAL.INFERNO_ONLY && (!this.m_WildMonsterPortrait || (this.ioPortraitKey && param1 && param1 != this.ioPortraitKey))) {
+            return;
+        }
         this.m_WildMonsterPortrait.bitmapData = param2;
         this.m_WildMonsterPortrait.width = MapRoom3CellMouseover.PORTRAIT_WIDTH;
         this.m_WildMonsterPortrait.height = MapRoom3CellMouseover.PORTRAIT_HEIGHT;
     }
 
     private OnAllianceIconLoaded(param1: string, param2: BitmapData): void {
+        if (GLOBAL.INFERNO_ONLY && (!this.m_AllianceIcon || (this.ioAllianceKey && param1 && param1 != this.ioAllianceKey))) {
+            return;
+        }
         this.m_AllianceIcon.bitmapData = param2;
         this.m_AllianceIcon.x = MapRoom3CellMouseover.PORTRAIT_WIDTH - this.m_AllianceIcon.width + MapRoom3CellMouseover.ALLIANCE_ICON_OFFSET_X;
         this.m_AllianceIcon.y = MapRoom3CellMouseover.PORTRAIT_HEIGHT - this.m_AllianceIcon.height + MapRoom3CellMouseover.ALLIANCE_ICON_OFFSET_Y;
@@ -474,6 +658,12 @@ export class MapRoom3CellMouseover extends Sprite {
             return;
         }
         BookmarksManager.instance.AddBookmark(this.m_SelectedCell);
+        // (Inferno-only, 16 December: with the 50 bookmarks full nothing is added (a message says so): the star stays)
+        if (GLOBAL.INFERNO_ONLY && !BookmarksManager.instance.IsBookmarked(this.m_SelectedCell)) {
+            param1.stopImmediatePropagation();
+            param1.stopPropagation();
+            return;
+        }
         let _loc2_: int = this.m_ButtonDisplay.getChildIndex(this.m_AddBookmarkButton);
         this.m_ButtonDisplay.addChildAt(this.m_RemoveBookmarkButton, _loc2_);
         this.m_RemoveBookmarkButton.x = this.m_AddBookmarkButton.x;

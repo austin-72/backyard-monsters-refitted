@@ -73,3 +73,64 @@ def lights(key=3.2,fill=0.5):
 def render(path,w,h):
     sc=bpy.context.scene; sc.render.resolution_x=w; sc.render.resolution_y=h; sc.render.resolution_percentage=100
     sc.render.filepath=path; bpy.ops.render.render(write_still=True)
+
+# ---- node helpers and framing for the scenery (scenery.py)
+def node(nt,kind,**kw):
+    n=nt.nodes.new(kind)
+    for k,v in kw.items(): setattr(n,k,v)
+    return n
+def mixc(nt,a,b,fac,blend='MIX'):
+    """mixes two colours (an output socket or an (r,g,b) tuple) by fac (a socket or a float)"""
+    m=node(nt,'ShaderNodeMix',data_type='RGBA',blend_type=blend)
+    for i,v in ((6,a),(7,b)):
+        if isinstance(v,tuple): m.inputs[i].default_value=(*v,1)
+        else: nt.links.new(v,m.inputs[i])
+    if isinstance(fac,(int,float)): m.inputs[0].default_value=fac
+    else: nt.links.new(fac,m.inputs[0])
+    return m.outputs[2]
+def ramp(nt,src,stops):
+    r=node(nt,'ShaderNodeValToRGB'); el=r.color_ramp.elements
+    el[0].position,el[0].color=stops[0][0],(*stops[0][1],1); el[1].position,el[1].color=stops[-1][0],(*stops[-1][1],1)
+    for p,c in stops[1:-1]:
+        e=el.new(p); e.color=(*c,1)
+    nt.links.new(src,r.inputs['Fac']); return r.outputs['Color']
+def maprange(nt,src,a,b,c=0.0,d=1.0):
+    mr=node(nt,'ShaderNodeMapRange'); mr.inputs['From Min'].default_value=a; mr.inputs['From Max'].default_value=b; mr.inputs['To Min'].default_value=c; mr.inputs['To Max'].default_value=d
+    nt.links.new(src,mr.inputs['Value']); return mr.outputs['Result']
+def math_(nt,op,a,b):
+    m=node(nt,'ShaderNodeMath',operation=op)
+    for i,v in ((0,a),(1,b)):
+        if isinstance(v,(int,float)): m.inputs[i].default_value=v
+        else: nt.links.new(v,m.inputs[i])
+    return m.outputs[0]
+def noise(nt,vec,scale,detail=6,rough=0.5):
+    n=node(nt,'ShaderNodeTexNoise'); n.inputs['Scale'].default_value=scale; n.inputs['Detail'].default_value=detail; n.inputs['Roughness'].default_value=rough
+    nt.links.new(vec,n.inputs['Vector']); return n.outputs['Fac']
+def edges(nt,vec,scale,width):
+    """1 on the edges of Voronoi cells (cracks), 0 inside"""
+    v=node(nt,'ShaderNodeTexVoronoi',feature='DISTANCE_TO_EDGE'); v.inputs['Scale'].default_value=scale
+    nt.links.new(vec,v.inputs['Vector']); return maprange(nt,v.outputs['Distance'],0,width,1,0)
+def ao_mul(nt,col,dist=0.06,dark=(0.15,0.09,0.06)):
+    ao=node(nt,'ShaderNodeAmbientOcclusion',samples=12); ao.inputs['Distance'].default_value=dist
+    return mixc(nt,col,ramp(nt,ao.outputs['AO'],[(0.15,dark),(0.9,(1,1,1))]),1.0,'MULTIPLY')
+def shader_mat(name):
+    m=bpy.data.materials.new(name); m.use_nodes=True; nt=m.node_tree
+    return m,nt,nt.nodes['Principled BSDF'],node(nt,'ShaderNodeTexCoord').outputs['Object']
+def frame_camera(cam,objs,w,h,margin=1.06,shadow=0.0):
+    """points the iso camera at the objects and sets its ortho scale so they fill a w x h picture (shadow: room to
+    the lower right for the shadow, as a share of the size)"""
+    dg=bpy.context.evaluated_depsgraph_get(); bpy.context.view_layer.update()
+    inv=cam.matrix_world.inverted(); xs=[]; ys=[]
+    for o in objs:
+        e=o.evaluated_get(dg)
+        for c in e.bound_box:
+            p=inv@(e.matrix_world@Vector(c)); xs.append(p.x); ys.append(p.y)
+    x0,x1,y0,y1=min(xs),max(xs),min(ys),max(ys)
+    import os as _o
+    if _o.environ.get('FRAME_DEBUG'):
+        for o in objs:
+            e=o.evaluated_get(dg); q=[inv@(e.matrix_world@Vector(c)) for c in e.bound_box]; print('FRAME',o.name,round(min(v.x for v in q),2),round(max(v.x for v in q),2),round(min(v.y for v in q),2),round(max(v.y for v in q),2))
+    x1+=(x1-x0)*shadow; y0-=(y1-y0)*shadow*0.5
+    cx,cy=(x0+x1)/2,(y0+y1)/2
+    cam.location=cam.matrix_world@Vector((cx,cy,0))
+    asp=w/h; cam.data.ortho_scale=max(x1-x0,(y1-y0)*asp)*margin if asp>=1 else max((x1-x0)/asp,(y1-y0))*margin

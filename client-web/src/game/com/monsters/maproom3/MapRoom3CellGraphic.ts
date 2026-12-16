@@ -1,10 +1,10 @@
 import * as as3 from "as3";
 import { int, uint } from "as3";
-import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
+import { Bitmap, BitmapData, DisplayObject, Graphics, Shape, Sprite } from "flash/display";
 import { BitmapFilterQuality, GlowFilter } from "flash/filters";
 import { Point } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { EnumBaseRelationship, EnumYardType, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL } from "@game";
+import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL } from "@game";
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
@@ -87,7 +87,9 @@ export class MapRoom3CellGraphic extends Sprite {
 
     private static DrawProceduralRangeHexagon(param1: Graphics, param2: uint, param3: number, param4: number, param5: number, param6: number, ioEdge: boolean = false): void {
         if (ioEdge) {
-            param1.lineStyle(3, MapRoom3CellGraphic.IO_REACH_EDGE, 0.85);
+            // (16 December: as thick on screen at every zoom; zoomed out, 3 was under a pixel)
+            let ioS: number = MapRoom3.mapRoom3Window ? Math.max(0.25, MapRoom3.mapRoom3Window.ioScale) : 1;
+            param1.lineStyle(3 / ioS, MapRoom3CellGraphic.IO_REACH_EDGE, ioS < 0.7 ? 1 : 0.85);
         } else {
             param1.lineStyle(0, 0, 0);
             param1.beginFill(param2, param3);
@@ -275,13 +277,44 @@ export class MapRoom3CellGraphic extends Sprite {
         this.DrawDamageBarLayer();
     }
 
+    /** Inferno-only: a lava lake's filler cells' altitude (the seeds are 81-88) */
+    public static readonly IO_LAKE_FILL: int = 89;
+
     private DrawBackgroundLayer(): void {
+        // (Inferno-only, 16 December: a lava lake's cells other than its seed draw nothing, the seed's picture covers them)
+        if (GLOBAL.INFERNO_ONLY && this.m_Cell.cellHeight >= MapRoom3CellGraphic.IO_LAKE_FILL && this.m_Cell.cellHeight < MapRoom3TileSetManager.BORDER_CELL_HEIGHT - 1) {
+            return;
+        }
         let _loc1_: any = MapRoom3TileSetManager.instance.GetTileToDrawForCell(this.m_Cell, this.m_CellIndex);
         if (Boolean(_loc1_) && Boolean(_loc1_.bmd)) {
             this.m_TileBitmap = new Bitmap(_loc1_.bmd);
             this.m_TileBitmap.x = (MapRoom3CellGraphic.HEX_WIDTH - this.m_TileBitmap.width) * 0.5;
             this.m_TileBitmap.y = this.m_TileBitmap.height > MapRoom3CellGraphic.HEX_HEIGHT ? MapRoom3CellGraphic.HEX_HEIGHT - this.m_TileBitmap.height : (MapRoom3CellGraphic.HEX_HEIGHT - this.m_TileBitmap.height) * 0.5;
+            // (a lava lake's picture: centred on its seed, not stood on the cell's foot)
+            if (GLOBAL.INFERNO_ONLY && this.m_Cell.cellHeight >= MapRoom3CellGraphic.IO_LAKE_FILL - 8 && this.m_Cell.cellHeight < MapRoom3CellGraphic.IO_LAKE_FILL) {
+                this.m_TileBitmap.y = (MapRoom3CellGraphic.HEX_HEIGHT - this.m_TileBitmap.height) * 0.5;
+                // (loop 4: half of them mirrored, by the cell, so two lakes of a picture don't look stamped)
+                if ((((this.m_Cell.cellX * 73856093) ^ (this.m_Cell.cellY * 19349663)) & 0x10) != 0) {
+                    this.m_TileBitmap.scaleX = -1;
+                    this.m_TileBitmap.x += this.m_TileBitmap.width;
+                }
+            }
             if (this.m_Cell.isBlocked == false) {
+                // (Inferno-only, 16 December, the critics': the ground's patches all one size, in rows: each a little bigger
+                // or smaller, and half of them turned round, by the cell)
+                if (GLOBAL.INFERNO_ONLY) {
+                    let hsh: int = ((this.m_Cell.cellX * 73856093) ^ (this.m_Cell.cellY * 19349663)) & 0x7FFFFFFF;
+                    let k: number = 0.86 + (hsh % 7) * 0.05;
+                    let flip: boolean = ((hsh >> 4) & 1) == 1;
+                    let w0: number = this.m_TileBitmap.width;
+                    let h0: number = this.m_TileBitmap.height;
+                    let cx: number = this.m_TileBitmap.x + w0 * 0.5;
+                    let by: number = this.m_TileBitmap.y + h0;
+                    this.m_TileBitmap.scaleX = flip ? -k : k;
+                    this.m_TileBitmap.scaleY = k;
+                    this.m_TileBitmap.x = cx - w0 * k * 0.5 + (flip ? w0 * k : 0);
+                    this.m_TileBitmap.y = by - h0 * k;
+                }
                 this.m_TileBitmap.x += this.x;
                 this.m_TileBitmap.y += this.y;
                 MapRoom3.mapRoom3Window.baseLayer.addChild(this.m_TileBitmap);
@@ -298,6 +331,14 @@ export class MapRoom3CellGraphic extends Sprite {
         switch (this.m_Cell.relationship) {
             case EnumBaseRelationship.k_RELATIONSHIP_SELF:
                 this.m_CellOverlayLayer.addChild(new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_OVERLAY_GLOW_BLUE)));
+                // (Inferno-only: your places' glow as big as their pictures zoomed out, so home is found from afar)
+                if (GLOBAL.INFERNO_ONLY && MapRoom3CellGraphic.ioIconScale(this.m_Cell.cellType) != 1) {
+                    let ioK: number = MapRoom3CellGraphic.ioIconScale(this.m_Cell.cellType) * 1.15;
+                    let ioG: DisplayObject = this.m_CellOverlayLayer.getChildAt(this.m_CellOverlayLayer.numChildren - 1);
+                    ioG.scaleX = ioG.scaleY = ioK;
+                    ioG.x = MapRoom3CellGraphic.HEX_WIDTH * (1 - ioK) * 0.5;
+                    ioG.y = MapRoom3CellGraphic.HEX_HEIGHT * (1 - ioK) * 0.5;
+                }
                 break;
             case EnumBaseRelationship.k_RELATIONSHIP_ALLY:
                 this.m_CellOverlayLayer.addChild(new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_OVERLAY_GLOW_GREEN)));
@@ -307,9 +348,13 @@ export class MapRoom3CellGraphic extends Sprite {
                 break;
             case EnumBaseRelationship.k_RELATIONSHIP_ENEMY:
                 this.m_CellOverlayLayer.addChild(new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_OVERLAY_GLOW_RED)));
-                // (Inferno-only: softer on the red ground for the tribes' own yards, which are everywhere)
+                // (Inferno-only: softer on the red ground for the tribes' own yards, which are everywhere; and (16 December,
+                // the critics') fainter still out of reach, so the red says what you can hit)
                 if (GLOBAL.INFERNO_ONLY && this.m_Cell.isOwnedByWildMonster) {
-                    this.m_CellOverlayLayer.getChildAt(this.m_CellOverlayLayer.numChildren - 1).alpha = 0.55;
+                    // (loop 4: out of reach almost none: the red said "a target" everywhere, a haze over the map)
+                    this.m_CellOverlayLayer.getChildAt(this.m_CellOverlayLayer.numChildren - 1).alpha = this.m_Cell.isInAttackRange ? 0.6 : 0.1;
+                } else if (GLOBAL.INFERNO_ONLY && !this.m_Cell.isInAttackRange) {
+                    this.m_CellOverlayLayer.getChildAt(this.m_CellOverlayLayer.numChildren - 1).alpha = 0.2;
                 }
                 break;
             case EnumBaseRelationship.k_RELATIONSHIP_NONE:
@@ -466,6 +511,37 @@ export class MapRoom3CellGraphic extends Sprite {
         if (this.m_Cell.isInRangeOfStronghold && !MapRoom3.mapRoom3Window.IsZoomedOut()) {
             this.DrawBuffedEffect();
         }
+        // (Inferno-only, 16 December, the critics': zoomed out the places were specks among the ground's patches: the
+        // places bigger (strongholds most, defenders not: there are many), the patches faded, MapRoom3Window.ioFadeGround)
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.mapRoom3Window) {
+            let k: number = MapRoom3CellGraphic.ioIconScale(this.m_Cell.cellType);
+            if (k != 1) {
+                this.m_IconLayer.scaleX = this.m_IconLayer.scaleY = k;
+                this.m_IconLayer.x = MapRoom3CellGraphic.HEX_WIDTH * (1 - k) * 0.5;
+                this.m_IconLayer.y = MapRoom3CellGraphic.HEX_HEIGHT * (1 - k) * 0.5;
+            } else {
+                this.m_IconLayer.scaleX = this.m_IconLayer.scaleY = 1;
+                this.m_IconLayer.x = this.m_IconLayer.y = 0;
+            }
+            // (16 December, loop 3, the critics': zoomed out, what is out of your reach is drawn dimmer, so the reach
+            // reads as a light on what you can hit; your own and your friends' places as they are)
+            let dim: boolean = MapRoom3.mapRoom3Window.ioScale <= 0.76 && !this.m_Cell.isInAttackRange && (this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ENEMY || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL || this.m_Cell.isOwnedByWildMonster || this.m_Cell.cellType == EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_ALLY);
+            // (faded, not tinted: a tint draws each picture through a layer of its own every frame, seconds a frame with
+            // hundreds on screen)
+            this.m_IconLayer.alpha = dim ? 0.6 : 1;
+        }
+    }
+
+    /** Inferno-only: how much bigger a place's picture is drawn at the map's zoom. */
+    public static ioIconScale(type: int): number {
+        let s: number = MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioScale : 1;
+        if (s > 0.5 || type == EnumYardType.FORTIFICATION) {
+            return 1;
+        }
+        let big: boolean = type == EnumYardType.STRONGHOLD || type == EnumYardType.PLAYER;
+        // (16 December, loop 3: grows smoothly with the zoom, and less at the farthest: at 2 the eggs ran into a mass)
+        let t: number = Math.max(0, Math.min(1, (0.55 - s) / 0.3));
+        return 1 + t * (big ? 0.75 : 0.5);
     }
 
     private GetFortificationIconToDisplay(): Bitmap {
@@ -669,9 +745,23 @@ export class MapRoom3CellGraphic extends Sprite {
 
     private DrawInfoLayer(): void {
         if (MapRoom3.mapRoom3Window.IsZoomedOut()) {
+            // (Inferno-only, 16 December, loop 3, the critics': zoomed out, the places you can hit still show their
+            // level, on a small disc under them, edged in who holds them; the same size on screen at any zoom)
+            if (GLOBAL.INFERNO_ONLY && this.m_Cell.isInAttackRange && this.m_Cell.baseLevel > 0 && this.m_Cell.cellType != EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && !this.m_Cell.isDestroyed) {
+                this.ioDrawLevelPip();
+            }
+            // (loop 4, the critics': your home, a white ring and "Home", the same size on screen at any zoom)
+            if (GLOBAL.INFERNO_ONLY && this.m_Cell.cellType == EnumYardType.PLAYER && this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF) {
+                this.ioDrawHomeMark();
+            }
             return;
         }
         if (this.m_Cell.cellType == EnumYardType.FORTIFICATION && MapRoom3CellGraphic.DEBUG_DISPLAY == false) {
+            return;
+        }
+        // (Inferno-only, 16 December, the user's: "make names on MR3 display better": a name plate)
+        if (GLOBAL.INFERNO_ONLY && !MapRoom3CellGraphic.DEBUG_DISPLAY) {
+            this.ioDrawNamePlate();
             return;
         }
         let _loc1_: TextField = new TextField();
@@ -715,6 +805,177 @@ export class MapRoom3CellGraphic extends Sprite {
         MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
     }
 
+    /** Inferno-only: the plate's edge by who holds the place (you, your alliance, a rival, a player, a tribe). */
+    private ioDrawLevelPip(): void {
+        let sc: number = Math.max(0.2, MapRoom3.mapRoom3Window.ioScale);
+        let pip: Sprite = new Sprite();
+        pip.mouseEnabled = pip.mouseChildren = false;
+        let g: Graphics = pip.graphics;
+        g.lineStyle(2, MapRoom3CellGraphic.ioPlateEdge(this.m_Cell), 1);
+        g.beginFill(0x1A0C06, 0.92);
+        g.drawRoundRect(-12, -8, 24, 16, 8, 8);
+        g.endFill();
+        let t: TextField = new TextField();
+        t.defaultTextFormat = new TextFormat("Verdana", 10, 0xFFD27A, true, null, null, null, null, TextFormatAlign.CENTER);
+        t.width = 24;
+        t.height = 16;
+        t.x = -12;
+        t.y = -8;
+        t.selectable = false;
+        t.text = String(this.m_Cell.baseLevel);
+        pip.addChild(t);
+        pip.scaleX = pip.scaleY = 1 / sc;
+        let k: number = MapRoom3CellGraphic.ioIconScale(this.m_Cell.cellType);
+        pip.x = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5;
+        pip.y = this.y + MapRoom3CellGraphic.HEX_HEIGHT * (0.5 + 0.42 * k);
+        this.m_InfoLayer.addChild(pip);
+        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+    }
+
+    private ioDrawHomeMark(): void {
+        let sc: number = Math.max(0.2, MapRoom3.mapRoom3Window.ioScale);
+        let m: Sprite = new Sprite();
+        m.mouseEnabled = m.mouseChildren = false;
+        let g: Graphics = m.graphics;
+        g.lineStyle(4, 0x000000, 0.45);
+        g.drawEllipse(-17, -11, 34, 22);
+        g.lineStyle(2, 0xFFFFFF, 0.95);
+        g.drawEllipse(-17, -11, 34, 22);
+        g.lineStyle();
+        g.beginFill(0x10263A, 0.92);
+        g.drawRoundRect(-20, 13, 40, 15, 8, 8);
+        g.endFill();
+        let t: TextField = new TextField();
+        t.defaultTextFormat = new TextFormat("Verdana", 10, 0xBFE9FF, true, null, null, null, null, TextFormatAlign.CENTER);
+        t.width = 40;
+        t.height = 16;
+        t.x = -20;
+        t.y = 13;
+        t.selectable = false;
+        t.text = KEYS.Get("io_mr3_home");
+        m.addChild(t);
+        m.scaleX = m.scaleY = 1 / sc;
+        m.x = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5;
+        m.y = this.y + MapRoom3CellGraphic.HEX_HEIGHT * 0.5;
+        this.m_InfoLayer.addChild(m);
+        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+    }
+
+    public static ioPlateEdge(cell: MapRoom3Cell): uint {
+        if (cell.isOwnedByWildMonster) {
+            return 0x8A4A26;
+        }
+        // (with the colour-blind setting (QoL #228): friendly blue, hostile orange, as on Map Room 2; you in white)
+        let st: int = MapRoom3CellGraphic.ioStance(cell);
+        if (IoFormat.colourBlind) {
+            if (cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF) {
+                return 0xFFFFFF;
+            }
+            if (st != 0) {
+                return IoFormat.relColour(st, 0xD8A84A, true);
+            }
+        }
+        switch (cell.relationship) {
+            case EnumBaseRelationship.k_RELATIONSHIP_SELF:
+                return 0x5EC8FF;
+            case EnumBaseRelationship.k_RELATIONSHIP_ALLY:
+                return 0x72D65E;
+            case EnumBaseRelationship.k_RELATIONSHIP_ENEMY:
+                return 0xFF5040;
+        }
+        return 0xD8A84A;
+    }
+
+    /** Inferno-only: the place's stance as Map Room 2's (IoFormat.relLetter): 4 your alliance, 1 friendly, -1 hostile, 0 none. */
+    public static ioStance(cell: MapRoom3Cell): int {
+        if (cell.isOwnedByWildMonster) {
+            return 0;
+        }
+        switch (cell.relationship) {
+            case EnumBaseRelationship.k_RELATIONSHIP_ALLY:
+                return ALLIANCES._allianceID && cell.allianceID == ALLIANCES._allianceID ? 4 : 1;
+            case EnumBaseRelationship.k_RELATIONSHIP_ENEMY:
+                return -1;
+        }
+        return 0;
+    }
+
+    private static ioEsc(t: string): string {
+        return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    /**
+     * Inferno-only (16 December, the user's: "make names on MR3 display better"): the name on a dark plate edged in the
+     * colour of who holds the place (MapRoom3CellGraphic.ioPlateEdge), the alliance tag in gold, the level in amber,
+     * in place of the original's small white text with a thin glow over the busy ground. Intel Network's mark above it.
+     */
+    private ioDrawNamePlate(): void {
+        let cell: MapRoom3Cell = this.m_Cell;
+        let name: string = String(cell.name || "");
+        let tag: string = "";
+        let m: any = /^\[([^\]]{1,12})\]\s*(.*)$/.exec(name);
+        if (m) {
+            tag = m[1];
+            name = m[2];
+        }
+        let mine: boolean = !cell.isOwnedByWildMonster && cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF;
+        let maxW: int = (MapRoom3CellGraphic.HEX_WIDTH * 1.7) | 0;
+        let t: TextField = new TextField();
+        t.selectable = false;
+        t.mouseEnabled = false;
+        t.width = 400;
+        t.height = 18;
+        // (a long name: a size smaller, then cut short with "…", so the level always shows)
+        let shown: string = name;
+        for (let pass: int = 0; pass < 40; pass++) {
+            let letter: string = IoFormat.colourBlind ? IoFormat.relLetter(MapRoom3CellGraphic.ioStance(cell)) : "";
+            let html: string = (letter ? "<font color='#" + ("00000" + MapRoom3CellGraphic.ioPlateEdge(cell).toString(16)).substr(-6) + "'>" + letter + "</font> " : "") + (tag ? "<font color='#F2C14E'>[" + MapRoom3CellGraphic.ioEsc(tag) + "]</font> " : "") + "<font color='" + (mine ? "#BFE9FF" : "#FFF3E2") + "'>" + MapRoom3CellGraphic.ioEsc(shown) + "</font>" + "  <font color='#FFB347'>" + cell.baseLevel + "</font>";
+            t.defaultTextFormat = new TextFormat("Verdana", pass == 0 ? 11 : 10, 0xFFF3E2, true, null, null, null, null, TextFormatAlign.LEFT);
+            t.htmlText = html;
+            if (t.textWidth + 4 <= maxW || shown.length <= 3) {
+                break;
+            }
+            if (pass > 0) {
+                shown = shown.replace(/\u2026$/, "");
+                shown = shown.substr(0, shown.length - 1) + "\u2026";
+            }
+        }
+        let tw: int = Math.min(maxW, Math.ceil(t.textWidth) + 4) | 0;
+        t.width = tw + 2;
+        let plate: Sprite = new Sprite();
+        plate.mouseEnabled = false;
+        plate.mouseChildren = false;
+        let pw: int = (tw + 12) | 0;
+        let ph: int = 17;
+        let g: Graphics = plate.graphics;
+        g.lineStyle(1, MapRoom3CellGraphic.ioPlateEdge(cell), 0.95);
+        g.beginFill(0x170B06, 0.78);
+        g.drawRoundRect(0, 0, pw, ph, 8, 8);
+        g.endFill();
+        t.x = 5;
+        t.y = -1;
+        plate.addChild(t);
+        plate.x = Math.round(this.x + (MapRoom3CellGraphic.HEX_WIDTH - pw) * 0.5);
+        plate.y = Math.round(this.y + MapRoom3CellGraphic.HEX_HEIGHT - ph - 1);
+        this.m_InfoLayer.addChild(plate);
+        if (this.m_Cell.ioIntel) {
+            let left: number = this.m_Cell.ioProtEnds - GLOBAL.Timestamp();
+            let mark: string = this.m_Cell.ioUnderAttack ? KEYS.Get("io_mr3_intel_attacked") : left > 0 && left <= 3600 ? KEYS.Get("io_mr3_intel_prot", { "v1": Math.max(1, Math.ceil(left / 60)) }) : "";
+            if (mark) {
+                let it: TextField = new TextField();
+                it.defaultTextFormat = new TextFormat("Verdana", 10, this.m_Cell.ioUnderAttack ? 0xFF4A3A : 0xFFC04A, true, null, null, null, null, TextFormatAlign.CENTER);
+                it.width = MapRoom3CellGraphic.HEX_WIDTH * 1.5;
+                it.height = 16;
+                it.x = this.x - MapRoom3CellGraphic.HEX_WIDTH * 0.25;
+                it.y = plate.y - 15;
+                it.text = mark;
+                it.filters = [new GlowFilter(0, 1, 2, 2, 4, BitmapFilterQuality.HIGH)];
+                this.m_InfoLayer.addChild(it);
+            }
+        }
+        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+    }
+
     private DrawDamageBarLayer(): void {
         if (this.m_Cell.damage <= 0) {
             return;
@@ -735,6 +996,23 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_HighlightLayer.graphics.clear();
         this.m_HighlightLayer.x = 0;
         this.m_HighlightLayer.y = MapRoom3CellGraphic.HEX_HEIGHT * 0.5 - MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * 0.5;
+        // (Inferno-only, loop 5, the critics': an ember ring under the chosen place, not a flat pale disc on the lava)
+        if (GLOBAL.INFERNO_ONLY && (this.m_Selected || this.m_Mousedover)) {
+            let gr: Graphics = this.m_HighlightLayer.graphics;
+            let w: number = MapRoom3CellGraphic.HEX_WIDTH;
+            let h: number = MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP;
+            if (this.m_Selected) {
+                gr.beginFill(0xFF6A20, 0.16);
+                gr.drawEllipse(6, 4, w - 12, h - 8);
+                gr.endFill();
+                gr.lineStyle(4, 0x2A0E04, 0.5);
+                gr.drawEllipse(0, 0, w, h);
+            }
+            gr.lineStyle(2, 0xFF9A40, this.m_Selected ? 0.95 : 0.55);
+            gr.drawEllipse(0, 0, w, h);
+            gr.lineStyle();
+            return;
+        }
         if (this.m_Selected) {
             MapRoom3CellGraphic.DrawProceduralEllipse(this.m_HighlightLayer.graphics, 16777215, 0.5);
         } else if (this.m_Mousedover) {

@@ -5,6 +5,7 @@ import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import {
+  IO_MR3_ECONOMY,
   RESOURCE_CAPACITIES,
   RESOURCE_PRODUCTION_RATES,
   STRONGHOLD_BONUSES,
@@ -24,6 +25,8 @@ interface ResourceTakeover {
   productionRate: number;
   capacity: number;
   range: number;
+  /** Inferno-only: productionRate is of each resource an hour, capacity the storage added */
+  io?: number;
 }
 
 interface StrongholdTakeover {
@@ -128,6 +131,17 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
 
   switch (wmid) {
     case EnumYardType.RESOURCE:
+      // (Inferno-only, 16 December: what the cell really gives here (IO_MR3_ECONOMY: of each resource an hour, banked
+      // into the main yard, and storage), not the original's numbers, which the popup said and which don't apply)
+      if (infernoOnlyConfig.enabled) {
+        return {
+          level,
+          productionRate: IO_MR3_ECONOMY.perHour[level] ?? 0,
+          capacity: IO_MR3_ECONOMY.storage[level] ?? 0,
+          range: STRUCTURE_RANGE[EnumYardType.RESOURCE][level],
+          io: 1,
+        };
+      }
       return {
         level,
         productionRate: RESOURCE_PRODUCTION_RATES[level],

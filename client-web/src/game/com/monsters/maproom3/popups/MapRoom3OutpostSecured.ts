@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { int } from "as3";
 import { MouseEvent } from "flash/events";
-import { BASE, EnumYardType, GLOBAL, KEYS, MapRoom3Tutorial, TUTORIAL, popup_outpost_secured } from "@game";
+import { BASE, EnumYardType, GLOBAL, KEYS, MapRoom3Tutorial, MapRoomManager, TUTORIAL, popup_outpost_secured } from "@game";
 
 export class MapRoom3OutpostSecured extends popup_outpost_secured {
     static {
@@ -21,6 +21,10 @@ export class MapRoom3OutpostSecured extends popup_outpost_secured {
             case EnumYardType.RESOURCE:
                 this.tfTitle.htmlText = KEYS.Get("ro_taken_title");
                 this.tfBody.htmlText = KEYS.Get("ro_taken_desc", { "v1": param2.level, "v2": GLOBAL.FormatNumber(param2.productionRate * 60), "v3": GLOBAL.FormatNumber(Number(param2.capacity)), "v4": param2.range });
+                // (Inferno-only, 16 December: the server's own numbers (io): of each resource an hour into the main yard)
+                if (GLOBAL.INFERNO_ONLY && param2.io) {
+                    this.tfBody.htmlText = KEYS.Get("io_mr3_ro_taken_desc", { "v1": param2.level, "v2": GLOBAL.FormatNumber(Number(param2.productionRate)), "v3": GLOBAL.FormatNumber(Number(param2.capacity)), "v4": param2.range });
+                }
                 break;
             case EnumYardType.STRONGHOLD:
                 this.tfTitle.htmlText = KEYS.Get("sh_taken_title");
@@ -58,6 +62,13 @@ export class MapRoom3OutpostSecured extends popup_outpost_secured {
     }
 
     private openMap(param1: MouseEvent): void {
+        // (Inferno-only, 16 December: taken from Map Room 3: home, then Map Room 3 again, as the attack's own Open Map
+        // (ATTACK); this opened Map Room 2)
+        if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
+            MapRoomManager.instance.ioOpenMr3WhenHome = true;
+            BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+            return;
+        }
         if (TUTORIAL._stage > 120) {
             GLOBAL.ShowMap();
         } else {

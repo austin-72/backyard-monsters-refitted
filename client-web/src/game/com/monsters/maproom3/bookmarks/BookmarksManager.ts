@@ -103,6 +103,11 @@ export class BookmarksManager extends ASObject {
     }
 
     private OnBookmarksSavedError(param1: IOErrorEvent): void {
+        // (Inferno-only, 16 December: no answer (a connection dropped) is no bug to report, as elsewhere: URLLoaderApi.ioFailure)
+        if (GLOBAL.INFERNO_ONLY) {
+            LOGGER.Log("log", "BookmarksManager.SaveBookmarks: no answer");
+            return;
+        }
         LOGGER.Log("err", "BookmarksManager.SaveBookmarks HTTP");
     }
 

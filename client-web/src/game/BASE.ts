@@ -1823,7 +1823,9 @@ export class BASE extends ASObject {
         }
 
         // Client guards to ensure the main building on each yard is always the correct type
-        if (BASE.isMainYard && BASE._buildingData.hasOwnProperty("0") && BASE._buildingData["0"].t !== 14) {
+        // (Inferno-only, 16 December: Map Room 3's yards are its own layouts, tribeSaveV3, whose heart is the Stronghold, the
+        // Resource Outpost or the Defender; to this game they are a tribe's yard, which it would give an Under Hall)
+        if (BASE.isMainYard && BASE._buildingData.hasOwnProperty("0") && BASE._buildingData["0"].t !== 14 && !BASE.ioMr3Heart(BASE._buildingData["0"].t)) {
             BASE._buildingData["0"].t = 14;
         }
 
@@ -5957,6 +5959,15 @@ export class BASE extends ASObject {
      */
     public static get usesInfernoBackend(): boolean {
         return !GLOBAL.INFERNO_ONLY && (BASE.m_yardType == EnumYardType.INFERNO_OUTPOST || BASE.m_yardType == EnumYardType.INFERNO_YARD);
+    }
+
+    /** Inferno-only: a Map Room 3 structure's heart (the Stronghold, the Resource Outpost, the Defender) on a wild yard. */
+    public static ioMr3Heart(param1: any): boolean {
+        let t: int = Number(param1) | 0;
+        if (!GLOBAL.INFERNO_ONLY || (t !== GuardTower.k_TYPE && t !== ResourceOutpost.k_TYPE && t !== OutpostDefender.k_TYPE)) {
+            return false;
+        }
+        return GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.IWMVIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.IWMATTACK;
     }
 
     public static get isMainYard(): boolean {

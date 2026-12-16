@@ -4,15 +4,47 @@ import { BitmapData, Sprite } from "flash/display";
 import { MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { ColorTransform, Matrix, Point } from "flash/geom";
-import { Timer } from "flash/utils";
+import { Timer, getTimer } from "flash/utils";
 import { ArrowKeyState, GLOBAL, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
+
+    /** Inferno-only (16 December, the user's: "We need a way to zoom out"): the zoom steps, close to far. */
+    public static readonly IO_ZOOMS: number[] = [1, 0.75, 0.5, 0.35, 0.25];
+
+    /** Inferno-only: the zoom the map was left at, for the next time it opens this session (as Map Room 2's). */
+    public static ioLastZoom: number = 1;
+
+    /** Inferno-only: the stage point the zoom keeps still (NaN: the middle of the view), and where it is going. */
+    private ioZoomPX: number;
+
+    private ioZoomPY: number;
+
+    public ioZoomTarget: number;
+
+    private ioZooming: boolean;
+
+    private ioCleared: boolean;
+
+    private ioLastWheel: number;
+
+    private ioLastRefresh: number;
+
+    /** Inferno-only: the press now down stopped a move under way (its click opens nothing). */
+    private ioStoppedFlight: boolean;
+
+    private ioRefreshPending: boolean;
+
+    /** Inferno-only: a place whose card opens when the move to it ends (ioShowCell). */
+    private ioPendingCard: MapRoom3Cell;
+
+    /** Inferno-only: the cells the map last laid out (left column, top row, width, height): UpdateMap. */
+    private ioLastBuffer: string;
 
     private static readonly RANGE_GLOW_BLUR_X: number = 50;
 
@@ -139,6 +171,9 @@ export class MapRoom3Window extends Sprite {
         this.addEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.OnMouseUp), false, 0, true);
         this.addEventListener(MouseEvent.MOUSE_MOVE, as3.bind(this, this.OnMouseMoved), false, 0, true);
         this.addEventListener(MouseEvent.CLICK, as3.bind(this, this.OnMouseClicked), true, 0, true);
+        if (GLOBAL.INFERNO_ONLY) {
+            this.addEventListener(MouseEvent.MOUSE_WHEEL, as3.bind(this, this.ioOnWheel), false, 0, true);
+        }
         this.m_MouseoverInfo.visible = false;
         this.addChild(this.m_MouseoverInfo);
         this.m_BackgroundImage = MapRoom3TileSetManager.instance.currentBackground;
@@ -216,6 +251,19 @@ export class MapRoom3Window extends Sprite {
     }
 
     private AdjustCenterPoint(): void {
+        // (Inferno-only, 16 December: worked out at the map's zoom before it is rounded to a cell. The original rounds at
+        // full size and then divides by the zoom, which zoomed out put the centre a row or a column off, so a jump or a
+        // bookmark landed a row off the middle)
+        if (GLOBAL.INFERNO_ONLY) {
+            let s: number = this.m_ScrollingCanvas.scaleX;
+            this.m_CenterPoint.y = Math.floor(-(this.m_ScrollingCanvas.y - (GLOBAL.StageY + GLOBAL.StageHeight * 0.5) + MapRoom3CellGraphic.HEX_HEIGHT * s * 0.5) / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * s) + 0.5);
+            this.m_CenterPoint.x = Math.floor(-(this.m_ScrollingCanvas.x - (GLOBAL.StageX + GLOBAL.StageWidth * 0.5) + MapRoom3CellGraphic.HEX_WIDTH * s * 0.5 + (this.m_CenterPoint.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * s * 0.5 : 0)) / (MapRoom3CellGraphic.HEX_WIDTH * s) + 0.5);
+            if (!this.m_CenterPointForLoadingLocked) {
+                this.m_CenterPointForLoading.x = this.m_CenterPoint.x;
+                this.m_CenterPointForLoading.y = this.m_CenterPoint.y;
+            }
+            return;
+        }
         this.m_CenterPoint.x = (-(this.m_ScrollingCanvas.x - (GLOBAL.StageX + GLOBAL.StageWidth * 0.5) + (!(!(this.m_CenterPoint.y % 2)) ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0)) / MapRoom3CellGraphic.HEX_WIDTH) | 0;
         this.m_CenterPoint.y = (-(this.m_ScrollingCanvas.y - (GLOBAL.StageY + GLOBAL.StageHeight * 0.5)) / MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP) | 0;
         this.m_CenterPoint.x /= this.m_ScrollingCanvas.scaleX;
@@ -231,6 +279,16 @@ export class MapRoom3Window extends Sprite {
     }
 
     private OnMouseDown(param1: MouseEvent): void {
+        this.ioStoppedFlight = false;
+        // (Inferno-only: a drag stops a move under way where it is; it fought the move's tween, which snapped it back)
+        if (GLOBAL.INFERNO_ONLY && this.m_CenterPointForLoadingLocked) {
+            // (and the click it makes opens nothing: loop 3, it opened whatever place had flown under the pointer)
+            this.ioStoppedFlight = true;
+            TweenLite.killTweensOf(this.m_ScrollingCanvas, false);
+            this.m_CenterPointForLoadingLocked = false;
+            this.ioPendingCard = null;
+            this.UpdateMap(true);
+        }
         this.m_StartDragPoint = null;
         this.m_TempStartDragPoint = new Point(param1.stageX, param1.stageY);
         this.m_DragTimer.start();
@@ -255,7 +313,11 @@ export class MapRoom3Window extends Sprite {
             _loc2_ = Math.abs(this.m_StopDragPoint.x - this.m_StartDragPoint.x);
             _loc3_ = Math.abs(this.m_StopDragPoint.y - this.m_StartDragPoint.y);
         }
-        if (_loc2_ > 1 || _loc3_ > 1) {
+        // (Inferno-only, 16 December: a press that moves a few pixels (a finger, a hand) is still a click: the original
+        // took any move over 1 pixel in a press over 0.1 s for a drag, so a place often didn't open on a phone)
+        let ioSlack: number = GLOBAL.INFERNO_ONLY ? 6 : 1;
+        if (_loc2_ > ioSlack || _loc3_ > ioSlack || this.ioStoppedFlight) {
+            this.ioStoppedFlight = false;
             param1.stopImmediatePropagation();
         }
     }
@@ -312,6 +374,11 @@ export class MapRoom3Window extends Sprite {
 
     public Clear(): void {
         let _loc1_: MapRoom3CellGraphic = null;
+        // (Inferno-only: no arrow left held for the next time it opens)
+        ArrowKeyState.Reset();
+        this.ioCleared = true;
+        this.ioZooming = false;
+        this.removeEventListener(MouseEvent.MOUSE_WHEEL, as3.bind(this, this.ioOnWheel));
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
         this.m_CenterPointForLoadingLocked = false;
         this.removeEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.OnMouseDown));
@@ -370,17 +437,169 @@ export class MapRoom3Window extends Sprite {
         if (param1 == null) {
             return;
         }
+        // (Inferno-only: a place to come Back to)
+        if (!MapRoom3Tutorial.instance.isStarted) {
+            this.ioRemember();
+        }
         let _loc2_: Point = new Point(param1.cellX, param1.cellY);
         this.NavigateToIndex(_loc2_);
     }
 
+    /** Inferno-only: the map goes to a place and opens its card (the Targets list's Go). */
+    public ioShowCell(cell: MapRoom3Cell): void {
+        if (this.ioCleared || !cell) {
+            return;
+        }
+        this.NavigateToCell(cell);
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(cell);
+        }
+        // (the move takes a second: the card opens at its end, OnNavigationComplete)
+        this.ioPendingCard = cell;
+    }
+
+    /** Inferno-only: the card of the place a move went to (ioShowCell), once there. */
+    private ioOpenPendingCard(): void {
+        let cell: MapRoom3Cell = this.ioPendingCard;
+        this.ioPendingCard = null;
+        if (!cell || this.ioCleared || !this.m_TileLookup) {
+            return;
+        }
+        let id: int = (cell.cellY * this.m_MapData.mapWidth + cell.cellX) | 0;
+        let gfx: MapRoom3CellGraphic = as3.as(this.m_TileLookup[id], MapRoom3CellGraphic);
+        if (gfx) {
+            this.SetSelectedCellGraphic(gfx);
+        }
+    }
+
+    /** Inferno-only (16 December, the critics'): zoomed out, the ground's patches (ember, bone, obsidian) fade, so the
+     * places stand out from them. */
+    private ioFadeGround(): void {
+        if (!GLOBAL.INFERNO_ONLY || !this.m_BaseLayer) {
+            return;
+        }
+        let s: number = this.m_ScrollingCanvas.scaleX;
+        this.m_BaseLayer.alpha = s <= 0.3 ? 0.3 : (s <= 0.4 ? 0.4 : (s <= 0.5 ? 0.6 : 1));
+    }
+
+    /** Inferno-only: the map's zoom now. */
+    public get ioScale(): number {
+        return this.m_ScrollingCanvas ? this.m_ScrollingCanvas.scaleX : 1;
+    }
+
+    /** Inferno-only: the map moved to a place from the minimap (`final`: the drag is over, a place to go Back from). */
+    public ioGoTo(at: Point, final: boolean): void {
+        if (this.ioCleared || !at) {
+            return;
+        }
+        // (only places on the map: "999,999" typed into Find is its edge)
+        at = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
+        if (final) {
+            this.ioRemember();
+        }
+        this.NavigateToIndex(new Point(at.x | 0, at.y | 0));
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapData.GetMapRoom3Cell(at.x | 0, at.y | 0));
+        }
+    }
+
+    /** Inferno-only: the map put straight at a place, no flight (the minimap's drag: a flight per pointer move chased it). */
+    public ioJumpTo(at: Point): void {
+        if (this.ioCleared || !at || !this.m_ScrollingCanvas) {
+            return;
+        }
+        at = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
+        TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
+        this.m_CenterPointForLoadingLocked = false;
+        this.ioPendingCard = null;
+        this.SetMousedoverCellGraphic(null);
+        this.SetSelectedCellGraphic(null);
+        let s: number = this.m_ScrollingCanvas.scaleX;
+        this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds((-(at.x * MapRoom3CellGraphic.HEX_WIDTH + (at.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) + MapRoom3CellGraphic.HEX_WIDTH * 0.5) * s + (GLOBAL.StageX + GLOBAL.StageWidth * 0.5)) | 0);
+        this.m_ScrollingCanvas.y = this.AdjustVerticalBounds((-(at.y * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT * 0.5) * s + (GLOBAL.StageY + GLOBAL.StageHeight * 0.5)) | 0);
+        this.UpdateMap();
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapData.GetMapRoom3Cell(at.x, at.y));
+        }
+    }
+
+    // ---- Inferno-only (16 December): Back, as Map Room 2's (QoL #77, IoMapHistory): where the map was before each jump
+
+    /** The places before the jumps (Home, Jump, a bookmark, the minimap), newest last; up to 20. */
+    public static ioBack: any[] = [];
+
+    /** Inferno-only (as Map Room 2's Recent, QoL #77): the last 5 places whose card was opened, newest first. */
+    public static ioRecent: any[] = [];
+
+    public static ioNoteRecent(cell: MapRoom3Cell): void {
+        if (!cell) {
+            return;
+        }
+        let r: any[] = MapRoom3Window.ioRecent.filter((e: any): boolean => e.x != cell.cellX || e.y != cell.cellY);
+        r.unshift({ "x": cell.cellX, "y": cell.cellY, "n": cell.name || "", "l": cell.baseLevel, "c": MapRoom3CellGraphic.ioPlateEdge(cell) });
+        MapRoom3Window.ioRecent = r.slice(0, 10);
+    }
+
+    /** Notes where the map is now, before a jump takes it somewhere else. */
+    public ioRemember(): void {
+        // (a move under way: where it started is already noted, and the middle now is somewhere on the way)
+        if (!GLOBAL.INFERNO_ONLY || !this.m_CenterPoint || this.m_CenterPointForLoadingLocked) {
+            return;
+        }
+        let here: any[] = [this.m_CenterPoint.x | 0, this.m_CenterPoint.y | 0];
+        let last: any[] = MapRoom3Window.ioBack.length ? MapRoom3Window.ioBack[MapRoom3Window.ioBack.length - 1] : null;
+        if (last && Math.abs(last[0] - here[0]) + Math.abs(last[1] - here[1]) < 2) {
+            return;
+        }
+        MapRoom3Window.ioBack.push(here);
+        if (MapRoom3Window.ioBack.length > 20) {
+            MapRoom3Window.ioBack.shift();
+        }
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.ioBackButton();
+        }
+    }
+
+    /** Back: the map goes to where it was before the last jump. */
+    public ioGoBack(): boolean {
+        let to: any[] = MapRoom3Window.ioBack.pop();
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.ioBackButton();
+        }
+        if (!to || this.ioCleared) {
+            return false;
+        }
+        this.NavigateToIndex(new Point(to[0], to[1]));
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapData.GetMapRoom3Cell(to[0], to[1]));
+        }
+        return true;
+    }
+
     public NavigateToIndex(param1: Point): void {
+        // (Inferno-only, 16 December: a move under way is finished first, then this one locks the loading: the other way
+        // round, the finished move's end unlocked it again, and the cells followed the animation, not where it goes)
+        if (GLOBAL.INFERNO_ONLY) {
+            // (a place on the map only: a link in chat could say 999,999)
+            param1 = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, param1.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, param1.y | 0)));
+            // (the move before this one opens no card at its end)
+            this.ioPendingCard = null;
+            TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
+        }
         this.m_CenterPointForLoading.x = param1.x;
         this.m_CenterPointForLoading.y = param1.y;
         this.m_CenterPointForLoadingLocked = true;
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
         let _loc2_: int = this.AdjustHorizontalBounds((this.m_ScrollingCanvas.x - (param1.x - this.m_CenterPoint.x) * (MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX)) | 0);
         let _loc3_: int = this.AdjustVerticalBounds((this.m_ScrollingCanvas.y - (param1.y - this.m_CenterPoint.y) * (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * this.m_ScrollingCanvas.scaleY)) | 0);
+        // (Inferno-only, 16 December: the place put in the very middle, as CenterOn does, at any zoom: the original moved
+        // by whole cells from the middle, so going between odd and even rows (half a cell apart) or from a view not
+        // lined up on a cell left the place a little off, and its card's coordinates a column out)
+        if (GLOBAL.INFERNO_ONLY) {
+            let s: number = this.m_ScrollingCanvas.scaleX;
+            _loc2_ = this.AdjustHorizontalBounds((-(param1.x * MapRoom3CellGraphic.HEX_WIDTH + (param1.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) + MapRoom3CellGraphic.HEX_WIDTH * 0.5) * s + (GLOBAL.StageX + GLOBAL.StageWidth * 0.5)) | 0);
+            _loc3_ = this.AdjustVerticalBounds((-(param1.y * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT * 0.5) * s + (GLOBAL.StageY + GLOBAL.StageHeight * 0.5)) | 0);
+        }
         TweenLite.to(this.m_ScrollingCanvas, 1, { "x": _loc2_, "y": _loc3_, "ease": Quad.easeInOut, "onUpdate": as3.bind(this, this.UpdateMap), "onComplete": as3.bind(this, this.OnNavigationComplete) });
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);
@@ -388,6 +607,9 @@ export class MapRoom3Window extends Sprite {
 
     private OnNavigationComplete(): void {
         this.m_CenterPointForLoadingLocked = false;
+        if (GLOBAL.INFERNO_ONLY && this.ioPendingCard) {
+            this.ioOpenPendingCard();
+        }
     }
 
     private CenterOn(param1: Point): void {
@@ -397,26 +619,69 @@ export class MapRoom3Window extends Sprite {
     }
 
     private GetBufferWidth(): int {
-        return (((GLOBAL.StageWidth / (MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX)) | 0) + 5) | 0;
+        // (Inferno-only, loop 4: two more, so a lava lake whose seed is just off the view is drawn: its picture reaches in)
+        return (((GLOBAL.StageWidth / (MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX)) | 0) + (GLOBAL.INFERNO_ONLY ? 7 : 5)) | 0;
     }
 
     private GetBufferHeight(): int {
-        return (((GLOBAL.StageHeight / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * this.m_ScrollingCanvas.scaleY)) | 0) + 4) | 0;
+        return (((GLOBAL.StageHeight / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * this.m_ScrollingCanvas.scaleY)) | 0) + (GLOBAL.INFERNO_ONLY ? 7 : 4)) | 0;
+    }
+
+    /** Inferno-only: how many cells the view holds across and down (MapRoom3Data loads at least that around the middle). */
+    public ioViewCells(): Point {
+        return new Point(this.GetBufferWidth(), this.GetBufferHeight());
     }
 
     public Refresh(): void {
         let _loc1_: MapRoom3Cell = null;
         let _loc2_: MapRoom3Cell = null;
+        // (Inferno-only, 16 December, the critics': each batch of cells drew every cell again; zoomed out that's
+        // thousands, and batches come one after another while the map moves: at most every 250 ms)
+        if (GLOBAL.INFERNO_ONLY) {
+            if (this.ioCleared) {
+                return;
+            }
+            if (getTimer() - this.ioLastRefresh < 250) {
+                if (!this.ioRefreshPending) {
+                    this.ioRefreshPending = true;
+                    setTimeout((): void => {
+                        this.ioRefreshPending = false;
+                        if (!this.ioCleared) {
+                            this.Refresh();
+                        }
+                    }, 260);
+                }
+                return;
+            }
+            this.ioLastRefresh = getTimer();
+        }
         if (this.m_MousedoverCellGraphic != null) {
             _loc1_ = this.m_MousedoverCellGraphic.cell;
             this.SetMousedoverCellGraphic(null);
         }
+        // (Inferno-only, 16 December, loop 3: the open card is kept, not shut and built again: ioKeep)
+        let ioKeepCard: boolean = false;
         if (this.m_SelectedCellGraphic != null) {
             _loc2_ = this.m_SelectedCellGraphic.cell;
-            this.SetSelectedCellGraphic(null);
+            if (GLOBAL.INFERNO_ONLY && this.m_MouseoverInfo.visible) {
+                ioKeepCard = true;
+                this.m_SelectedCellGraphic.selected = false;
+                this.m_SelectedCellGraphic = null;
+            } else {
+                this.SetSelectedCellGraphic(null);
+            }
         }
         this.UpdateMap(true);
-        if (_loc2_ != null) {
+        if (ioKeepCard) {
+            let g: MapRoom3CellGraphic = _loc2_.cellGraphic;
+            if (g != null && g.parent && _loc2_.DoesContainDisplayableBase()) {
+                this.m_SelectedCellGraphic = g;
+                g.selected = true;
+                this.m_MouseoverInfo.ioKeep(_loc2_, this.m_ScrollingCanvas.x + g.x * this.m_ScrollingCanvas.scaleX + MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX * 0.5, this.m_ScrollingCanvas.y + g.y * this.m_ScrollingCanvas.scaleY + MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY * 0.5);
+            } else {
+                this.m_MouseoverInfo.Hide();
+            }
+        } else if (_loc2_ != null) {
             this.SetSelectedCellGraphic(_loc2_.cellGraphic);
         } else if (_loc1_ != null) {
             this.SetMousedoverCellGraphic(_loc1_.cellGraphic);
@@ -450,6 +715,13 @@ export class MapRoom3Window extends Sprite {
         let _loc4_: int = (_loc2_ * _loc3_) | 0;
         let _loc5_: int = (this.m_CenterPoint.x - ((_loc2_ * 0.5) | 0)) | 0;
         let _loc6_: int = (this.m_CenterPoint.y - ((_loc3_ * 0.5) | 0)) | 0;
+        // (Inferno-only, 16 December: a drag or a key's scroll that hasn't crossed a cell changes no cell, so the cells
+        // aren't gone through again; zoomed far out there are thousands, and a drag asked on every move of the pointer)
+        let ioKey: string = _loc5_ + "," + _loc6_ + "," + _loc2_ + "," + _loc3_;
+        if (GLOBAL.INFERNO_ONLY && !param1 && this.m_TileBuffer && ioKey == this.ioLastBuffer) {
+            return;
+        }
+        this.ioLastBuffer = ioKey;
         let _loc17_: Vector<MapRoom3CellGraphic> = new Vector<MapRoom3CellGraphic>(0, false, MapRoom3CellGraphic);
         let _loc18_: Vector<MapRoom3CellGraphic> = new Vector<MapRoom3CellGraphic>(0, false, MapRoom3CellGraphic);
         for (_loc15_ of (this.m_TileBuffer ?? [])) {
@@ -540,6 +812,10 @@ export class MapRoom3Window extends Sprite {
         if (_loc2_ == null) {
             return;
         }
+        // (Inferno-only: not while the map flies somewhere: the cells under the pointer are being swapped round)
+        if (GLOBAL.INFERNO_ONLY && this.m_CenterPointForLoadingLocked) {
+            return;
+        }
         if (!MapRoom3Tutorial.instance.isClickableCell(_loc2_.cell)) {
             return;
         }
@@ -551,10 +827,17 @@ export class MapRoom3Window extends Sprite {
         if (_loc2_ == null) {
             return;
         }
+        if (GLOBAL.INFERNO_ONLY && this.m_CenterPointForLoadingLocked) {
+            return;
+        }
         if (_loc2_ == this.m_SelectedCellGraphic) {
             return;
         }
         if (this.m_SelectedCellGraphic != null && _loc2_.cell == this.m_SelectedCellGraphic.cell) {
+            return;
+        }
+        // (Inferno-only: a place under the open card doesn't take the card away while the pointer is on the card)
+        if (GLOBAL.INFERNO_ONLY && this.m_SelectedCellGraphic != null && this.m_MouseoverInfo.visible && this.m_MouseoverInfo.hitTestPoint(param1.stageX, param1.stageY, true)) {
             return;
         }
         this.SetSelectedCellGraphic(null);
@@ -574,6 +857,13 @@ export class MapRoom3Window extends Sprite {
             return;
         }
         if (this.m_SelectedCellGraphic != null && _loc2_.cell == this.m_SelectedCellGraphic.cell) {
+            return;
+        }
+        // (Inferno-only, 16 December: the pointer gone from the place onto its card (to press one of its buttons): the
+        // card stays, as if the place had been clicked; the original took it away, so its buttons could never be reached)
+        if (GLOBAL.INFERNO_ONLY && this.m_MouseoverInfo.visible && this.m_MouseoverInfo.hitTestPoint(param1.stageX, param1.stageY, true)) {
+            this.SetMousedoverCellGraphic(null);
+            this.SetSelectedCellGraphic(_loc2_);
             return;
         }
         this.SetSelectedCellGraphic(null);
@@ -615,6 +905,10 @@ export class MapRoom3Window extends Sprite {
         }
         if (param1 != null && param1.cell != null && param1.cell.DoesContainDisplayableBase()) {
             this.m_SelectedCellGraphic = param1;
+            // (Inferno-only: a place looked at, for Find's Recent)
+            if (GLOBAL.INFERNO_ONLY) {
+                MapRoom3Window.ioNoteRecent(param1.cell);
+            }
             this.m_SelectedCellGraphic.selected = true;
             _loc2_ = this.m_ScrollingCanvas.x + this.m_SelectedCellGraphic.x * this.m_ScrollingCanvas.scaleX + MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX * 0.5;
             _loc3_ = this.m_ScrollingCanvas.y + this.m_SelectedCellGraphic.y * this.m_ScrollingCanvas.scaleY + MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY * 0.5;
@@ -622,11 +916,109 @@ export class MapRoom3Window extends Sprite {
         }
     }
 
+    /** Inferno-only: the place's card put away (Esc). */
+    public ioCloseCard(): void {
+        this.SetSelectedCellGraphic(null);
+        this.SetMousedoverCellGraphic(null);
+    }
+
     public IsZoomedOut(): boolean {
+        // (Inferno-only: names and the stronghold's marks still show at the first step out)
+        if (GLOBAL.INFERNO_ONLY) {
+            return this.m_ScrollingCanvas.scaleX < 0.7;
+        }
         return this.m_ScrollingCanvas.scaleX < 1;
     }
 
+    /** Inferno-only: the zoom step the map is at, or going to (IO_ZOOMS). */
+    public ioZoomIndex(): int {
+        let best: int = 0;
+        let i: int = 0;
+        for (i = 1; i < MapRoom3Window.IO_ZOOMS.length; i++) {
+            if (Math.abs(MapRoom3Window.IO_ZOOMS[i] - this.ioZoomTarget) < Math.abs(MapRoom3Window.IO_ZOOMS[best] - this.ioZoomTarget)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** Inferno-only: whether there is a step further in (1) or out (-1). */
+    public ioCanZoom(dir: int): boolean {
+        let i: int = (this.ioZoomIndex() - dir) | 0;
+        return i >= 0 && i < MapRoom3Window.IO_ZOOMS.length;
+    }
+
+    /** Inferno-only: one zoom step in (1) or out (-1), keeping a stage point still (NaN: the middle). */
+    public ioZoomStep(dir: int, stageX: number = NaN, stageY: number = NaN): boolean {
+        if (!this.ioCanZoom(dir)) {
+            return false;
+        }
+        this.ioZoomTo(MapRoom3Window.IO_ZOOMS[(this.ioZoomIndex() - dir) | 0], stageX, stageY, 0.2);
+        return true;
+    }
+
+    /** Inferno-only: zooms to a scale, the stage point (NaN: the middle of the view) staying where it is. */
+    public ioZoomTo(scale: number, stageX: number = NaN, stageY: number = NaN, time: number = 0.2): void {
+        if (this.ioCleared || !this.m_ScrollingCanvas) {
+            return;
+        }
+        // (a move or a zoom under way is finished first, about its own point: a move's end unlocks the cells' loading,
+        // OnNavigationComplete; a killed move never did, and the cells stopped following the view)
+        TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
+        this.ioZoomTarget = scale;
+        MapRoom3Window.ioLastZoom = scale;
+        this.ioZoomPX = NaN;
+        this.ioZoomPY = NaN;
+        if (!isNaN(stageX) && !isNaN(stageY) && this.m_ScrollingCanvas.parent) {
+            let p: Point = this.m_ScrollingCanvas.parent.globalToLocal(new Point(stageX, stageY));
+            this.ioZoomPX = p.x;
+            this.ioZoomPY = p.y;
+        }
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.ioZoomButtons();
+        }
+        if (this.m_ScrollingCanvas.scaleX == scale) {
+            this.ioZoomDone();
+            return;
+        }
+        this.ioZooming = true;
+        if (time > 0) {
+            TweenLite.to(this.m_ScrollingCanvas, time, { "scaleX": scale, "ease": Quad.easeInOut, "onUpdate": as3.bind(this, this.OnZoomUpdate), "onComplete": as3.bind(this, this.ioZoomDone) });
+        } else {
+            this.m_ScrollingCanvas.scaleX = scale;
+            this.OnZoomUpdate();
+            this.ioZoomDone();
+        }
+    }
+
+    private ioZoomDone(): void {
+        if (this.ioCleared || !this.m_ScrollingCanvas) {
+            return;
+        }
+        this.ioZooming = false;
+        this.ioZoomPX = NaN;
+        this.ioZoomPY = NaN;
+        this.Resize();
+    }
+
+    /** Inferno-only: the mouse wheel zooms, towards the pointer (a trackpad's stream of small steps: one step at most so often). */
+    private ioOnWheel(e: MouseEvent): void {
+        if (!e || e.delta == 0 || MapRoom3Tutorial.instance.isStarted) {
+            return;
+        }
+        e.stopPropagation();
+        if (getTimer() - this.ioLastWheel < 220) {
+            return;
+        }
+        this.ioLastWheel = getTimer();
+        this.ioZoomStep(e.delta > 0 ? 1 : -1, e.stageX, e.stageY);
+    }
+
     public Zoom(param1: number, param2: number = 0): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioZoomTo(param1, NaN, NaN, param2);
+            return;
+        }
         if (this.m_ScrollingCanvas.scaleX == param1) {
             return;
         }
@@ -642,6 +1034,11 @@ export class MapRoom3Window extends Sprite {
         let _loc1_: number = this.m_ScrollingCanvas.scaleX / this.m_ScrollingCanvas.scaleY;
         let _loc2_: int = (GLOBAL.StageX + GLOBAL.StageWidth * 0.5) | 0;
         let _loc3_: int = (GLOBAL.StageY + GLOBAL.StageHeight * 0.5) | 0;
+        // (Inferno-only: the zoom keeps the pointer's (or the fingers') place still)
+        if (GLOBAL.INFERNO_ONLY && !isNaN(this.ioZoomPX)) {
+            _loc2_ = this.ioZoomPX | 0;
+            _loc3_ = this.ioZoomPY | 0;
+        }
         this.m_ScrollingCanvas.x -= _loc2_;
         this.m_ScrollingCanvas.y -= _loc3_;
         this.m_ScrollingCanvas.scaleX = this.m_ScrollingCanvas.scaleX;
@@ -659,10 +1056,24 @@ export class MapRoom3Window extends Sprite {
             this.m_RangeGlowLayer.filters = [this.RANGE_GLOW_FILTER];
             this.m_MouseoverRangeGlowLayer.filters = [this.MOUSEOVER_RANGE_GLOW_FILTER];
         }
+        // (Inferno-only, 16 December: each step of the zoom keeps the cells already shown and only adds or drops those at
+        // the edges, as a drag does (the names hidden meanwhile); the original made every cell over on every frame of the
+        // zoom. Its last step, at 1 or 0.5, draws them all again once (names shown close up only), as before)
+        if (GLOBAL.INFERNO_ONLY && this.ioZooming) {
+            this.m_InfoLayer.visible = false;
+            this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds(this.m_ScrollingCanvas.x | 0);
+            this.m_ScrollingCanvas.y = this.AdjustVerticalBounds(this.m_ScrollingCanvas.y | 0);
+            this.SetMousedoverCellGraphic(null);
+            this.SetSelectedCellGraphic(null);
+            this.UpdateMap(false);
+            return;
+        }
         this.Resize();
     }
 
     public Resize(): void {
+        this.m_InfoLayer.visible = true;
+        this.ioFadeGround();
         this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds(this.m_ScrollingCanvas.x | 0);
         this.m_ScrollingCanvas.y = this.AdjustVerticalBounds(this.m_ScrollingCanvas.y | 0);
         this.AdjustCenterPoint();
@@ -672,8 +1083,13 @@ export class MapRoom3Window extends Sprite {
     }
 
     private AdjustHorizontalBounds(param1: int): int {
-        let _loc2_: int = 0;
+        let _loc2_: number = 0;
         _loc2_ = (MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX) | 0;
+        // (Inferno-only, 16 December: the cell's size unrounded: 0.75, 0.35 and 0.25 give fractions, and rounding them
+        // 250 times over left the map's last columns and rows out of reach)
+        if (GLOBAL.INFERNO_ONLY) {
+            _loc2_ = MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX;
+        }
         let _loc3_: int = (GLOBAL.StageX + _loc2_ * 1.5) | 0;
         let _loc4_: int = (GLOBAL.StageX + GLOBAL.StageWidth - this.m_MapData.mapWidth * _loc2_ - _loc2_ * 2) | 0;
         if (param1 > _loc3_) {
@@ -686,10 +1102,14 @@ export class MapRoom3Window extends Sprite {
     }
 
     private AdjustVerticalBounds(param1: int): int {
-        let _loc2_: int = 0;
-        let _loc3_: int = 0;
+        let _loc2_: number = 0;
+        let _loc3_: number = 0;
         _loc2_ = (MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY) | 0;
         _loc3_ = (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * this.m_ScrollingCanvas.scaleY) | 0;
+        if (GLOBAL.INFERNO_ONLY) {
+            _loc2_ = MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY;
+            _loc3_ = MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * this.m_ScrollingCanvas.scaleY;
+        }
         let _loc4_: int = (GLOBAL.StageY + _loc2_ * 2) | 0;
         let _loc5_: int = (GLOBAL.StageY + GLOBAL.StageHeight - this.m_MapData.mapHeight * _loc3_ - _loc2_ * 3 + _loc3_) | 0;
         if (param1 > _loc4_) {

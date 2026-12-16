@@ -4,7 +4,7 @@ import { CellSchema } from "../../../schemas/CellSchema.js";
 import { postgres } from "../../../server.js";
 import { MapRoom3, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
-import { getGeneratedCells, cellKey } from "../../../services/maproom/v3/generateCells.js";
+import { getGeneratedCells, cellKey, lakeFootprints, LAKE_ALT, LAKE_FILL_ALT } from "../../../services/maproom/v3/generateCells.js";
 import type { MapCell } from "../../../services/maproom/v3/createCellData.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { createCellData } from "../../../services/maproom/v3/createCellData.js";
@@ -164,8 +164,9 @@ export const getMapRoomCells: KoaController = async (ctx) => {
       {
         world: worldid,
         map_version: MapRoomVersion.V3,
-        x: { $gte: minX - 1, $lte: maxX + 1 },
-        y: { $gte: minY - 1, $lte: maxY + 1 },
+        // (Inferno-only: wider, to see a player's home standing in a lava lake whose seed is asked for)
+        x: { $gte: minX - (infernoOnlyConfig.enabled ? 8 : 1), $lte: maxX + (infernoOnlyConfig.enabled ? 8 : 1) },
+        y: { $gte: minY - (infernoOnlyConfig.enabled ? 8 : 1), $lte: maxY + (infernoOnlyConfig.enabled ? 8 : 1) },
       },
       { populate: ["save"], fields: CELL_SAVE_FIELDS },
     );
@@ -286,7 +287,13 @@ export const getMapRoomCells: KoaController = async (ctx) => {
           cell = new WorldMapCell(undefined, x, y, 0);
           cell.base_type = EnumYardType.FORTIFICATION;
         } else if (genCell) {
-          cell = new WorldMapCell(undefined, genCell.x, genCell.y, genCell.altitude);
+          let alt = genCell.altitude;
+          // (Inferno-only: a lava lake that a player's home now stands in, from before the lakes, isn't drawn)
+          if (genCell.lake && alt !== undefined && alt >= LAKE_ALT && alt < LAKE_FILL_ALT) {
+            const under = lakeFootprints.get(cellKey(x, y)) ?? [];
+            if (under.some((k) => { const d = dbCellsByCoord.get(`${k >> 16},${k & 0xffff}`); return !!d && d.uid > 0 && !d.destroyed_at; })) alt = 0;
+          }
+          cell = new WorldMapCell(undefined, genCell.x, genCell.y, alt);
           cell.base_type = genCell.type || 0;
         } else {
           cell = new WorldMapCell(undefined, x, y, 0);

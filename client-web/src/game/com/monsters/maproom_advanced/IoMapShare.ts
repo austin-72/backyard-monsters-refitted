@@ -370,6 +370,7 @@ export class IoMapShare extends ASObject {
                 return;
             }
             if (MapRoomManager.instance.ioInMr3 && MapRoomManager.instance.isOpen && MapRoom3.mapRoom3Window) {
+                MapRoom3.mapRoom3Window.ioRemember();
                 MapRoom3.mapRoom3Window.NavigateToIndex(where);
                 return;
             }

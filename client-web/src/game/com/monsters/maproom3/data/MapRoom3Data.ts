@@ -2,11 +2,11 @@ import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Point } from "flash/geom";
 import { Dictionary, getTimer } from "flash/utils";
-import { Bookmark, EnumYardType, IMapRoomCell, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, URLLoaderApi , GLOBAL } from "@game";
+import { Bookmark, EnumYardType, IMapRoomCell, KEYS, LOGIN, PLEASEWAIT, MapRoom3, MapRoom3AllianceData, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, URLLoaderApi , GLOBAL } from "@game";
 
 export class MapRoom3Data extends ASObject {
     static {
-        as3.fields(this, { m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null });
+        as3.fields(this, { m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0 });
     }
 
     private static readonly CELL_LOAD_BUFFER_X: int = 30;
@@ -158,12 +158,57 @@ export class MapRoom3Data extends ASObject {
             _loc2_.push(["worldid", MapRoom3Data.DEBUG_WORLD_ID]);
         }
         _loc2_.push(["token", LOGIN.token]);
-        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "initworldmap", _loc2_, as3.bind(this, this.OnInitialPlayerCellDataLoaded));
+        this.ioInitPairs = _loc2_;
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "initworldmap", _loc2_, as3.bind(this, this.OnInitialPlayerCellDataLoaded), as3.bind(this, this.ioInitFailed));
+    }
+
+    // ---- Inferno-only, 16 December: opening Map Room 3 when the server doesn't answer. The original had no answer for a
+    // failure: "Opening Map..." stayed up for good (and its cells, once asked for, were never asked for again)
+    private ioInitPairs: any[];
+    private ioInitTries: int;
+    private ioCellsRetryAt: int;
+    private static readonly IO_INIT_TRIES: int = 3;
+
+    /** The first data failed (no answer, or an answer without cells): asked again twice, then the opening is given up. */
+    private ioInitFailed(param1: any = null): void {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return;
+        }
+        if (++this.ioInitTries < MapRoom3Data.IO_INIT_TRIES) {
+            setTimeout((): void => {
+                if (this.m_InitialPlayerCellData == null) {
+                    new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "initworldmap", this.ioInitPairs, as3.bind(this, this.OnInitialPlayerCellDataLoaded), as3.bind(this, this.ioInitFailed));
+                } else {
+                    this.OnInitialPlayerCellDataLoaded(this.m_InitialPlayerCellData);
+                }
+            }, 1500);
+            return;
+        }
+        this.ioInitTries = 0;
+        this.m_InitialPlayerCellData = null;
+        this.m_InitialCellData = null;
+        // (the map isn't opened: the wait taken down, the message said, Map Room 3 made afresh next time)
+        if (GLOBAL._showMapWaiting && MapRoomManager.instance.ioInMr3 && !MapRoomManager.instance.isOpen) {
+            GLOBAL._showMapWaiting = 0;
+            PLEASEWAIT.Hide();
+            MapRoomManager.instance.ioMr3Leave();
+            MapRoomManager.instance.ioMr3 = null;
+            GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
+        }
+    }
+
+    /** An answer that isn't the cells asked for (a failure the server put in words). */
+    private static ioNoCells(serverData: any): boolean {
+        return serverData == null || serverData.celldata == null || !Array.isArray(serverData.celldata);
     }
 
     private OnInitialPlayerCellDataLoaded(serverData: any): void {
         let _loc9_: int = 0;
         let _loc10_: int = 0;
+        if (GLOBAL.INFERNO_ONLY && (MapRoom3Data.ioNoCells(serverData) || (this.m_InitialCentrePoint == null && serverData.celldata.length == 0))) {
+            this.ioInitFailed();
+            return;
+        }
         this.m_InitialPlayerCellData = serverData;
         if (this.m_InitialCentrePoint == null) {
             this.m_InitialCentrePoint = new Point(serverData.celldata[0].x, serverData.celldata[0].y);
@@ -189,10 +234,15 @@ export class MapRoom3Data extends ASObject {
         }
         _loc8_.push(["token", LOGIN.token]);
         // TODO: Why does the server still return cells if we don't send a token? verify auth should fail?
-        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc8_, as3.bind(this, this.OnInitialCellDataLoaded));
+        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc8_, as3.bind(this, this.OnInitialCellDataLoaded), as3.bind(this, this.ioInitFailed));
     }
 
     private OnInitialCellDataLoaded(serverData: any): void {
+        if (GLOBAL.INFERNO_ONLY && MapRoom3Data.ioNoCells(serverData)) {
+            this.ioInitFailed();
+            return;
+        }
+        this.ioInitTries = 0;
         this.m_InitialCellData = serverData;
     }
 
@@ -261,7 +311,7 @@ export class MapRoom3Data extends ASObject {
         }
         _loc6_.push(["token", LOGIN.token]);
         this.m_PendingCellDataRequest = _loc6_;
-        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc6_, as3.bind(this, this.OnCellDataLoaded));
+        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc6_, as3.bind(this, this.OnCellDataLoaded), as3.bind(this, this.ioCellsFailed));
     }
 
     public UpdateCellLoading(param1: Point): void {
@@ -270,6 +320,9 @@ export class MapRoom3Data extends ASObject {
         let _loc15_: int = 0;
         let _loc16_: int = 0;
         if (this.m_PendingCellDataRequest != null) {
+            return;
+        }
+        if (GLOBAL.INFERNO_ONLY && this.ioCellsRetryAt && getTimer() < this.ioCellsRetryAt) {
             return;
         }
         let _loc2_: any[] = [];
@@ -281,6 +334,13 @@ export class MapRoom3Data extends ASObject {
         let _loc8_: int = param1.y | 0;
         let _loc9_: int = getTimer();
         let _loc10_: int = (MapRoom3Data.CELL_LOAD_BUFFER_X * MapRoom3Data.CELL_LOAD_BUFFER_Y * 4) | 0;
+        // (Inferno-only, 16 December: zoomed out the view is wider than the 60 x 60 cells round its middle that are asked
+        // for, so the cells at its edges stayed empty: at least the view and a margin)
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.mapRoom3Window) {
+            let v: Point = MapRoom3.mapRoom3Window.ioViewCells();
+            let half: int = (Math.max(MapRoom3Data.CELL_LOAD_BUFFER_X, Math.ceil(v.x / 2) + 3, Math.ceil(v.y / 2) + 3)) | 0;
+            _loc10_ = Math.max(_loc10_, (2 * half + 1) * (2 * half + 1)) | 0;
+        }
         let _loc11_: uint = 0;
         while (_loc11_ < _loc10_) {
             _loc13_ = (_loc7_ + _loc3_) | 0;
@@ -313,13 +373,42 @@ export class MapRoom3Data extends ASObject {
         }
         _loc12_.push(["token", LOGIN.token]);
         this.m_PendingCellDataRequest = _loc12_;
-        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc12_, as3.bind(this, this.OnCellDataLoaded));
+        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc12_, as3.bind(this, this.OnCellDataLoaded), as3.bind(this, this.ioCellsFailed));
+    }
+
+    /** Inferno-only: cells that didn't come are asked for again (after a few seconds), not left waiting for good. */
+    private ioCellsFailed(param1: any = null): void {
+        let pending: any[] = this.m_PendingCellDataRequest;
+        this.m_PendingCellDataRequest = null;
+        if (!pending || !this.m_ExpiryTimeByCellId) {
+            return;
+        }
+        try {
+            for (let id of JSON.parse(String(pending[0][1]))) {
+                if (this.m_ExpiryTimeByCellId.get(id) == -1) {
+                    this.m_ExpiryTimeByCellId.delete(id);
+                }
+            }
+        } catch (e) {
+        }
+        this.ioCellsRetryAt = getTimer() + 4000;
+        // (Map Room 3 closed to the player meanwhile (the panel's switch): said once, and no more asking)
+        let refused: any = param1 && param1.errorDetails && param1.errorDetails.data ? param1.errorDetails.data.io_refused : null;
+        if (refused == "mr3") {
+            this.ioCellsRetryAt = int.MAX_VALUE;
+            GLOBAL.Message(KEYS.Get("io_mr3_closed"));
+        }
     }
 
     private OnCellDataLoaded(serverData: any): void {
         if (this.m_PendingCellDataRequest == null) {
             return;
         }
+        if (GLOBAL.INFERNO_ONLY && MapRoom3Data.ioNoCells(serverData)) {
+            this.ioCellsFailed(serverData);
+            return;
+        }
+        this.ioCellsRetryAt = 0;
         this.m_PendingCellDataRequest = null;
         this.ParseCellData(serverData);
     }
@@ -338,7 +427,18 @@ export class MapRoom3Data extends ASObject {
         let index: int = 0;
         while (index < cellDataArrayLength) {
             cellData = cellDataArray[index];
-            (mapRoomCell = this.GetMapRoom3Cell(cellData.x | 0, cellData.y | 0)).Setup(cellData);
+            mapRoomCell = this.GetMapRoom3Cell(cellData.x | 0, cellData.y | 0);
+            // (Inferno-only, 16 December: a place the player no longer holds, or no longer a stronghold, loses its reach
+            // and its buffs' marks; the original only ever added them, so they stayed until the map opened again)
+            let ioWasMine: boolean = GLOBAL.INFERNO_ONLY && mapRoomCell.isDataLoaded && mapRoomCell.isOwnedByPlayer;
+            let ioWasStronghold: boolean = GLOBAL.INFERNO_ONLY && mapRoomCell.isDataLoaded && mapRoomCell.cellType == EnumYardType.STRONGHOLD;
+            mapRoomCell.Setup(cellData);
+            if (ioWasMine && !mapRoomCell.isOwnedByPlayer) {
+                this.ioUnlinkHeld(mapRoomCell);
+            }
+            if (ioWasStronghold && mapRoomCell.cellType != EnumYardType.STRONGHOLD) {
+                this.ioUnlinkStronghold(mapRoomCell);
+            }
             cellID = MapRoomManager.instance.CalculateCellId(mapRoomCell.cellX, mapRoomCell.cellY);
             this.m_ExpiryTimeByCellId.set(cellID, timer + MapRoom3Data.DEFAULT_CELL_EXPIRIY_TIME);
             if (mapRoomCell.isOwnedByPlayer) {
@@ -372,6 +472,34 @@ export class MapRoom3Data extends ASObject {
             param1.AddCellInAttackRange(_loc2_);
             _loc2_.AddInAttackRangeOf(param1);
             _loc5_++;
+        }
+    }
+
+    private static ioDrop(v: Vector<MapRoom3Cell>, c: MapRoom3Cell): void {
+        if (v) {
+            let i: int = v.indexOf(c);
+            if (i >= 0) {
+                v.splice(i, 1);
+            }
+        }
+    }
+
+    /** Inferno-only: a place no longer the player's: out of their list, its reach gone. */
+    private ioUnlinkHeld(c: MapRoom3Cell): void {
+        MapRoom3Data.ioDrop(this.m_PlayerOwnedCells as any, c);
+        let reach: Vector<MapRoom3Cell> = c.cellsInAttackRange;
+        if (reach) {
+            for (let t of reach) {
+                MapRoom3Data.ioDrop(t.inAttackRangeOfCells, c);
+            }
+            reach.length = 0;
+        }
+    }
+
+    /** Inferno-only: a stronghold no more: the places around it no longer in its range (20, the largest). */
+    private ioUnlinkStronghold(c: MapRoom3Cell): void {
+        for (let t of this.GetHexCellsInRange(c, 20)) {
+            MapRoom3Data.ioDrop(t.inRangeOfStrongholds, c);
         }
     }
 

@@ -4,6 +4,14 @@ import { User } from "../../../database/models/user.model.js";
 import { postgres } from "../../../server.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { MapRoom3 } from "../../../enums/MapRoom.js";
+import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
+import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { EnumYardType } from "../../../enums/EnumYardType.js";
+import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
+import { getGeneratedCells } from "../../../services/maproom/v3/generateCells.js";
+import { IO_MR3_ECONOMY, MR3_TAKEOVER_DAMAGE } from "../../../config/MapRoom3Config.js";
+import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
+import { mr3AllianceTags } from "../../../services/maproom/v3/ioMr3.js";
 import { mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
 
 /**
@@ -27,6 +35,9 @@ export const ioMr3Header: KoaController = async (ctx) => {
     io_bookmarks: await mr3Bookmarks(user.userid),
     // (for places shared in chat: their world's short tag, as Map Room 2's: IoMapShare.Token3)
     world: user.save.worldid ?? "",
+    // (16 December, loop 3: what the card tells: a resource place's yield an hour by level, and the damage that takes a
+    // place over: baseSave's takeover)
+    io_rules: { perHour: IO_MR3_ECONOMY.perHour, storage: IO_MR3_ECONOMY.storage, takeover: MR3_TAKEOVER_DAMAGE },
   };
 };
 
@@ -52,4 +63,116 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
   const price = await mr3AttackPrice(user, user.save, x, y);
   ctx.status = Status.OK;
   ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny };
+};
+
+/** The world's structures, as one byte a cell (the same for every world: generateCells), made once. */
+let ioMinimapBase: Uint8Array | null = null;
+
+const MINIMAP_CODE: Record<number, number> = {
+  [EnumYardType.RESOURCE]: 1,
+  [EnumYardType.STRONGHOLD]: 2,
+  [EnumYardType.FORTIFICATION]: 3,
+  [EnumYardType.OUTPOST]: 4,
+};
+
+/**
+ * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): the whole map for the
+ * minimap, one byte a cell, row by row (base64): 0 nothing, 1 a resource place, 2 a stronghold, 3 a defender, 4 a tribe
+ * outpost, 5 a lava lake; then what players hold: 10 your home, 11 a place you hold, 12 your alliance's or a friendly one's, 13 a
+ * hostile's, 14 a neutral's (a home's code + 10: 20-24 the same, for a player's home).
+ */
+export const ioMr3MinimapCtl: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  if (!user.save) throw mr3Refusal("No main yard.");
+  const W = MapRoom3.WIDTH;
+  const H = MapRoom3.HEIGHT;
+  if (!ioMinimapBase) {
+    const base = new Uint8Array(W * H);
+    for (const c of getGeneratedCells().values()) {
+      // (5: a lava lake's cell)
+      const code = c.type !== undefined ? MINIMAP_CODE[c.type] : c.lake ? 5 : undefined;
+      if (code && c.x >= 0 && c.x < W && c.y >= 0 && c.y < H) base[c.y * W + c.x] = code;
+    }
+    ioMinimapBase = base;
+  }
+  const map = Uint8Array.from(ioMinimapBase);
+  const held = await postgres.em.find(
+    WorldMapCell,
+    { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: { $gt: 0 }, destroyed_at: null },
+    { fields: ["x", "y", "uid", "base_type"] }
+  );
+  const ownerIds = [...new Set(held.map((c) => c.uid).filter((u) => u !== user.userid))];
+  const owners = ownerIds.length
+    ? await postgres.em.find(User, { userid: { $in: ownerIds } }, { fields: ["userid", "alliance_id"] })
+    : [];
+  const allianceOf = new Map(owners.map((u) => [u.userid, Number(u.alliance_id) || 0]));
+  const stances = await findRelationships(user.alliance_id, [...new Set([...allianceOf.values()].filter(Boolean))]);
+  for (const c of held) {
+    if (c.x < 0 || c.x >= W || c.y < 0 || c.y >= H) continue;
+    let code: number;
+    if (c.uid === user.userid) code = 11;
+    else {
+      const rel = cellRelationship(user.alliance_id, allianceOf.get(c.uid) ?? 0, stances);
+      code = rel === EnumBaseRelationship.ALLY ? 12 : rel === EnumBaseRelationship.NEUTRAL ? 14 : 13;
+    }
+    if (c.base_type === EnumYardType.PLAYER) code = c.uid === user.userid ? 20 : code + 10;
+    map[c.y * W + c.x] = code;
+  }
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, width: W, height: H, map: Buffer.from(map).toString("base64") };
+};
+
+const FindSchema = z.object({ q: z.string().max(40).optional().default(""), alliance: z.coerce.number().int().optional().default(0) });
+
+/**
+ * Inferno-only (16 December, as Map Room 2's sidebar: Find a player, Alliance): the players with a Map Room 3 home on
+ * this world whose name has `q` in it (at least 2 letters; 30 at most), or with `alliance` 1 the player's alliance's;
+ * each with their alliance's tag, how the player stands with them (as the map's plates: 0 you, 2 ally or friendly,
+ * 1 hostile, 3 neutral), their home and how many places they hold.
+ */
+export const ioMr3FindCtl: KoaController = async (ctx) => {
+  const { q, alliance } = FindSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  if (!user.save) throw mr3Refusal("No main yard.");
+  const needle = q.trim().toLowerCase();
+  if (!alliance && needle.length < 2) {
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, players: [] };
+    return;
+  }
+  if (alliance && !user.alliance_id) {
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, players: [] };
+    return;
+  }
+  const params: unknown[] = [String(user.save.worldid), MapRoomVersion.V3, EnumYardType.PLAYER];
+  let where = "";
+  if (alliance) {
+    where = "u.alliance_id = ?";
+    params.push(user.alliance_id);
+  } else {
+    where = "lower(u.username) LIKE ?";
+    params.push("%" + needle.replace(/[%_\\]/g, (m) => "\\" + m) + "%");
+  }
+  const rows = await postgres.em.getConnection().execute<{ userid: number; username: string; alliance_id: number | null; x: number; y: number; held: string }[]>(
+    `SELECT u.userid, u.username, u.alliance_id, h.x, h.y,
+            (SELECT count(*) FROM bym.world_map_cell c WHERE c.world_id = h.world_id AND c.map_version = h.map_version AND c.uid = u.userid AND c.base_type <> h.base_type AND c.destroyed_at IS NULL) AS held
+       FROM bym.world_map_cell h JOIN bym."user" u ON u.userid = h.uid
+      WHERE h.world_id = ? AND h.map_version = ? AND h.base_type = ? AND h.uid > 0 AND h.destroyed_at IS NULL AND ${where}
+      ORDER BY lower(u.username) LIMIT 30`,
+    params
+  );
+  const allianceIds = [...new Set(rows.map((r) => Number(r.alliance_id) || 0).filter(Boolean))];
+  const [tags, stances] = await Promise.all([mr3AllianceTags(allianceIds), findRelationships(user.alliance_id, allianceIds)]);
+  ctx.status = Status.OK;
+  ctx.body = {
+    error: 0,
+    players: rows.map((r) => {
+      const a = Number(r.alliance_id) || 0;
+      const rel = r.userid === user.userid ? 0 : cellRelationship(user.alliance_id, a, stances);
+      return { id: r.userid, n: r.username, t: tags.get(a) ?? "", r: rel, x: r.x, y: r.y, h: Number(r.held) || 0 };
+    }),
+  };
 };

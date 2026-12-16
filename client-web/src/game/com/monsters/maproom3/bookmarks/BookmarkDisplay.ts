@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { Bitmap, BitmapData } from "flash/display";
 import { MouseEvent } from "flash/events";
-import { Bookmark, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3BookmarkDisplay } from "@game";
+import { Bookmark, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3BookmarkDisplay } from "@game";
 
 export class BookmarkDisplay extends MapRoom3BookmarkDisplay {
     static {
@@ -23,7 +23,7 @@ export class BookmarkDisplay extends MapRoom3BookmarkDisplay {
         this.m_DamageBarIcon = new Bitmap(_loc4_);
         this.m_DamageBarIcon.y = this.m_ThumbnailIcon.height - _loc4_.height;
         this.imageHolder.addChild(this.m_DamageBarIcon);
-        this.nameText.htmlText = "<b>" + this.m_BookmarkToDisplay.displayName + "</b>";
+        this.nameText.htmlText = "<b>" + (GLOBAL.INFERNO_ONLY ? String(this.m_BookmarkToDisplay.displayName).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;") : this.m_BookmarkToDisplay.displayName) + "</b>";
         this.descriptionText.htmlText = KEYS.Get("mr3_bookmark_coordinates_info", { "v1": param1.cellX, "v2": param1.cellY });
         this.addEventListener(MouseEvent.CLICK, as3.bind(this, this.OnSelected), false, 0, true);
     }

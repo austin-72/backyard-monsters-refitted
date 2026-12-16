@@ -61,8 +61,12 @@ const DEVIL_MONSTER: Record<string, string> = {
  */
 const FOOTPRINT: Record<number, number> = {
   1: 70, 2: 70, 3: 70, 4: 70, 5: 90, 6: 80, 7: 30, 8: 100, 9: 80, 10: 100, 11: 90, 12: 70, 13: 100,
-  14: infernoOnlyConfig.enabled ? 130 : 160, 16: 100, // (the Under Hall: 130 since 3 October, the Town Hall's) 17: 20, 19: 80, 21: 70, 22: 90, 24: 20, 26: 80, 51: 90, 52: 40, 113: 80,
+  // (the Under Hall: 130 since 3 October, the Town Hall's; on 16 December the rest of this line came back out of the
+  // comment that had swallowed it, which had turned every wall and booby trap around by a 70 footprint, not 20)
+  14: infernoOnlyConfig.enabled ? 130 : 160, 16: 100, 17: 20, 19: 80, 21: 70, 22: 90, 24: 20, 26: 80, 51: 90, 52: 40, 113: 80,
   114: 160, 116: 100, 119: 100, 128: 160, 129: 70, 130: 70, 132: 70,
+  // Map Room 3's own buildings (16 December): the Spurtz Cannons, the Stronghold, the Resource Outpost and the Defender
+  136: 70, 137: 70, 138: 130, 139: 130, 140: 130,
 };
 
 /**

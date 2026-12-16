@@ -1,65 +1,110 @@
-import os as _os
-ROOT=_os.path.abspath(_os.path.join(_os.path.dirname(__file__),"..","..",".."))
-OUTDIR=_os.environ.get("MR3_ART_OUT", "/tmp/mr3-art")
+"""Map Room 3's Inferno ground (`background.jpg`, seamless 1024 x 1024).
 
+16 December, the user's: "The inferno MR3 background needs to be similar to the inferno MR2 background but in original
+MR3 style". Its materials are Map Room 2's Inferno ground (the hell-maproom2 tiles, client-web/public/embed/_assets/
+hellmap): red netherrack (land1-4: a crimson rock with a fine rough grain, dark pits and a few round knobs) and bone
+gravel (sand1-2: pale bone shards on dark grit). Its make-up is the original Map Room 3's meadow: one soft field mottled
+light and dark at about a cell and a half (land1's brighter red to land3's darker), with soft-edged clearings here and
+there (the original's dirt; here bone gravel), nothing in hard hexes. Lit from the upper left, as the game is. Seeds
+are fixed: the same picture comes out again.
+    python3 ground.py            (writes $MR3_ART_OUT/background.jpg)"""
+import os as _os
+OUTDIR = _os.environ.get("MR3_ART_OUT", "/tmp/mr3-art")
 import numpy as np, cv2
-def wblur(a,s):
-    p=int(s*4)+2
-    b=np.pad(a,((p,p),(p,p)),mode='wrap')
-    return cv2.GaussianBlur(b,(0,0),s)[p:-p,p:-p]
-rng=np.random.default_rng(666)
-N=1024
-def pnoise(beta, seed, lo=2):
-    r=np.random.default_rng(seed)
-    f=np.fft.fftfreq(N)*N
-    fx,fy=np.meshgrid(f,f)
-    k=np.sqrt(fx**2+fy**2); k[0,0]=1
-    amp=1/k**beta; amp[k<lo]=0
-    ph=r.uniform(0,2*np.pi,(N,N))
-    n=np.real(np.fft.ifft2(amp*np.exp(1j*ph)))
-    n=(n-n.mean())/n.std()
-    return n
-base=pnoise(1.6,1)*0.6+pnoise(1.0,2,lo=40)*0.4      # mottled ash, fine grain
-large=pnoise(2.2,3)                                 # big patches
-# periodic Voronoi cracks
-pts=rng.uniform(0,N,(140,2))
-tiled=np.concatenate([pts+np.array([dx,dy])*N for dx in (-1,0,1) for dy in (-1,0,1)])
-yy,xx=np.mgrid[0:N,0:N].astype(np.float32)
-d1=np.full((N,N),1e9,np.float32); d2=np.full((N,N),1e9,np.float32)
-for p in tiled:
-    d=np.hypot(xx-p[0],yy-p[1])
-    m=d<d1
-    d2=np.where(m,d1,np.minimum(d2,d))
-    d1=np.where(m,d,d1)
-edge=d2-d1                                  # 0 on the cracks
-# wobble the cracks with noise so they aren't straight
-wob=pnoise(1.3,4,lo=6)*4.5
-edge=edge+wob
-crack=np.clip(1-np.abs(edge)/3.2,0,1)**1.5   # thin dark lines
-crackwide=np.clip(1-np.abs(edge)/9,0,1)
-# colour
-t=np.clip(0.5+0.18*base+0.12*large,0,1)[...,None]
-dark=np.array([28,16,13],np.float32); light=np.array([104,56,38],np.float32)
-img=dark+(light-dark)*t
-# plates slightly raised: lighten near centre of plates, darker at their rims
-plate=np.clip(d1/ (d2+1e-3),0,1)[...,None]
-img*= (1.06-0.18*plate)
-img*= (1-0.55*crack[...,None])
-# ember glow in some cracks (where large-scale noise is high), kept rare so things on top read
-hot=np.clip((large-0.55)*1.6,0,1)*np.clip((pnoise(1.8,5)-0.1)*1.4,0,1)
-glow_core=crack*hot
-glow=wblur(glow_core.astype(np.float32),5)
-glow=glow/ (glow.max()+1e-6)
-ember=np.array([255,110,25],np.float32); core=np.array([255,215,120],np.float32)
-img=img*(1-0.55*glow[...,None])+ember*0.55*glow[...,None]
-img=img*(1-0.8*glow_core[...,None])+core*0.8*glow_core[...,None]
-# fine speckle (ash grains)
-sp=rng.normal(0,1,(N,N)).astype(np.float32)
-sp=wblur(sp,0.7)
-img+=sp[...,None]*5
-img=np.clip(img,0,255).astype(np.uint8)
-cv2.imwrite(OUTDIR+'/background.jpg',cv2.cvtColor(img,cv2.COLOR_RGB2BGR),[cv2.IMWRITE_JPEG_QUALITY,88])
-print(img.reshape(-1,3).mean(0))
-# seam check tile 2x2 preview
-t2=np.tile(img,(2,2,1))
-pass  # cv2.imwrite('/tmp/mr3/bg_tile.png',cv2.cvtColor(cv2.resize(t2,(1024,1024),interpolation=cv2.INTER_AREA),cv2.COLOR_RGB2BGR))
+
+N = 1024
+
+
+def wblur(a, sx, sy=None):
+    """Gaussian blur that wraps round (the picture tiles)."""
+    sy = sx if sy is None else sy
+    p = int(max(sx, sy) * 4) + 2
+    b = np.pad(a, ((p, p), (p, p)), mode="wrap")
+    return cv2.GaussianBlur(b, (0, 0), sigmaX=sx, sigmaY=sy)[p:-p, p:-p]
+
+
+def pnoise(beta, seed, lo=2, hi=None):
+    """Periodic noise with a 1/k^beta spectrum between wave numbers lo and hi (tiles seamlessly)."""
+    r = np.random.default_rng(seed)
+    f = np.fft.fftfreq(N) * N
+    fx, fy = np.meshgrid(f, f)
+    k = np.sqrt(fx ** 2 + fy ** 2)
+    k[0, 0] = 1
+    amp = 1 / k ** beta
+    amp[k < lo] = 0
+    if hi:
+        amp[k > hi] = 0
+    n = np.real(np.fft.ifft2(amp * np.exp(1j * r.uniform(0, 2 * np.pi, (N, N)))))
+    return ((n - n.mean()) / n.std()).astype(np.float32)
+
+
+def smooth(e0, e1, x):
+    t = np.clip((x - e0) / (e1 - e0), 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+rng = np.random.default_rng(1216)
+
+# --- the field: netherrack red, mottled light and dark (land1 to land3) at about 100-200 px
+mott = pnoise(2.2, 11, lo=3) * 0.8 + pnoise(1.8, 12, lo=10, hi=40) * 0.3
+dark = np.array([100, 27, 18], np.float32)
+light = np.array([158, 50, 32], np.float32)
+t = smooth(-1.6, 1.6, mott)[..., None]
+img = dark + (light - dark) * t
+
+# --- netherrack's grain: a fine rough relief, lit from the upper left, with dark pits
+g = wblur(rng.normal(0, 1, (N, N)).astype(np.float32), 0.8)
+g = g / g.std()
+g2 = wblur(rng.normal(0, 1, (N, N)).astype(np.float32), 2.0)
+g2 = g2 / g2.std()
+hgt = g * 0.6 + g2 * 0.6
+# round knobs (land1's lumps), a few hundred, each a little dome
+yy, xx = np.mgrid[-9:10, -9:10].astype(np.float32)
+for _ in range(520):
+    r = rng.uniform(2.5, 6.5)
+    dome = np.sqrt(np.clip(1 - (xx ** 2 + yy ** 2) / (r * r), 0, 1)) * rng.uniform(1.6, 2.8)
+    x, y = rng.integers(0, N, 2)
+    ys = (np.arange(-9, 10) + y) % N
+    xs = (np.arange(-9, 10) + x) % N
+    hgt[np.ix_(ys, xs)] += dome
+gx = np.roll(hgt, -1, 1) - np.roll(hgt, 1, 1)
+gy = np.roll(hgt, -1, 0) - np.roll(hgt, 1, 0)
+lit = np.clip(1 + (-gx - gy) * 0.16, 0.6, 1.4)[..., None]
+img *= lit
+pits = smooth(1.3, 2.2, -g)[..., None]
+img = img * (1 - 0.45 * pits)
+
+# --- bone gravel clearings (the original's dirt patches; Map Room 2's sand): about 9% of the ground, soft edges
+cl = pnoise(2.4, 21, lo=4, hi=40) + 0.2 * pnoise(1.8, 22, lo=12, hi=50)
+cm = (0.9 * smooth(0.6, 1.8, cl))[..., None]
+grit = np.full((N, N), 0, np.float32)
+can = np.zeros((N + 40, N + 40), np.float32)
+for _ in range(90000):
+    x, y = rng.uniform(0, N + 40, 2)
+    a = rng.uniform(0, np.pi)
+    l = rng.uniform(1.5, 5)
+    cv2.line(can, (int(x), int(y)), (int(x + np.cos(a) * l), int(y + np.sin(a) * l)), float(rng.uniform(0.25, 1.0)), int(rng.choice([1, 1, 2])), cv2.LINE_AA)
+can[:, :40] = np.maximum(can[:, :40], can[:, N:N + 40])
+can[:40, :] = np.maximum(can[:40, :], can[N:N + 40, :])
+grit = wblur(can[:N, :N], 0.5)
+grit = np.clip(grit, 0, 1.2)
+gravel = np.array([40, 35, 31], np.float32) + grit[..., None] * np.array([120, 114, 100], np.float32)
+# lit like the rock: a shard's upper left edge brighter
+gr_g = np.roll(grit, 1, 0) + np.roll(grit, 1, 1) - np.roll(grit, -1, 0) - np.roll(grit, -1, 1)
+gravel *= np.clip(1 + 0.25 * gr_g, 0.7, 1.3)[..., None]
+gravel *= (1 + 0.1 * g2[..., None])
+img = img * (1 - cm) + gravel * cm
+# a darker, scorched band where the gravel meets the rock
+rim = (smooth(0.35, 0.75, cl) - smooth(0.75, 1.2, cl))[..., None] * 0.25
+img = img * (1 - rim) + np.array([56, 18, 12], np.float32) * rim
+
+# --- soft relief from the mottling, as the original's meadow has
+h = wblur(mott * 0.6 - cl * 0.25, 3)
+gx = np.roll(h, -1, 1) - np.roll(h, 1, 1)
+gy = np.roll(h, -1, 0) - np.roll(h, 1, 0)
+img *= np.clip(1 + (-gx - gy) * 2.2, 0.85, 1.15)[..., None]
+
+img = np.clip(img, 0, 255).astype(np.uint8)
+_os.makedirs(OUTDIR, exist_ok=True)
+cv2.imwrite(OUTDIR + "/background.jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
+print("mean", img.reshape(-1, 3).mean(0).round(), "clearings", round(float(cm.mean()), 3))

@@ -39,9 +39,22 @@ export class Maproom3JumpPopup extends MapRoomPopupJump {
 
     protected keyUpOnX(param1: KeyboardEvent): void {
         let _loc2_: uint = param1.keyCode;
+        // (Inferno-only, 16 December: Enter in X goes on to Y, or jumps when Y is filled in already)
+        if (GLOBAL.INFERNO_ONLY && (_loc2_ == Keyboard.NUMPAD_ENTER || _loc2_ == Keyboard.ENTER)) {
+            if (String(this.tY.text).replace(/\s/g, "") != "") {
+                this.clickedJump();
+            } else if (this.stage) {
+                this.stage.focus = this.tY;
+            }
+        }
     }
 
     protected clickedJump(param1: MouseEvent = null): void {
+        // (Inferno-only, 16 December: only whole numbers: letters or an empty box went to 0)
+        if (GLOBAL.INFERNO_ONLY && !(/^\s*\d+\s*$/.test(String(this.tX.text)) && /^\s*\d+\s*$/.test(String(this.tY.text)))) {
+            GLOBAL.Message(KEYS.Get("map_coordinateoffmap"));
+            return;
+        }
         this.targetCell = MapRoomManager.instance.FindCell(Number(this.tX.text) | 0, Number(this.tY.text) | 0);
         if (!this.targetCell || this.targetCell.baseType == EnumYardType.BORDER) {
             GLOBAL.Message(KEYS.Get("map_coordinateoffmap"));

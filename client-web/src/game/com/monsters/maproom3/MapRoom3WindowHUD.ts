@@ -3,11 +3,13 @@ import { Vector, int, uint } from "as3";
 import { Bitmap, BitmapData, Sprite, StageDisplayState } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
-import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager } from "@game";
+import { getTimer } from "flash/utils";
+import { Point } from "flash/geom";
+import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
     static {
-        as3.fields(this, { ioMoveButton: null, ioFrames: 0, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
+        as3.fields(this, { ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
     }
 
     private static readonly MENU_BUTTONS_BAR_MARGIN_WIDTH: uint = 10;
@@ -107,6 +109,17 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_JumpButton = new StoneButton();
         this.m_JumpButton.SetupKey("btn_jump", 12);
         this.m_JumpButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.OnJumpButtonClicked));
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioBackBtn = new StoneButton();
+            this.ioBackBtn.SetupKey("io_mr3_back", 12);
+            this.ioBackBtn.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioBackClicked));
+            this.ioFindBtn = new StoneButton();
+            this.ioFindBtn.SetupKey("io_mr3_find", 12);
+            this.ioFindBtn.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioFindClicked));
+            this.ioTargetsBtn = new StoneButton();
+            this.ioTargetsBtn.SetupKey("io_map3_targets", 12);
+            this.ioTargetsBtn.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioTargetsClicked));
+        }
         this.m_LeftMenuButtonsBar.addChild(this.m_JumpButton);
         this.m_CoordinatesPanel = new Sprite();
         this.m_LeftMenuButtonsBar.addChild(this.m_CoordinatesPanel);
@@ -150,12 +163,41 @@ export class MapRoom3WindowHUD extends Sprite {
         _loc4_ = (this.m_BookmarksButton.getButtonHeight() * 0.5) | 0;
         _loc5_ = (_loc3_ - _loc4_) | 0;
         _loc6_ = MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH | 0;
-        this.m_BookmarksButton.x = _loc6_;
-        this.m_BookmarksButton.y = _loc5_;
-        _loc6_ = (_loc6_ + (this.m_BookmarksButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        // (Inferno-only, 16 December, the user's: "organize the UI better": the left bar is for getting around (Jump,
+        // Back, Find, Targets, Bookmarks, where you are); the right one for your yard (Find My Yard, Move Home, Enter))
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.m_BookmarksButton.x = _loc6_;
+            this.m_BookmarksButton.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.m_BookmarksButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        }
         this.m_JumpButton.x = _loc6_;
         this.m_JumpButton.y = _loc5_;
         _loc6_ = (_loc6_ + (this.m_JumpButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        if (this.ioBackBtn) {
+            this.m_JumpButton.parent.addChild(this.ioBackBtn);
+            this.ioBackBtn.x = _loc6_;
+            this.ioBackBtn.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.ioBackBtn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+            this.ioBackButton();
+        }
+        if (this.ioFindBtn) {
+            this.m_JumpButton.parent.addChild(this.ioFindBtn);
+            this.ioFindBtn.x = _loc6_;
+            this.ioFindBtn.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.ioFindBtn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        }
+        if (this.ioTargetsBtn) {
+            this.m_JumpButton.parent.addChild(this.ioTargetsBtn);
+            this.ioTargetsBtn.x = _loc6_;
+            this.ioTargetsBtn.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.ioTargetsBtn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        }
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_BookmarksButton.x = _loc6_;
+            this.m_BookmarksButton.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.m_BookmarksButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+            this.ioTips();
+        }
         this.m_CoordinatesPanel.x = _loc6_;
         this.m_CoordinatesPanel.y = _loc5_;
         _loc6_ = (_loc6_ + (this.m_CoordinatesPanel.width + MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH)) | 0;
@@ -188,8 +230,141 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_StrongholdBookmarksBar.frameHeader.addEventListener(MouseEvent.CLICK, as3.bind(this.m_StrongholdBookmarksDisplayList, this.m_StrongholdBookmarksDisplayList.NavigateToNextBookmark), false, 0, true);
         this.m_StrongholdBookmarksBar.x = this.m_ResourceBookmarksBar.width + MapRoom3WindowHUD.BOOKMARKS_BAR_SPACING;
         this.m_BookmarksBar.addChild(this.m_StrongholdBookmarksBar);
+        if (GLOBAL.INFERNO_ONLY) {
+            // (the quest dock's state before the map opened, put back when it closes: Clear)
+            this.ioDockWas = UI_BOTTOM._missions ? UI_BOTTOM._missions.visible : true;
+            this.ioMinimap = new IoMr3Minimap(GLOBAL._SCREEN && GLOBAL._SCREEN.width >= 1100 ? 180 : 150);
+            this.addChild(this.ioMinimap);
+        }
         this.UpdateResourcesDisplay();
         this.PositionHUDElements();
+    }
+
+    /** Inferno-only: Back dimmed while there is nowhere to go back to. */
+    public ioBackButton(): void {
+        if (this.ioBackBtn) {
+            this.ioBackBtn.alpha = MapRoom3Window.ioBack.length ? 1 : 0.5;
+        }
+    }
+
+    private ioTargetsClicked(param1: MouseEvent): void {
+        if (this.ioTargets && this.ioTargets.open) {
+            this.ioCloseFind();
+            return;
+        }
+        this.ioCloseFind();
+        this.ioTargets = new IoMr3Targets();
+        this.addChild(this.ioTargets);
+        this.ioPlaceFind();
+    }
+
+    /** Inferno-only: Targets opened or put away (T), Jump (J), Bookmarks (B). */
+    public ioToggleTargets(): void {
+        this.ioTargetsClicked(null);
+    }
+
+    public ioOpenJump(): void {
+        this.OnJumpButtonClicked(null);
+    }
+
+    public ioOpenBookmarks(): void {
+        this.OnBookmarksButtonClicked(null);
+    }
+
+    /** Inferno-only: Find opened or put away (the F key). */
+    public ioToggleFind(): void {
+        this.ioFindClicked(null);
+    }
+
+    private ioFindClicked(param1: MouseEvent): void {
+        if (this.ioFind && this.ioFind.open) {
+            this.ioCloseFind();
+            return;
+        }
+        this.ioCloseFind();
+        this.ioFind = new IoMr3Find();
+        this.addChild(this.ioFind);
+        this.ioPlaceFind();
+    }
+
+    /** Inferno-only: Find's panel put away (Esc, the map closing); whether it was open. */
+    public ioCloseFind(): boolean {
+        let was: boolean = false;
+        if (this.ioFind) {
+            was = this.ioFind.open;
+            this.ioFind.Close();
+            this.ioFind = null;
+        }
+        if (this.ioTargets) {
+            was = was || this.ioTargets.open;
+            this.ioTargets.Close();
+            this.ioTargets = null;
+        }
+        return was;
+    }
+
+    /** Find's and Targets' panels: in the right column under the minimap (the critics': not over the places on the left
+     * you came to look at); where there isn't the room, above the left bar. */
+    private ioPlaceFind(): void {
+        let panel: Sprite = this.ioFind && this.ioFind.open ? this.ioFind : (this.ioTargets && this.ioTargets.open ? this.ioTargets : null);
+        if (!panel || !this.m_LeftMenuButtonsBar) {
+            return;
+        }
+        let h: number = panel == this.ioFind ? IoMr3Find.H : IoMr3Targets.H;
+        let w: number = panel == this.ioFind ? IoMr3Find.W : IoMr3Targets.W;
+        let top: number = this.ioMinimap ? this.ioMinimap.y + this.ioMinimap.shownHeight + 10 : GLOBAL._SCREEN.y + 60;
+        let bottom: number = this.m_RightMenuButtonsBar ? this.m_RightMenuButtonsBar.y - 6 : GLOBAL._SCREEN.y + GLOBAL._SCREEN.height;
+        if (bottom - top >= h) {
+            panel.x = GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - w - 12;
+            panel.y = top;
+        } else {
+            panel.x = this.m_LeftMenuButtonsBar.x + 4;
+            panel.y = this.m_LeftMenuButtonsBar.y - h - 6;
+        }
+    }
+
+    // ---- Inferno-only: tooltips on the bars' buttons, with their keys (the critics': nobody knew F or H were there)
+    private ioTips(): void {
+        let tips: any[] = [[this.m_JumpButton, "io_mr3_tip_jump"], [this.ioBackBtn, "io_mr3_tip_back"], [this.ioFindBtn, "io_mr3_tip_find"], [this.ioTargetsBtn, "io_mr3_tip_targets"], [this.m_BookmarksButton, "io_mr3_tip_bookmarks"], [this.m_FindBaseButton, "io_mr3_tip_home"]];
+        for (let t of tips) {
+            let b: any = t[0];
+            let key: string = t[1];
+            if (!b) {
+                continue;
+            }
+            b.addEventListener(MouseEvent.ROLL_OVER, (e: MouseEvent): void => {
+                this.ioShowTip(b, KEYS.Get(key));
+            });
+            b.addEventListener(MouseEvent.ROLL_OUT, (e: MouseEvent): void => {
+                this.HideOptionButtonToolTip();
+            });
+        }
+    }
+
+    /** The bars' tooltip, over a button. */
+    private ioShowTip(b: any, text: string): void {
+        if (!b || !b.stage || !this.m_OptionButtonToolTip) {
+            return;
+        }
+        let tip: any = this.m_OptionButtonToolTip;
+        tip.visible = true;
+        tip.mcText.htmlText = "<b>" + text + "</b>";
+        tip.mcText.x = 10 - tip.mcText.width;
+        tip.mcBG.x = tip.mcText.x - 5;
+        tip.mcBG.width = tip.mcText.width + 10;
+        let p: Point = this.globalToLocal(b.localToGlobal(new Point(0, 0)));
+        let w: number = b.getButtonWidth ? b.getButtonWidth() : b.width;
+        tip.x = Math.max(GLOBAL._SCREEN.x + tip.mcText.width + 4, Math.min(GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - 14, p.x + w * 0.5 + tip.mcText.width * 0.5 - 10));
+        tip.y = p.y - 34;
+        if (tip.parent) {
+            tip.parent.setChildIndex(tip, tip.parent.numChildren - 1);
+        }
+    }
+
+    private ioBackClicked(param1: MouseEvent): void {
+        if (MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.ioGoBack();
+        }
     }
 
     public get bookmarksPopup(): BookmarksPopup {
@@ -207,6 +382,26 @@ export class MapRoom3WindowHUD extends Sprite {
     }
 
     public Clear(): void {
+        // (Inferno-only, 16 December: the resources' ticker stopped with it: a frame's tick reaches every listener, on the
+        // stage or not, so each closed Map Room 3 went on ticking (and was kept) until the page was closed)
+        this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.ioTick));
+        if (GLOBAL.INFERNO_ONLY && UI_BOTTOM._missions) {
+            UI_BOTTOM._missions.visible = this.ioDockWas;
+        }
+        if (this.ioMinimap) {
+            this.ioMinimap.Clear();
+            this.ioMinimap = null;
+        }
+        this.ioCloseFind();
+        if (this.ioFindBtn) {
+            this.ioFindBtn.removeEventListener(MouseEvent.CLICK, as3.bind(this, this.ioFindClicked));
+        }
+        if (this.ioTargetsBtn) {
+            this.ioTargetsBtn.removeEventListener(MouseEvent.CLICK, as3.bind(this, this.ioTargetsClicked));
+        }
+        if (this.ioBackBtn) {
+            this.ioBackBtn.removeEventListener(MouseEvent.CLICK, as3.bind(this, this.ioBackClicked));
+        }
         this.m_BookmarksPopup.Hide();
         this.m_BookmarksPopup = null;
         this.m_BookmarksBar.removeChild(this.m_StrongholdBookmarksBar);
@@ -230,7 +425,10 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_CoordinatesPanel.removeChild(this.m_CoordinatesLabel);
         this.m_CoordinatesPanel.removeChild(this.m_CoordinatesBackground);
         this.m_LeftMenuButtonsBar.removeChild(this.m_CoordinatesPanel);
-        this.m_LeftMenuButtonsBar.removeChild(this.m_BookmarksButton);
+        // (Inferno-only: Bookmarks is in the right bar there)
+        if (this.m_BookmarksButton.parent) {
+            this.m_BookmarksButton.parent.removeChild(this.m_BookmarksButton);
+        }
         this.removeChild(this.m_LeftMenuButtonsBar);
         this.m_CoordinatesLabel = null;
         this.m_CoordinatesBackground = null;
@@ -299,6 +497,14 @@ export class MapRoom3WindowHUD extends Sprite {
             _loc3_ = Number(GLOBAL._resources["r" + _loc1_ + "max"]);
             _loc4_ = Math.max(0, Math.min(1, _loc2_ / _loc3_));
             display.tR.htmlText = "<b>" + GLOBAL.FormatNumber(_loc2_) + "</b>";
+            // (Inferno-only, 16 December: a big number a size smaller until it fits; its last digits ran out of the box)
+            if (GLOBAL.INFERNO_ONLY && (display.tR.numLines > 1 || display.tR.textWidth > display.tR.width - 4)) {
+                let size: int = Number(display.tR.getTextFormat().size) || 14;
+                while (size > 8 && (display.tR.numLines > 1 || display.tR.textWidth > display.tR.width - 4)) {
+                    size--;
+                    display.tR.htmlText = "<font size='" + size + "'><b>" + GLOBAL.FormatNumber(_loc2_) + "</b></font>";
+                }
+            }
             display.mcBar.width = MapRoom3WindowHUD.REOURCE_BAR_WIDTH * _loc4_;
             _loc1_++;
         }
@@ -310,6 +516,7 @@ export class MapRoom3WindowHUD extends Sprite {
         this.PositionOptionsButtonBar();
         this.PositionLeftMenuButtonsBar();
         this.PositionRightMenuButtonsBar();
+        this.ioPlaceFind();
     }
 
     private PositionResourcesDisplay(): void {
@@ -328,6 +535,10 @@ export class MapRoom3WindowHUD extends Sprite {
     private PositionOptionsButtonBar(): void {
         this.m_OptionButtonsBar.x = GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - this.m_OptionButtonsBar.width - MapRoom3WindowHUD.OPTION_BUTTONS_BAR_PADDING_RIGHT;
         this.m_OptionButtonsBar.y = GLOBAL._SCREEN.y + MapRoom3WindowHUD.OPTION_BUTTONS_BAR_PADDING_TOP;
+        if (this.ioMinimap) {
+            this.ioMinimap.x = GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - this.ioMinimap.size - 12;
+            this.ioMinimap.y = this.m_OptionButtonsBar.y + this.m_OptionButtonsBar.height + 10;
+        }
     }
 
     public PositionLeftMenuButtonsBar(): void {
@@ -347,22 +558,77 @@ export class MapRoom3WindowHUD extends Sprite {
             return;
         }
         this.m_RightMenuButtonsBar.x = (GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - this.m_RightMenuButtonsContainerBackground.width) | 0;
+        // (Inferno-only, 16 December, the user's: "while in MR3 dont show the quests at all": the bar in the corner)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_RightMenuButtonsBar.y = (GLOBAL._SCREEN.y + GLOBAL._SCREEN.height - this.m_RightMenuButtonsContainerBackground.height) | 0;
+            return;
+        }
         if (UI_BOTTOM._missions != null && UI_BOTTOM._missions.frame != null) {
             this.m_RightMenuButtonsBar.y = (UI_BOTTOM._missions.y + UI_BOTTOM._missions.frame.y - this.m_RightMenuButtonsContainerBackground.height + 1) | 0;
         }
     }
 
     private ioMoveButton: StoneButton;
+
+    /** Inferno-only (16 December): Back (MapRoom3Window.ioGoBack), after Jump. */
+    private ioBackBtn: StoneButton;
+
+    /** Inferno-only (16 December): Find (IoMr3Find), after Back, and its panel while it is open. */
+    private ioFindBtn: StoneButton;
+
+    private ioFind: IoMr3Find;
+
+    /** Inferno-only (16 December): Targets (IoMr3Targets), after Find, and its panel while it is open. */
+    private ioTargetsBtn: StoneButton;
+
+    private ioTargets: IoMr3Targets;
+
+    private ioDockWas: boolean;
+
+    /** Inferno-only (16 December): the minimap, under the zoom buttons. */
+    public ioMinimap: IoMr3Minimap;
     private ioFrames: int;
+    private ioMoveAt: int;
+    private ioJumpAt: int;
+    private ioJump: Maproom3JumpPopup;
 
     private ioTick(param1: Event): void {
         if (++this.ioFrames % 20 == 0) {
             this.UpdateResourcesDisplay();
         }
+        // (16 December, the user's: "while in MR3 dont show the quests at all so we have more room"; the game shows the
+        // dock again from several places, so it is kept hidden while the map is open, and shown on leaving: Clear)
+        if (UI_BOTTOM._missions && UI_BOTTOM._missions.visible && this.stage) {
+            UI_BOTTOM._missions.visible = false;
+        }
+        if (this.ioMinimap && this.ioFrames % 4 == 0) {
+            this.ioMinimap.update();
+        }
+        // (16 December, the critics': Targets is a list taken when it opened; as the map's cells load it grows)
+        if (this.ioTargets && this.ioFrames % 90 == 45 && this.ioTargets.open) {
+            this.ioTargets.RefreshIfChanged();
+        }
+        // (16 December, the critics': "Resource Outposts (0)" and "Strongholds (0)" took the top of the map to say
+        // nothing: each shows once you hold one)
+        if (this.ioFrames % 20 == 1 && this.m_ResourceBookmarksBar && this.m_StrongholdBookmarksBar && BookmarksManager.instance) {
+            let nr: int = BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_PLAYER_RESOURCES).length;
+            let ns: int = BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_PLAYER_STRONGHOLDS).length;
+            if (this.m_ResourceBookmarksBar.visible != nr > 0 || this.m_StrongholdBookmarksBar.visible != ns > 0) {
+                this.m_ResourceBookmarksBar.visible = nr > 0;
+                this.m_StrongholdBookmarksBar.visible = ns > 0;
+                this.m_StrongholdBookmarksBar.x = nr > 0 ? this.m_ResourceBookmarksBar.width + MapRoom3WindowHUD.BOOKMARKS_BAR_SPACING : 0;
+                this.PositionBookmarksBar();
+            }
+        }
     }
 
     /** Inferno-only: Move Home asked first, then the server picks a free place; home, then Map Room 3 again, there. */
     private ioMoveClicked(param1: MouseEvent): void {
+        // (16 December: a double click asked twice, and both could be answered)
+        if (getTimer() - this.ioMoveAt < 1000) {
+            return;
+        }
+        this.ioMoveAt = getTimer();
         GLOBAL.Message(KEYS.Get("io_mr3_move_ask"), KEYS.Get("io_mr3_move"), (): void => {
             PLEASEWAIT.Show(KEYS.Get("wait_relocating"));
             new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "relocate", [], (data: any): void => {
@@ -384,7 +650,15 @@ export class MapRoom3WindowHUD extends Sprite {
     }
 
     protected OnJumpButtonClicked(param1: MouseEvent): void {
+        // (Inferno-only, 16 December: a double click queued a second Jump window behind the first)
+        if (GLOBAL.INFERNO_ONLY) {
+            if (getTimer() - this.ioJumpAt < 1000 || (this.ioJump && this.ioJump.stage)) {
+                return;
+            }
+            this.ioJumpAt = getTimer();
+        }
         let _loc2_: Maproom3JumpPopup = new Maproom3JumpPopup();
+        this.ioJump = _loc2_;
         _loc2_.addEventListener(Maproom3JumpPopup.k_clickedJump, as3.bind(this, this.clickedJump));
         POPUPS.Push(_loc2_);
     }
@@ -398,11 +672,17 @@ export class MapRoom3WindowHUD extends Sprite {
         this.DisplayCoordinatesOfCell(_loc3_);
     }
 
+    /** Inferno-only: Find My Yard, from the keys (H). */
+    public ioGoHome(): void {
+        this.OnFindBaseButtonClicked(null);
+    }
+
     private OnFindBaseButtonClicked(param1: MouseEvent): void {
         // (Inferno-only: the Map Room 3 home, not the Map Room 2 one in GLOBAL._mapHome)
         let ioHome: any = GLOBAL.INFERNO_ONLY && MapRoomManager.instance.ioMr3 ? MapRoomManager.instance.ioMr3.ioHomeCell : null;
         if (ioHome) {
             MapRoom3.mapRoom3Window.NavigateToCell(ioHome);
+            this.DisplayCoordinatesOfCell(ioHome);
             return;
         }
         if (GLOBAL._mapHome != null) {
@@ -414,13 +694,42 @@ export class MapRoom3WindowHUD extends Sprite {
         BASE.LoadBase(null, 0, GLOBAL._homeBaseID, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.PLAYER);
     }
 
+    /** Inferno-only (16 December): both zoom buttons side by side, each dimmed at its end of the zoom steps (MapRoom3Window.IO_ZOOMS). */
+    public ioZoomButtons(): void {
+        if (!GLOBAL.INFERNO_ONLY || !this.m_ZoomOutButton || !MapRoom3.mapRoom3Window) {
+            return;
+        }
+        let w: MapRoom3Window = MapRoom3.mapRoom3Window;
+        this.m_ZoomOutButton.visible = true;
+        this.m_ZoomInButton.visible = true;
+        this.m_ZoomOutButton.x = 0;
+        this.m_ZoomInButton.x = this.m_ZoomOutButton.width + MapRoom3WindowHUD.OPTION_BUTTONS_BAR_BUTTON_SPACING;
+        this.m_FullscreenButton.x = this.m_ZoomInButton.x + this.m_ZoomInButton.width + MapRoom3WindowHUD.OPTION_BUTTONS_BAR_BUTTON_SPACING;
+        this.m_ZoomOutButton.alpha = w.ioCanZoom(-1) ? 1 : 0.4;
+        this.m_ZoomInButton.alpha = w.ioCanZoom(1) ? 1 : 0.4;
+        this.m_ZoomOutButton.buttonMode = w.ioCanZoom(-1);
+        this.m_ZoomInButton.buttonMode = w.ioCanZoom(1);
+        if (this.ioMinimap) {
+            this.ioMinimap.zoomText = Math.round(w.ioZoomTarget * 100) + "%";
+        }
+        this.Resize();
+    }
+
     private OnZoomOutButtonClicked(param1: MouseEvent): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3.mapRoom3Window.ioZoomStep(-1);
+            return;
+        }
         this.m_ZoomOutButton.visible = false;
         this.m_ZoomInButton.visible = true;
         MapRoom3.mapRoom3Window.Zoom(0.5, MapRoom3WindowHUD.ZOOM_TIME);
     }
 
     private OnZoomInButtonClicked(param1: MouseEvent): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3.mapRoom3Window.ioZoomStep(1);
+            return;
+        }
         this.m_ZoomInButton.visible = false;
         this.m_ZoomOutButton.visible = true;
         MapRoom3.mapRoom3Window.Zoom(1, MapRoom3WindowHUD.ZOOM_TIME);
@@ -431,7 +740,7 @@ export class MapRoom3WindowHUD extends Sprite {
     }
 
     private OnZoomOutButtonMouseOver(param1: MouseEvent): void {
-        this.ShowOptionButtonToolTip("settings_zoomout", Number(param1.target.x), Number(param1.target.y));
+        this.ShowOptionButtonToolTip(GLOBAL.INFERNO_ONLY ? "io_mr3_tip_zoomout" : "settings_zoomout", Number(param1.target.x), Number(param1.target.y));
     }
 
     private OnZoomOutButtonMouseOut(param1: MouseEvent): void {
@@ -439,7 +748,7 @@ export class MapRoom3WindowHUD extends Sprite {
     }
 
     private OnZoomInButtonMouseOver(param1: MouseEvent): void {
-        this.ShowOptionButtonToolTip("settings_zoomin", Number(param1.target.x), Number(param1.target.y));
+        this.ShowOptionButtonToolTip(GLOBAL.INFERNO_ONLY ? "io_mr3_tip_zoomin" : "settings_zoomin", Number(param1.target.x), Number(param1.target.y));
     }
 
     private OnZoomInButtonMouseOut(param1: MouseEvent): void {
@@ -475,7 +784,8 @@ export class MapRoom3WindowHUD extends Sprite {
 
     public DisplayCoordinatesOfCell(param1: MapRoom3Cell): void {
         if (param1 != null && param1.isBorder == false) {
-            this.m_CoordinatesLabel.text = param1.cellX.toString() + "," + param1.cellY.toString();
+            // (Inferno-only, loop 3, the critics': "179,23" read as a field to type in)
+            this.m_CoordinatesLabel.text = GLOBAL.INFERNO_ONLY ? "X " + param1.cellX + "  Y " + param1.cellY : param1.cellX.toString() + "," + param1.cellY.toString();
         } else {
             this.m_CoordinatesLabel.text = "";
         }

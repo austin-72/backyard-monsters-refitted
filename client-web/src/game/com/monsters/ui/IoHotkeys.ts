@@ -1,8 +1,8 @@
 import * as as3 from "as3";
 import { int } from "as3";
-import { KeyboardEvent } from "flash/events";
+import { Event, KeyboardEvent } from "flash/events";
 import { TextField, TextFieldType } from "flash/text";
-import { ArcadeWindow, ATTACK, BUILDINGS, CasinoWindow, com_monsters_maproom_advanced_MapRoom as MapRoom, CREATUREBUTTON, GLOBAL, IoTd, IoTdUi, KEYS, MAP, MapRoomManager, MESSAGE, PLANNER, QUESTS, IoTilt, UI2, UI_BOTTOM, WMATTACK } from "@game";
+import { ArcadeWindow, ArrowKeyState, ATTACK, BUILDINGS, CasinoWindow, com_monsters_maproom_advanced_MapRoom as MapRoom, CREATUREBUTTON, GLOBAL, IoTd, IoTdUi, KEYS, MAP, MapRoomManager, MESSAGE, PLANNER, QUESTS, IoTilt, MapRoom3, MapRoom3Window, UI2, UI_BOTTOM, WMATTACK } from "@game";
 
 /**
  * Inferno-only (15 October, QoL #35 and #38): keys in the player's own yard.
@@ -11,6 +11,7 @@ import { ArcadeWindow, ATTACK, BUILDINGS, CasinoWindow, com_monsters_maproom_adv
  *  - B the build menu, P the Yard Planner, T the Store, M the map, Q the Quest Book, F full screen, and ? the list of
  *    keys (#38). (C banks every harvester, R reloads the last fling in an attack, Enter and Esc close: IoEscape.)
  *
+ * On Map Room 3 (16 December): the arrows or W A S D move (held: MapRoom3Window.KeyScroll).
  * On the map (#41): the arrows or W A S D move, + and - zoom, H home, B bookmarks the place in the middle, F Find
  * (MapRoomPopup.ioKey). In an attack (#80): 1 to 9 put one of that row's monsters in the Flinger (Shift: as many as
  * fit), Space flings where the pointer is, and Esc with nothing to close empties the Flinger.
@@ -36,6 +37,40 @@ export class IoHotkeys {
             } catch (err) {
             }
         });
+        // (16 December: Map Room 3 scrolls while an arrow is held (MapRoom3Window.KeyScroll), so it needs the key's
+        // letting go too; always passed on, so a key let go while typing doesn't stay held)
+        // (and none left held when the window loses the keyboard: its letting go never comes then)
+        stage.addEventListener(Event.DEACTIVATE, (e: Event): void => {
+            ArrowKeyState.Reset();
+        });
+        stage.addEventListener(KeyboardEvent.KEY_UP, (e: KeyboardEvent): void => {
+            try {
+                let a: int = IoHotkeys.mr3Arrow(e.keyCode | 0);
+                if (a) {
+                    ArrowKeyState.KeyUp({ "keyCode": a } as any);
+                }
+            } catch (err) {
+            }
+        });
+    }
+
+    /** Map Room 3's arrow for a key (W A S D too, as on Map Room 2), 0 for none. */
+    private static mr3Arrow(k: int): int {
+        switch (k) {
+            case 37:
+            case 65:
+                return 37;
+            case 39:
+            case 68:
+                return 39;
+            case 38:
+            case 87:
+                return 38;
+            case 40:
+            case 83:
+                return 40;
+        }
+        return 0;
     }
 
     /** Whether the keys are the yard's now. */
@@ -98,6 +133,11 @@ export class IoHotkeys {
             IoHotkeys.showList();
             return;
         }
+        // (16 December, loop 3: and Map Room 3's own keys, on it)
+        if (k == 191 && e.shiftKey && !(e as any).repeat && MapRoomManager.instance.isOpen && MapRoomManager.instance.ioInMr3 && IoHotkeys.nothingOpen()) {
+            GLOBAL.Message(KEYS.Get("io_mr3_keys_list"));
+            return;
+        }
         if (CasinoWindow.isOpen && GLOBAL.INFERNO_ONLY) {
             // (QoL #386: the Pit's keys)
             if (!e.shiftKey && !IoHotkeys.messageUp()) {
@@ -114,6 +154,44 @@ export class IoHotkeys {
         }
         if (IoHotkeys.attacking) {
             IoHotkeys.attackKey(k, e.shiftKey);
+            return;
+        }
+        // (16 December: Map Room 3's arrows (and W A S D), which nothing passed to it before, so its keys never moved it)
+        if (!e.shiftKey && GLOBAL.INFERNO_ONLY && MapRoomManager.instance.isOpen && MapRoomManager.instance.ioInMr3 && MapRoom3.mapRoom3Window) {
+            let a: int = IoHotkeys.mr3Arrow(k);
+            if (a && IoHotkeys.nothingOpen()) {
+                ArrowKeyState.KeyDown({ "keyCode": a } as any);
+            } else if (IoHotkeys.nothingOpen()) {
+                // (16 December, as Map Room 2's, QoL #41: + and - zoom, H goes home)
+                if (k == 187 || k == 107 || k == 61) {
+                    MapRoom3.mapRoom3Window.ioZoomStep(1);
+                } else if (k == 189 || k == 109 || k == 173) {
+                    MapRoom3.mapRoom3Window.ioZoomStep(-1);
+                } else if ((e as any).repeat) {
+                    // (16 December, loop 3: a held key isn't pressed again and again: held, T and F flickered their
+                    // panels and Backspace went all the way Back)
+                    return;
+                } else if (k == 48 || k == 96) {
+                    // (0: close up, 9: as far out as it goes, the critics')
+                    MapRoom3.mapRoom3Window.ioZoomTo(MapRoom3Window.IO_ZOOMS[0]);
+                } else if (k == 57 || k == 105) {
+                    MapRoom3.mapRoom3Window.ioZoomTo(MapRoom3Window.IO_ZOOMS[MapRoom3Window.IO_ZOOMS.length - 1]);
+                } else if (k == 72 && MapRoom3.mapRoom3WindowHUD) {
+                    MapRoom3.mapRoom3WindowHUD.ioGoHome();
+                } else if (k == 70 && MapRoom3.mapRoom3WindowHUD) {
+                    // (F opens Find, as on Map Room 2)
+                    MapRoom3.mapRoom3WindowHUD.ioToggleFind();
+                } else if (k == 84 && MapRoom3.mapRoom3WindowHUD) {
+                    // (T Targets, J Jump, B Bookmarks, Backspace Back: the critics')
+                    MapRoom3.mapRoom3WindowHUD.ioToggleTargets();
+                } else if (k == 74 && MapRoom3.mapRoom3WindowHUD) {
+                    MapRoom3.mapRoom3WindowHUD.ioOpenJump();
+                } else if (k == 66 && MapRoom3.mapRoom3WindowHUD) {
+                    MapRoom3.mapRoom3WindowHUD.ioOpenBookmarks();
+                } else if (k == 8) {
+                    MapRoom3.mapRoom3Window.ioGoBack();
+                }
+            }
             return;
         }
         if (!e.shiftKey && GLOBAL.INFERNO_ONLY && MapRoomManager.instance.isOpen && MapRoom._mc && MapRoom._mc.parent && IoHotkeys.nothingOpen()) {
@@ -242,6 +320,14 @@ export class IoHotkeys {
 
     /** Esc in an attack with nothing to close (IoEscape): the Flinger emptied. */
     public static escNothing(): void {
+        // (16 December: on Map Room 3, Esc puts away the place's card that is open)
+        if (GLOBAL.INFERNO_ONLY && MapRoomManager.instance.isOpen && MapRoomManager.instance.ioInMr3 && MapRoom3.mapRoom3Window) {
+            // (and Find's panel first, when it is open)
+            if (!MapRoom3.mapRoom3WindowHUD || !MapRoom3.mapRoom3WindowHUD.ioCloseFind()) {
+                MapRoom3.mapRoom3Window.ioCloseCard();
+            }
+            return;
+        }
         if (!IoHotkeys.attacking) {
             return;
         }

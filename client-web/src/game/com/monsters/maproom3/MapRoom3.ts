@@ -82,6 +82,10 @@ export class MapRoom3 extends ASObject implements IMapRoom {
     /** Inferno-only: the world Map Room 3 is on (its header), for places shared in chat (IoMapShare.Token3). */
     public static ioWorld: string = "";
 
+    /** Inferno-only (16 December, loop 3): the server's rules the card tells (ioheader's io_rules: a resource place's
+     * yield an hour by level, its storage, and the damage that takes a place over). */
+    public static ioRules: any = null;
+
     public set mapWidth(param1: int) {
     }
 
@@ -106,6 +110,7 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             }
             this.m_CurrentBookmarkData = serverData.io_bookmarks || {};
             MapRoom3.ioWorld = String(serverData.world || "");
+            MapRoom3.ioRules = serverData.io_rules || null;
         }
         this.m_MapRoom3Data = new MapRoom3Data(serverData);
         this.m_MapRoom3Data.LoadInitialCellData(this.m_LastCenterPoint);
@@ -155,6 +160,17 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             MapRoom3.ioFocus = null;
         }
         MapRoom3.m_MapRoom3Window.Init(this.m_LastCenterPoint);
+        // (Inferno-only, 16 December: the map opens at the zoom it was left at this session, as Map Room 2's)
+        if (GLOBAL.INFERNO_ONLY) {
+            if (MapRoom3Window.ioLastZoom != 1) {
+                MapRoom3.m_MapRoom3Window.ioZoomTo(MapRoom3Window.ioLastZoom, NaN, NaN, 0);
+            }
+            MapRoom3.m_MapRoom3WindowHUD.ioZoomButtons();
+        }
+        // (Inferno-only, 16 December: the coordinates box shows where the map opened, not empty until the pointer is over a cell)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3.m_MapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapRoom3Data.GetMapRoom3Cell(this.m_LastCenterPoint.x | 0, this.m_LastCenterPoint.y | 0));
+        }
         // (Inferno-only, the user's #42: a short word the first time, in place of the original's tutorial)
         if (GLOBAL.INFERNO_ONLY && GLOBAL.StatGet("io_mr3_intro") < 1) {
             GLOBAL.StatSet("io_mr3_intro", 1);

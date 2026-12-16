@@ -13,7 +13,7 @@ export class BookmarksPopupMenuItem extends MapRoom3BookmarksPopupItemDisplay {
         super.$ctor();
         this.m_BookmarkToDisplay = param1;
         this.buttonMode = true;
-        this.nameText.htmlText = param1.displayName;
+        this.nameText.text = param1.displayName; // (as text: a player's name is never markup)
         this.nameText.mouseEnabled = false;
         this.coordinatesText.htmlText = "(" + param1.cellX.toString() + "," + param1.cellY.toString() + ")";
         this.coordinatesText.mouseEnabled = false;
@@ -37,7 +37,7 @@ export class BookmarksPopupMenuItem extends MapRoom3BookmarksPopupItemDisplay {
         }
         if (this.m_BookmarkToDisplay.mapCell.isDataLoaded == true) {
             this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.WaitForDataToLoad));
-            this.nameText.htmlText = this.m_BookmarkToDisplay.displayName;
+            this.nameText.text = this.m_BookmarkToDisplay.displayName;
             return;
         }
     }

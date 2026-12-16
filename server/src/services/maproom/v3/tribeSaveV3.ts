@@ -15,6 +15,10 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { fetchTribeData } from "../v2/tribeSaveV2.js";
+import { devilify } from "../../../game-data/tribes/devil/devilify.js";
+
+/** Bone walls (building 17). */
+const WALL = 17;
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 
 /**
@@ -85,8 +89,8 @@ export const tribeSaveV3 = async (baseid: string, worldid: string): Promise<Save
   const genCell = getGeneratedCells().get(cellKey(cellX, cellY));
   const structureType = genCell?.type;
 
-  // Inferno-only (15 December, the user's #13): every Map Room 3 yard is an Inferno tribe's, the same yards as Map Room
-  // 2's wild yards (tribeSaveV2's fetchTribeData: the devil versions, with any layout an admin designed), at the
+  // Inferno-only (15 December, the user's #13): every Map Room 3 yard is an Inferno tribe's (until 16 December the same
+  // yards as Map Room 2's wild yards; Map Room 3's own layouts now, below), at the
   // structure's own level; the tribe is the original's for the cell ((x + y) % 4). The save keeps the structure's own
   // wmid (RESOURCE, STRONGHOLD, FORTIFICATION; a tribe outpost its tribe's), which baseSave's takeover reads; the game
   // is sent the tribe's (baseLoad).
@@ -96,9 +100,46 @@ export const tribeSaveV3 = async (baseid: string, worldid: string): Promise<Save
       structureType === EnumYardType.OUTPOST || structureType === EnumYardType.FORTIFICATION
         ? genCell!.level ?? 45
         : calculateStructureLevel(cellX, cellY, structureType);
-    const { tribeSave } = fetchTribeData(tribeIndex, level);
+    // (16 December, the user's: "they should be the regular MR3 bases translated to inferno MR3") the original Map
+    // Room 3 layout for the structure and level (a tribe outpost its tribe's), turned into Inferno buildings the way
+    // Map Room 2's devil yards are (devilify: Inferno towers, bone walls, half a turn); Map Room 2's devil yard only
+    // where Map Room 3 has no layout for that level.
+    const template =
+      structureType === EnumYardType.OUTPOST
+        ? OUTPOST_SAVES[tribeIndex]?.[level]
+        : STRUCTURE_SAVES[structureType]?.[level];
+    const tribeSave = template ? devilify(template) : fetchTribeData(tribeIndex, level).tribeSave;
+    // (its own copy: devilify's is shared by every place of the level)
+    const buildingdata = structuredClone(tribeSave.buildingdata ?? {}) as Record<string, Record<string, unknown>>;
+    // (16 December, the critics': the original layouts mix wall levels, and the Inferno's walls look different at each
+    // level, so a yard looked patched together: every wall at the yard's highest wall level, or its level's tenth)
+    if (template) {
+      const walls = Object.values(buildingdata).filter((b) => Number(b.t) === WALL);
+      const top = Math.max(0, ...walls.map((b) => Number(b.l) || 0));
+      const wallLevel = Math.min(5, top || Math.max(1, Math.ceil(level / 10)));
+      for (const w of walls) w.l = wallLevel;
+      // (16 December, loop 3, the critics': some layouts (the level 50 stronghold, Legionnaire's and Dreadnaut's
+      // outposts) have single walls standing alone in the open, read as litter: a wall with nothing within 40 goes)
+      // (loop 4: again until none goes, so a pair left alone by the first pass goes too)
+      for (let pass = 0; pass < 4; pass++) {
+        const all = Object.entries(buildingdata);
+        let gone = 0;
+        for (const [key, w] of all) {
+          if (Number(w.t) !== WALL) continue;
+          const wx = Number(w.X);
+          const wy = Number(w.Y);
+          const near = all.filter(([k, b]) => k !== key && buildingdata[k] && Math.hypot(Number(b.X) - wx, Number(b.Y) - wy) <= 40).length;
+          if (near < 2) {
+            delete buildingdata[key];
+            gone++;
+          }
+        }
+        if (!gone) break;
+      }
+    }
     return postgres.em.create(Save, {
       ...tribeSave,
+      buildingdata,
       baseid,
       level,
       wmid: structureType === EnumYardType.OUTPOST ? tribeIndex * 10 + 1 : structureType,

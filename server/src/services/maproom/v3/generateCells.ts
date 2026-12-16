@@ -7,6 +7,7 @@ import { getDefenderCoords } from "./getDefenderCoords.js";
 import { getDefenderLevels } from "./getDefenderLevels.js";
 import { calculateStructureLevel } from "./calculateStructureLevel.js";
 import { isValidPosition } from "./utils/isValidPosition.js";
+import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 
 import {
   CELL_SEED,
@@ -29,7 +30,28 @@ export interface GeneratedCell {
   altitude?: number;
   type?: number;
   level?: number;
+  /** Inferno-only: a lava lake's cell (its seed, or a cell under its picture): blocked, no home goes here */
+  lake?: boolean;
 }
+
+/**
+ * Inferno-only (16 December, the critics' and the user's "some lava pits might be cool"): Map Room 3's lava lakes. The
+ * seed cell (altitude LAKE_ALT + shape*2 + variant, 81-88) draws the lake's picture centred on itself; the other cells
+ * under the picture get LAKE_FILL_ALT (89): blocked, drawing nothing. A lake goes only where every cell under its
+ * picture, and a margin round it, is free, so it never covers a place.
+ */
+export const LAKE_ALT = 81;
+export const LAKE_FILL_ALT = 89;
+/** each shape's picture (px at zoom 1, the cell pitch is 104 x 50) */
+const LAKE_SHAPES = [
+  { w: 150, h: 92 }, // a pool
+  { w: 280, h: 150 }, // a lake
+  { w: 430, h: 130 }, // a long lake
+  { w: 420, h: 230 }, // a big lake
+];
+/** seed cell key -> the keys of the cells under its picture (getCells drops a lake a player's home now stands in) */
+export const lakeFootprints = new Map<number, number[]>();
+const cellPx = (x: number, y: number) => ({ px: x * 104 + (y & 1 ? 52 : 0), py: y * 50 });
 
 let cachedCells: Map<number, GeneratedCell> | null = null;
 
@@ -157,6 +179,65 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   }
 
   // ============================================================================
+  // PHASE 3.5 (Inferno-only): lava lakes, about one in three 10 x 10 blocks
+  // ============================================================================
+  const nearLake = new Set<number>();
+  if (infernoOnlyConfig.enabled) {
+    const lakeRng = alea(CELL_SEED + "-lakes");
+    const BLOCK = 10;
+    const MARGIN = 4;
+    for (let by = 0; by < HEIGHT; by += BLOCK) {
+      for (let bx = 0; bx < WIDTH; bx += BLOCK) {
+        // (loop 4, the critics': three in four blocks try, so a lake is usually in view close up)
+        if (lakeRng() > 0.75) continue;
+        const roll = lakeRng();
+        let shape = roll < 0.4 ? 0 : roll < 0.75 ? 1 : roll < 0.9 ? 2 : 3;
+        const variant = lakeRng() < 0.5 ? 0 : 1;
+        let placed = false;
+        for (; shape >= 0 && !placed; shape--) {
+          const { w, h } = LAKE_SHAPES[shape];
+          for (let attempt = 0; attempt < 30 && !placed; attempt++) {
+            const sx = bx + Math.floor(lakeRng() * BLOCK);
+            const sy = by + Math.floor(lakeRng() * BLOCK);
+            if (sx < CELL_EDGE + MARGIN || sy < CELL_EDGE + MARGIN || sx >= WIDTH - CELL_EDGE - MARGIN || sy >= HEIGHT - CELL_EDGE - MARGIN) continue;
+            const c = cellPx(sx, sy);
+            // the lake's cells: centres inside its picture's ellipse grown by about half a cell, all of them free
+            const under: number[] = [];
+            let clear = true;
+            const rx = Math.ceil(w / 104) + 2;
+            const ry = Math.ceil(h / 50) + 2;
+            for (let y = sy - ry; y <= sy + ry && clear; y++) {
+              for (let x = sx - rx; x <= sx + rx; x++) {
+                const p = cellPx(x, y);
+                const dx = p.px - c.px;
+                const dy = p.py - c.py;
+                const near = (dx / (w / 2 + 44)) ** 2 + (dy / (h / 2 + 30)) ** 2 <= 1;
+                if (!near) continue;
+                const key = cellKey(x, y);
+                if (occupiedCells.has(key) || !isValidPosition(x, y)) { clear = false; break; }
+                under.push(key); // (the margin too: no home is put down there later, half on the lake)
+              }
+            }
+            if (!clear) continue;
+            const seedKey = cellKey(sx, sy);
+            if (!under.includes(seedKey)) under.push(seedKey);
+            for (const key of under) {
+              const x = key >> 16;
+              const y = key & 0xffff;
+              cells.push({ x, y, altitude: key === seedKey ? LAKE_ALT + shape * 2 + variant : LAKE_FILL_ALT, lake: true });
+              occupiedCells.add(key);
+            }
+            lakeFootprints.set(seedKey, under);
+            // (and the ground's patches kept off its shore: the lake is the landmark, not one more patch)
+            for (const key of under) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) nearLake.add(cellKey((key >> 16) + dx, (key & 0xffff) + dy));
+            placed = true;
+          }
+        }
+      }
+    }
+  }
+
+  // ============================================================================
   // PHASE 4: Bushes/Clover
   // ============================================================================
   const noise = createNoise2D(alea(CELL_SEED));
@@ -166,7 +247,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
     for (let x = CELL_EDGE; x < MapRoom3.WIDTH - CELL_EDGE; x++) {
       const key = cellKey(x, y);
 
-      if (occupiedCells.has(key)) continue;
+      if (occupiedCells.has(key) || nearLake.has(key)) continue;
 
       let altitude: number | null = null;
 
