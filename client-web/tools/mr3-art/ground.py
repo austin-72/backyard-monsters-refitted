@@ -46,11 +46,15 @@ def smooth(e0, e1, x):
 rng = np.random.default_rng(1216)
 
 # --- the field: netherrack red, mottled light and dark (land1 to land3) at about 100-200 px
+# (16 December night, the user's "the background is too uniformly red": a duller, browner red that wanders between
+# crimson and rust, under the basalt and gravel below)
 mott = pnoise(2.2, 11, lo=3) * 0.8 + pnoise(1.8, 12, lo=10, hi=40) * 0.3
-dark = np.array([100, 27, 18], np.float32)
-light = np.array([158, 50, 32], np.float32)
+dark = np.array([88, 30, 22], np.float32)
+light = np.array([146, 52, 36], np.float32)
 t = smooth(-1.6, 1.6, mott)[..., None]
 img = dark + (light - dark) * t
+hue = smooth(-1.2, 1.2, pnoise(2.6, 13, lo=2, hi=12))[..., None]
+img = img * (1 - 0.35 * hue) + (img * np.array([0.95, 1.12, 1.05], np.float32)) * 0.35 * hue
 
 # --- netherrack's grain: a fine rough relief, lit from the upper left, with dark pits
 g = wblur(rng.normal(0, 1, (N, N)).astype(np.float32), 0.8)
@@ -74,9 +78,22 @@ img *= lit
 pits = smooth(1.3, 2.2, -g)[..., None]
 img = img * (1 - 0.45 * pits)
 
-# --- bone gravel clearings (the original's dirt patches; Map Room 2's sand): about 9% of the ground, soft edges
-cl = pnoise(2.4, 21, lo=4, hi=40) + 0.2 * pnoise(1.8, 22, lo=12, hi=50)
-cm = (0.9 * smooth(0.6, 1.8, cl))[..., None]
+# --- dark basalt (Map Room 2's black rock): broad soft fields, about a quarter of the ground, grey-black with a fine
+# grain and thin glowing cracks (16 December night, the user's "too uniformly red")
+bn = pnoise(3.0, 31, lo=2, hi=9) + 0.12 * pnoise(2.0, 32, lo=8, hi=24)
+bm = smooth(0.45, 0.85, bn)[..., None]
+bas = np.array([46, 40, 40], np.float32) * (1 + 0.22 * g[..., None] + 0.18 * g2[..., None])
+bas *= lit
+cr = np.abs(pnoise(1.6, 33, lo=6, hi=90))
+crack = (1 - smooth(0.0, 0.06, cr)) * smooth(0.6, 1.1, bn)
+glow = wblur(crack, 2.2)
+bas = bas + crack[..., None] * np.array([210, 80, 20], np.float32) * 0.9 + glow[..., None] * np.array([120, 36, 8], np.float32) * 0.8
+img = img * (1 - bm) + bas * bm
+
+# --- bone gravel clearings (the original's dirt patches; Map Room 2's sand): about a fifth of the ground (it was 9%),
+# soft edges
+cl = pnoise(3.0, 21, lo=2, hi=12) + 0.15 * pnoise(1.8, 22, lo=12, hi=40)
+cm = (0.92 * smooth(0.55, 1.1, cl) * (1 - smooth(0.2, 0.6, bn)))[..., None]
 grit = np.full((N, N), 0, np.float32)
 can = np.zeros((N + 40, N + 40), np.float32)
 for _ in range(90000):
@@ -107,4 +124,29 @@ img *= np.clip(1 + (-gx - gy) * 2.2, 0.85, 1.15)[..., None]
 img = np.clip(img, 0, 255).astype(np.uint8)
 _os.makedirs(OUTDIR, exist_ok=True)
 cv2.imwrite(OUTDIR + "/background.jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
-print("mean", img.reshape(-1, 3).mean(0).round(), "clearings", round(float(cm.mean()), 3))
+print("mean", img.reshape(-1, 3).mean(0).round(), "clearings", round(float(cm.mean()), 3), "basalt", round(float(bm.mean()), 3))
+
+# --- (16 December night) the minimap's and the low-detail map's ground (IoMr3Minimap), 250 x 250, a cell a pixel:
+# the same three grounds (netherrack red, basalt, bone gravel) in broad fields across the whole map (the tiled picture
+# itself repeats every ten cells or so, a weave seen from that far), a little darker so the places' dots read
+MW = 250
+def mnoise(beta, seed, lo, hi):
+    r = np.random.default_rng(seed)
+    f = np.fft.fftfreq(MW) * MW
+    fx, fy = np.meshgrid(f, f)
+    k = np.sqrt(fx ** 2 + fy ** 2)
+    k[0, 0] = 1
+    amp = 1 / k ** beta
+    amp[(k < lo) | (k > hi)] = 0
+    n = np.real(np.fft.ifft2(amp * np.exp(1j * r.uniform(0, 2 * np.pi, (MW, MW)))))
+    return ((n - n.mean()) / n.std()).astype(np.float32)
+mr = mnoise(2.2, 41, 2, 40)
+red = np.array([96, 34, 25], np.float32) + (np.array([140, 50, 34], np.float32) - np.array([96, 34, 25], np.float32)) * smooth(-1.5, 1.5, mr)[..., None]
+mb = smooth(0.45, 0.95, mnoise(2.6, 42, 4, 45))[..., None]
+mg = (smooth(0.55, 1.2, mnoise(2.6, 43, 4, 45)) * (1 - mb[..., 0]))[..., None]
+grain = 1 + 0.08 * np.random.default_rng(44).normal(0, 1, (MW, MW, 1)).astype(np.float32)
+mm = red * (1 - mb) + np.array([60, 40, 36], np.float32) * mb
+mm = mm * (1 - mg) + np.array([92, 74, 64], np.float32) * mg
+mm = np.clip(mm * grain * 0.85, 0, 255).astype(np.uint8)
+cv2.imwrite(OUTDIR + "/minimap_ground.png", cv2.cvtColor(mm, cv2.COLOR_RGB2BGR))
+print("minimap ground mean", mm.reshape(-1, 3).mean(0).round())

@@ -159,6 +159,10 @@ export class MapRoom3AssetCache extends ASObject {
      */
     private static readonly IO_INFERNO: any[] = [MapRoom3AssetCache.CELL_ICON_PLAYER_BASE, MapRoom3AssetCache.CELL_ICON_RESOURCE_CELL, MapRoom3AssetCache.CELL_ICON_STRONGHOLD, MapRoom3AssetCache.CELL_ICON_WILD_MONSTER_BASE, MapRoom3AssetCache.CELL_ICON_FORTIFICATION, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_EAST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_WEST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_NORTH_EAST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_NORTH_WEST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_SOUTH_EAST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_SOUTH_WEST, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_BLUE, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_GREEN, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_RED, MapRoom3AssetCache.CELL_ICON_FORTIFICATION_LIGHT_YELLOW, MapRoom3AssetCache.HUD_BOOKMARK_THUMBNAIL_RESOURCE, MapRoom3AssetCache.HUD_BOOKMARK_THUMBNAIL_STRONGHOLD, MapRoom3AssetCache.HUD_BUTTONS_BAR_BACKGROUND, MapRoom3AssetCache.MOUSEOVER_BACKGROUND];
 
+    /** Inferno-only (16 December night, the user's "the background is too uniformly red"): the minimap's and the
+     * low-detail map's ground, a cell a pixel (tools/mr3-art/ground.py), under the places' dots: IoMr3Minimap. */
+    public static readonly IO_MINIMAP_GROUND: string = "worldmap/inferno/minimap_ground.png";
+
     /** Inferno-only: a tribe outpost shows its tribe's own Under Hall; by MapRoom3Cell.wildMonsterTribeId (the server's tid). */
     private static readonly IO_TRIBES: any[] = ["legionnaire", "kozu", "abunakki", "dreadnaut"];
 
@@ -195,6 +199,7 @@ export class MapRoom3AssetCache extends ASObject {
             for (let i: int = 0; i < MapRoom3AssetCache.IO_TRIBES.length; i++) {
                 list.push(MapRoom3AssetCache.ioWildMonsterBase(i));
             }
+            list.push(MapRoom3AssetCache.IO_MINIMAP_GROUND);
         }
         ImageCache.GetImageGroupWithCallBack("map_room_3_assets", list, as3.bind(this, this.OnAssetsLoaded));
     }

@@ -31,9 +31,36 @@ export const housedCounts = (housed: unknown): Record<string, number> => {
   return counts;
 };
 
+/** The stock Map Room 3's form: creature ids (and maybe its heal queue Q) to lists of monsters, nothing else. */
+const isPerMonsterList = (block: object): boolean => {
+  const entries = Object.entries(block as Record<string, unknown>).filter(([k]) => k !== "Q");
+  return entries.length > 0 && entries.every(([k, v]) => /^[A-Z]{1,3}\d+$/.test(k) && Array.isArray(v));
+};
+
 /** The monsters block with `housed` as counts. Returns the same object when nothing had to change. */
 export const withHousedCounts = <T>(monsters: T): T => {
   const block = monsters as unknown as { housed?: Housed } | null;
+
+  // (16 December night, the user's "still unable to attack anything in MR3": a yard saved while Map Room 3's window
+  // was shut but still the game's map stored its monsters the stock Map Room 3's way, per monster with no housing
+  // block ({ IC9: [{ health, ownerID, q }, ...] }): read as counts in Map Room 2's block, so the map's cell and the
+  // attack's army (worldmapv3/ioarmy) see them; the owner's next load (healDefenders) stores it that way)
+  if (block && typeof block === "object" && !block.housed && isPerMonsterList(block)) {
+    return {
+      saved: 0,
+      housed: housedCounts(block),
+      space: 0,
+      hcount: 0,
+      hcc: [],
+      h: [],
+      hid: [],
+      hstage: [],
+      overdrivepower: 0,
+      overdrivetime: 0,
+      finishtime: 0,
+      finishtimes: [0, 0, 0, 0, 0],
+    } as unknown as T;
+  }
 
   if (!block || typeof block !== "object" || !block.housed) return monsters;
   if (!Object.values(block.housed).some(Array.isArray)) return monsters;

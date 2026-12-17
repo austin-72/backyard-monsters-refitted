@@ -4,7 +4,7 @@ import { Event, IOErrorEvent, SecurityErrorEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { URLLoader, URLRequest, URLRequestHeader, URLRequestMethod, URLVariables } from "flash/net";
 import { Dictionary } from "flash/utils";
-import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, UI2 , KEYS } from "@game";
+import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, MapRoomManager, UI2 , KEYS } from "@game";
 
 export class MapRoom3 extends ASObject implements IMapRoom {
     static {
@@ -190,6 +190,13 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         this.m_LastCenterPoint = MapRoom3.m_MapRoom3Window.centerPoint;
         BookmarksManager.instance.Cleanup();
         this.Cleanup();
+        // (Inferno-only, 16 December night, the user's "still unable to attack anything in MR3": closed, the game is on
+        // Map Room 2's rules again (MapRoomManager.ioMr3Closed). The window's X left it on Map Room 3's, and the yard's
+        // saves wrote its monsters the stock Map Room 3's way (per monster, no counts), which Map Room 2's map and the
+        // attack's army (worldmapv3/ioarmy) read as none)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoomManager.instance.ioMr3Closed();
+        }
     }
 
     private Cleanup(): void {

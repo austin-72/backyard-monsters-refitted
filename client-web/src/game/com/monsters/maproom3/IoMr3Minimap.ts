@@ -2,9 +2,9 @@ import * as as3 from "as3";
 import { int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
-import { Point } from "flash/geom";
+import { Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi } from "@game";
+import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's minimap,
@@ -232,6 +232,11 @@ export class IoMr3Minimap extends Sprite {
             this._bmd.dispose();
         }
         this._bmd = new BitmapData(this._w, this._h, false, IoMr3Minimap.GROUND);
+        // (Inferno-only, 16 December night: the ground in fields of red, basalt and bone gravel, not one red)
+        let ground: BitmapData = MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_MINIMAP_GROUND);
+        if (ground && ground.width == this._w && ground.height == this._h) {
+            this._bmd.copyPixels(ground, new Rectangle(0, 0, this._w, this._h), new Point(0, 0));
+        }
         let homes: any[] = [];
         let marks: any = { "sh": [], "op": [], "pl": [] };
         let i: int = 0;

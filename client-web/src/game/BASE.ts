@@ -3550,7 +3550,9 @@ export class BASE extends ASObject {
             // was added since, not the whole change twice
             saveData["ioseq"] = BASE._ioDeltaSeq || (BASE._ioDeltaSeq = BASE.ioNewDeltaSeq());
         }
-        if (MapRoomManager.instance.isInMapRoom2) {
+        // (Inferno-only, 16 December night: always Map Room 2's housing block: Inferno's Map Room 3 keeps Map Room 2's
+        // rules for yards, and the map's cells and the attack's army read the monsters as counts from it)
+        if (MapRoomManager.instance.isInMapRoom2 || GLOBAL.INFERNO_ONLY) {
             saveData["monsters"] = JSON.stringify(BASE.getHousingSaveData());
         } else {
             saveData["monsters"] = JSON.stringify(GLOBAL.player.exportMonsters());

@@ -339,7 +339,8 @@ export class Player extends ASObject {
         if (GLOBAL.INFERNO_ONLY && GLOBAL.isInAttackMode) {
             return this.ioExportDefenders(_loc1_);
         }
-        if (MapRoomManager.instance.isInMapRoom3) {
+        // (Inferno-only: never the stock Map Room 3's per-monster list (16 December night): counts, as Map Room 2)
+        if (MapRoomManager.instance.isInMapRoom3 && !GLOBAL.INFERNO_ONLY) {
             _loc6_ = 0;
             while (_loc6_ < _loc4_) {
                 _loc5_ = as3.vget(_loc1_, _loc6_).numCreeps;

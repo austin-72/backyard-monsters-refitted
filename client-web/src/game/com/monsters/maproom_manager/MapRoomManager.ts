@@ -62,7 +62,19 @@ export class MapRoomManager extends ASObject {
             this.ioMr2Kept = this.m_CurrentMapRoom;
             this.ioMr2Version = this.m_MapRoomVersion;
             this.m_CurrentMapRoom = as3.cast(this.ioMr3, IMapRoom);
-            this.m_MapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_3;
+        }
+        this.m_MapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_3;
+    }
+
+    /**
+     * Inferno-only (16 December night): Map Room 3's window closed: it stays the map to open again, but the game is on
+     * Map Room 2's rules (the version) while it is shut, so a yard isn't played or saved as the stock Map Room 3's
+     * (isInMapRoom3: its monsters saved per monster, its flinger and saves Map Room 3's). Show (and ioMr3Enter) put
+     * Map Room 3's back when it opens.
+     */
+    public ioMr3Closed(): void {
+        if (this.ioMr3 && this.m_CurrentMapRoom === this.ioMr3 && this.m_MapRoomVersion == MapRoomManager.MAP_ROOM_VERSION_3) {
+            this.m_MapRoomVersion = this.ioMr2Version || MapRoomManager.MAP_ROOM_VERSION_2;
         }
     }
 
@@ -234,6 +246,10 @@ export class MapRoomManager extends ASObject {
 
     public Show(): void {
         this.ioPickMap(true);
+        // (Inferno-only: Map Room 3 opening again after its window was shut: its rules back, ioMr3Closed)
+        if (GLOBAL.INFERNO_ONLY && this.ioMr3 && this.m_CurrentMapRoom === this.ioMr3) {
+            this.m_MapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_3;
+        }
         if (GLOBAL.mode === "build") {
             GLOBAL.m_mapRoomFunctional = true;
         }
