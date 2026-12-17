@@ -101,6 +101,20 @@ const torusNoise = (seed: string, scale: number) => {
   };
 };
 
+/** As torusNoise, its features `sx` px across and `sy` px down (a stretched noise, still seamless round the torus). */
+const torusNoiseXY = (seed: string, sx: number, sy: number) => {
+  const n4 = createNoise4D(alea(seed));
+  const PW = MapRoom3.WIDTH * 104;
+  const PH = MapRoom3.HEIGHT * 50;
+  const r1 = PW / (2 * Math.PI) / sx;
+  const r2 = PH / (2 * Math.PI) / sy;
+  return (px: number, py: number): number => {
+    const a = (2 * Math.PI * px) / PW;
+    const b = (2 * Math.PI * py) / PH;
+    return n4(r1 * Math.cos(a), r1 * Math.sin(a), r2 * Math.cos(b), r2 * Math.sin(b));
+  };
+};
+
 /** Two octaves. */
 const torusFbm = (seed: string, scale: number) => {
   const a = torusNoise(seed + "-a", scale);
@@ -147,10 +161,36 @@ const deadGround = (): { lava: Set<number>; wall: Set<number> } => {
   const W = MapRoom3.WIDTH;
   const H = MapRoom3.HEIGHT;
   const N = W * H;
-  // the pools: broad blobs (about 15 cells across, 30 rows down: the cells are twice as wide as a row is tall)
-  const lavaN = torusFbm(CELL_SEED + "-pools", 1500);
+  // the pools (17 December, admintester's #150: "everything large structure wise (lava pools) seems to be elongated
+  // vertically, they should come in all shapes and sizes, horizontally elongated, L shapes, islands, etc"): three
+  // noises, one stretched across, one down, one round, each taking over in its own parts of the map (a broad
+  // selector), the whole bent by a broad warp (so pools bend into L's and hooks), less a fine noise where it is high
+  // (islands). Sizes in the map's pixels, a cell 104 across and a row 50 down: the far map (one square a cell) shows a
+  // row as tall as a cell is wide, so "across" is wide there too
+  const acrossN = torusNoiseXY(CELL_SEED + "-pools-across", 3800, 1100);
+  const downN = torusNoiseXY(CELL_SEED + "-pools-down", 1900, 1900);
+  const roundN = torusNoiseXY(CELL_SEED + "-pools-round", 2800, 1500);
+  const fineN = torusNoiseXY(CELL_SEED + "-pools-fine", 900, 480);
+  const selA = torusNoise(CELL_SEED + "-pools-selA", 5200);
+  const selB = torusNoise(CELL_SEED + "-pools-selB", 5200);
+  const warpX = torusNoise(CELL_SEED + "-pools-warpx", 4400);
+  const warpY = torusNoise(CELL_SEED + "-pools-warpy", 4400);
+  const islandN = torusNoiseXY(CELL_SEED + "-pools-islands", 420, 260);
+  const lavaN = (px: number, py: number): number => {
+    const wx = px + warpX(px, py) * 1800;
+    const wy = py + warpY(px, py) * 900;
+    // (weights by the selectors: soft, so the kinds blend where their parts meet)
+    const a = Math.exp(selA(px, py) * 2.2);
+    const b = Math.exp(selB(px, py) * 2.2);
+    const c = Math.exp(0.35);
+    const v = (acrossN(wx, wy) * a + downN(wx, wy) * b + roundN(wx, wy) * c) / (a + b + c);
+    return v * 0.86 + fineN(wx, wy) * 0.14 - 0.22 * Math.max(0, islandN(px, py) - 0.5);
+  };
   // the walls: ridges (where a noise crosses nought), only in some parts of the map (a broad mask)
-  const ridgeN = torusFbm(CELL_SEED + "-ridges", 2600);
+  // (17 December, admintester's #150: not all running down the map either: stretched across a little, as the pools)
+  const ridgeA = torusNoiseXY(CELL_SEED + "-ridges-a", 3000, 1500);
+  const ridgeB = torusNoiseXY(CELL_SEED + "-ridges-b", 1300, 650);
+  const ridgeN = (px: number, py: number) => ridgeA(px, py) * 0.72 + ridgeB(px, py) * 0.28;
   const maskN = torusNoise(CELL_SEED + "-ridgemask", 4200);
   const lavaV = new Float64Array(N);
   const wallV = new Float64Array(N);

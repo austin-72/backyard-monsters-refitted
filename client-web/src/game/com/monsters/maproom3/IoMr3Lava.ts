@@ -1,7 +1,7 @@
 import { ASObject, int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Matrix, Rectangle } from "flash/geom";
-import { IoMr3Wrap, MapRoom3AssetCache } from "@game";
+import { IoMr3Wrap, MapRoom3AssetCache, MapRoom3TileSetManager } from "@game";
 
 /**
  * Inferno-only (17 December, the user's: "make larger pools of lava ... There should be some small section of map that
@@ -21,15 +21,6 @@ export class IoMr3Lava extends ASObject {
     public static readonly TEX: string = "worldmap/inferno/lava_pool.jpg";
     /** The bone gravel of the pools' low shores (tools/mr3-art/ground.py). */
     public static readonly SHORE_TEX: string = "worldmap/inferno/bone_shore.jpg";
-    /** The shore's levels (of its broad blobs' sum) and how much of the bone each lays on: outermost first. */
-    public static readonly SHORE: any[] = [[0.3, 0.35], [0.55, 0.45], [0.85, 0.6]];
-
-    /** The scenery set along the shores (the tiles: spires small, boulders, obsidian), with the scale each is drawn at. */
-    public static readonly PROPS: any[] = [
-        ["worldmap/inferno/tiles/spires01.png", 0.55], ["worldmap/inferno/tiles/spires03.png", 0.55], ["worldmap/inferno/tiles/spires05.png", 0.6],
-        ["worldmap/inferno/tiles/rocks02.png", 0.8], ["worldmap/inferno/tiles/rocks03.png", 0.75], ["worldmap/inferno/tiles/rocks05.png", 0.7],
-        ["worldmap/inferno/tiles/obsidian03.png", 0.8], ["worldmap/inferno/tiles/obsidian05.png", 0.75],
-    ];
 
     /** The pools: { c: [ux, uy] cells (unwrapped round the first), b: [x0, y0, x1, y1] px, r: rings (null: not traced yet) }. */
     private static s_pools: any[] = [];
@@ -301,62 +292,181 @@ export class IoMr3Lava extends ASObject {
         return h & 0x7FFFFFFF;
     }
 
-    /** A pool drawn: the glow round it, the lava, its shore, the scenery along it. */
+    /** Smooth noise along the shores (a value a few hundred px apart, eased between): 0..1. */
+    private static shoreNoise(x: number, y: number): number {
+        const S: number = 420;
+        let gx: number = x / S;
+        let gy: number = y / (S * 0.6);
+        let x0: number = Math.floor(gx);
+        let y0: number = Math.floor(gy);
+        let fx: number = gx - x0;
+        let fy: number = gy - y0;
+        fx = fx * fx * (3 - 2 * fx);
+        fy = fy * fy * (3 - 2 * fy);
+        let v = (i: number, j: number): number => (IoMr3Lava.hash(i * 7919 + 13, j * 104729 + 7) % 1000) / 1000;
+        let a: number = v(x0, y0) + (v(x0 + 1, y0) - v(x0, y0)) * fx;
+        let b: number = v(x0, y0 + 1) + (v(x0 + 1, y0 + 1) - v(x0, y0 + 1)) * fx;
+        return a + (b - a) * fy;
+    }
+
+    /**
+     * A ring made natural: points every 7 px along it, each moved in or out by a broken noise (a few px), so the shore
+     * isn't the smooth curve the blobs make. Same for the same ring every time.
+     */
+    private static roughen(r: any[]): any[] {
+        let out: any[] = [];
+        let n: int = r.length;
+        for (let i: int = 0; i < n; i++) {
+            let a: any[] = r[i];
+            let b: any[] = r[(i + 1) % n];
+            let len: number = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            let steps: int = Math.max(1, Math.ceil(len / 7)) | 0;
+            for (let k: int = 0; k < steps; k++) {
+                let t: number = k / steps;
+                out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+            }
+        }
+        let m: int = out.length;
+        let moved: any[] = [];
+        for (let i: int = 0; i < m; i++) {
+            let p: any[] = out[i];
+            let q0: any[] = out[(i - 1 + m) % m];
+            let q1: any[] = out[(i + 1) % m];
+            let dx: number = q1[0] - q0[0];
+            let dy: number = q1[1] - q0[1];
+            let len: number = Math.max(0.001, Math.hypot(dx, dy));
+            // (three sizes of bump: broad bays and points, then rough, then grit)
+            let d: number = (IoMr3Lava.shoreNoise(p[0] * 2.2, p[1] * 2.2) - 0.5) * 16 + (IoMr3Lava.shoreNoise(p[0] * 7 + 50, p[1] * 7) - 0.5) * 7 + ((IoMr3Lava.hash(p[0], p[1]) % 100) / 100 - 0.5) * 2.2;
+            moved.push([p[0] + (dy / len) * d, p[1] - (dx / len) * d * 0.6]);
+        }
+        return moved;
+    }
+
+    /**
+     * The runs of a ring where `on` holds (as [from, to] point indices, `to` past the end, round the ring's end too).
+     */
+    private static runs(n: int, on: (i: int) => boolean): any[] {
+        let out: any[] = [];
+        let start: int = -1;
+        for (let i: int = 0; i < n; i++) {
+            if (!on(i)) {
+                start = i;
+                break;
+            }
+        }
+        if (start < 0) {
+            return [[0, n, true]];
+        }
+        let i: int = (start + 1) % n;
+        let count: int = 0;
+        while (count < n) {
+            if (on(i)) {
+                let from: int = i;
+                let len: int = 0;
+                while (len < n && on((from + len) % n)) {
+                    len++;
+                }
+                out.push([from, from + len, false]);
+                count += len;
+                i = (from + len) % n;
+            } else {
+                i = (i + 1) % n;
+                count++;
+            }
+        }
+        return out;
+    }
+
+    /**
+     * One filled band along a run of a ring, between offset `a(i)` and `b(i)` from each point (px along `dir(i)`, a
+     * unit vector [x, y], y squashed by `sy`): one shape, so no seams.
+     */
+    private static band(g: Graphics, r: any[], run: any[], a: (i: int) => number, b: (i: int) => number, dir: (i: int) => any[], sy: number): void {
+        let n: int = r.length;
+        let pts: any[] = [];
+        for (let k: int = run[0]; k < run[1]; k++) {
+            let i: int = k % n;
+            let d: any[] = dir(i);
+            let o: number = a(i);
+            pts.push([r[i][0] + d[0] * o, r[i][1] + d[1] * o * sy]);
+        }
+        if (run[2]) {
+            pts.push(pts[0]);
+        }
+        for (let k: int = run[1] - 1; k >= run[0]; k--) {
+            let i: int = k % n;
+            let d: any[] = dir(i);
+            let o: number = b(i);
+            pts.push([r[i][0] + d[0] * o, r[i][1] + d[1] * o * sy]);
+        }
+        if (pts.length < 3) {
+            return;
+        }
+        g.moveTo(pts[0][0], pts[0][1]);
+        for (let k: int = 1; k < pts.length; k++) {
+            g.lineTo(pts[k][0], pts[k][1]);
+        }
+        g.lineTo(pts[0][0], pts[0][1]);
+    }
+
+    /**
+     * As band, straight down (the cliffs' faces), in pieces along which the shore runs one way across (so a piece
+     * never folds over itself, which an even-odd fill would leave as a hole), each its own fill (`fill` starts it).
+     */
+    private static drop(g: Graphics, r: any[], run: any[], a: (i: int) => number, b: (i: int) => number, fill: () => void): void {
+        let n: int = r.length;
+        let from: int = run[0];
+        let dir: number = 0;
+        let down = (i: int): any[] => [0, 1];
+        for (let k: int = run[0]; k < run[1]; k++) {
+            let i: int = k % n;
+            let j: int = (k + 1) % n;
+            let dx: number = r[j][0] - r[i][0];
+            let d: number = dx > 0.01 ? 1 : dx < -0.01 ? -1 : 0;
+            if (d != 0 && dir != 0 && d != dir && k > from) {
+                fill();
+                IoMr3Lava.band(g, r, [from, k + 1, false], a, b, down, 1);
+                g.endFill();
+                from = k;
+            }
+            if (d != 0) {
+                dir = d;
+            }
+        }
+        if (run[1] - from >= 2) {
+            fill();
+            IoMr3Lava.band(g, r, [from, run[1], false], a, b, down, 1);
+            g.endFill();
+        }
+    }
+
+    /**
+     * A pool drawn (17 December, admintester's #147, "it should only look like a cliff if the terrain is not bone, bone
+     * should be like the beach on water but lava", #148, "Where there are cliffs, they should look like the terrain they
+     * are a part of, and rocky", #149, "things should not stick out over the edge above the lava pool", and the user's
+     * "Needs to look natural and make sense", with three rounds of art reviews). Seen from the south and above, as the
+     * whole map is, lit from the upper left:
+     * - its shore rough, not a smooth curve (roughen);
+     * - along the shore, stretches of beach and of cliff (a smooth noise picks which), the cliff dropping to nothing
+     *   over a cell or so where a beach begins;
+     * - at a cliff the lava lies below the ground, the cliff's height changing along it; where the pool lies south of
+     *   the shore its face shows: a thin cut of the ground's top, then rock (the ground's own picture, darker and
+     *   greyer, in broken strata), shaded as it turns from the light, cracked, rubble fallen at its foot, the lava
+     *   glowing against it. Elsewhere the ground hides the face and only its lip shows;
+     * - on a beach the lava comes up to the ground: a broken dark crust of cooling lava along its edge, then a band of
+     *   bone gravel fading into the ground;
+     * - every band is one shape along its stretch of shore (no pieces laid side by side to show seams), nothing stands
+     *   on the shore.
+     */
     private static draw(pool: any): Sprite {
         let sp: Sprite = new Sprite();
         sp.mouseEnabled = false;
         sp.mouseChildren = false;
         if (pool.r == null) {
             // (the outline kept off the cells round the pool: what stands on them stands on its shore, not on its cliff)
-            pool.r = IoMr3Lava.trace(pool, 70, 42, 0.9, [1.0])[0];
-            // (17 December, the user's "Bone background should be low depth (near lava)": the low ground round the pool
-            // bone gravel, fading out over a cell or so: broader blobs, traced at a few levels, each laid on the last)
-            pool.s = IoMr3Lava.trace(pool, 96, 58, 0, IoMr3Lava.SHORE.map((l: any[]): number => l[0]));
+            pool.r = IoMr3Lava.trace(pool, 70, 42, 0.9, [1.0])[0].map((r: any[]): any[] => IoMr3Lava.roughen(r));
         }
         let rings: any[] = pool.r;
-        let bone: BitmapData = MapRoom3AssetCache.instance.GetAsset(IoMr3Lava.SHORE_TEX);
-        for (let i: int = 0; i < pool.s.length; i++) {
-            let sh: Shape = new Shape();
-            if (bone) {
-                sh.graphics.beginBitmapFill(bone, null, true, true);
-            } else {
-                sh.graphics.beginFill(0x6E655A, 1);
-            }
-            IoMr3Lava.path(sh.graphics, pool.s[i]);
-            sh.graphics.endFill();
-            sh.alpha = IoMr3Lava.SHORE[i][1];
-            sp.addChild(sh);
-        }
-        // the ground right by it warmed by the lava
-        let warm: Shape = new Shape();
-        warm.graphics.lineStyle(24, 0xFF5A12, 0.14);
-        IoMr3Lava.path(warm.graphics, rings);
-        sp.addChild(warm);
-        // (17 December, the user's "make the lava pools look better like how they look good in MR2, but not the exact
-        // same" and "it must have depth": sunk well into the ground, as Map Room 2's lava sits below its land: the
-        // pool's far side a basalt cliff going down to the lava (the outline drawn again lower and lower, lighter at
-        // the lip, darker down it, warmed by the lava at its foot, with the columns' clefts down it), the lava DEPTH
-        // below the lip; all of it inside the pool's outline (the near shore's lip hides the lava's near edge)
-        // (17 December, the user's "a pool of lava - not sparse lava in a shallow pool": deeper)
-        const DEPTH: number = 58;
-        const STEP: number = 3;
-        let pit: Sprite = new Sprite();
-        let pg: Graphics = pit.graphics;
-        let lerp = (a: uint, b: uint, t: number): uint => {
-            t = Math.max(0, Math.min(1, t));
-            let r: number = ((a >> 16) & 255) + (((b >> 16) & 255) - ((a >> 16) & 255)) * t;
-            let gg: number = ((a >> 8) & 255) + (((b >> 8) & 255) - ((a >> 8) & 255)) * t;
-            let bb: number = (a & 255) + ((b & 255) - (a & 255)) * t;
-            return ((Math.round(r) << 16) | (Math.round(gg) << 8) | Math.round(bb)) >>> 0;
-        };
-        for (let k: number = 0; k < DEPTH; k += STEP) {
-            let t: number = k / DEPTH;
-            let c: uint = t < 0.1 ? lerp(0x6A4A38, 0x3E2A20, t / 0.1) : t < 0.7 ? lerp(0x3E2A20, 0x170C08, (t - 0.1) / 0.6) : lerp(0x170C08, 0x8A2E0C, (t - 0.7) / 0.3);
-            pg.beginFill(c, 1);
-            IoMr3Lava.path(pg, rings.map((r: any[]): any[] => r.map((p: any[]): any[] => [p[0], p[1] + k])));
-            pg.endFill();
-        }
-        // the clefts between the cliff's columns: dark lines down it from the lip, along the far shore
         let inside = (x: number, y: number): boolean => {
             let n: int = 0;
             for (let r of rings) {
@@ -370,42 +480,87 @@ export class IoMr3Lava extends ASObject {
             }
             return (n & 1) == 1;
         };
-        for (let r of rings) {
-            let walked: number = 0;
-            let next: number = 0;
-            for (let i: int = 0; i < r.length; i++) {
-                let a0: any[] = r[i];
-                let b0: any[] = r[(i + 1) % r.length];
-                let seg: number = Math.hypot(b0[0] - a0[0], b0[1] - a0[1]);
-                while (walked + seg >= next) {
-                    let t: number = (next - walked) / Math.max(0.001, seg);
-                    let px: number = a0[0] + (b0[0] - a0[0]) * t;
-                    let py: number = a0[1] + (b0[1] - a0[1]) * t;
-                    let h: int = IoMr3Lava.hash(px * 3, py * 7);
-                    next += 6 + (h % 9);
-                    // (a far shore: the pool is below this point of the outline)
-                    if (!inside(px, py + 3) || inside(px, py - 3)) {
-                        continue;
-                    }
-                    let len: number = DEPTH * (0.55 + (h % 40) / 100);
-                    pg.lineStyle(1 + (h % 3) * 0.6, 0x0C0604, 0.35 + ((h >> 5) % 30) / 100);
-                    pg.moveTo(px, py + 3);
-                    pg.lineTo(px + ((h >> 9) % 5) - 2, py + len);
-                    if ((h >> 3) % 3 == 0) {
-                        pg.lineStyle(1, 0x8A6A52, 0.35);
-                        pg.moveTo(px + 1.5, py + 2);
-                        pg.lineTo(px + 1.5, py + len * 0.5);
-                    }
+        let smooth = (v: number[], passes: int): number[] => {
+            for (let pass: int = 0; pass < passes; pass++) {
+                let next: number[] = v.slice();
+                for (let i: int = 0; i < v.length; i++) {
+                    next[i] = (v[(i - 1 + v.length) % v.length] + v[i] * 2 + v[(i + 1) % v.length]) / 4;
                 }
-                walked += seg;
+                v = next;
             }
+            return v;
+        };
+        // per point: beach (0 a cliff .. 1 a beach, eased over a cell or so), the cliff's height (a swell every few cells
+        // and a little jitter), the outward direction (from the shore either side, so a rough shore doesn't flip it)
+        let beach: any[] = [];
+        let high: any[] = [];
+        let normals: any[] = [];
+        for (let r of rings) {
+            let n: int = r.length;
+            beach.push(smooth(r.map((p: any[]): number => Math.max(0, Math.min(1, (IoMr3Lava.shoreNoise(p[0], p[1]) - 0.44) / 0.12))), 60));
+            // (two sizes: a swell every couple of cells, and a shorter rise and fall on it)
+            let swell: number[] = smooth(r.map((p: any[]): number => 10 + 26 * IoMr3Lava.shoreNoise(p[0] * 2.6 + 900, p[1] * 2.6) + 12 * IoMr3Lava.shoreNoise(p[0] * 9 + 1300, p[1] * 9)), 3);
+            high.push(swell.map((v: number): number => Math.max(6, v)));
+            let out: any[] = [];
+            for (let i: int = 0; i < n; i++) {
+                let q0: any[] = r[(i - 4 + n) % n];
+                let q1: any[] = r[(i + 4) % n];
+                let dx: number = q1[0] - q0[0];
+                let dy: number = q1[1] - q0[1];
+                let len: number = Math.max(0.001, Math.hypot(dx, dy));
+                let nx: number = dy / len;
+                let ny: number = -dx / len;
+                if (inside(r[i][0] + nx * 6, r[i][1] + ny * 6)) {
+                    nx = -nx;
+                    ny = -ny;
+                }
+                out.push([nx, ny]);
+            }
+            normals.push(out);
         }
-        pg.lineStyle();
-        // the lava, DEPTH down, lighting the cliff's foot
+        let depthAt = (ri: int, i: int): number => high[ri][i] * Math.max(0, 1 - beach[ri][i] * 1.15);
+        let sunk: any[] = rings.map((r: any[], ri: int): any[] => r.map((p: any[], i: int): any[] => [p[0], p[1] + depthAt(ri, i)]));
+        let down = (i: int): any[] => [0, 1];
+        // ---- the beaches: bone gravel out from the shore, widest at the water's edge, fading into the ground
+        let bone: BitmapData = MapRoom3AssetCache.instance.GetAsset(IoMr3Lava.SHORE_TEX);
+        for (let layer of [[48, 0.22], [34, 0.32], [20, 0.45]]) {
+            let sh: Shape = new Shape();
+            let g0: Graphics = sh.graphics;
+            for (let ri: int = 0; ri < rings.length; ri++) {
+                let r: any[] = rings[ri];
+                let nr: any[] = normals[ri];
+                // (only where it is really a beach: none along a cliff, coming in as the cliff drops away)
+                let bw: number[] = r.map((p: any[], i: int): number => {
+                    let b: number = Math.max(0, Math.min(1, (beach[ri][i] - 0.45) / 0.4));
+                    return layer[0] * b * b * (3 - 2 * b) * (0.7 + 0.6 * IoMr3Lava.shoreNoise(p[0] * 5 + 300, p[1] * 5));
+                });
+                for (let run of IoMr3Lava.runs(r.length, (i: int): boolean => bw[i] > 1)) {
+                    if (bone) {
+                        g0.beginBitmapFill(bone, null, true, true);
+                    } else {
+                        g0.beginFill(0x8A7A62, 1);
+                    }
+                    IoMr3Lava.band(g0, r, run, (i: int): number => -2, (i: int): number => bw[i], (i: int): any[] => nr[i], 0.6);
+                    g0.endFill();
+                    // (bone, not grey: a warm pale wash over the gravel)
+                    g0.beginFill(0x8A6A54, 0.35);
+                    IoMr3Lava.band(g0, r, run, (i: int): number => -2, (i: int): number => bw[i], (i: int): any[] => nr[i], 0.6);
+                    g0.endFill();
+                }
+            }
+            sh.alpha = layer[1];
+            sp.addChild(sh);
+        }
+        // ---- the pool, masked by its shore
+        let pit: Sprite = new Sprite();
+        let pg: Graphics = pit.graphics;
+        let ground: BitmapData = MapRoom3TileSetManager.instance.currentBackground;
+        // (rock under it all: what shows of the pit's sides between the shore and the lava where no face is drawn)
+        pg.beginFill(0x231713, 1);
+        IoMr3Lava.path(pg, rings);
+        pg.endFill();
         let tex: BitmapData = MapRoom3AssetCache.instance.GetAsset(IoMr3Lava.TEX);
-        let sunk: any[] = rings.map((r: any[]): any[] => r.map((p: any[]): any[] => [p[0], p[1] + DEPTH]));
         if (tex) {
-            // (at two thirds: its crust about half a cell, as the lakes' are)
             let tm: Matrix = new Matrix();
             tm.scale(0.65, 0.65);
             pg.beginBitmapFill(tex, tm, true, true);
@@ -414,13 +569,179 @@ export class IoMr3Lava extends ASObject {
         }
         IoMr3Lava.path(pg, sunk);
         pg.endFill();
-        pg.lineStyle(26, 0xFF6A12, 0.22);
-        IoMr3Lava.path(pg, sunk);
-        pg.lineStyle(10, 0xFF8A2A, 0.35);
-        IoMr3Lava.path(pg, sunk);
-        pg.lineStyle(3, 0xFFC060, 0.5);
-        IoMr3Lava.path(pg, sunk);
-        pg.lineStyle();
+        for (let ri: int = 0; ri < rings.length; ri++) {
+            let r: any[] = rings[ri];
+            let n: int = r.length;
+            let nr: any[] = normals[ri];
+            let inward = (i: int): any[] => [-nr[i][0], -nr[i][1]];
+            // the beaches' crust: dark cooling lava along the edge, broken (its width wanders, now and then nothing),
+            // a glowing seam on its lava side
+            let cw: number[] = r.map((p: any[], i: int): number => {
+                let w: number = beach[ri][i] * (2 + 9 * IoMr3Lava.shoreNoise(p[0] * 9 + 70, p[1] * 9) + 5 * IoMr3Lava.shoreNoise(p[0] * 26 + 170, p[1] * 26));
+                return w < 2.5 ? 0 : w;
+            });
+            for (let run of IoMr3Lava.runs(n, (i: int): boolean => cw[i] > 0)) {
+                pg.beginFill(0xFF7A1E, 0.35);
+                IoMr3Lava.band(pg, r, run, (i: int): number => cw[i] * 0.8, (i: int): number => cw[i] + 5, inward, 0.6);
+                pg.endFill();
+                pg.beginFill(0x2A1A14, 0.92);
+                IoMr3Lava.band(pg, r, run, (i: int): number => -1, (i: int): number => cw[i], inward, 0.6);
+                pg.endFill();
+            }
+            // cooled lumps floating off the beaches, and the heat on the gravel by the lava
+            for (let i: int = 0; i < n; i += 3) {
+                let b: number = beach[ri][i];
+                let h: int = IoMr3Lava.hash(r[i][0] * 17, r[i][1] * 3);
+                if (b < 0.6 || h % 5 != 0) {
+                    continue;
+                }
+                let o: any[] = inward(i);
+                let dist: number = cw[i] + 4 + (h >> 3) % 10;
+                let w: number = 3 + (h >> 6) % 5;
+                pg.beginFill(0x2A1A14, 0.85);
+                pg.drawEllipse(r[i][0] + o[0] * dist - w * 0.5, r[i][1] + o[1] * dist * 0.6 - w * 0.3, w, w * 0.6);
+                pg.endFill();
+            }
+            // the cliffs' faces, where the pool lies south of the shore
+            // the face, all along the cliffs (the drop seen from the south: where the shore runs north-south it shows as
+            // a sliver by itself, and on the near side the shore's mask hides it)
+            let faceH: number[] = r.map((p: any[], i: int): number => depthAt(ri, i));
+            let face = (i: int): boolean => faceH[i] > 2;
+            // the light: a face turned a little west (towards the upper left) lit, one turned east shaded
+            // (a face turned from us, where the shore runs more north-south, darker too)
+            let lit: number[] = smooth(nr.map((v: any[]): number => Math.max(0, Math.min(1, 0.6 - v[0] * 0.6 - (1 - Math.abs(v[1])) * 0.25))), 4);
+            let soil: number[] = r.map((p: any[], i: int): number => Math.min(depthAt(ri, i), 3 + 4 * IoMr3Lava.shoreNoise(p[0] * 6 + 40, p[1] * 6)));
+            for (let run of IoMr3Lava.runs(n, face)) {
+                // the ground's top layer, cut through: its own picture, dimmed a little
+                IoMr3Lava.drop(pg, r, run, (i: int): number => -0.5, (i: int): number => soil[i] + 0.5, (): void => {
+                    if (ground) {
+                        pg.beginBitmapFill(ground, null, true, false);
+                    } else {
+                        pg.beginFill(0x6A2A1C, 1);
+                    }
+                });
+                IoMr3Lava.drop(pg, r, run, (i: int): number => -0.5, (i: int): number => soil[i] + 0.5, (): void => { pg.beginFill(0x0C0604, 0.3); });
+                // the rock: the ground's picture again in strata (each shifted, so its grain doesn't run on from the
+                // ground), washed grey-brown, darker down it
+                const STRATA: int = 4;
+                for (let q: int = 0; q < STRATA; q++) {
+                    let t0: number = q / STRATA;
+                    let t1: number = (q + 1) / STRATA;
+                    // (each stratum's top edge broken a little)
+                    let top = (i: int): number => soil[i] + (faceH[i] - soil[i]) * t0 + (q > 0 ? (IoMr3Lava.shoreNoise(r[i][0] * 8 + q * 211, r[i][1] * 8) - 0.5) * 5 + (IoMr3Lava.shoreNoise(r[i][0] * 30 + q * 97, r[i][1] * 30) - 0.5) * 3 : 0);
+                    let bot = (i: int): number => soil[i] + (faceH[i] - soil[i]) * t1 + 0.6;
+                    let m: Matrix = new Matrix();
+                    m.translate((IoMr3Lava.hash(q * 31 + ri, pool.id) % 300) - 150, 41 * q + 7);
+                    IoMr3Lava.drop(pg, r, run, top, bot, (): void => {
+                        if (ground) {
+                            pg.beginBitmapFill(ground, m, true, false);
+                        } else {
+                            pg.beginFill(0x4A3A34, 1);
+                        }
+                    });
+                    // basalt grey-brown over it, more of it lower down
+                    // (the ground's own speckle, only dimmed lower down, a faint tint of rock over it: the same stuff, cut)
+                    IoMr3Lava.drop(pg, r, run, top, bot, (): void => { pg.beginFill(0x000000, [0.32, 0.4, 0.48, 0.56][q]); });
+                    IoMr3Lava.drop(pg, r, run, top, bot, (): void => { pg.beginFill([0x5A4038, 0x4A3028, 0x3A241E, 0x2A1A16][q], 0.18); });
+                }
+            }
+            // turned from the light: shaded, in a few broad stretches (by how lit, in steps)
+            for (let step of [[0.5, 0.14], [0.36, 0.14], [0.22, 0.14], [0.1, 0.12]]) {
+                for (let sub of IoMr3Lava.runs(n, (i: int): boolean => face(i) && lit[i] < step[0])) {
+                    IoMr3Lava.drop(pg, r, sub, (i: int): number => soil[i], (i: int): number => faceH[i] + 0.5, (): void => { pg.beginFill(0x000000, step[1]); });
+                }
+            }
+            for (let run of IoMr3Lava.runs(n, face)) {
+                let lipShadow: any[] = run;
+                // the lip's shadow on the top of the face
+                IoMr3Lava.drop(pg, r, lipShadow, (i: int): number => soil[i], (i: int): number => Math.min(faceH[i], soil[i] + 4 + 4 * IoMr3Lava.shoreNoise(r[i][0] * 5, r[i][1] * 5)), (): void => { pg.beginFill(0x000000, 0.32); });
+                // the lava's glow up the foot of the face
+                // (its height on the face wandering, more in some places than others: the lava's light, not a stripe)
+                let glowH: number[] = r.map((p: any[], i: int): number => faceH[i] * (0.08 + 0.3 * IoMr3Lava.shoreNoise(p[0] * 6 + 777, p[1] * 6)));
+                IoMr3Lava.drop(pg, r, run, (i: int): number => faceH[i] - glowH[i], (i: int): number => faceH[i] + 0.5, (): void => { pg.beginFill(0xC0400E, 0.26); });
+                IoMr3Lava.drop(pg, r, run, (i: int): number => faceH[i] - glowH[i] * 0.4, (i: int): number => faceH[i] + 0.5, (): void => { pg.beginFill(0xFF7A20, 0.2); });
+                // cracks: jagged, tapering, uneven apart
+                let walked: number = 0;
+                let nextCrack: number = 8;
+                let nextRock: number = 3;
+                for (let k: int = run[0]; k < run[1]; k++) {
+                    let i: int = k % n;
+                    let j: int = (i + 1) % n;
+                    walked += Math.hypot(r[j][0] - r[i][0], r[j][1] - r[i][1]);
+                    let d: number = faceH[i];
+                    let h: int = IoMr3Lava.hash(r[i][0] * 3 + 11, r[i][1] * 7);
+                    if (walked >= nextCrack && d > 12) {
+                        // (uneven apart, leaning, some from the top and some partway down, wobbling)
+                        nextCrack = walked + 10 + (h % 24);
+                        let lean: number = (((h >> 4) % 9) - 4) * 0.35;
+                        let x: number = r[i][0];
+                        let y: number = r[i][1] + soil[i] + ((h >> 9) % 3 == 0 ? (d - soil[i]) * 0.3 : 0);
+                        let len: number = (d - soil[i]) * (0.3 + (h % 50) / 100);
+                        let parts: int = 4;
+                        for (let q: int = 0; q < parts; q++) {
+                            let nx: number = x + lean + (((h >> (q * 3 + 2)) % 5) - 2) * 0.9;
+                            let ny: number = y + len / parts;
+                            pg.lineStyle(Math.max(0.5, 1.3 - q * 0.3), 0x080403, 0.5);
+                            pg.moveTo(x, y);
+                            pg.lineTo(nx, ny);
+                            x = nx;
+                            y = ny;
+                        }
+                        pg.lineStyle();
+                    }
+                    // rubble fallen at the foot: angular chips, some half in the lava
+                    if (walked >= nextRock && d > 8) {
+                        // (in heaps: a few chips close together, then a gap)
+                        nextRock = walked + ((h >> 12) % 4 == 0 ? 40 + (h % 70) : 4 + (h % 5));
+                        let w: number = 3 + (h % 6) + d * 0.06;
+                        let x: number = r[i][0] + ((h >> 8) % 7) - 3;
+                        let y: number = r[i][1] + d - 1 + ((h >> 5) % 4) - 1;
+                        let sides: int = 5;
+                        let ptsx: number[] = [];
+                        let ptsy: number[] = [];
+                        for (let q: int = 0; q < sides; q++) {
+                            let ang: number = (q / sides) * Math.PI * 2 + (h % 10) * 0.1;
+                            let rad: number = w * (0.6 + ((h >> (q * 2)) % 5) / 10);
+                            ptsx.push(x + Math.cos(ang) * rad);
+                            ptsy.push(y + Math.sin(ang) * rad * 0.55);
+                        }
+                        pg.beginFill(0x22160F, 1);
+                        pg.moveTo(ptsx[0], ptsy[0]);
+                        for (let q: int = 1; q < sides; q++) {
+                            pg.lineTo(ptsx[q], ptsy[q]);
+                        }
+                        pg.endFill();
+                        // (lit on its upper left, glowing on its lava side)
+                        pg.lineStyle(1, 0x7A5A48, 0.7);
+                        pg.moveTo(ptsx[2], ptsy[2]);
+                        pg.lineTo(ptsx[3], ptsy[3]);
+                        pg.lineStyle(1, 0xFF8A30, 0.45);
+                        pg.moveTo(ptsx[0], ptsy[0]);
+                        pg.lineTo(ptsx[1], ptsy[1]);
+                        pg.lineStyle();
+                    }
+                }
+            }
+            // the lava's edge where it meets a cliff: a ragged strip of dark cooled crust against the rock, then a soft
+            // glow, their widths wandering
+            for (let run of IoMr3Lava.runs(n, (i: int): boolean => depthAt(ri, i) > 4)) {
+                let kw: number[] = r.map((p: any[]): number => 1 + 7 * IoMr3Lava.shoreNoise(p[0] * 11 + 640, p[1] * 11));
+                let gw: number[] = r.map((p: any[], i: int): number => kw[i] + 8 + 8 * IoMr3Lava.shoreNoise(p[0] * 4 + 500, p[1] * 4));
+                pg.beginFill(0x2B1510, 0.85);
+                IoMr3Lava.band(pg, sunk[ri], run, (i: int): number => -1, (i: int): number => kw[i], inward, 0.6);
+                pg.endFill();
+                // (the lava dimmer right against the rock, then glowing a little further out)
+                pg.beginFill(0x000000, 0.2);
+                IoMr3Lava.band(pg, sunk[ri], run, (i: int): number => kw[i], (i: int): number => kw[i] + 6, inward, 0.6);
+                pg.endFill();
+                pg.beginFill(0xFF6A12, 0.22);
+                IoMr3Lava.band(pg, sunk[ri], run, (i: int): number => kw[i] + 4, (i: int): number => gw[i] + 4, inward, 0.6);
+                pg.endFill();
+                pg.beginFill(0xFFB040, 0.18);
+                IoMr3Lava.band(pg, sunk[ri], run, (i: int): number => kw[i] + 5, (i: int): number => kw[i] + 5 + (gw[i] - kw[i]) * 0.35, inward, 0.6);
+                pg.endFill();
+            }
+        }
         let mask: Sprite = new Sprite();
         mask.graphics.beginFill(0, 1);
         IoMr3Lava.path(mask.graphics, rings);
@@ -428,59 +749,42 @@ export class IoMr3Lava extends ASObject {
         sp.addChild(pit);
         sp.addChild(mask);
         pit.mask = mask;
-        // the shore's lip: dark basalt, its top caught by the light
-        let rim: Sprite = new Sprite();
+        // ---- the lip at a cliff: a thin dark edge, its width wandering, lit along the far side's top
+        let rim: Shape = new Shape();
         let rg: Graphics = rim.graphics;
-        rg.lineStyle(7, 0x120806, 1);
-        IoMr3Lava.path(rg, rings);
-        rg.lineStyle(2.5, 0x5A3A2A, 0.9);
-        IoMr3Lava.path(rg, rings);
-        rg.lineStyle();
-        sp.addChild(rim);
-        // the scenery along the shore: every 150-260 px, now and then, a spire, a boulder or a heap of obsidian
-        let props: any[] = [];
-        for (let r of rings) {
-            let walked: number = 0;
-            let nextAt: number = 60;
-            for (let i: int = 0; i < r.length; i++) {
-                let a: any[] = r[i];
-                let b: any[] = r[(i + 1) % r.length];
-                let seg: number = Math.hypot(b[0] - a[0], b[1] - a[1]);
-                while (walked + seg >= nextAt) {
-                    let t: number = (nextAt - walked) / seg;
-                    let px: number = a[0] + (b[0] - a[0]) * t;
-                    let py: number = a[1] + (b[1] - a[1]) * t;
-                    let hsh: int = IoMr3Lava.hash(px, py);
-                    nextAt += 150 + (hsh % 110);
-                    if (hsh % 7 < 2) {
-                        continue;
-                    }
-                    // (17 December, the user's "floating" reports: only on the far shore, the pool below, a little back from
-                    // the lip, so what stands there stands on ground; on the near shore a spire stood up over the lava)
-                    if (!inside(px, py + 8) || inside(px, py - 8)) {
-                        continue;
-                    }
-                    py -= 10;
-                    let pick: any[] = IoMr3Lava.PROPS[(hsh >> 4) % IoMr3Lava.PROPS.length];
-                    let bmd: BitmapData = MapRoom3AssetCache.instance.GetAsset(pick[0]);
-                    if (bmd) {
-                        props.push([px, py, bmd, pick[1] * (0.85 + ((hsh >> 9) % 30) / 100), ((hsh >> 14) & 1) == 1]);
+        for (let ri: int = 0; ri < rings.length; ri++) {
+            let r: any[] = rings[ri];
+            let n: int = r.length;
+            let nr: any[] = normals[ri];
+            let ew: number[] = r.map((p: any[], i: int): number => (1 - beach[ri][i]) * (0.4 + 1.8 * IoMr3Lava.shoreNoise(p[0] * 7 + 90, p[1] * 7)));
+            // (the ground darkening a little into the edge where it falls away)
+            for (let run of IoMr3Lava.runs(n, (i: int): boolean => beach[ri][i] < 0.5)) {
+                rg.beginFill(0x000000, 0.2);
+                IoMr3Lava.band(rg, r, run, (i: int): number => 0, (i: int): number => 4 * (1 - beach[ri][i] * 2), (i: int): any[] => nr[i], 0.6);
+                rg.endFill();
+            }
+            for (let run of IoMr3Lava.runs(n, (i: int): boolean => ew[i] > 0.4)) {
+                rg.beginFill(0x1A0E0A, 0.7);
+                IoMr3Lava.band(rg, r, run, (i: int): number => -ew[i] * 0.5, (i: int): number => ew[i] * 0.5, (i: int): any[] => nr[i], 1);
+                rg.endFill();
+            }
+            // (the lip caught by the light where it faces it: the far side, turned west)
+            for (let run of IoMr3Lava.runs(n, (i: int): boolean => nr[i][1] < -0.22 && nr[i][0] < 0.15 && beach[ri][i] < 0.6)) {
+                rg.lineStyle(1, 0xC9B7A0, 0.4);
+                let first: boolean = true;
+                for (let k: int = run[0]; k < run[1]; k++) {
+                    let i: int = k % n;
+                    if (first) {
+                        rg.moveTo(r[i][0], r[i][1] - 1.2);
+                        first = false;
+                    } else {
+                        rg.lineTo(r[i][0], r[i][1] - 1.2);
                     }
                 }
-                walked += seg;
             }
+            rg.lineStyle();
         }
-        props.sort((p: any[], q: any[]): number => p[1] - q[1]);
-        for (let p of props) {
-            let bm: Bitmap = new Bitmap(p[2]);
-            bm.smoothing = true;
-            let k: number = p[3];
-            bm.scaleX = p[4] ? -k : k;
-            bm.scaleY = k;
-            bm.x = p[0] - (p[4] ? -1 : 1) * p[2].width * k * 0.5;
-            bm.y = p[1] - p[2].height * k * 0.8;
-            sp.addChild(bm);
-        }
+        sp.addChild(rim);
         return sp;
     }
 
@@ -516,7 +820,8 @@ export class IoMr3Lava extends ASObject {
                     if (b[2] + ox < vx0 || b[0] + ox > vx1 || b[3] + oy < vy0 || b[1] + oy > vy1) {
                         continue;
                     }
-                    let key: string = pool.id + ":" + kx + ":" + ky;
+                    // (drawn again once the ground's picture has come: the cliffs are cut in it)
+                    let key: string = pool.id + ":" + kx + ":" + ky + (MapRoom3TileSetManager.instance.currentBackground ? ":g" : "");
                     want.add(key);
                     if (!have.has(key)) {
                         let sp: Sprite = IoMr3Lava.draw(pool);

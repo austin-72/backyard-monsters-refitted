@@ -252,14 +252,9 @@ export class MapRoom3AssetCache extends ASObject {
                 list.push(MapRoom3AssetCache.ioWildMonsterBase(i));
             }
             list.push(MapRoom3AssetCache.IO_MINIMAP_GROUND);
-            // (17 December: the large lava pools' lava and the scenery along their shores: IoMr3Lava)
+            // (17 December: the large lava pools' lava and the bone of their beaches: IoMr3Lava)
             list.push(IoMr3Lava.TEX);
             list.push(IoMr3Lava.SHORE_TEX);
-            for (let pr of IoMr3Lava.PROPS) {
-                if (list.indexOf(pr[0]) < 0) {
-                    list.push(pr[0]);
-                }
-            }
             for (let f of MapRoom3AssetCache.IO_FIRES) {
                 list.push(f[0]);
             }
