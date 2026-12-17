@@ -72,7 +72,7 @@ import {
 import { Status } from "./enums/StatusCodes.js";
 import { alliancesEnabled, infernoOnlyConfig, mapRoom3Enabled } from "./config/InfernoOnlyConfig.js";
 import { requireMr3 } from "./services/maproom/v3/ioMr3.js";
-import { ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl } from "./controllers/maproom/v3/ioMr3.js";
+import { ioMr3ArmyCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl } from "./controllers/maproom/v3/ioMr3.js";
 import { permissionErr } from "./errors/errors.js";
 
 import { init } from "./controllers/init.js";
@@ -471,6 +471,8 @@ router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, require
 router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
 router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
 router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3PriceCtl);
+router.post("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
+router.get("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
 router.post("/worldmapv3/iobookmarks", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3BookmarksCtl);
 router.get("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3MinimapCtl);
 router.get("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3FindCtl);

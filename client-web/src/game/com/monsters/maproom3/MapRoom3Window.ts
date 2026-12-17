@@ -5,17 +5,30 @@ import { MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { ColorTransform, Matrix, Point } from "flash/geom";
 import { Timer, getTimer } from "flash/utils";
-import { ArrowKeyState, GLOBAL, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
+import { ArrowKeyState, GLOBAL, IoMr3Lod, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
 
     /** Inferno-only (16 December, the user's: "We need a way to zoom out"): the zoom steps, close to far. */
-    public static readonly IO_ZOOMS: number[] = [1, 0.75, 0.5, 0.35, 0.25];
+    // (16 December, the user's: "zoom 1 is all the way in/default, 2 is out more, 3 should be low lod but zoomed in, 4
+    // should be low lod zoomed out, 5 should be full map - this is how it is in MR2, copy it": five steps as Map Room 2's
+    // (MapRoomPopup: Close, Far at 1/sqrt 2, then its world map at 4, 2 and 1 times the whole world): the map at
+    // IO_ZOOMS, then the low-detail map (IoMr3Lod) at IO_LOD)
+    public static readonly IO_ZOOMS: number[] = [1, 0.7071];
+
+    /** Inferno-only: the low-detail map's steps (3, 4 and 5): how many times the whole map. */
+    public static readonly IO_LOD: number[] = [4, 2, 1];
+
+    /** Inferno-only: the step the map was left at (0-4), for the next time it opens this session. */
+    public static ioLastStep: int = 0;
+
+    /** Inferno-only: the low-detail map while it shows (steps 3-5). */
+    public ioLod: IoMr3Lod;
 
     /** Inferno-only: the zoom the map was left at, for the next time it opens this session (as Map Room 2's). */
     public static ioLastZoom: number = 1;
@@ -374,6 +387,10 @@ export class MapRoom3Window extends Sprite {
 
     public Clear(): void {
         let _loc1_: MapRoom3CellGraphic = null;
+        if (this.ioLod) {
+            this.ioLod.Clear();
+            this.ioLod = null;
+        }
         // (Inferno-only: no arrow left held for the next time it opens)
         ArrowKeyState.Reset();
         this.ioCleared = true;
@@ -509,6 +526,10 @@ export class MapRoom3Window extends Sprite {
             return;
         }
         at = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
+        if (this.ioLod) {
+            this.ioCloseLod();
+            this.ioZoomTo(MapRoom3Window.IO_ZOOMS[1], NaN, NaN, 0);
+        }
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
         this.m_CenterPointForLoadingLocked = false;
         this.ioPendingCard = null;
@@ -580,6 +601,11 @@ export class MapRoom3Window extends Sprite {
         // (Inferno-only, 16 December: a move under way is finished first, then this one locks the loading: the other way
         // round, the finished move's end unlocked it again, and the cells followed the animation, not where it goes)
         if (GLOBAL.INFERNO_ONLY) {
+            // (16 December: from the low-detail map, to the map, a step out of close)
+            if (this.ioLod) {
+                this.ioCloseLod();
+                this.ioZoomTo(MapRoom3Window.IO_ZOOMS[1], NaN, NaN, 0);
+            }
             // (a place on the map only: a link in chat could say 999,999)
             param1 = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, param1.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, param1.y | 0)));
             // (the move before this one opens no card at its end)
@@ -930,8 +956,11 @@ export class MapRoom3Window extends Sprite {
         return this.m_ScrollingCanvas.scaleX < 1;
     }
 
-    /** Inferno-only: the zoom step the map is at, or going to (IO_ZOOMS). */
+    /** Inferno-only: the zoom step the map is at, or going to: 0 close ... 4 the whole map (IO_ZOOMS, then IO_LOD). */
     public ioZoomIndex(): int {
+        if (this.ioLod) {
+            return (MapRoom3Window.IO_ZOOMS.length + Math.max(0, MapRoom3Window.IO_LOD.indexOf(this.ioLod.zoom))) | 0;
+        }
         let best: int = 0;
         let i: int = 0;
         for (i = 1; i < MapRoom3Window.IO_ZOOMS.length; i++) {
@@ -945,7 +974,101 @@ export class MapRoom3Window extends Sprite {
     /** Inferno-only: whether there is a step further in (1) or out (-1). */
     public ioCanZoom(dir: int): boolean {
         let i: int = (this.ioZoomIndex() - dir) | 0;
-        return i >= 0 && i < MapRoom3Window.IO_ZOOMS.length;
+        return i >= 0 && i < MapRoom3Window.IO_ZOOMS.length + MapRoom3Window.IO_LOD.length;
+    }
+
+    /** Inferno-only: the number of zoom steps (5). */
+    public static get ioSteps(): int {
+        return (MapRoom3Window.IO_ZOOMS.length + MapRoom3Window.IO_LOD.length) | 0;
+    }
+
+    /**
+     * Inferno-only: to a zoom step (0-4), keeping a stage point still (NaN: the middle). Steps 0-1 the map, 2-4 the
+     * low-detail map (ioOpenLod); out of it, the map opens on the cell that was under the point.
+     */
+    public ioGoStep(to: int, stageX: number = NaN, stageY: number = NaN): void {
+        if (this.ioCleared || !this.m_ScrollingCanvas) {
+            return;
+        }
+        to = Math.max(0, Math.min(MapRoom3Window.ioSteps - 1, to)) | 0;
+        MapRoom3Window.ioLastStep = to;
+        let n: int = MapRoom3Window.IO_ZOOMS.length;
+        if (to >= n) {
+            let z: number = MapRoom3Window.IO_LOD[to - n];
+            if (this.ioLod) {
+                let ax: number = -1;
+                let ay: number = -1;
+                if (!isNaN(stageX) && !isNaN(stageY)) {
+                    let lp: Point = this.ioLod.globalToLocal(new Point(stageX, stageY));
+                    ax = lp.x;
+                    ay = lp.y;
+                }
+                this.ioLod.setZoom(z, ax, ay);
+            } else {
+                this.ioOpenLod(z, this.ioCellAtStage(stageX, stageY));
+            }
+            if (MapRoom3.mapRoom3WindowHUD) {
+                MapRoom3.mapRoom3WindowHUD.ioZoomButtons();
+            }
+            return;
+        }
+        if (this.ioLod) {
+            let at: Point = this.ioLod.centre;
+            if (!isNaN(stageX) && !isNaN(stageY)) {
+                let lp2: Point = this.ioLod.globalToLocal(new Point(stageX, stageY));
+                at = this.ioLod.cellAt(lp2.x, lp2.y);
+            }
+            this.ioCloseLod();
+            this.ioZoomTo(MapRoom3Window.IO_ZOOMS[to], NaN, NaN, 0);
+            this.ioJumpTo(at);
+            return;
+        }
+        this.ioZoomTo(MapRoom3Window.IO_ZOOMS[to], stageX, stageY, 0.2);
+    }
+
+    /** Inferno-only: the cell under a stage point on the map (NaN: the middle of the view). */
+    private ioCellAtStage(stageX: number, stageY: number): Point {
+        if (isNaN(stageX) || isNaN(stageY) || !this.m_ScrollingCanvas) {
+            return this.m_CenterPoint ? this.m_CenterPoint.clone() : new Point(125, 125);
+        }
+        let l: Point = this.m_ScrollingCanvas.globalToLocal(new Point(stageX, stageY));
+        let y: int = Math.floor(l.y / MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP) | 0;
+        let x: int = Math.floor((l.x - (y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0)) / MapRoom3CellGraphic.HEX_WIDTH) | 0;
+        return new Point(x, y);
+    }
+
+    /** Inferno-only: the low-detail map over the view, at a zoom, about a cell; the map under it hidden. */
+    private ioOpenLod(zoom: number, centre: Point): void {
+        TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
+        this.SetMousedoverCellGraphic(null);
+        this.SetSelectedCellGraphic(null);
+        this.ioLod = new IoMr3Lod(GLOBAL.StageWidth, GLOBAL.StageHeight, zoom | 0, centre, (at: Point): void => {
+            // (a click goes to the map there, a step out of close, as Map Room 2's world map does)
+            this.ioRemember();
+            this.ioCloseLod();
+            this.ioZoomTo(MapRoom3Window.IO_ZOOMS[1], NaN, NaN, 0);
+            this.ioJumpTo(at);
+            MapRoom3Window.ioLastStep = 1;
+            if (MapRoom3.mapRoom3WindowHUD) {
+                MapRoom3.mapRoom3WindowHUD.ioZoomButtons();
+            }
+        });
+        this.ioLod.x = GLOBAL.StageX;
+        this.ioLod.y = GLOBAL.StageY;
+        this.addChild(this.ioLod);
+        this.m_ScrollingCanvas.visible = false;
+    }
+
+    /** Inferno-only: the low-detail map put away, the map shown again. */
+    public ioCloseLod(): void {
+        if (!this.ioLod) {
+            return;
+        }
+        this.ioLod.Clear();
+        this.ioLod = null;
+        if (this.m_ScrollingCanvas) {
+            this.m_ScrollingCanvas.visible = true;
+        }
     }
 
     /** Inferno-only: one zoom step in (1) or out (-1), keeping a stage point still (NaN: the middle). */
@@ -953,7 +1076,7 @@ export class MapRoom3Window extends Sprite {
         if (!this.ioCanZoom(dir)) {
             return false;
         }
-        this.ioZoomTo(MapRoom3Window.IO_ZOOMS[(this.ioZoomIndex() - dir) | 0], stageX, stageY, 0.2);
+        this.ioGoStep((this.ioZoomIndex() - dir) | 0, stageX, stageY);
         return true;
     }
 
@@ -965,8 +1088,13 @@ export class MapRoom3Window extends Sprite {
         // (a move or a zoom under way is finished first, about its own point: a move's end unlocks the cells' loading,
         // OnNavigationComplete; a killed move never did, and the cells stopped following the view)
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
+        // (the low-detail map put away: a zoom of the map itself)
+        if (this.ioLod) {
+            this.ioCloseLod();
+        }
         this.ioZoomTarget = scale;
         MapRoom3Window.ioLastZoom = scale;
+        MapRoom3Window.ioLastStep = Math.max(0, MapRoom3Window.IO_ZOOMS.indexOf(scale)) | 0;
         this.ioZoomPX = NaN;
         this.ioZoomPY = NaN;
         if (!isNaN(stageX) && !isNaN(stageY) && this.m_ScrollingCanvas.parent) {
@@ -1072,6 +1200,11 @@ export class MapRoom3Window extends Sprite {
     }
 
     public Resize(): void {
+        if (this.ioLod) {
+            this.ioLod.x = GLOBAL.StageX;
+            this.ioLod.y = GLOBAL.StageY;
+            this.ioLod.setSize(GLOBAL.StageWidth, GLOBAL.StageHeight);
+        }
         this.m_InfoLayer.visible = true;
         this.ioFadeGround();
         this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds(this.m_ScrollingCanvas.x | 0);

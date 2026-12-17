@@ -1022,6 +1022,7 @@ registerClasses({
     "com.monsters.maproom3::IoMr3Minimap": G.IoMr3Minimap,
     "com.monsters.maproom3::IoMr3Find": G.IoMr3Find,
     "com.monsters.maproom3::IoMr3Targets": G.IoMr3Targets,
+    "com.monsters.maproom3::IoMr3Lod": G.IoMr3Lod,
     "com.monsters.maproom3.bookmarks::Bookmark": G.Bookmark,
     "com.monsters.maproom3.bookmarks::BookmarkDisplay": G.BookmarkDisplay,
     "com.monsters.maproom3.bookmarks::BookmarksDisplayList": G.BookmarksDisplayList,

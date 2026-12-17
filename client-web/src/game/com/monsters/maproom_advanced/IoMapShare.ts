@@ -221,9 +221,11 @@ export class IoMapShare extends ASObject {
             let cellX: int = match[1] | 0;
             let cellY: int = match[2] | 0;
             // (non-breaking spaces: the pin and its numbers stay on one line; the Depths' cells their own numbers)
-            // (Inferno-only: a Map Room 3 place says so: its tag starts "m3", Token3)
+            // (Inferno-only: a Map Room 3 place says so: its tag starts "m3", Token3; and (16 December, the user's:
+            // "sharing a place from MR2 should say MR2 in front in the chat the way that an MR3 share does") a Map Room
+            // 2 place "MR2")
             let mr3: boolean = Boolean(match[3]) && String(match[3]).indexOf("m3") == 0;
-            let label: string = IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + (mr3 ? KEYS.Get("io_ui_mr3") + IoMapShare.NBSP : "") + (mr3 ? cellX + "," + cellY : IoMapUi.coord(cellX, cellY).split(" ").join(IoMapShare.NBSP)) + IoMapShare.NBSP;
+            let label: string = IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + IoMapShare.NBSP + KEYS.Get(mr3 ? "io_ui_mr3" : "io_ui_mr2") + IoMapShare.NBSP + (mr3 ? cellX + "," + cellY : IoMapUi.coord(cellX, cellY).split(" ").join(IoMapShare.NBSP)) + IoMapShare.NBSP;
             links.push({ "x": cellX, "y": cellY, "tag": match[3] ? String(match[3]) : "", "label": label });
             return "<font color=\"#6A3F00\"><b>" + label + "</b></font>";
         });

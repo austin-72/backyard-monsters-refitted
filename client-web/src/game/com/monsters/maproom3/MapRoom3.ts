@@ -86,6 +86,9 @@ export class MapRoom3 extends ASObject implements IMapRoom {
      * yield an hour by level, its storage, and the damage that takes a place over). */
     public static ioRules: any = null;
 
+    /** Inferno-only: the welcome said this session. */
+    public static ioIntroShown: boolean = false;
+
     public set mapWidth(param1: int) {
     }
 
@@ -162,8 +165,8 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         MapRoom3.m_MapRoom3Window.Init(this.m_LastCenterPoint);
         // (Inferno-only, 16 December: the map opens at the zoom it was left at this session, as Map Room 2's)
         if (GLOBAL.INFERNO_ONLY) {
-            if (MapRoom3Window.ioLastZoom != 1) {
-                MapRoom3.m_MapRoom3Window.ioZoomTo(MapRoom3Window.ioLastZoom, NaN, NaN, 0);
+            if (MapRoom3Window.ioLastStep != 0) {
+                MapRoom3.m_MapRoom3Window.ioGoStep(MapRoom3Window.ioLastStep);
             }
             MapRoom3.m_MapRoom3WindowHUD.ioZoomButtons();
         }
@@ -172,7 +175,11 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             MapRoom3.m_MapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapRoom3Data.GetMapRoom3Cell(this.m_LastCenterPoint.x | 0, this.m_LastCenterPoint.y | 0));
         }
         // (Inferno-only, the user's #42: a short word the first time, in place of the original's tutorial)
-        if (GLOBAL.INFERNO_ONLY && GLOBAL.StatGet("io_mr3_intro") < 1) {
+        // (16 December, the user's: "the welcome to maproom 3 message keeps showing up": the map was opened again from a
+        // yard looked at or attacked (its Open Map), whose stats are the game's then, without the player's io_mr3_intro;
+        // so only on the player's own yard, and once a session whatever)
+        if (GLOBAL.INFERNO_ONLY && !MapRoom3.ioIntroShown && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && BASE.isMainYard && GLOBAL.StatGet("io_mr3_intro") < 1) {
+            MapRoom3.ioIntroShown = true;
             GLOBAL.StatSet("io_mr3_intro", 1);
             GLOBAL.Message(KEYS.Get("io_mr3_intro"));
         }

@@ -9059,7 +9059,7 @@
     "io_mr3_sort_0": "En iyi",
     "io_mr3_sort_1": "Seviye",
     "io_mr3_sort_2": "Hasar",
-    "io_mr3_keys_list": "<b>Harita Odasi 3 tuslari<\/b><br>Oklar veya W A S D: hareket   + -: yakinlastir   0: yakin   9: uzak<br>H: ev   F: Bul   T: Hedefler   J: Atla   B: Yer imleri<br>Geri tusu: Geri   Esc: kapat",
+    "io_mr3_keys_list": "<b>Harita Odasi 3 tuslari<\/b><br>Oklar veya W A S D: hareket   + -: yakinlastir   0: yakin   9: tüm harita<br>H: ev   F: Bul   T: Hedefler   J: Atla   B: Yer imleri<br>Geri tusu: Geri   Esc: kapat",
     "io_mr3_card_gives": "Saatte #v1# kadar verir",
     "io_mr3_card_take": "%#v1# hasarda senin",
     "io_mr3_find_alliance": "Ittifakim",
@@ -9069,5 +9069,10 @@
     "io_mr3_targets_hour": "#v1#\/sa",
     "io_mr3_home": "Ev",
     "io_mr3_sort_3": "Yakin",
-    "io_mr3_card_guards": "Yanindaki yeri korur"
+    "io_mr3_card_guards": "Yanindaki yeri korur",
+    "io_mr3_zoom_0": "Yakin",
+    "io_mr3_zoom_1": "Uzak",
+    "io_mr3_zoom_2": "Harita 4×",
+    "io_mr3_zoom_3": "Harita 2×",
+    "io_mr3_zoom_4": "Harita"
 }

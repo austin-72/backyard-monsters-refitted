@@ -998,17 +998,18 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_HighlightLayer.y = MapRoom3CellGraphic.HEX_HEIGHT * 0.5 - MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * 0.5;
         // (Inferno-only, loop 5, the critics': an ember ring under the chosen place, not a flat pale disc on the lava)
         if (GLOBAL.INFERNO_ONLY && (this.m_Selected || this.m_Mousedover)) {
+            // (16 December, the user's: "the circle that goes over things ... as you hover over them is broken for
+            // everything except for outpost defenders": it was under the place's picture, which covers it but for the
+            // small defenders: drawn over the picture now, a ring only, so the picture shows through)
+            if (this.m_IconLayer && this.m_IconLayer.parent == this && this.getChildIndex(this.m_HighlightLayer) < this.getChildIndex(this.m_IconLayer)) {
+                this.setChildIndex(this.m_HighlightLayer, this.getChildIndex(this.m_IconLayer));
+            }
             let gr: Graphics = this.m_HighlightLayer.graphics;
             let w: number = MapRoom3CellGraphic.HEX_WIDTH;
             let h: number = MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP;
-            if (this.m_Selected) {
-                gr.beginFill(0xFF6A20, 0.16);
-                gr.drawEllipse(6, 4, w - 12, h - 8);
-                gr.endFill();
-                gr.lineStyle(4, 0x2A0E04, 0.5);
-                gr.drawEllipse(0, 0, w, h);
-            }
-            gr.lineStyle(2, 0xFF9A40, this.m_Selected ? 0.95 : 0.55);
+            gr.lineStyle(this.m_Selected ? 5 : 4, 0x2A0E04, this.m_Selected ? 0.55 : 0.4);
+            gr.drawEllipse(0, 0, w, h);
+            gr.lineStyle(this.m_Selected ? 2.5 : 2, this.m_Selected ? 0xFFB050 : 0xFF9A40, this.m_Selected ? 1 : 0.85);
             gr.drawEllipse(0, 0, w, h);
             gr.lineStyle();
             return;

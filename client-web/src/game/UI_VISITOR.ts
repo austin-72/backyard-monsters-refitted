@@ -4,7 +4,7 @@ import { DisplayObject, MovieClip, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
+import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, CellData, CREATURELOCKER, SecNum, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
 
 export class UI_VISITOR extends UI_VISITOR_CLIP {
     static {
@@ -55,7 +55,10 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 } else {
                     this.mc.bAttack.addEventListener(MouseEvent.CLICK, as3.bind(this, this.Attack));
                 }
-                if ((GLOBAL._currentCell.isLocked || (!ioMr3 && this.isLevelLimited) || !ATTACK.hasCreaturesToAttackWith) && !GLOBAL.ioTestMode()) {
+                // (Inferno-only, 16 December, the user's "you cannot attack anything": a look at a yard from Map Room 3
+                // has no army counted yet (it is the main yard's, asked for when Attack is pressed: ioArmy), so it
+                // isn't greyed out for having none)
+                if ((GLOBAL._currentCell.isLocked || (!ioMr3 && this.isLevelLimited) || (!ioMr3 && !ATTACK.hasCreaturesToAttackWith)) && !GLOBAL.ioTestMode()) {
                     this.mc.bAttack.Enabled = false;
                 } else {
                     this.mc.bAttack.Enabled = true;
@@ -274,7 +277,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         if (!_loc2_) {
             return;
         }
-        if (!ATTACK.hasCreaturesToAttackWith) {
+        if (!ATTACK.hasCreaturesToAttackWith && !GLOBAL.INFERNO_ONLY) {
             GLOBAL.Message(KEYS.Get("msg_nocreaturesattack"));
             return;
         }
@@ -341,6 +344,74 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
     }
 
     private loadAttack(param1: any = null): void {
+        // (Inferno-only: the army first, ioArmy)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioArmy((): void => {
+                this.loadAttackNow(param1);
+            });
+            return;
+        }
+        this.loadAttackNow(param1);
+    }
+
+    /**
+     * Inferno-only (16 December, the user's: "you cannot attack anything"): an attack from Map Room 3 attacks from the
+     * main yard, as Moloch's Gauntlet does (IoGauntlet.attack): the main yard as Map Room 2's map describes it (the
+     * server's worldmapv3/ioarmy) is the one yard in range, so its housed monsters (and the champion) are the attack's,
+     * and the attack's saves take the used ones off it (BASE.getMR2MonsterUpdateSaveData). Before, nothing was counted,
+     * so the Attack button stayed grey and an attack had no monsters.
+     */
+    private ioArmy(then: Function): void {
+        PLEASEWAIT.Show(KEYS.Get("wait_processing"));
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioarmy", [], (data: any): void => {
+            PLEASEWAIT.Hide();
+            let home: any = data ? data.home : null;
+            if (!home) {
+                GLOBAL.Message(KEYS.Get("io_op3_gnt_army_nohome"));
+                return;
+            }
+            let cell: MapRoomCell = new MapRoomCell();
+            cell.X = home.x | 0;
+            cell.Y = home.y | 0;
+            cell.Setup(home);
+            if (!cell._flingerRange || cell._flingerRange.Get() < 1) {
+                cell._flingerRange = new SecNum(1);
+            }
+            let any: boolean = false;
+            ATTACK._curCreaturesAvailable = new Array();
+            for (let monsterType in cell.monsters) {
+                let count: int = cell.monsters[monsterType].Get() | 0;
+                if (count > 0) {
+                    ATTACK._curCreaturesAvailable[monsterType] = count;
+                    any = true;
+                }
+            }
+            for (let g: int = 0; g < GLOBAL._playerGuardianData.length; g++) {
+                if (as3.vget(GLOBAL._playerGuardianData, g) && as3.vget(GLOBAL._playerGuardianData, g).hp.Get() > 0) {
+                    any = true;
+                }
+            }
+            if (GLOBAL.ioTestMode()) {
+                ATTACK._curCreaturesAvailable = new Array();
+                for (const $value of as3.values(CREATURELOCKER.ioTestMonsterIds())) {
+                    ATTACK._curCreaturesAvailable[as3.str($value)] = 999;
+                }
+                any = true;
+            }
+            if (!any) {
+                GLOBAL.Message(KEYS.Get("io_t3t_gnt_no_monsters"));
+                return;
+            }
+            GLOBAL._attackerMapResources = { "r1": GLOBAL._resources.r1.Get(), "r2": GLOBAL._resources.r2.Get(), "r3": GLOBAL._resources.r3.Get(), "catapult": new SecNum(Number(GLOBAL._playerCatapultLevel ? GLOBAL._playerCatapultLevel.Get() : 0)), "flinger": new SecNum(Number(cell._flingerLevel ? cell._flingerLevel.Get() : 0)) };
+            GLOBAL._attackerCellsInRange = Vector.from([new CellData(cell, 0)], CellData);
+            then();
+        }, (e: any): void => {
+            PLEASEWAIT.Hide();
+            GLOBAL.Message(KEYS.Get("io_mr3_price_failed"));
+        });
+    }
+
+    private loadAttackNow(param1: any = null): void {
         let _loc2_: MapRoom3Cell = null;
         _loc2_ = as3.as(GLOBAL._currentCell, MapRoom3Cell);
         let _loc3_: int = MapRoomManager.instance.CalculateCellId(_loc2_.cellX, _loc2_.cellY);

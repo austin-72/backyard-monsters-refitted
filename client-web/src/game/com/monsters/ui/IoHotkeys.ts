@@ -172,10 +172,10 @@ export class IoHotkeys {
                     // panels and Backspace went all the way Back)
                     return;
                 } else if (k == 48 || k == 96) {
-                    // (0: close up, 9: as far out as it goes, the critics')
-                    MapRoom3.mapRoom3Window.ioZoomTo(MapRoom3Window.IO_ZOOMS[0]);
+                    // (0: close up, 9: the whole map, the critics')
+                    MapRoom3.mapRoom3Window.ioGoStep(0);
                 } else if (k == 57 || k == 105) {
-                    MapRoom3.mapRoom3Window.ioZoomTo(MapRoom3Window.IO_ZOOMS[MapRoom3Window.IO_ZOOMS.length - 1]);
+                    MapRoom3.mapRoom3Window.ioGoStep(MapRoom3Window.ioSteps - 1);
                 } else if (k == 72 && MapRoom3.mapRoom3WindowHUD) {
                     MapRoom3.mapRoom3WindowHUD.ioGoHome();
                 } else if (k == 70 && MapRoom3.mapRoom3WindowHUD) {

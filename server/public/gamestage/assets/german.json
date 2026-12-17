@@ -9059,7 +9059,7 @@
     "io_mr3_sort_0": "Beste",
     "io_mr3_sort_1": "Stufe",
     "io_mr3_sort_2": "Schaden",
-    "io_mr3_keys_list": "<b>Tasten in Kartenraum 3<\/b><br>Pfeile oder W A S D: bewegen   + -: Zoom   0: nah   9: ganz weit<br>H: Zuhause   F: Suchen   T: Ziele   J: Springen   B: Lesezeichen<br>Rücktaste: Zurück   Esc: schließen",
+    "io_mr3_keys_list": "<b>Tasten in Kartenraum 3<\/b><br>Pfeile oder W A S D: bewegen   + -: Zoom   0: nah   9: ganze Karte<br>H: Zuhause   F: Suchen   T: Ziele   J: Springen   B: Lesezeichen<br>Rücktaste: Zurück   Esc: schließen",
     "io_mr3_card_gives": "Gibt bis zu #v1# pro Stunde",
     "io_mr3_card_take": "Deins ab #v1#% Schaden",
     "io_mr3_find_alliance": "Meine Allianz",
@@ -9069,5 +9069,10 @@
     "io_mr3_targets_hour": "#v1#\/Std.",
     "io_mr3_home": "Zuhause",
     "io_mr3_sort_3": "Nah",
-    "io_mr3_card_guards": "Schützt den Ort daneben"
+    "io_mr3_card_guards": "Schützt den Ort daneben",
+    "io_mr3_zoom_0": "Nah",
+    "io_mr3_zoom_1": "Fern",
+    "io_mr3_zoom_2": "Karte 4×",
+    "io_mr3_zoom_3": "Karte 2×",
+    "io_mr3_zoom_4": "Karte"
 }

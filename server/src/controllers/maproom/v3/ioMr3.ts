@@ -5,7 +5,8 @@ import { postgres } from "../../../server.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { MapRoom3 } from "../../../enums/MapRoom.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
-import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
+import { userCell } from "../v2/cells/userCell.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
 import { getGeneratedCells } from "../../../services/maproom/v3/generateCells.js";
@@ -175,4 +176,30 @@ export const ioMr3FindCtl: KoaController = async (ctx) => {
       return { id: r.userid, n: r.username, t: tags.get(a) ?? "", r: rel, x: r.x, y: r.y, h: Number(r.held) || 0 };
     }),
   };
+};
+
+/**
+ * Inferno-only (16 December, the user's: "you cannot attack anything"): the army an attack from Map Room 3 has. The game
+ * attacks from the main yard as Map Room 2 describes it (`home`, as Moloch's Gauntlet does: gauntletStatus): its housed
+ * monsters and its flinger, and the attack's saves take the used monsters off it (BASE.getMR2MonsterUpdateSaveData).
+ */
+export const ioMr3ArmyCtl: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  const worldid = user.save?.worldid;
+  const cell = worldid
+    ? await postgres.em.findOne(
+        WorldMapCell,
+        { uid: user.userid, base_type: MapRoomCell.HOMECELL, world: worldid, map_version: MapRoomVersion.V2 },
+        { populate: ["save"] }
+      )
+    : null;
+  let home: Record<string, unknown> | null = null;
+  if (cell) {
+    ctx.state.lastSeen = new Map();
+    const data = await userCell(ctx, cell as never, new Map());
+    if (data) home = { ...data, x: cell.x, y: cell.y };
+  }
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, home };
 };

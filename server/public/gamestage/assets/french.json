@@ -8970,7 +8970,7 @@
     "io_mr3_sort_0": "Meilleurs",
     "io_mr3_sort_1": "Niveau",
     "io_mr3_sort_2": "Dégâts",
-    "io_mr3_keys_list": "<b>Touches de la Salle des cartes 3<\/b><br>Flèches ou W A S D : bouger   + - : zoom   0 : de près   9 : de loin<br>H : maison   F : Chercher   T : Cibles   J : Aller à   B : Favoris<br>Retour arrière : Retour   Échap : fermer",
+    "io_mr3_keys_list": "<b>Touches de la Salle des cartes 3<\/b><br>Flèches ou W A S D : bouger   + - : zoom   0 : de près   9 : toute la carte<br>H : maison   F : Chercher   T : Cibles   J : Aller à   B : Favoris<br>Retour arrière : Retour   Échap : fermer",
     "io_mr3_card_gives": "Donne jusqu'à #v1# par heure",
     "io_mr3_card_take": "À toi à #v1#% de dégâts",
     "io_mr3_find_alliance": "Mon alliance",
@@ -8980,5 +8980,10 @@
     "io_mr3_targets_hour": "#v1#\/h",
     "io_mr3_home": "Maison",
     "io_mr3_sort_3": "Proche",
-    "io_mr3_card_guards": "Garde le lieu à côté"
+    "io_mr3_card_guards": "Garde le lieu à côté",
+    "io_mr3_zoom_0": "Proche",
+    "io_mr3_zoom_1": "Loin",
+    "io_mr3_zoom_2": "Carte 4×",
+    "io_mr3_zoom_3": "Carte 2×",
+    "io_mr3_zoom_4": "Carte"
 }

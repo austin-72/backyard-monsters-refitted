@@ -8970,7 +8970,7 @@
     "io_mr3_sort_0": "Melhores",
     "io_mr3_sort_1": "Nível",
     "io_mr3_sort_2": "Dano",
-    "io_mr3_keys_list": "<b>Teclas da Sala de Mapas 3<\/b><br>Setas ou W A S D: mover   + -: zoom   0: de perto   9: de longe<br>H: casa   F: Procurar   T: Alvos   J: Ir para   B: Favoritos<br>Backspace: Voltar   Esc: fechar",
+    "io_mr3_keys_list": "<b>Teclas da Sala de Mapas 3<\/b><br>Setas ou W A S D: mover   + -: zoom   0: de perto   9: mapa inteiro<br>H: casa   F: Procurar   T: Alvos   J: Ir para   B: Favoritos<br>Backspace: Voltar   Esc: fechar",
     "io_mr3_card_gives": "Dá até #v1# por hora",
     "io_mr3_card_take": "Seu com #v1#% de dano",
     "io_mr3_find_alliance": "Minha aliança",
@@ -8980,5 +8980,10 @@
     "io_mr3_targets_hour": "#v1#\/h",
     "io_mr3_home": "Casa",
     "io_mr3_sort_3": "Perto",
-    "io_mr3_card_guards": "Protege o lugar ao lado"
+    "io_mr3_card_guards": "Protege o lugar ao lado",
+    "io_mr3_zoom_0": "Perto",
+    "io_mr3_zoom_1": "Longe",
+    "io_mr3_zoom_2": "Mapa 4×",
+    "io_mr3_zoom_3": "Mapa 2×",
+    "io_mr3_zoom_4": "Mapa"
 }

@@ -8970,7 +8970,7 @@
     "io_mr3_sort_0": "Best",
     "io_mr3_sort_1": "Level",
     "io_mr3_sort_2": "Damage",
-    "io_mr3_keys_list": "<b>Map Room 3 keys<\/b><br>Arrows or W A S D: move   + -: zoom   0: close up   9: far out<br>H: home   F: Find   T: Targets   J: Jump   B: Bookmarks<br>Backspace: Back   Esc: close",
+    "io_mr3_keys_list": "<b>Map Room 3 keys<\/b><br>Arrows or W A S D: move   + -: zoom   0: close up   9: whole map<br>H: home   F: Find   T: Targets   J: Jump   B: Bookmarks<br>Backspace: Back   Esc: close",
     "io_mr3_card_gives": "Gives up to #v1# an hour",
     "io_mr3_card_take": "Yours at #v1#% damage",
     "io_mr3_find_alliance": "My alliance",
@@ -8980,5 +8980,10 @@
     "io_mr3_targets_hour": "#v1#\/h",
     "io_mr3_home": "Home",
     "io_mr3_sort_3": "Near",
-    "io_mr3_card_guards": "Guards the place beside it"
+    "io_mr3_card_guards": "Guards the place beside it",
+    "io_mr3_zoom_0": "Close",
+    "io_mr3_zoom_1": "Far",
+    "io_mr3_zoom_2": "Map 4×",
+    "io_mr3_zoom_3": "Map 2×",
+    "io_mr3_zoom_4": "Map"
 }

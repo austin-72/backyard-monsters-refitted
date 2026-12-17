@@ -53,6 +53,19 @@ export class IoMr3Minimap extends Sprite {
     /** The stage a drag listens on (taken away from it, even off the stage by then). */
     private _stage: any;
 
+    /** (16 December: for the low-detail world map, IoMr3Lod) the map, one pixel a cell, and its marks. */
+    public get cellsData(): BitmapData {
+        return this._bmd;
+    }
+
+    public get markData(): any {
+        return this._markData;
+    }
+
+    public static ioColour(code: int): uint {
+        return IoMr3Minimap.colour(code);
+    }
+
     /** The header's words (with the place under the pointer while it is over the map). */
     private _headText: any;
 
@@ -273,14 +286,14 @@ export class IoMr3Minimap extends Sprite {
     /** The tribes' colours (the tribe of a place is (x + y) % 4, as the server's: Legionnaire, Kozu, Abunakki, Dreadnaut). */
     private static readonly TRIBE_COLOUR: any[] = [0xB8B0A8, 0xB070E0, 0xE8A040, 0x60D060];
 
-    /** The ground's colour (16 December, loop 3: lighter, a lava brown; the dots on it were lost on near-black). */
-    private static readonly GROUND: uint = 0x5A2E1C;
+    /** The ground's colour (16 December, loop 3: lighter, a lava brown; the dots on it were lost on near-black; then the ground's netherrack red). */
+    private static readonly GROUND: uint = 0x6A2618;
 
     /** A colour halfway to the ground's. */
     private static dim(c: uint): uint {
-        let r: int = (((c >> 16) & 255) * 0.45 + 0x5A * 0.55) | 0;
-        let g: int = (((c >> 8) & 255) * 0.45 + 0x2E * 0.55) | 0;
-        let b: int = ((c & 255) * 0.45 + 0x1C * 0.55) | 0;
+        let r: int = (((c >> 16) & 255) * 0.45 + 0x6A * 0.55) | 0;
+        let g: int = (((c >> 8) & 255) * 0.45 + 0x26 * 0.55) | 0;
+        let b: int = ((c & 255) * 0.45 + 0x18 * 0.55) | 0;
         return ((r << 16) | (g << 8) | b) >>> 0;
     }
 

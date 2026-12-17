@@ -604,6 +604,10 @@ export class MapRoom3WindowHUD extends Sprite {
         if (this.ioMinimap && this.ioFrames % 4 == 0) {
             this.ioMinimap.update();
         }
+        // (the low-detail map follows the minimap's data, and your places and bookmarks)
+        if (MapRoom3.mapRoom3Window && MapRoom3.mapRoom3Window.ioLod && this.ioFrames % 30 == 7) {
+            MapRoom3.mapRoom3Window.ioLod.redraw();
+        }
         // (16 December, the critics': Targets is a list taken when it opened; as the map's cells load it grows)
         if (this.ioTargets && this.ioFrames % 90 == 45 && this.ioTargets.open) {
             this.ioTargets.RefreshIfChanged();
@@ -710,7 +714,8 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_ZoomOutButton.buttonMode = w.ioCanZoom(-1);
         this.m_ZoomInButton.buttonMode = w.ioCanZoom(1);
         if (this.ioMinimap) {
-            this.ioMinimap.zoomText = Math.round(w.ioZoomTarget * 100) + "%";
+            // (the step's name, as Map Room 2's zoom control: Close, Far, Map 4x, Map 2x, Map)
+            this.ioMinimap.zoomText = KEYS.Get("io_mr3_zoom_" + w.ioZoomIndex());
         }
         this.Resize();
     }
