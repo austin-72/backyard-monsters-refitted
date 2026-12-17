@@ -8607,6 +8607,7 @@
     "io_watch_over_hint": "Gleich wird das Nächste angesehen...",
     "io_watch_gauntlet_gate": "Molochs Spießrutenlauf, Tor #v1#",
     "io_watch_row_attack": "#v1# greift #v2# an",
+    "io_watch_row_at": " bei #v1#, #v2# auf #v3#",
     "io_watch_row_siege": "#v1# spielt #v2#",
     "io_watch_row_gauntlet": "#v1# greift #v2# an",
     "io_watch_row_casino": "#v1# spielt #v2# in der Schwefelgrube",
@@ -9083,5 +9084,9 @@
     "io_mr3_repairing": "Wird repariert · #v1#",
     "io_mr3_repair_started": "Reparatur begonnen: in #v1# wieder ganz.",
     "io_mr3_repair_done": "Repariert.",
-    "io_mr3_repair_damaged": "Dieser Ort ist zu #v1#% beschädigt: repariere ihn hier."
+    "io_mr3_repair_damaged": "Dieser Ort ist zu #v1#% beschädigt: repariere ihn hier.",
+    "io_mr3_repairing_each": "Reparatur läuft: Jedes beschädigte Gebäude wird nach seiner eigenen Zeit repariert.",
+    "io_mr3_tip_view": "Diesen Hof ansehen.",
+    "io_mr3_tip_attack": "Diesen Hof angreifen.",
+    "io_mr3_tip_share": "Diesen Ort im Chat teilen."
 }

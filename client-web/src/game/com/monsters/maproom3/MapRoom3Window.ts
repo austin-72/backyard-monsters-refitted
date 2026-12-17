@@ -1114,7 +1114,11 @@ export class MapRoom3Window extends Sprite {
         if (GLOBAL.INFERNO_ONLY && this.m_SelectedCellGraphic != null && this.m_MouseoverInfo.visible && this.m_MouseoverInfo.hitTestPoint(param1.stageX, param1.stageY, true)) {
             return;
         }
-        this.SetSelectedCellGraphic(null);
+        // (Inferno-only, 17 December, admintester's #125: "dont show the popup on hover, just after a click": a place
+        // under the pointer lights up (its ring); the card open stays until another place is clicked)
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.SetSelectedCellGraphic(null);
+        }
         this.SetMousedoverCellGraphic(_loc2_);
         MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(_loc2_.cell);
     }
@@ -1133,11 +1137,9 @@ export class MapRoom3Window extends Sprite {
         if (this.m_SelectedCellGraphic != null && _loc2_.cell == this.m_SelectedCellGraphic.cell) {
             return;
         }
-        // (Inferno-only, 16 December: the pointer gone from the place onto its card (to press one of its buttons): the
-        // card stays, as if the place had been clicked; the original took it away, so its buttons could never be reached)
-        if (GLOBAL.INFERNO_ONLY && this.m_MouseoverInfo.visible && this.m_MouseoverInfo.hitTestPoint(param1.stageX, param1.stageY, true)) {
+        // (Inferno-only, admintester's #125: no card on hover, so the pointer leaving a place only puts its light out)
+        if (GLOBAL.INFERNO_ONLY) {
             this.SetMousedoverCellGraphic(null);
-            this.SetSelectedCellGraphic(_loc2_);
             return;
         }
         this.SetSelectedCellGraphic(null);
@@ -1151,7 +1153,10 @@ export class MapRoom3Window extends Sprite {
             return;
         }
         if (this.m_MousedoverCellGraphic != null) {
-            this.m_MouseoverInfo.Hide();
+            // (Inferno-only: the card is the clicked place's, not the hovered one's: admintester's #125)
+            if (!GLOBAL.INFERNO_ONLY) {
+                this.m_MouseoverInfo.Hide();
+            }
             this.m_MousedoverCellGraphic.mousedover = false;
             this.m_MousedoverCellGraphic = null;
         }
@@ -1164,7 +1169,9 @@ export class MapRoom3Window extends Sprite {
             if (param1.cell.DoesContainDisplayableBase()) {
                 _loc2_ = this.m_ScrollingCanvas.x + this.m_MousedoverCellGraphic.x * this.m_ScrollingCanvas.scaleX + MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX * 0.5;
                 _loc3_ = this.m_ScrollingCanvas.y + this.m_MousedoverCellGraphic.y * this.m_ScrollingCanvas.scaleY + MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY * 0.5;
-                this.m_MouseoverInfo.Show(this.m_MousedoverCellGraphic.cell, _loc2_, _loc3_, false);
+                if (!GLOBAL.INFERNO_ONLY) {
+                    this.m_MouseoverInfo.Show(this.m_MousedoverCellGraphic.cell, _loc2_, _loc3_, false);
+                }
             }
         }
     }

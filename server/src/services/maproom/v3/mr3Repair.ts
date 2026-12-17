@@ -13,32 +13,100 @@ import { logger } from "../../../utils/logger.js";
 import { mr3Refusal } from "./ioMr3.js";
 
 /**
- * Inferno-only (17 December, the user's "how are you supposed to heal your outposts [in MR3]... I see no way to do it",
- * and their answer: "1 and also 2 (7 days later like in our mr2)"): repairing a Map Room 3 place of one's own.
+ * Inferno-only (17 December): repairing a Map Room 3 place of one's own.
  *
- * In the original, Enter opened a place in build mode, and its "your buildings are damaged" popup offered Repair All
- * (free, the buildings mended over their repair times, an hour at most) or Repair Now (Shiny). Here Enter opens the
- * place to look at (nothing is built there: the user's #2), and its card offers the same two (IoVisitUi):
- *  - Repair: the place is whole again after REPAIR_SECONDS_FULL x its damage (an hour for a wrecked one, the original's
- *    longest repair; 5 minutes at least). Kept in Redis (the sorted set mr3:repairs: base id by when), done when the place is next
- *    looked at, listed or swept (every few minutes). An attack started on it before then stops the repair.
- *  - Repair now: the Inferno's finish-now price for that first hour (prices.finishNowFirstHour), and it is whole at once.
- * Whole: every building at full health (buildinghealthdata emptied), damage and destroyed 0, as the idle heal does.
- * (The second half of the answer, a place healing by itself after 7 days without attacks, is idleHeal's: any damage, for
- * Map Room 3's places.)
+ * The user's "how are you supposed to heal your outposts [in MR3]" and "1 and also 2 (7 days later like in our mr2)";
+ * then at 12:09 "Viewing your own base does not cause repairs to start in mr3"; and admintester's #128 (12:35): "the
+ * repairs should work like how a main yard repairs work, everything has its own timer. Look into how the original MR3
+ * work when viewing your own base in MR3".
+ *
+ * In the original, a place of one's own opened in build mode, where each damaged building repairs on its own timer,
+ * the way a main yard's do: a building marked repairing (`rE` 1 in its buildingdata) gains maxHealth / min(3600, its
+ * repairTime) health a second, from the yard's savetime on, in whoever's game loads it (BFOUNDATION.Tick, the
+ * load's catch-up). Here the owner's place opens to look at (nothing is built there: the user's #2), and:
+ *  - Looking at it (baseModeView) marks every damaged building repairing, as the original's Repair All did, and when
+ *    none was yet, moves its savetime to now: the repairs run from then, each building on its own timer, in every
+ *    game that loads it (the owner's, a visitor's, an attacker's). An attack keeps them going, as in a main yard: its
+ *    save keeps the buildings (their rE) and stores the health it reached (baseSave, advanceBuildingTimers).
+ *  - No building takes more than REPAIR_WINDOW (an hour, the client's cap), so a place repairing since its savetime is
+ *    whole by savetime + REPAIR_WINDOW: the server then makes it so (its health data emptied, damage and destroyed 0, the
+ *    rE marks taken off): at its next load, or by the sweep (the Redis sorted set mr3:repairs: base id by when).
+ *  - Repair now: whole at once, for the Inferno's finish-now price for the first hour (prices.finishNowFirstHour).
+ * (The 7-day heal of a place untouched is idleHeal's.)
  */
-export const REPAIR_SECONDS_FULL = 3600;
-export const REPAIR_SECONDS_MIN = 300;
+/** The longest a building's repair takes (the client's cap on repairTime: BFOUNDATION.Tick). */
+export const REPAIR_WINDOW = 3600;
 const SET = "mr3:repairs";
 
 const MR3_PLACES = [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION];
 
-/** How long a repair of a place this damaged takes (seconds). */
-export const repairSeconds = (damage: number) =>
-  Math.max(REPAIR_SECONDS_MIN, Math.ceil((REPAIR_SECONDS_FULL * Math.max(0, Math.min(100, damage))) / 100));
+type Buildings = Record<string, Record<string, unknown>>;
 
-/** When the place's repair is done (epoch seconds), or 0: none under way. */
-export const repairUntil = async (baseid: string): Promise<number> => {
+const healthOf = (save: Save): Record<string, unknown> =>
+  save.buildinghealthdata && typeof save.buildinghealthdata === "object" && !Array.isArray(save.buildinghealthdata)
+    ? (save.buildinghealthdata as Record<string, unknown>)
+    : {};
+
+const buildingsOf = (save: Save): Buildings =>
+  save.buildingdata && typeof save.buildingdata === "object" && !Array.isArray(save.buildingdata) ? (save.buildingdata as Buildings) : {};
+
+/** A Map Room 3 place's base id (15 digits starting with 3). */
+const isMr3Place = (baseid: unknown) => {
+  const id = String(baseid ?? "");
+  return id.length === 15 && id.startsWith("3");
+};
+
+/** Its buildings marked repairing (rE). */
+export const repairingCount = (save: Save): number => Object.values(buildingsOf(save)).filter((b) => Number(b?.rE) > 0).length;
+
+/**
+ * How damaged a place is (0-100). 17 December, admintester's #123/#124: a place taken over keeps its wrecked
+ * buildings (buildinghealthdata) and destroyed 1, but takeoverCellMR3 sets its damage to 0. Its damage when it has one;
+ * else a wrecked one (destroyed) 100; else the share of its buildings hurt (at least 1 when any is).
+ */
+export const placeDamage = (save: Save): number => {
+  const damage = Number(save.damage) || 0;
+  if (damage > 0) return Math.min(100, damage);
+  if (Number(save.destroyed) > 0) return 100;
+  const health = Object.keys(healthOf(save)).length;
+  if (!health) return 0;
+  const total = Object.keys(buildingsOf(save)).length;
+  return Math.max(1, Math.min(100, Math.round((100 * health) / Math.max(total, health))));
+};
+
+/** When its repairs are certainly done (epoch seconds): savetime + REPAIR_WINDOW; 0 when none is under way. */
+export const repairsDoneBy = (save: Save): number => (repairingCount(save) > 0 ? (Number(save.savetime) || 0) + REPAIR_WINDOW : 0);
+
+const makeWhole = (save: Save) => {
+  save.buildinghealthdata = {};
+  save.damage = 0;
+  save.destroyed = 0;
+  const buildings = buildingsOf(save);
+  let changed = false;
+  const out: Buildings = {};
+  for (const [k, b] of Object.entries(buildings)) {
+    if (b && typeof b === "object" && b.rE !== undefined) {
+      const { rE: _rE, ...rest } = b;
+      out[k] = rest;
+      changed = true;
+    } else {
+      out[k] = b;
+    }
+  }
+  if (changed) save.buildingdata = out as never;
+};
+
+const forget = async (baseid: string) => {
+  await redis.send("ZREM", [SET, baseid]).catch(() => 0);
+};
+
+const schedule = async (save: Save) => {
+  const by = repairsDoneBy(save);
+  if (by > 0) await redis.send("ZADD", [SET, String(by), String(save.baseid)]).catch(() => 0);
+};
+
+/** (Before 12:35: a repair as one timer, its end kept in mr3:repairs, with no rE marks: still honoured.) */
+const legacyUntil = async (baseid: string): Promise<number> => {
   try {
     return Number(await redis.send("ZSCORE", [SET, baseid])) || 0;
   } catch {
@@ -47,80 +115,91 @@ export const repairUntil = async (baseid: string): Promise<number> => {
 };
 
 /**
- * How damaged a place is (0-100). 17 December, admintester's #123/#124 ("viewing my own base and still it is not
- * repairing"): a place taken over keeps its wrecked buildings (buildinghealthdata) and destroyed 1, but takeoverCellMR3
- * sets its damage to 0, so it read as whole and nothing offered or started a repair. Its damage when it has one; else a
- * wrecked one (destroyed) 100; else the share of its buildings hurt (at least 1 when any is).
- */
-export const placeDamage = (save: Save): number => {
-  const damage = Number(save.damage) || 0;
-  if (damage > 0) return Math.min(100, damage);
-  if (Number(save.destroyed) > 0) return 100;
-  const health = save.buildinghealthdata && typeof save.buildinghealthdata === "object" ? Object.keys(save.buildinghealthdata as object).length : 0;
-  if (!health) return 0;
-  const total = save.buildingdata && typeof save.buildingdata === "object" ? Object.keys(save.buildingdata as object).length : 0;
-  return Math.max(1, Math.min(100, Math.round((100 * health) / Math.max(total, health))));
-};
-
-const makeWhole = (save: Save) => {
-  save.buildinghealthdata = {};
-  save.damage = 0;
-  save.destroyed = 0;
-};
-
-/**
- * A place whose repair is done made whole (and its repair forgotten); true if it was. For the loads of a Map Room 3
- * place (baseModeView, baseModeAttack) before they show it: the caller saves the change with the rest.
+ * A place whose repairs are done made whole; true if it was. For the loads of a Map Room 3 place (baseModeView,
+ * baseModeAttack) before they show it: the caller saves the change with the rest.
  */
 export const applyDueRepair = async (save: Save, now = Math.floor(Date.now() / 1000)): Promise<boolean> => {
-  if (!infernoOnlyConfig.enabled || !save?.baseid) return false;
-  const until = await repairUntil(String(save.baseid));
+  if (!infernoOnlyConfig.enabled || !save?.baseid || !isMr3Place(save.baseid)) return false;
+  const id = String(save.baseid);
+  if (repairingCount(save) > 0) {
+    if (now < repairsDoneBy(save) || isAttackActive(save)) return false;
+    makeWhole(save);
+    await forget(id);
+    return true;
+  }
+  const until = await legacyUntil(id);
   if (!until || until > now) return false;
-  await forget(String(save.baseid));
-  if (isAttackActive(save)) return false;
+  await forget(id);
+  if (isAttackActive(save) || placeDamage(save) <= 0) return false;
   makeWhole(save);
   return true;
 };
 
 /**
- * 17 December, 12:09, the user's "Viewing your own base does not cause repairs to start in mr3": the owner looking at
- * their own damaged place starts its free repair (as Repair on its card does), unless one is under way or it is being
- * attacked. True if one was started. For baseModeView (the place's load), after applyDueRepair.
+ * Its damaged buildings marked repairing (rE 1), as the original's Repair All did; when none was repairing yet, its
+ * savetime moved to now (the repairs run from then: savetime is when the stored health was true). True if any was
+ * marked. The caller saves it.
  */
-export const startRepairOnView = async (save: Save, user: User, now = Math.floor(Date.now() / 1000)): Promise<boolean> => {
-  if (!infernoOnlyConfig.enabled || !save?.baseid || !user) return false;
-  const id = String(save.baseid);
-  if (id.length !== 15 || !id.startsWith("3")) return false;
-  if (Number(save.saveuserid) !== Number(user.userid) || save.type === "main") return false;
-  const damage = placeDamage(save);
-  if (damage <= 0 || isAttackActive(save)) return false;
-  if (await repairUntil(id)) return false;
-  await redis.send("ZADD", [SET, "NX", String(now + repairSeconds(damage)), id]).catch(() => 0);
+const markRepairing = (save: Save, now: number): boolean => {
+  const health = healthOf(save);
+  const ids = Object.keys(health);
+  if (!ids.length) return false;
+  const buildings = buildingsOf(save);
+  const byId = new Map<string, string>();
+  for (const [k, b] of Object.entries(buildings)) byId.set(String(b?.id ?? k), k);
+  const already = repairingCount(save) > 0;
+  let marked = 0;
+  const out: Buildings = { ...buildings };
+  for (const id of ids) {
+    const k = buildings[id] ? id : byId.get(id);
+    if (!k || !out[k] || Number(out[k].rE) > 0) continue;
+    out[k] = { ...out[k], rE: 1 };
+    marked++;
+  }
+  if (!marked) return false;
+  save.buildingdata = out as never;
+  if (!already) save.savetime = now;
   return true;
 };
 
-/** An attack started on the place: its repair stops (baseModeAttack). */
-export const stopRepair = async (baseid: string) => forget(baseid);
-
-const forget = async (baseid: string) => {
-  await redis.send("ZREM", [SET, baseid]).catch(() => 0);
+/**
+ * 17 December (12:09, and admintester's #128): the owner looking at their own damaged place starts its repairs: each
+ * damaged building on its own timer (markRepairing), unless it is being attacked. True if any started. For baseModeView
+ * (the place's load), after applyDueRepair; it saves the place.
+ */
+export const startRepairOnView = async (save: Save, user: User, now = Math.floor(Date.now() / 1000)): Promise<boolean> => {
+  if (!infernoOnlyConfig.enabled || !save?.baseid || !user || !isMr3Place(save.baseid)) return false;
+  if (Number(save.saveuserid) !== Number(user.userid) || save.type === "main") return false;
+  if (placeDamage(save) <= 0 || isAttackActive(save)) return false;
+  // (a repair of the old kind, one timer, under way: it stands)
+  if (repairingCount(save) === 0 && (await legacyUntil(String(save.baseid))) > now) return false;
+  if (!markRepairing(save, now)) return false;
+  postgres.em.persist(save);
+  await postgres.em.flush();
+  await schedule(save);
+  return true;
 };
 
-/** Every repair that is done, made so in the database (a sweep: the map's damage bars then say so too). */
+/** Every place whose repairs are done, made so in the database (a sweep: the map's damage bars then say so too). */
 export const sweepRepairs = async (now = Math.floor(Date.now() / 1000)): Promise<number> => {
   if (!infernoOnlyConfig.enabled) return 0;
   let done = 0;
   const due = ((await redis.send("ZRANGEBYSCORE", [SET, "0", String(now), "LIMIT", "0", "500"]).catch(() => [])) as string[] | null) ?? [];
   const em = postgres.em.fork();
   for (const baseid of due) {
-    const save = await em.findOne(Save, { baseid: String(baseid) });
+    const save = await em.findOne(Save, { baseid: String(baseid) }, { orderBy: { basesaveid: "asc" } });
     if (!save) {
       await forget(String(baseid));
       continue;
     }
-    if (save && (await applyDueRepair(save, now))) {
+    if (await applyDueRepair(save, now)) {
       done++;
       em.persist(save);
+    } else if (repairingCount(save) > 0) {
+      // (attacked since: its savetime moved on, and its repairs with it)
+      await schedule(save);
+    } else {
+      await forget(String(baseid));
     }
   }
   await em.flush();
@@ -142,10 +221,10 @@ export const startRepairSweep = () => {
 
 export interface RepairState {
   damage: number;
-  /** when its repair is done (epoch seconds), 0 none under way */
+  /** how many of its buildings are repairing, each on its own timer */
+  repairing: number;
+  /** when they are all done at the latest (epoch seconds); 0 none under way */
   until: number;
-  /** how long a repair started now takes */
-  seconds: number;
   /** Repair now's price in Shiny */
   shiny: number;
 }
@@ -162,7 +241,8 @@ const ownPlace = async (user: User, x: number, y: number) => {
 };
 
 /**
- * Its state (`how` "ask"), or a repair started ("repair") or bought ("now"). The answer is the state after.
+ * Its state (`how` "ask"), its repairs started ("repair", as looking at it does) or bought ("now"). The answer is the
+ * state after.
  */
 export const mr3Repair = async (user: User, x: number, y: number, how: "ask" | "repair" | "now"): Promise<RepairState> => {
   const save = await ownPlace(user, x, y);
@@ -171,19 +251,19 @@ export const mr3Repair = async (user: User, x: number, y: number, how: "ask" | "
     postgres.em.persist(save);
     await postgres.em.flush();
   }
-  const damage = placeDamage(save);
-  const state = async (): Promise<RepairState> => ({
-    damage: placeDamage(save),
-    until: placeDamage(save) > 0 ? await repairUntil(String(save.baseid)) : 0,
-    seconds: repairSeconds(placeDamage(save)),
-    shiny: infernoOnlyConfig.prices.finishNowFirstHour,
-  });
-  if (how === "ask" || damage <= 0) return state();
+  const state = async (): Promise<RepairState> => {
+    const damage = placeDamage(save);
+    const repairing = damage > 0 ? repairingCount(save) : 0;
+    const legacy = damage > 0 && !repairing ? await legacyUntil(String(save.baseid)) : 0;
+    return { damage, repairing, until: repairing ? repairsDoneBy(save) : legacy > now ? legacy : 0, shiny: infernoOnlyConfig.prices.finishNowFirstHour };
+  };
+  if (how === "ask" || placeDamage(save) <= 0) return state();
   if (isAttackActive(save)) throw mr3Refusal("It's being attacked: repair it once the attack is over.");
   if (how === "repair") {
-    if (!(await repairUntil(String(save.baseid)))) {
-      const seconds = repairSeconds(damage);
-      await redis.send("ZADD", [SET, String(now + seconds), String(save.baseid)]);
+    if (markRepairing(save, now)) {
+      postgres.em.persist(save);
+      await postgres.em.flush();
+      await schedule(save);
     }
     return state();
   }

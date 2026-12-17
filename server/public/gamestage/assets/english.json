@@ -8607,6 +8607,7 @@
     "io_watch_over_hint": "Watching what's next in a moment...",
     "io_watch_gauntlet_gate": "Moloch's Gauntlet, gate #v1#",
     "io_watch_row_attack": "#v1# is attacking #v2#",
+    "io_watch_row_at": " at #v1#, #v2# on #v3#",
     "io_watch_row_siege": "#v1# is playing #v2#",
     "io_watch_row_gauntlet": "#v1# is attacking #v2#",
     "io_watch_row_casino": "#v1# is playing #v2# in the Brimstone Pit",
@@ -8994,5 +8995,9 @@
     "io_mr3_repairing": "Repairing · #v1#",
     "io_mr3_repair_started": "Repairs started: whole again in #v1#.",
     "io_mr3_repair_done": "Repaired.",
-    "io_mr3_repair_damaged": "This place is #v1#% damaged: repair it here."
+    "io_mr3_repair_damaged": "This place is #v1#% damaged: repair it here.",
+    "io_mr3_repairing_each": "Repairing: each damaged building mends on its own timer.",
+    "io_mr3_tip_view": "Look at this yard.",
+    "io_mr3_tip_attack": "Attack this yard.",
+    "io_mr3_tip_share": "Share this place in chat."
 }

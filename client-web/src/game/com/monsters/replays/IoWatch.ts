@@ -1586,6 +1586,10 @@ export class IoWatch extends ASObject {
         let what: string = IoWatch.esc(item.title);
         let k: string = String(item.kind);
         let text: string = KEYS.Get("io_watch_row_" + k, { "v1": who, "v2": what });
+        // (17 December, admintester's #129: where the yard attacked is: " at 12, 34 on MR2")
+        if (k == "attack" && item.at && as3.is(item.at, Array) && item.at.length >= 3) {
+            text += KEYS.Get("io_watch_row_at", { "v1": item.at[0] | 0, "v2": item.at[1] | 0, "v3": "MR" + (item.at[2] | 0) });
+        }
         if (item.detail && k == "arcade") {
             text += " <font color=\"#C8C0B8\">(" + IoWatch.esc(item.detail) + ")</font>";
         }

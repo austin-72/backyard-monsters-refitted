@@ -629,12 +629,11 @@ export class IoVisitUi extends ASObject {
         buttons.push([KEYS.Get("io_visit_share"), "ioVisitShare", IoVisitUi.shareClick, "grey", known, 1]);
         // (17 December, the user's "how are you supposed to heal your outposts [in MR3]": one's own damaged Map Room 3
         // place: Repair (whole after a while, free) or Repair now (Shiny), as the original's damaged popup offered)
+        // (admintester's #128: each building repairs on its own timer, as in a main yard: no one time for the place; Repair
+        // only when none is repairing yet (looking at it starts them: the server))
         let rp: any = IoVisitUi._repair;
         if (rp && Number(rp.damage) > 0) {
-            let left: number = Number(rp.until) - IoVisitUi.repairClock();
-            if (Number(rp.until) > 0 && left > 0) {
-                buttons.push([KEYS.Get("io_mr3_repairing", { "v1": GLOBAL.ioDuration(left) }), "ioVisitRepair", null, "grey", false, 1.4]);
-            } else {
+            if (!(Number(rp.repairing) > 0) && !(Number(rp.until) > IoVisitUi.repairClock())) {
                 buttons.push([KEYS.Get("io_mr3_repair"), "ioVisitRepair", (e: MouseEvent): void => {
                     IoVisitUi.askRepair("repair");
                 }, "gold", true, 1]);
@@ -849,6 +848,7 @@ export class IoVisitUi extends ASObject {
     private static _repairAt: int = 0;
     private static _repairBusy: boolean = false;
     private static _repairLabel: string = "";
+    private static _repairPolled: int = -100000;
 
     /** The server's clock now, as far as the last answer says. */
     private static repairClock(): number {
@@ -876,16 +876,16 @@ export class IoVisitUi extends ASObject {
             let was: any = IoVisitUi._repair;
             IoVisitUi._repair = data;
             IoVisitUi._repairAt = getTimer() | 0;
-            if (how == "ask" && !was && Number(data.damage) > 0 && !(Number(data.until) > 0)) {
+            if (how == "ask" && !was && Number(data.damage) > 0 && !(Number(data.repairing) > 0) && !(Number(data.until) > 0)) {
                 IoToast.Show(KEYS.Get("io_mr3_repair_damaged", { "v1": data.damage | 0 }), 5000);
             }
-            // (17 December, 12:09, the user's "Viewing your own base does not cause repairs to start in mr3": looking at
-            // it starts them (the server's baseModeView): said once, on arriving)
-            if (how == "ask" && !was && Number(data.damage) > 0 && Number(data.until) > Number(data.now)) {
-                IoToast.Show(KEYS.Get("io_mr3_repair_started", { "v1": GLOBAL.ioDuration(Number(data.until) - Number(data.now)) }), 4000);
-            }
-            if (how == "repair" && Number(data.until) > 0) {
-                IoToast.Show(KEYS.Get("io_mr3_repair_started", { "v1": GLOBAL.ioDuration(Number(data.until) - Number(data.now)) }), 4000);
+            // (17 December, 12:09 and admintester's #128: looking at it starts its repairs (the server's baseModeView),
+            // each building on its own timer: said once, on arriving)
+            if ((how == "ask" && !was || how == "repair") && Number(data.repairing) > 0) {
+                if (how == "repair") {
+                    IoVisitUi.markRepairing();
+                }
+                IoToast.Show(KEYS.Get("io_mr3_repairing_each"), 4000);
             }
             if (Number(data.damage) <= 0 && was && Number(was.damage) > 0) {
                 IoVisitUi.showRepaired();
@@ -899,6 +899,18 @@ export class IoVisitUi extends ASObject {
             IoVisitUi._repairBusy = false;
             GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
         });
+    }
+
+    /** Its damaged buildings repairing on screen, each on its own timer, as the server has just marked them (Repair). */
+    private static markRepairing(): void {
+        for (let b of InstanceManager.getInstancesByClass(BFOUNDATION) ?? []) {
+            let f: BFOUNDATION = b as BFOUNDATION;
+            if (f.health < f.maxHealth && f._repairing != 1) {
+                f._repairing = 1;
+                (f as any)._destroyed = false;
+                f.Update();
+            }
+        }
     }
 
     /** The place shown whole: its buildings at full health, as the server has made them. */
@@ -920,15 +932,11 @@ export class IoVisitUi extends ASObject {
         if (!rp || !(Number(rp.until) > 0) || Number(rp.damage) <= 0) {
             return;
         }
+        // (each building shows its own repair; the place is asked about again once they are all done at the latest)
         let left: number = Number(rp.until) - IoVisitUi.repairClock();
-        if (left <= 0) {
+        if (left <= 0 && getTimer() - IoVisitUi._repairPolled > 20000) {
+            IoVisitUi._repairPolled = getTimer() | 0;
             IoVisitUi.askRepair("ask");
-            return;
-        }
-        let label: string = GLOBAL.ioDuration(left);
-        if (label != IoVisitUi._repairLabel) {
-            IoVisitUi._repairLabel = label;
-            IoVisitUi.layout();
         }
     }
 

@@ -7,11 +7,11 @@ import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter } from "flash/filters";
 import { URLRequest } from "flash/net";
 import { TextField, TextFormat } from "flash/text";
-import { ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare } from "@game";
+import { ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare, UI_VISITOR } from "@game";
 
 export class MapRoom3CellMouseover extends Sprite {
     static {
-        as3.fields(this, { ioExtraLines: 0, ioPanel: null, ioStatus: null, ioPortraitKey: null, ioAllianceKey: null, ioShareButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
+        as3.fields(this, { ioExtraLines: 0, ioPanel: null, ioStatus: null, ioPortraitKey: null, ioAllianceKey: null, ioShareButton: null, ioViewButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
     }
 
     private static readonly PORTRAIT_WIDTH: int = 50;
@@ -42,6 +42,7 @@ export class MapRoom3CellMouseover extends Sprite {
     private m_TextDisplay: Sprite;
     private m_ScoutAttackButton: MapRoom3CellMouseoverButton;
     private ioShareButton: any;
+    private ioViewButton: MapRoom3CellMouseoverButton;
     private m_EnterOwnedCellButton: MapRoom3CellMouseoverButton;
     private m_AddBookmarkButton: MapRoom3CellMouseoverButton;
     private m_RemoveBookmarkButton: MapRoom3CellMouseoverButton;
@@ -86,8 +87,21 @@ export class MapRoom3CellMouseover extends Sprite {
         this.m_ButtonDisplay = new Sprite();
         this.m_ButtonDisplay.mouseEnabled = false;
         this.addChild(this.m_ButtonDisplay);
-        this.m_ScoutAttackButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_SCOUT_ATTACK), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_SCOUT_ATTACK_ROLLOVER), "mr3_scout_attack_tool_tip");
+        this.m_ScoutAttackButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_SCOUT_ATTACK), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_SCOUT_ATTACK_ROLLOVER), GLOBAL.INFERNO_ONLY ? "io_mr3_tip_attack" : "mr3_scout_attack_tool_tip");
         this.m_ScoutAttackButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.OnScoutAttackClicked));
+        // (Inferno-only, 17 December, admintester's #127: "separate scout and attack into their own buttons, this button
+        // should be attack and scout should be an eye in the same style. button order should go view, attack, bookmark,
+        // share": Look (the eye) opens the yard to look at, as Scout/Attack did; the crosshair attacks it at once)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioViewButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_VIEW), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_VIEW_ROLLOVER), "io_mr3_tip_view");
+            this.ioViewButton.name = "ioMr3View";
+            this.ioViewButton.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                if (this.m_SelectedCell != null) {
+                    this.m_SelectedCell.LoadForAttack();
+                }
+            });
+            this.m_ScoutAttackButton.name = "ioMr3Attack";
+        }
         this.m_EnterOwnedCellButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_ENTER), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_ENTER_ROLLOVER), "mr3_enter_owned_base_tool_tip");
         this.m_EnterOwnedCellButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.OnEnterOwnedCellClicked));
         this.m_AddBookmarkButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_BOOKMARK_ADD), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.MOUSEOVER_BUTTON_BOOKMARK_ADD_ROLLOVER), "mr3_add_bookmark_tool_tip");
@@ -545,8 +559,19 @@ export class MapRoom3CellMouseover extends Sprite {
                 this.ioExtraLines = yl.split("<br>").length - 1;
             }
         }
+        // (Inferno-only, admintester's #127: Look, Attack, Bookmark, Share; a player's Message and Invite after them)
+        let ioLater: any[] = [];
         if (param1.isOwnedByPlayer) {
             this.m_ButtonDisplay.addChild(this.m_EnterOwnedCellButton);
+        } else if (GLOBAL.INFERNO_ONLY) {
+            this.m_ButtonDisplay.addChild(this.ioViewButton);
+            this.m_ButtonDisplay.addChild(this.m_ScoutAttackButton);
+            if (param1.isOwnedByWildMonster == false) {
+                ioLater.push(this.m_SendMessageButton);
+                if (ALLIANCES._myAlliance != null && param1.allianceID != ALLIANCES._allianceID) {
+                    ioLater.push(this.m_InviteToAllianceButton);
+                }
+            }
         } else {
             this.m_ButtonDisplay.addChild(this.m_ScoutAttackButton);
             if (param1.isOwnedByWildMonster == false) {
@@ -566,9 +591,13 @@ export class MapRoom3CellMouseover extends Sprite {
             this.m_ButtonDisplay.addChild(this.m_AddBookmarkButton);
         }
         // (Inferno-only, the user's #43: Share, the place in chat as Map Room 2's are: IoMapShare, a [map:x,y:m3...] token)
+        // (17 December, admintester's #126: "change the share button to match the style of the other two buttons with an
+        // icon")
         if (GLOBAL.INFERNO_ONLY) {
             if (!this.ioShareButton) {
-                this.ioShareButton = IoMapUi.button(KEYS.Get("io_mr3_share"), 64, 30, (e: MouseEvent): void => {
+                this.ioShareButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_SHARE), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_SHARE_ROLLOVER), "io_mr3_tip_share");
+                this.ioShareButton.name = "ioMr3Share";
+                this.ioShareButton.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
                     e.stopPropagation();
                     let c: MapRoom3Cell = this.m_SelectedCell;
                     if (!c || !this.stage) {
@@ -578,9 +607,12 @@ export class MapRoom3CellMouseover extends Sprite {
                     let host: any = MapRoom3.mapRoom3Window;
                     let local: Point = host.globalToLocal(at);
                     IoMapShare.ShowChooser(host, local.x, local.y, new Rectangle(GLOBAL.StageX, GLOBAL.StageY, GLOBAL.StageWidth, GLOBAL.StageHeight), c.cellX, c.cellY, true);
-                }, "dark", 11);
+                });
             }
             this.m_ButtonDisplay.addChild(this.ioShareButton);
+            for (let b of ioLater) {
+                this.m_ButtonDisplay.addChild(b);
+            }
         }
         this.m_TruceIcon.visible = this.m_SelectedCell.hasTruce;
         let _loc5_: int = 0;
@@ -679,6 +711,11 @@ export class MapRoom3CellMouseover extends Sprite {
     }
 
     private OnScoutAttackClicked(param1: MouseEvent): void {
+        // (Inferno-only, admintester's #127: the crosshair attacks: the yard's own Attack, from the map: UI_VISITOR)
+        if (GLOBAL.INFERNO_ONLY && this.m_SelectedCell != null) {
+            UI_VISITOR.ioAttackMr3Cell(this.m_SelectedCell);
+            return;
+        }
         if (this.m_SelectedCell != null) {
             this.m_SelectedCell.LoadForAttack();
         }

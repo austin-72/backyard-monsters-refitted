@@ -215,6 +215,29 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_EnterBaseButton.y = _loc5_;
         _loc6_ = (_loc6_ + (this.m_EnterBaseButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH)) | 0;
         this.m_RightMenuButtonsContainerBackground.width = _loc6_;
+        // (Inferno-only, 17 December, admintester's #135: "move this entire bar to the bottom right and combine with what
+        // is already there and reorganize it to make the most sense and be the easiest to use": one panel in the corner,
+        // two rows as wide as each other: getting around on top (Jump, Back, Find, Targets, Bookmarks, where you are),
+        // your yard under it (Find My Yard, Move Home, Enter My Yard), each row centred)
+        if (GLOBAL.INFERNO_ONLY) {
+            let lw: number = this.m_LeftMenuButtonsContainerBackground.width;
+            let rw: number = this.m_RightMenuButtonsContainerBackground.width;
+            let w: number = Math.max(lw, rw);
+            let centre = (bar: Sprite, bg: any, was: number): void => {
+                let dx: number = Math.round((w - was) * 0.5);
+                for (let i: int = 0; i < bar.numChildren; i++) {
+                    let c: any = bar.getChildAt(i);
+                    if (c != bg) {
+                        c.x += dx;
+                    }
+                }
+                bg.width = w;
+            };
+            centre(this.m_LeftMenuButtonsBar, this.m_LeftMenuButtonsContainerBackground, lw);
+            centre(this.m_RightMenuButtonsBar, this.m_RightMenuButtonsContainerBackground, rw);
+            this.m_LeftMenuButtonsBar.name = "ioMr3NavBar";
+            this.m_RightMenuButtonsBar.name = "ioMr3YardBar";
+        }
         this.m_BookmarksBar = new Sprite();
         this.addChild(this.m_BookmarksBar);
         _loc7_ = BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_PLAYER_RESOURCES);
@@ -314,6 +337,10 @@ export class MapRoom3WindowHUD extends Sprite {
         let w: number = panel == this.ioFind ? IoMr3Find.W : IoMr3Targets.W;
         let top: number = this.ioMinimap ? this.ioMinimap.y + this.ioMinimap.shownHeight + 10 : GLOBAL._SCREEN.y + 60;
         let bottom: number = this.m_RightMenuButtonsBar ? this.m_RightMenuButtonsBar.y - 6 : GLOBAL._SCREEN.y + GLOBAL._SCREEN.height;
+        // (admintester's #135: the bars are one panel in the corner now: above its top row)
+        if (GLOBAL.INFERNO_ONLY && this.m_LeftMenuButtonsBar) {
+            bottom = Math.min(bottom, this.m_LeftMenuButtonsBar.y - 6);
+        }
         if (bottom - top >= h) {
             panel.x = GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - w - 12;
             panel.y = top;
@@ -551,6 +578,13 @@ export class MapRoom3WindowHUD extends Sprite {
 
     public PositionLeftMenuButtonsBar(): void {
         if (this.m_LeftMenuButtonsContainerBackground == null) {
+            return;
+        }
+        // (Inferno-only, admintester's #135: on top of the yard's row, in the bottom right corner)
+        if (GLOBAL.INFERNO_ONLY && this.m_RightMenuButtonsContainerBackground != null) {
+            this.PositionRightMenuButtonsBar();
+            this.m_LeftMenuButtonsBar.x = this.m_RightMenuButtonsBar.x;
+            this.m_LeftMenuButtonsBar.y = (this.m_RightMenuButtonsBar.y - this.m_LeftMenuButtonsContainerBackground.height + 3) | 0;
             return;
         }
         this.m_LeftMenuButtonsBar.x = GLOBAL._SCREEN.x | 0;

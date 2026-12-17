@@ -1,4 +1,4 @@
-import { applyDueRepair, stopRepair } from "../../../../services/maproom/v3/mr3Repair.js";
+import { applyDueRepair } from "../../../../services/maproom/v3/mr3Repair.js";
 import { Status } from "../../../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../../../middleware/clientSafeError.js";
 import { BaseMode, BaseType } from "../../../../enums/Base.js";
@@ -94,10 +94,10 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   if (ioMr3) {
     if (!(await mr3Allowed(user))) throw mr3Refusal("Map Room 3 isn't open yet.");
     const at = await ioMr3Target(user, userSave, save, baseid);
-    // (17 December: a place whose repair is done is whole first; a repair still under way stops: services/maproom/v3/mr3Repair.ts)
+    // (17 December: a place whose repairs are done is whole first; repairs still under way go on through the attack, as
+    // a main yard's do (admintester's #128): services/maproom/v3/mr3Repair.ts)
     if (!practice && save.type !== "main") {
       await applyDueRepair(save);
-      await stopRepair(String(save.baseid));
     }
     if (!practice) {
       mr3Price = await mr3AttackPrice(user, userSave, at.x, at.y);

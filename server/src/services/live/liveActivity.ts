@@ -40,6 +40,8 @@ export interface Activity {
   /** The yard attacked (an attack watched from its recording). */
   baseid: string | null;
   yardType: string | null;
+  /** (17 December, admintester's #129) where the yard attacked is: x, y and its map (1, 2 or 3); none when not known. */
+  at?: [number, number, number] | null;
 }
 
 export const watchOn = () => infernoOnlyConfig.enabled && Boolean(infernoOnlyConfig.liveAttacks?.enabled ?? true);
@@ -55,7 +57,26 @@ const clean = (s: unknown, max: number) =>
     .slice(0, max);
 
 /** An attack's replay, as the server has it: who and what is attacked (cached: asked every few seconds). */
-const replayInfo = new Map<string, { at: number; info: { attacker: number; title: string; baseid: string; yardType: string } | null }>();
+type AttackInfo = { attacker: number; title: string; baseid: string; yardType: string; at: [number, number, number] | null };
+const replayInfo = new Map<string, { at: number; info: AttackInfo | null }>();
+
+/**
+ * (17 December, admintester's #129: "add after at {x}, {y} on MR2") where an attacked yard is: a Map Room 3 place by
+ * its base id (15 digits from 3, ending in x and y), a Map Room 2 one likewise (14 digits), else its map cell (the
+ * replay's x and y, the cell's map).
+ */
+const placeOf = async (baseid: string, x: number | null, y: number | null): Promise<[number, number, number] | null> => {
+  const id = String(baseid ?? "");
+  const xy = (): [number, number] => [parseInt(id.slice(-6, -3), 10), parseInt(id.slice(-3), 10)];
+  if (/^3\d{14}$/.test(id)) return [...xy(), 3];
+  if (/^\d{14}$/.test(id)) return [...xy(), 2];
+  if (x === null || y === null || !Number.isFinite(Number(x)) || !Number.isFinite(Number(y))) return null;
+  const rows = (await postgres.em
+    .fork()
+    .getConnection()
+    .execute(`SELECT map_version FROM bym.world_map_cell WHERE baseid = ? AND x = ? AND y = ? LIMIT 1`, [id, Number(x), Number(y)], "all")) as { map_version: number }[];
+  return [Number(x), Number(y), Number(rows[0]?.map_version) || 2];
+};
 
 const attackInfo = async (userid: number, key: string) => {
   const hit = replayInfo.get(key);
@@ -64,21 +85,24 @@ const attackInfo = async (userid: number, key: string) => {
   const rows = (await postgres.em
     .fork()
     .getConnection()
-    .execute(`SELECT attacker_userid, defender_userid, defender_name, yard_type, baseid, status, imported FROM bym.replay WHERE key = ?`, [key], "all")) as {
+    .execute(`SELECT attacker_userid, defender_userid, defender_name, yard_type, baseid, x, y, status, imported FROM bym.replay WHERE key = ?`, [key], "all")) as {
     attacker_userid: number;
     defender_userid: number;
     defender_name: string;
     yard_type: string;
     baseid: string;
+    x: number | null;
+    y: number | null;
     status: string;
     imported: boolean;
   }[];
   const r = rows[0];
-  let info: { attacker: number; title: string; baseid: string; yardType: string } | null = null;
+  let info: AttackInfo | null = null;
   if (r && !r.imported && r.status === "recording") {
     const who = String(r.defender_name ?? "");
     const title = !r.defender_userid ? who : r.defender_userid === r.attacker_userid ? who : `${who}'s ${r.yard_type === "outpost" ? "outpost" : "yard"}`;
-    info = { attacker: Number(r.attacker_userid), title, baseid: String(r.baseid), yardType: String(r.yard_type ?? "main") };
+    const at = await placeOf(String(r.baseid), r.x, r.y).catch(() => null);
+    info = { attacker: Number(r.attacker_userid), title, baseid: String(r.baseid), yardType: String(r.yard_type ?? "main"), at };
   }
   replayInfo.set(key, { at: Date.now(), info });
   return info && info.attacker === userid ? info : null;
@@ -118,6 +142,7 @@ export const reportActivity = async (user: User, raw: unknown) => {
       key: attack ? key : null,
       baseid: attack ? attack.baseid : null,
       yardType: attack ? attack.yardType : null,
+      at: attack ? attack.at : null,
     };
     await redis.set(actKey(user.userid), JSON.stringify(entry), "EX", String(LIVE_TTL));
     await redis.sadd(ACTORS, String(user.userid));

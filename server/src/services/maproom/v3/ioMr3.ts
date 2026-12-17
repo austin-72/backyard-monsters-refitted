@@ -229,7 +229,8 @@ export const ATTACK_COST_BY_HALL = [0, 100, 200, 400, 800, 1600, 4000, 10000, 25
 
 /** (17 December, admintester's #119: "the price to attack things out of your range needs to be 10x what it currently is")
  * how many times the original's price in resources an attack out of reach costs (the Shiny price stays the original's). */
-export const MR3_PRICE_TIMES = 10;
+// (17 December, admintester's #130: "increase cost by another 5x": 50 times; the Shiny still the original's)
+export const MR3_PRICE_TIMES = 50;
 
 /** The yard's Under Hall level (building type 14). */
 export const hallLevel = (buildings: unknown): number => {

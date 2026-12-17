@@ -8607,6 +8607,7 @@
     "io_watch_over_hint": "La suite dans un instant...",
     "io_watch_gauntlet_gate": "Le Gantelet de Moloch, porte #v1#",
     "io_watch_row_attack": "#v1# attaque #v2#",
+    "io_watch_row_at": " en #v1#, #v2# sur #v3#",
     "io_watch_row_siege": "#v1# joue à #v2#",
     "io_watch_row_gauntlet": "#v1# attaque #v2#",
     "io_watch_row_casino": "#v1# joue à #v2# à la Fosse de soufre",
@@ -8994,5 +8995,9 @@
     "io_mr3_repairing": "Réparation · #v1#",
     "io_mr3_repair_started": "Réparation lancée : de nouveau intact dans #v1#.",
     "io_mr3_repair_done": "Réparé.",
-    "io_mr3_repair_damaged": "Ce lieu est endommagé à #v1#% : répare-le ici."
+    "io_mr3_repair_damaged": "Ce lieu est endommagé à #v1#% : répare-le ici.",
+    "io_mr3_repairing_each": "Réparation en cours : chaque bâtiment endommagé se répare à son propre rythme.",
+    "io_mr3_tip_view": "Regarder cette base.",
+    "io_mr3_tip_attack": "Attaquer cette base.",
+    "io_mr3_tip_share": "Partager ce lieu dans le chat."
 }

@@ -8607,6 +8607,7 @@
     "io_watch_over_hint": "O próximo em um instante...",
     "io_watch_gauntlet_gate": "Desafio de Moloch, portão #v1#",
     "io_watch_row_attack": "#v1# está atacando #v2#",
+    "io_watch_row_at": " em #v1#, #v2# no #v3#",
     "io_watch_row_siege": "#v1# está jogando #v2#",
     "io_watch_row_gauntlet": "#v1# está atacando #v2#",
     "io_watch_row_casino": "#v1# está jogando #v2# no Poço de enxofre",
@@ -8994,5 +8995,9 @@
     "io_mr3_repairing": "Reparando · #v1#",
     "io_mr3_repair_started": "Reparo iniciado: inteiro de novo em #v1#.",
     "io_mr3_repair_done": "Reparado.",
-    "io_mr3_repair_damaged": "Este lugar está #v1#% danificado: repare-o aqui."
+    "io_mr3_repair_damaged": "Este lugar está #v1#% danificado: repare-o aqui.",
+    "io_mr3_repairing_each": "Reparando: cada edifício danificado é reparado no seu próprio tempo.",
+    "io_mr3_tip_view": "Ver este quintal.",
+    "io_mr3_tip_attack": "Atacar este quintal.",
+    "io_mr3_tip_share": "Compartilhar este lugar no chat."
 }

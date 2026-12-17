@@ -1249,6 +1249,13 @@ export class MapRoom3CellGraphic extends Sprite {
         plate.addChild(t);
         plate.x = Math.round(this.x + (MapRoom3CellGraphic.HEX_WIDTH - pw) * 0.5);
         plate.y = Math.round(this.y + MapRoom3CellGraphic.HEX_HEIGHT - ph - 1);
+        // (17 December, admintester's #132: "The name labels feel like they are floating over the bases, I want them to
+        // sit just under instead": its top at the place's picture's foot (ioFoot), as the ring round it is)
+        let foot: any = this.ioMainIcon && this.ioMainIcon.bitmapData && this.m_IconLayer ? MapRoom3CellGraphic.ioFoot(this.ioMainIcon.bitmapData) : null;
+        if (foot) {
+            let k: number = this.m_IconLayer.scaleX || 1;
+            plate.y = Math.round(this.y + this.m_IconLayer.y + (this.ioMainIcon.y + foot.by) * k - 2);
+        }
         this.m_InfoLayer.addChild(plate);
         if (this.m_Cell.ioIntel) {
             let left: number = this.m_Cell.ioProtEnds - GLOBAL.Timestamp();

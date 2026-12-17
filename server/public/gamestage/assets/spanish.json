@@ -8608,6 +8608,7 @@
     "io_watch_over_hint": "Lo siguiente en un momento...",
     "io_watch_gauntlet_gate": "Guantelete de Moloch, puerta #v1#",
     "io_watch_row_attack": "#v1# está atacando #v2#",
+    "io_watch_row_at": " en #v1#, #v2# en #v3#",
     "io_watch_row_siege": "#v1# está jugando a #v2#",
     "io_watch_row_gauntlet": "#v1# está atacando #v2#",
     "io_watch_row_casino": "#v1# está jugando a #v2# en el Foso de azufre",
@@ -8995,5 +8996,9 @@
     "io_mr3_repairing": "Reparando · #v1#",
     "io_mr3_repair_started": "Reparación en marcha: entero de nuevo en #v1#.",
     "io_mr3_repair_done": "Reparado.",
-    "io_mr3_repair_damaged": "Este lugar está dañado un #v1#%: repáralo aquí."
+    "io_mr3_repair_damaged": "Este lugar está dañado un #v1#%: repáralo aquí.",
+    "io_mr3_repairing_each": "Reparando: cada edificio dañado se repara con su propio tiempo.",
+    "io_mr3_tip_view": "Ver esta base.",
+    "io_mr3_tip_attack": "Atacar esta base.",
+    "io_mr3_tip_share": "Compartir este lugar en el chat."
 }

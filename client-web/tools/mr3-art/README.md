@@ -29,3 +29,12 @@ nothing, the map's own ground under them, only their shadows drawn.)
 
 then copy the contents of `MR3_ART_OUT` into `server/public/assets/worldmap/inferno/`. Seeds are fixed, so the
 same pictures come out again.
+
+## Card buttons and recoloured map pictures (17 December)
+
+- `card_icons.py OUTDIR`: the card's Look (an eye) and Share buttons (`rollover/button_view*.png`,
+  `button_share*.png`), gold with a brown edge as the card's others, green on rollover (admintester's #126/#127).
+- `recolored_icons.py ASSETS_DIR`: a stronghold's and a resource outpost's map pictures
+  (`inferno/icons/guard_tower.png`, `resource_cell.png`) from our recoloured buildings (`buildings/iguardtower`,
+  `buildings/iresourceoutpost`), at the original icons' size, with a soft shadow (the user's "use our recolored
+  outpost buildings on the map").

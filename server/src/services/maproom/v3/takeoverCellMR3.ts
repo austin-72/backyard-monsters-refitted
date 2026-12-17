@@ -82,6 +82,17 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
   baseSave.type = BaseType.OUTPOST;
   baseSave.mapversion = MapRoomVersion.V3;
   baseSave.damage = 0;
+  // (Inferno-only, 17 December: the last owner's repairs (rE) stop: the new owner's start when they look at it, mr3Repair.ts)
+  if (infernoOnlyConfig.enabled && baseSave.buildingdata && typeof baseSave.buildingdata === "object") {
+    const kept: Record<string, unknown> = {};
+    for (const [k, b] of Object.entries(baseSave.buildingdata as Record<string, Record<string, unknown>>)) {
+      if (b && typeof b === "object" && b.rE !== undefined) {
+        const { rE: _rE, ...rest } = b;
+        kept[k] = rest;
+      } else kept[k] = b;
+    }
+    baseSave.buildingdata = kept as never;
+  }
   baseSave.resources = {};
   baseSave.monsters = {};
   baseSave.attacks = [];

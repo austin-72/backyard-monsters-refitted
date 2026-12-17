@@ -8607,6 +8607,7 @@
     "io_watch_over_hint": "Birazdan siradaki izlenecek...",
     "io_watch_gauntlet_gate": "Moloch'un Sinavi, kapi #v1#",
     "io_watch_row_attack": "#v1#, #v2# saldiriyor",
+    "io_watch_row_at": " (#v3#: #v1#, #v2#)",
     "io_watch_row_siege": "#v1# #v2# oynuyor",
     "io_watch_row_gauntlet": "#v1#, #v2# saldiriyor",
     "io_watch_row_casino": "#v1# Kükürt Çukurunda #v2# oynuyor",
@@ -9083,5 +9084,9 @@
     "io_mr3_repairing": "Onariliyor · #v1#",
     "io_mr3_repair_started": "Onarim basladi: #v1# icinde yeniden saglam.",
     "io_mr3_repair_done": "Onarildi.",
-    "io_mr3_repair_damaged": "Bu yer %#v1# hasarli: burada onar."
+    "io_mr3_repair_damaged": "Bu yer %#v1# hasarli: burada onar.",
+    "io_mr3_repairing_each": "Onariliyor: her hasarli bina kendi süresinde onarilir.",
+    "io_mr3_tip_view": "Bu bahçeye bak.",
+    "io_mr3_tip_attack": "Bu bahçeye saldir.",
+    "io_mr3_tip_share": "Bu yeri sohbette paylas."
 }

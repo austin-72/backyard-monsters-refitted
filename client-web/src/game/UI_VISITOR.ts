@@ -344,6 +344,81 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         }
     }
 
+    /** The attack-cost popup of an attack started from Map Room 3's card (ioAttackMr3Cell). */
+    private static s_ioCostPopup: Maproom3AttackCostPopup = null;
+
+    /**
+     * Inferno-only (17 December, admintester's #127: "separate scout and attack into their own buttons"): the card's
+     * Attack, on the map: as AttackMR3 does from the yard (locked, protected, in reach for free, else the server's price
+     * and the attack-cost popup), then the army and the attack.
+     */
+    public static ioAttackMr3Cell(cell: MapRoom3Cell): void {
+        if (!cell) {
+            return;
+        }
+        GLOBAL._currentCell = cell;
+        if (cell.isLocked) {
+            GLOBAL.Message(KEYS.Get("mr3_base_locked_cannot_attack"));
+            return;
+        }
+        if (cell.hasTruce) {
+            GLOBAL.Message(KEYS.Get("newmap_truce"));
+            return;
+        }
+        if (cell.hasDamageProtection) {
+            GLOBAL.Message(KEYS.Get("newmap_dp"));
+            return;
+        }
+        let go: Function = (params: any): void => {
+            UI_VISITOR.ioArmyFrom(MapRoomManager.instance.mapRoom3URL + "ioarmy", (): void => {
+                let id: int = MapRoomManager.instance.CalculateCellId(cell.cellX, cell.cellY);
+                GLOBAL._currentCell = cell;
+                BASE.LoadBase(null, 0, cell.baseID, !cell.userID ? GLOBAL.e_BASE_MODE.WMATTACK : GLOBAL.e_BASE_MODE.ATTACK, false, cell.cellType, id, params ? ["attackcost", JSON.stringify(params)] : null);
+            });
+        };
+        if (cell.isInAttackRange) {
+            go(null);
+            return;
+        }
+        let popup: Function = (): void => {
+            let p: Maproom3AttackCostPopup = new Maproom3AttackCostPopup(cell);
+            UI_VISITOR.s_ioCostPopup = p;
+            p.addEventListener(Maproom3AttackCostPopup.k_LOAD_ATTACK, (e: Event): void => {
+                if (UI_VISITOR.s_ioCostPopup != p) {
+                    return;
+                }
+                UI_VISITOR.s_ioCostPopup = null;
+                POPUPS.Next();
+                go(p.addtionalLoadParameters);
+            });
+            POPUPS.Push(p.graphic);
+        };
+        if (cell.ioPrice) {
+            popup();
+            return;
+        }
+        PLEASEWAIT.Show(KEYS.Get("wait_processing"));
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioprice", [["x", cell.cellX], ["y", cell.cellY]], (data: any): void => {
+            PLEASEWAIT.Hide();
+            if (!data || (data.error && data.error !== 0)) {
+                GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_price_failed"));
+                return;
+            }
+            if (!(Number(data.past) > 0)) {
+                go(null);
+                return;
+            }
+            let each: int = Number(data.each) | 0;
+            cell.ioPrice = [each, each, each, 0];
+            cell.ioPriceShiny = Number(data.shiny) || 0;
+            cell.ioPriceAt = getTimer();
+            popup();
+        }, (e: any): void => {
+            PLEASEWAIT.Hide();
+            GLOBAL.Message(KEYS.Get("io_mr3_price_failed"));
+        });
+    }
+
     protected clickedLoadAttack(param1: Event): void {
         this.attackCostPopup.removeEventListener(Maproom3AttackCostPopup.k_LOAD_ATTACK, as3.bind(this, this.clickedLoadAttack));
         POPUPS.Next();
@@ -395,6 +470,17 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 if (count > 0) {
                     ATTACK._curCreaturesAvailable[monsterType] = count;
                     any = true;
+                }
+            }
+            // (17 December, admintester's #127: the card's Attack asks while Map Room 3 is open, where a cell reads its
+            // monsters Map Room 3's way (none counted): the main yard's housed counts taken as they are)
+            if (!any && home.m && home.m.housed && typeof home.m.housed == "object") {
+                for (let id in home.m.housed) {
+                    let n: int = Number(home.m.housed[id]) | 0;
+                    if (n > 0) {
+                        ATTACK._curCreaturesAvailable[id] = n;
+                        any = true;
+                    }
                 }
             }
             for (let g: int = 0; g < GLOBAL._playerGuardianData.length; g++) {
