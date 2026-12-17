@@ -269,9 +269,14 @@ export class MapRoom3Window extends Sprite {
         if (!this.m_MapData || !this.m_RangeLayer || !this.m_RangeGlowLayer) {
             return;
         }
+        // (17 December, admintester's #122, "the outline for my range isnt showing after closing and reopening mr3": the
+        // map opened again is a new window with new shapes, and drawHex remembered drawing the same reach for the last
+        // one: drawn anew for new shapes)
+        let fresh: boolean = false;
         if (this.ioReachFill == null) {
             this.ioReachFill = new Shape();
             this.ioReachEdge = new Shape();
+            fresh = true;
         }
         if (this.ioReachFill.parent != this.m_RangeLayer) {
             this.m_RangeLayer.addChildAt(this.ioReachFill, 0);
@@ -282,7 +287,7 @@ export class MapRoom3Window extends Sprite {
         // (as thick on screen at every zoom, as the edges were)
         let s: number = Math.max(0.25, this.ioDrawScale);
         let width: number = Math.round((3 / s) * 4) / 4;
-        IoMr3Reach.drawHex(this.ioReachFill.graphics, this.ioReachEdge.graphics, this.m_MapData.playerOwnedCells, this.m_MapData.mapWidth | 0, this.m_MapData.mapHeight | 0, width);
+        IoMr3Reach.drawHex(this.ioReachFill.graphics, this.ioReachEdge.graphics, this.m_MapData.playerOwnedCells, this.m_MapData.mapWidth | 0, this.m_MapData.mapHeight | 0, width, fresh);
     }
 
     /** Inferno-only: the fires under the places (ground, props) and over them (wrecked places): MapRoom3CellGraphic.ioAddFire. */

@@ -174,7 +174,10 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
     /** The game's buttons the bar has (bReturn, bAttack, the Home one): settled when it is made, the ones showing. */
     private ioShown(): any[] {
         if (!this.m_ioShown) {
-            this.m_ioShown = [this.mc.bReturn, this.mc.bAttack, this.mc.getChildByName("ioVisitorHome")].filter((b: any): boolean => b != null && b.visible);
+            // (17 December, admintester's #121, "swap the open map and home buttons": Home first, Open Map last)
+            let home: any = this.mc.getChildByName("ioVisitorHome");
+            let order: any[] = home && home.visible && this.mc.bReturn.labelKey == "btn_openmap" ? [home, this.mc.bAttack, this.mc.bReturn] : [this.mc.bReturn, this.mc.bAttack, home];
+            this.m_ioShown = order.filter((b: any): boolean => b != null && b.visible);
         }
         return this.m_ioShown;
     }

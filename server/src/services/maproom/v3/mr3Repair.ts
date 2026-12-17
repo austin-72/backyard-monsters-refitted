@@ -46,6 +46,22 @@ export const repairUntil = async (baseid: string): Promise<number> => {
   }
 };
 
+/**
+ * How damaged a place is (0-100). 17 December, admintester's #123/#124 ("viewing my own base and still it is not
+ * repairing"): a place taken over keeps its wrecked buildings (buildinghealthdata) and destroyed 1, but takeoverCellMR3
+ * sets its damage to 0, so it read as whole and nothing offered or started a repair. Its damage when it has one; else a
+ * wrecked one (destroyed) 100; else the share of its buildings hurt (at least 1 when any is).
+ */
+export const placeDamage = (save: Save): number => {
+  const damage = Number(save.damage) || 0;
+  if (damage > 0) return Math.min(100, damage);
+  if (Number(save.destroyed) > 0) return 100;
+  const health = save.buildinghealthdata && typeof save.buildinghealthdata === "object" ? Object.keys(save.buildinghealthdata as object).length : 0;
+  if (!health) return 0;
+  const total = save.buildingdata && typeof save.buildingdata === "object" ? Object.keys(save.buildingdata as object).length : 0;
+  return Math.max(1, Math.min(100, Math.round((100 * health) / Math.max(total, health))));
+};
+
 const makeWhole = (save: Save) => {
   save.buildinghealthdata = {};
   save.damage = 0;
@@ -76,7 +92,7 @@ export const startRepairOnView = async (save: Save, user: User, now = Math.floor
   const id = String(save.baseid);
   if (id.length !== 15 || !id.startsWith("3")) return false;
   if (Number(save.saveuserid) !== Number(user.userid) || save.type === "main") return false;
-  const damage = Number(save.damage) || 0;
+  const damage = placeDamage(save);
   if (damage <= 0 || isAttackActive(save)) return false;
   if (await repairUntil(id)) return false;
   await redis.send("ZADD", [SET, "NX", String(now + repairSeconds(damage)), id]).catch(() => 0);
@@ -155,11 +171,11 @@ export const mr3Repair = async (user: User, x: number, y: number, how: "ask" | "
     postgres.em.persist(save);
     await postgres.em.flush();
   }
-  const damage = Number(save.damage) || 0;
+  const damage = placeDamage(save);
   const state = async (): Promise<RepairState> => ({
-    damage: Number(save.damage) || 0,
-    until: Number(save.damage) > 0 ? await repairUntil(String(save.baseid)) : 0,
-    seconds: repairSeconds(Number(save.damage) || 0),
+    damage: placeDamage(save),
+    until: placeDamage(save) > 0 ? await repairUntil(String(save.baseid)) : 0,
+    seconds: repairSeconds(placeDamage(save)),
     shiny: infernoOnlyConfig.prices.finishNowFirstHour,
   });
   if (how === "ask" || damage <= 0) return state();
