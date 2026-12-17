@@ -214,11 +214,16 @@ export class Graphics extends ASObject {
 
   /** Draws into ctx, whose transform is already the object's concatenated matrix. */
   $render(ctx: CanvasRenderingContext2D, alpha: number, scale: number): void {
+    // (16 December night, Map Room 3's drag: a fill or line with alpha 0 (a hit area drawn invisibly, as Flash games do:
+    // 700 of Map Room 3's cells' a drawing) isn't drawn: over what's there it changes nothing. Not in another blend, where
+    // a see-through shape can still clear)
+    const plain = ctx.globalCompositeOperation === "source-over";
     for (const seg of this.$build()) {
-      if (seg.fill && seg.fillPath) {
+      if (seg.fill && seg.fillPath && !(plain && seg.fill.kind === "solid" && !(seg.fill.alpha * alpha > 0))) {
         applyFill(ctx, seg.fill, alpha, seg.fillPath);
       }
       for (const s of seg.strokes) {
+        if (plain && !(s.style.fill && s.style.fill.kind === "gradient") && !(s.style.alpha * alpha > 0)) continue;
         const w = s.style.thickness;
         ctx.lineWidth = w === 0 || s.style.scaleMode === "none" ? Math.max(w, 1) / scale : w;
         ctx.lineCap = s.style.caps === "none" ? "butt" : (s.style.caps as CanvasLineCap);
@@ -276,6 +281,11 @@ export class Graphics extends ASObject {
 
   /** Shape hit test in local coordinates (fills even-odd, strokes by width). */
   $hitTest(x: number, y: number): boolean {
+    // (16 December night, Map Room 3: a point well outside the shape's box misses it, without asking the canvas: every
+    // move of the pointer asked it of the 700 cells' hexagons, each a path test and a line test. 1 px round it, for
+    // the lines tested a pixel wide at the least)
+    const b = this.$localBounds(true);
+    if (!(x >= b.x - 1 && y >= b.y - 1 && x <= b.x + b.width + 1 && y <= b.y + b.height + 1)) return false;
     const ctx = scratch();
     for (const seg of this.$build()) {
       if (seg.fill && seg.fillPath && ctx.isPointInPath(seg.fillPath, x, y, "evenodd")) return true;

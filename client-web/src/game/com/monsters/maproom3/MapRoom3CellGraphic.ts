@@ -8,7 +8,7 @@ import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapR
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
-        as3.fields(this, { m_Cell: null, m_TileBitmap: null, m_BackgroundLayer: null, m_CellOverlayLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_HighlightLayer: null, m_IconLayer: null, m_LineLayer: null, m_InfoLayer: null, m_Hitbox: null, m_BuffEffect: null, m_CellIndex: 0, m_Selected: false, m_Mousedover: false });
+        as3.fields(this, { m_Cell: null, m_TileBitmap: null, m_BackgroundLayer: null, m_CellOverlayLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_HighlightLayer: null, m_IconLayer: null, m_LineLayer: null, m_InfoLayer: null, m_Hitbox: null, m_BuffEffect: null, m_CellIndex: 0, m_Selected: false, m_Mousedover: false, ioBuff: null, ioBuffFrames: null, ioDrawnKey: null });
     }
 
     public static readonly HEX_WIDTH: number = 104;
@@ -80,6 +80,14 @@ export class MapRoom3CellGraphic extends Sprite {
         this.m_InfoLayer = new Sprite();
         this.m_InfoLayer.mouseEnabled = false;
         this.m_InfoLayer.mouseChildren = false;
+    }
+
+    /**
+     * Inferno-only (16 December night, Map Room 3's drag): where a part of this place goes on a layer of the map: its
+     * block of that layer (MapRoom3Window.ioChunk), drawn once and kept as one picture.
+     */
+    private ioOn(layer: Sprite): Sprite {
+        return GLOBAL.INFERNO_ONLY ? MapRoom3.mapRoom3Window.ioChunk(layer, this.x, this.y) : layer;
     }
 
     /** Inferno-only: the reach's edge, an ember line (no masks or knocked-out glows: MapRoom3Window's reach layers). */
@@ -156,16 +164,23 @@ export class MapRoom3CellGraphic extends Sprite {
     public Clear(): void {
         this.setMapCell(null);
         this.ResetChildren();
+        // (Inferno-only: a layer with nothing in it isn't a child (ioPrune))
         if (this.m_BackgroundLayer) {
-            this.removeChild(this.m_BackgroundLayer);
+            if (this.m_BackgroundLayer.parent == this) {
+                this.removeChild(this.m_BackgroundLayer);
+            }
             this.m_BackgroundLayer = null;
         }
         if (this.m_HighlightLayer) {
-            this.removeChild(this.m_HighlightLayer);
+            if (this.m_HighlightLayer.parent == this) {
+                this.removeChild(this.m_HighlightLayer);
+            }
             this.m_HighlightLayer = null;
         }
         if (this.m_IconLayer) {
-            this.removeChild(this.m_IconLayer);
+            if (this.m_IconLayer.parent == this) {
+                this.removeChild(this.m_IconLayer);
+            }
             this.m_IconLayer = null;
         }
         if (this.m_Hitbox) {
@@ -222,6 +237,11 @@ export class MapRoom3CellGraphic extends Sprite {
             this.m_BuffEffect.spriteData = null;
             this.m_BuffEffect = null;
         }
+        if (this.ioBuff != null && this.ioBuff.parent) {
+            this.ioBuff.parent.removeChild(this.ioBuff);
+        }
+        this.ioBuff = null;
+        this.ioBuffFrames = null;
     }
 
     private ClearRangeLayer(): void {
@@ -250,7 +270,24 @@ export class MapRoom3CellGraphic extends Sprite {
         }
     }
 
+    /** Inferno-only: the map's tick count, the stronghold lights' frame (all lit in step: MapRoom3Window.TickFast). */
+    public static ioBuffTick: int = 0;
+
+    /** Inferno-only: a stronghold's light, a picture of the frames cut once (ioBuffFrames), shown in turn. */
+    private ioBuff: Bitmap;
+    private ioBuffFrames: any[];
+
     public TickFast(): void {
+        // (Inferno-only, 16 December night, Map Room 3's drag: a light's frame shown is one of the frames cut once, all in
+        // step, not each light's own picture copied out of the sheet every tick (90 of them zoomed out, a new picture each
+        // time a place came into view))
+        if (this.ioBuff != null) {
+            let f: BitmapData = this.ioBuffFrames[MapRoom3CellGraphic.ioBuffTick % this.ioBuffFrames.length];
+            if (this.ioBuff.bitmapData != f) {
+                this.ioBuff.bitmapData = f;
+            }
+            return;
+        }
         if (this.m_BuffEffect != null) {
             this.m_BuffEffect.update();
             if (this.m_Cell != null) {
@@ -259,9 +296,77 @@ export class MapRoom3CellGraphic extends Sprite {
         }
     }
 
+    /**
+     * Inferno-only (16 December night, the user's "dragging around on MR3 is slow"): only the layers with something in
+     * them are the place's children (its ground, its pictures, then its ring over them), and its hit area isn't drawn
+     * (it still takes the pointer: hitArea). Most cells are empty ground: each moved the map's whole drawing through
+     * four empty layers and an unseen hexagon, every frame of a drag (700 of them zoomed out).
+     */
+    private ioPrune(): void {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return;
+        }
+        let at: int = 0;
+        let parts: any[] = [this.m_BackgroundLayer, this.m_BackgroundLayer != null && this.m_BackgroundLayer.numChildren > 0, this.m_IconLayer, this.m_IconLayer != null && this.m_IconLayer.numChildren > 0, this.m_HighlightLayer, this.m_HighlightLayer != null && this.m_Cell != null && (this.m_Selected || this.m_Mousedover)];
+        for (let i: int = 0; i < parts.length; i += 2) {
+            let l: Sprite = parts[i];
+            if (l == null) {
+                continue;
+            }
+            if (parts[i + 1]) {
+                if (l.parent != this) {
+                    this.addChildAt(l, at);
+                } else if (this.getChildIndex(l) != at) {
+                    this.setChildIndex(l, at);
+                }
+                at++;
+            } else if (l.parent == this) {
+                this.removeChild(l);
+            }
+        }
+        if (this.m_Hitbox != null) {
+            this.m_Hitbox.visible = false;
+        }
+    }
+
+    /** Inferno-only: ioLook when the place was last drawn (MapRoom3Window.UpdateMap). */
+    public ioDrawnKey: string;
+
+    /**
+     * Inferno-only (16 December night, the user's "dragging around on MR3 is slow"): all that the place's drawing goes by
+     * (DrawTile): its data, its reach, its strongholds' and, for a wall, its neighbours', the zoom, your alliance, the
+     * pictures loaded. A refresh of the map (a batch of cells, while the map is dragged about once a second) draws again
+     * only the places whose look changed; it drew every place again (1,100 zoomed out).
+     */
+    public ioLook(): string {
+        let c: MapRoom3Cell = this.m_Cell;
+        if (c == null) {
+            return "";
+        }
+        let d: any = (c as any).m_CellData;
+        let left: number = c.ioProtEnds - GLOBAL.Timestamp();
+        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + (MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioScale : 1) + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null);
+        for (let s of (c.inRangeOfStrongholds ?? [])) {
+            k += "|s" + s.cellX + "," + s.cellY + "," + s.isOwnedByPlayer + "," + s.userID + "," + s.wildMonsterTribeId;
+        }
+        if (c.cellType == EnumYardType.FORTIFICATION) {
+            for (let dy: int = -1; dy <= 1; dy++) {
+                for (let dx: int = -1; dx <= 1; dx++) {
+                    let n: MapRoom3Cell = as3.as(MapRoomManager.instance.FindCell(c.cellX + dx, c.cellY + dy), MapRoom3Cell);
+                    k += "|n" + (n ? n.cellType + "," + n.userID + "," + n.wildMonsterTribeId + "," + n.DoesContainDisplayableBase() : "-");
+                }
+            }
+        }
+        return k;
+    }
+
     private DrawTile(): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioDrawnKey = this.ioLook();
+        }
         this.ResetChildren();
         if (this.m_Cell == null) {
+            this.ioPrune();
             return;
         }
         this.DrawBackgroundLayer();
@@ -269,10 +374,12 @@ export class MapRoom3CellGraphic extends Sprite {
         this.DrawRangeLayer();
         this.DrawConnectingLines();
         if (this.m_Cell.DoesContainDisplayableBase() == false) {
+            this.ioPrune();
             return;
         }
         this.DrawCellOverlayLayer();
         this.DrawIconLayer();
+        this.ioPrune();
         this.DrawInfoLayer();
         this.DrawDamageBarLayer();
     }
@@ -317,7 +424,7 @@ export class MapRoom3CellGraphic extends Sprite {
                 }
                 this.m_TileBitmap.x += this.x;
                 this.m_TileBitmap.y += this.y;
-                MapRoom3.mapRoom3Window.baseLayer.addChild(this.m_TileBitmap);
+                this.ioOn(MapRoom3.mapRoom3Window.baseLayer).addChild(this.m_TileBitmap);
             } else {
                 this.m_BackgroundLayer.addChild(this.m_TileBitmap);
             }
@@ -361,7 +468,7 @@ export class MapRoom3CellGraphic extends Sprite {
             default:
                 return;
         }
-        MapRoom3.mapRoom3Window.cellOverlayLayer.addChild(this.m_CellOverlayLayer);
+        this.ioOn(MapRoom3.mapRoom3Window.cellOverlayLayer).addChild(this.m_CellOverlayLayer);
         this.m_CellOverlayLayer.x = this.x;
         this.m_CellOverlayLayer.y = this.y;
     }
@@ -692,6 +799,18 @@ export class MapRoom3CellGraphic extends Sprite {
         if (_loc5_ == null) {
             return;
         }
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioBuffFrames = MapRoom3AssetCache.instance.ioBuffFrames(_loc5_, MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_TOTAL_FRAMES);
+            this.ioBuff = new Bitmap(this.ioBuffFrames[MapRoom3CellGraphic.ioBuffTick % this.ioBuffFrames.length]);
+            this.ioBuff.x = this.x + Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc5_.width) * 0.5);
+            this.ioBuff.y = this.y + Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc5_.height) * 0.5) + MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_OFFSET_Y;
+            if (!_loc2_) {
+                this.ioBuff.alpha = 0.45;
+            }
+            // (on the map's layer of lights, under the places: the places' blocks stay one picture each)
+            MapRoom3.mapRoom3Window.ioBuffLayer.addChild(this.ioBuff);
+            return;
+        }
         this.m_BuffEffect = new SpriteSheetAnimation(_loc5_, MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_TOTAL_FRAMES);
         this.m_BuffEffect.x = Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc5_.width) * 0.5);
         this.m_BuffEffect.y = Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc5_.height) * 0.5) + MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_OFFSET_Y;
@@ -802,7 +921,7 @@ export class MapRoom3CellGraphic extends Sprite {
                 this.m_InfoLayer.addChild(t);
             }
         }
-        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+        this.ioOn(MapRoom3.mapRoom3Window.infoLayer).addChild(this.m_InfoLayer);
     }
 
     /** Inferno-only: the plate's edge by who holds the place (you, your alliance, a rival, a player, a tribe). */
@@ -829,7 +948,7 @@ export class MapRoom3CellGraphic extends Sprite {
         pip.x = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5;
         pip.y = this.y + MapRoom3CellGraphic.HEX_HEIGHT * (0.5 + 0.42 * k);
         this.m_InfoLayer.addChild(pip);
-        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+        this.ioOn(MapRoom3.mapRoom3Window.infoLayer).addChild(this.m_InfoLayer);
     }
 
     private ioDrawHomeMark(): void {
@@ -858,7 +977,7 @@ export class MapRoom3CellGraphic extends Sprite {
         m.x = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5;
         m.y = this.y + MapRoom3CellGraphic.HEX_HEIGHT * 0.5;
         this.m_InfoLayer.addChild(m);
-        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+        this.ioOn(MapRoom3.mapRoom3Window.infoLayer).addChild(this.m_InfoLayer);
     }
 
     public static ioPlateEdge(cell: MapRoom3Cell): uint {
@@ -973,7 +1092,7 @@ export class MapRoom3CellGraphic extends Sprite {
                 this.m_InfoLayer.addChild(it);
             }
         }
-        MapRoom3.mapRoom3Window.infoLayer.addChild(this.m_InfoLayer);
+        this.ioOn(MapRoom3.mapRoom3Window.infoLayer).addChild(this.m_InfoLayer);
     }
 
     private DrawDamageBarLayer(): void {
@@ -994,6 +1113,7 @@ export class MapRoom3CellGraphic extends Sprite {
             return;
         }
         this.m_HighlightLayer.graphics.clear();
+        this.ioPrune();
         this.m_HighlightLayer.x = 0;
         this.m_HighlightLayer.y = MapRoom3CellGraphic.HEX_HEIGHT * 0.5 - MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * 0.5;
         // (Inferno-only, loop 5, the critics': an ember ring under the chosen place, not a flat pale disc on the lava)
@@ -1001,7 +1121,7 @@ export class MapRoom3CellGraphic extends Sprite {
             // (16 December, the user's: "the circle that goes over things ... as you hover over them is broken for
             // everything except for outpost defenders": it was under the place's picture, which covers it but for the
             // small defenders: drawn over the picture now, a ring only, so the picture shows through)
-            if (this.m_IconLayer && this.m_IconLayer.parent == this && this.getChildIndex(this.m_HighlightLayer) < this.getChildIndex(this.m_IconLayer)) {
+            if (this.m_IconLayer && this.m_IconLayer.parent == this && this.m_HighlightLayer.parent == this && this.getChildIndex(this.m_HighlightLayer) < this.getChildIndex(this.m_IconLayer)) {
                 this.setChildIndex(this.m_HighlightLayer, this.getChildIndex(this.m_IconLayer));
             }
             let gr: Graphics = this.m_HighlightLayer.graphics;

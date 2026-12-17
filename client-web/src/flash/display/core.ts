@@ -2344,7 +2344,12 @@ function pickLocal(c: DisplayObjectContainer, gx: number, gy: number, px: number
     if (ch instanceof DisplayObjectContainer) {
       let r = { target: null as InteractiveObject | null, hit: false };
       const hitArea = ch instanceof Sprite ? ch.$hitArea : null;
-      if (hitArea) r.hit = hitArea.$hitTree(gx, gy);
+      // (16 December night: a hit area that is the sprite's own child, with nothing in it, tested where the point already
+      // is under the sprite, not from the stage down again: Map Room 3's 700 cells, every move of the pointer)
+      if (hitArea && hitArea.$parent === ch && !ch.$scrollRect && !(hitArea instanceof DisplayObjectContainer && hitArea.$children.length)) {
+        const [hx, hy] = toLocal(hitArea.$matrix(), lx, ly);
+        r.hit = hitArea.$hitSelf(hx, hy, true);
+      } else if (hitArea) r.hit = hitArea.$hitTree(gx, gy);
       else {
         r = pickLocal(ch, gx, gy, lx, ly);
         const sr = ch.$scrollRect;

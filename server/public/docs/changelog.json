@@ -1,7 +1,63 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "entries": [
+    {
+      "date": "2026-12-16",
+      "headline": "The map buttons on their own row, wrecked yards that heal after a quiet week, attacks on online players from Map Room 1, and fixes",
+      "items": [
+        {
+          "area": "Interface",
+          "title": "The map buttons on their own row",
+          "text": "MR1 and MR2 now sit on a row of their own above Buildings, Quests and Store, and every button on the bottom bar is a little shorter, so the bar takes less of the screen's width."
+        },
+        {
+          "area": "Yard",
+          "title": "Wrecked yards heal after a quiet week",
+          "text": "A main yard or outpost left 90% or more wrecked now heals by itself once 7 days have gone by with no attack on it and nothing changed in it. It comes back whole."
+        },
+        {
+          "area": "Map",
+          "title": "Attacking players who are online, from Map Room 1",
+          "text": "Map Room 1 no longer refuses an attack because its player is in their yard. As on Map Room 2, they're told you're attacking and can watch the attack as it happens."
+        },
+        {
+          "area": "Map",
+          "title": "Your army in Map Room 1 attacks",
+          "text": "An attack from Map Room 1 now brings the monsters housed in your main yard, and the ones you fling are taken from it. Some attacks started with the wrong army, or none, and ended with an error when the yard was saved."
+        },
+        {
+          "area": "Map",
+          "title": "Battles in Map Room 1's list",
+          "text": "The Battles column counts every attack between you and that player, from any map and on any of your yards, not only those made from Map Room 1 since it came back."
+        },
+        {
+          "area": "Map",
+          "title": "Yellow names in Map Room 1's list",
+          "text": "Yellow alliance names and tags were hard to read on the list's white rows. They're a darker yellow now, and the Level heading fits its column."
+        },
+        {
+          "area": "Chat",
+          "title": "Map Room 2 places in chat say MR2",
+          "text": "A place shared from Map Room 2 shows MR2 in front of it in the chat, so you can tell which map it's on."
+        },
+        {
+          "area": "Map",
+          "title": "Devil yards' walls",
+          "text": "In devil yards turned the other way round, the walls were laid out of line with the rest of the yard. They line up again."
+        },
+        {
+          "area": "Fixes",
+          "title": "Missing building pictures",
+          "text": "Damaged and destroyed Bone Harvesters and Coal Producers (levels 3 to 5) and damaged Magma Towers showed nothing, or the wrong picture, in an attack. They show their pictures now."
+        },
+        {
+          "area": "Fixes",
+          "title": "An error on the way home",
+          "text": "Going home from an attack's result, or leaving a yard you were looking at, could stop the game with an error, mostly on phones. Fixed."
+        }
+      ]
+    },
     {
       "date": "2026-12-15",
       "headline": "Alliance wars: two new power-ups, Blood Oath and Intel Network, and a War tab; Map Room 1 is back beside Map Room 2; Map Room 1 shows alliances",

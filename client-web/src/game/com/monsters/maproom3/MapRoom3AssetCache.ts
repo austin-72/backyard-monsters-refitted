@@ -3,7 +3,7 @@ import { ASObject, Vector, int, uint } from "as3";
 import { BitmapData } from "flash/display";
 import { Point, Rectangle } from "flash/geom";
 import { Dictionary } from "flash/utils";
-import { ImageCache, SingletonLock, SpriteData , GLOBAL } from "@game";
+import { ImageCache, SingletonLock, SpriteData, SPRITES , GLOBAL } from "@game";
 
 export class MapRoom3AssetCache extends ASObject {
     static {
@@ -271,6 +271,24 @@ export class MapRoom3AssetCache extends ASObject {
             this.m_StrongholdBuffEffectMixedSpriteData = this.CreateStrongholdBuffEffect(MapRoom3AssetCache.CELL_ICON_STRONGHOLD_BUFF_EFFECT_MIXED);
         }
         return this.m_StrongholdBuffEffectMixedSpriteData;
+    }
+
+    /**
+     * Inferno-only: a stronghold light's frames, each its own picture, cut from the sheet once (16 December night: each
+     * light had a picture of its own that a frame was copied into every tick). Kept on the light's SpriteData.
+     */
+    public ioBuffFrames(sd: SpriteData, total: int): any[] {
+        let frames: any[] = (sd as any).ioFrames;
+        if (frames == null) {
+            frames = [];
+            for (let i: int = 0; i < total; i++) {
+                let bd: BitmapData = new BitmapData(sd.width, sd.height, true, 0);
+                SPRITES.GetFrame(bd, sd, i, 0);
+                frames.push(bd);
+            }
+            (sd as any).ioFrames = frames;
+        }
+        return frames;
     }
 
     public CreateStrongholdBuffEffect(param1: string): SpriteData {
