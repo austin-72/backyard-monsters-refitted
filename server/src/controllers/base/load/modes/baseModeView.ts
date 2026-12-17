@@ -1,4 +1,4 @@
-import { applyDueRepair } from "../../../../services/maproom/v3/mr3Repair.js";
+import { applyDueRepair, startRepairOnView } from "../../../../services/maproom/v3/mr3Repair.js";
 import { MapRoomVersion } from "../../../../enums/MapRoom.js";
 import { Save } from "../../../../database/models/save.model.js";
 import { User } from "../../../../database/models/user.model.js";
@@ -42,6 +42,8 @@ export const expireWildSave = async (
     postgres.em.persist(save);
     await postgres.em.flush();
   }
+  // (17 December, 12:09, the user's: the owner looking at their own damaged place starts its repair)
+  if (mapversion === MapRoomVersion.V3 && save.basesaveid) await startRepairOnView(save, user);
   if (mapversion === MapRoomVersion.V3 || save.wmid === 0) return save;
   if (getCurrentDateTime() - save.savetime <= WILD_MONSTER_EXPIRATION) return save;
 

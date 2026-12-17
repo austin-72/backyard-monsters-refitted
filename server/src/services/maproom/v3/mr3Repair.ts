@@ -66,6 +66,23 @@ export const applyDueRepair = async (save: Save, now = Math.floor(Date.now() / 1
   return true;
 };
 
+/**
+ * 17 December, 12:09, the user's "Viewing your own base does not cause repairs to start in mr3": the owner looking at
+ * their own damaged place starts its free repair (as Repair on its card does), unless one is under way or it is being
+ * attacked. True if one was started. For baseModeView (the place's load), after applyDueRepair.
+ */
+export const startRepairOnView = async (save: Save, user: User, now = Math.floor(Date.now() / 1000)): Promise<boolean> => {
+  if (!infernoOnlyConfig.enabled || !save?.baseid || !user) return false;
+  const id = String(save.baseid);
+  if (id.length !== 15 || !id.startsWith("3")) return false;
+  if (Number(save.saveuserid) !== Number(user.userid) || save.type === "main") return false;
+  const damage = Number(save.damage) || 0;
+  if (damage <= 0 || isAttackActive(save)) return false;
+  if (await repairUntil(id)) return false;
+  await redis.send("ZADD", [SET, "NX", String(now + repairSeconds(damage)), id]).catch(() => 0);
+  return true;
+};
+
 /** An attack started on the place: its repair stops (baseModeAttack). */
 export const stopRepair = async (baseid: string) => forget(baseid);
 

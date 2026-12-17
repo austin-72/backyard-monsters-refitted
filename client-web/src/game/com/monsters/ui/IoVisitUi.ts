@@ -879,6 +879,11 @@ export class IoVisitUi extends ASObject {
             if (how == "ask" && !was && Number(data.damage) > 0 && !(Number(data.until) > 0)) {
                 IoToast.Show(KEYS.Get("io_mr3_repair_damaged", { "v1": data.damage | 0 }), 5000);
             }
+            // (17 December, 12:09, the user's "Viewing your own base does not cause repairs to start in mr3": looking at
+            // it starts them (the server's baseModeView): said once, on arriving)
+            if (how == "ask" && !was && Number(data.damage) > 0 && Number(data.until) > Number(data.now)) {
+                IoToast.Show(KEYS.Get("io_mr3_repair_started", { "v1": GLOBAL.ioDuration(Number(data.until) - Number(data.now)) }), 4000);
+            }
             if (how == "repair" && Number(data.until) > 0) {
                 IoToast.Show(KEYS.Get("io_mr3_repair_started", { "v1": GLOBAL.ioDuration(Number(data.until) - Number(data.now)) }), 4000);
             }
