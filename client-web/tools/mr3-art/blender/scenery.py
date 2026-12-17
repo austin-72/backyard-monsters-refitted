@@ -84,25 +84,34 @@ shadow_catcher(14)
 # ================================================================ ember patch
 if KIND=='ember':
     seed=IDX*3.1
-    def edge_r(a): return 1.0+0.16*nz(math.cos(a),math.sin(a),1.6,seed)+0.07*nz(math.cos(a),math.sin(a),4.0,seed+5)
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=170,y_subdivisions=170,size=2.6); cr=last()
+    # (17 December, the user's "do not have to be circles/ovals but can be complex shapes": an outline of its own, Blob,
+    # on the same unit as the old wobbled circle: bent, forked or a crescent)
+    B=Blob(900+IDX*17, ('crescent','kidney','arm','fork','chain','crescent')[IDX-1], fat=1.45)
+    def rr_(x,y): return B.r(x,y)
+    def edge_r(a):
+        # (for things put on the rim: the outline's distance along a ray, found by stepping out)
+        d=0.05
+        while d<1.2 and B.r(math.cos(a)*d,math.sin(a)*d)<1.0: d+=0.02
+        return d
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=280,y_subdivisions=280,size=2.6); cr=last()
     bm=bmesh.new(); bm.from_mesh(cr.data)
     holes=[(random.uniform(-0.35,0.35),random.uniform(-0.35,0.35),random.uniform(0.1,0.17)) for _ in range(1+IDX//2)]
     dead=[]
     for v in bm.verts:
-        x,y=v.co.x,v.co.y; r=math.hypot(x,y)/edge_r(math.atan2(y,x))
+        x,y=v.co.x,v.co.y; r=rr_(x,y)
         if r>1.0 or any(math.hypot(x-hx,y-hy)<hr*(1+0.35*nz(x,y,6,seed+hr)) for hx,hy,hr in holes): dead.append(v)
     bmesh.ops.delete(bm,geom=dead,context='VERTS'); bm.to_mesh(cr.data); bm.free()
     vg=cr.vertex_groups.new(name='w')
     for v in cr.data.vertices:
-        x,y=v.co.x,v.co.y; r=math.hypot(x,y)/edge_r(math.atan2(y,x))
+        x,y=v.co.x,v.co.y; r=min(1.0,rr_(x,y))
         w=1.0 if r<0.62 else max(0.0,1-((r-0.62)/0.38)**1.4)
         vg.add([v.index],w,'REPLACE')
         v.co.z=0.03*(1-r*r)
-    t=ntex('plates','VORONOI',noise_scale=random.uniform(0.2,0.26),distance_metric='DISTANCE'); t.color_mode='INTENSITY'
+    # (smaller plates than the round patches had: a shape of its own is narrower, and the picture is filled with it)
+    t=ntex('plates','VORONOI',noise_scale=random.uniform(0.12,0.15),distance_metric='DISTANCE'); t.color_mode='INTENSITY'
     t.weight_1=-1.0; t.weight_2=1.0; t.noise_intensity=1.0
     tex_ramp(t,[(0.0,0.0),(0.05,0.55),(0.12,0.9),(1.0,1.0)])
-    displace(cr,t,0.13,0.0,'w')
+    displace(cr,t,0.095,0.0,'w')
     displace(cr,ntex('grain','CLOUDS',noise_scale=0.08,noise_depth=2),0.025)
     displace(cr,ntex('warp','CLOUDS',noise_scale=0.5,noise_depth=2),0.05)
     so=cr.modifiers.new('so','SOLIDIFY'); so.thickness=0.04; so.offset=-1
@@ -122,7 +131,10 @@ if KIND=='ember':
     nt.links.new(noise(nt,tc,30,10),b.inputs['Height']); nt.links.new(b.outputs['Normal'],p.inputs['Normal'])
     assign(cr,m); objs.append(cr)
     # the lava under it
-    bpy.ops.mesh.primitive_circle_add(vertices=96,radius=0.72,fill_type='NGON',location=(0,0,0.06)); lv=last(); lv.scale=(1,1,1)
+    # (the lava under the crust in the outline's shape, a little inside it: none showing past the crust's edge)
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=120,y_subdivisions=120,size=2.4,location=(0,0,0.06)); lv=last()
+    bm=bmesh.new(); bm.from_mesh(lv.data)
+    bmesh.ops.delete(bm,geom=[v for v in bm.verts if rr_(v.co.x,v.co.y)>0.8],context='VERTS'); bm.to_mesh(lv.data); bm.free()
     lm,nt,p,tc=shader_mat('lava'); p.inputs['Base Color'].default_value=(0.3,0.05,0.01,1); p.inputs['Roughness'].default_value=0.35
     n1=noise(nt,tc,5,8,0.6)
     p.inputs['Emission Strength'].default_value=1.7
@@ -133,9 +145,12 @@ if KIND=='ember':
     lo=bpy.data.objects.new('glow',L); bpy.context.collection.objects.link(lo); lo.location=(0,0,0.35)
     # a few loose clinkers on the rim
     rk=rock_mat('clinker',(0.02,0.016,0.015),(0.1,0.08,0.07))
+    # (on the outline, wherever it runs: a point picked where the outline's measure is about 1)
     for k in range(4+IDX):
-        a=random.uniform(0,2*math.pi); rr=edge_r(a)*random.uniform(0.9,1.05)
-        objs.append(boulder(math.cos(a)*rr,math.sin(a)*rr,random.uniform(0.035,0.07),rk,0.6))
+        for _ in range(400):
+            x,y=random.uniform(-1.1,1.1),random.uniform(-1.1,1.1)
+            if 0.92<rr_(x,y)<1.04: break
+        objs.append(boulder(x,y,random.uniform(0.035,0.07),rk,0.6))
     lights(key=3.4,fill=0.5); SHADOW=0.05
 
 # ================================================================ obsidian shards
@@ -253,9 +268,16 @@ elif KIND=='lake':
     AX,AY={1:(0.85,0.95),2:(0.9,0.95),3:(1.4,1.4),4:(1.45,1.35),5:(2.5,1.4),6:(2.6,1.45),7:(2.3,2.3),8:(2.4,2.2)}[IDX]
     RA=(AX+AY)/2; IN=1-0.13/RA; RO=1+min(0.5/RA,0.4)
     # (loop 4: lobed, with bays and a point or two, not a stamped ellipse)
-    def edge_r(a): return 1.0+0.2*nz(math.cos(a),math.sin(a),1.1,seed)+0.09*nz(math.cos(a),math.sin(a),2.6,seed+3)+0.04*nz(math.cos(a),math.sin(a),6,seed+7)
-    def rnorm(x,y):
-        a=math.atan2(y/AY,x/AX); return math.hypot(x/AX,y/AY)/edge_r(a)
+    # (17 December, the user's "do not have to be circles/ovals but can be complex shapes": an outline of its own, Blob:
+    # a crescent, a fork, a chain of pools, an arm; inside the same ellipse, so inside the cells the server keeps clear;
+    # a little smaller than that ellipse so the rim fits in it too)
+    B=Blob(700+IDX*29, {1:'kidney',2:'crescent',3:'arm',4:'fork',5:'chain',6:'crescent',7:'fork',8:'kidney'}[IDX])
+    SH=1.0/(RO+0.04)
+    def rnorm(x,y): return B.r(x/AX/SH,y/AY/SH)
+    def edge_r(a):
+        d=0.05
+        while d<1.3 and rnorm(math.cos(a)*d*AX,math.sin(a)*d*AY)<1.0: d+=0.02
+        return d
     # the lava: a sheet a little below the rim's foot, open, with slow streaks
     bpy.ops.mesh.primitive_grid_add(x_subdivisions=int(90*AX),y_subdivisions=int(90*AY),size=2.0); lv=last(); lv.scale=(AX*1.05,AY*1.05,1)
     bpy.ops.object.transform_apply(scale=True)
@@ -287,7 +309,8 @@ elif KIND=='lake':
     nt.links.new(math_(nt,'ADD',math_(nt,'MULTIPLY',skin,0.6),math_(nt,'MULTIPLY',cr,-0.3)),b.inputs['Height']); nt.links.new(b.outputs['Normal'],p.inputs['Normal'])
     assign(lv,lm); objs.append(lv)
     # the rim: a ring of basalt round the lava, its height varying, chipped, lit from inside by the lava
-    bpy.ops.mesh.primitive_grid_add(x_subdivisions=int(110*AX),y_subdivisions=int(110*AY),size=2.0); rim=last(); rim.scale=(AX*(RO+0.05),AY*(RO+0.05),1)
+    # (17 December: finer, so a bent outline's rim has no steps)
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=int(170*AX),y_subdivisions=int(170*AY),size=2.0); rim=last(); rim.scale=(AX*(RO+0.05),AY*(RO+0.05),1)
     bpy.ops.object.transform_apply(scale=True)
     bm=bmesh.new(); bm.from_mesh(rim.data)
     dead=[v for v in bm.verts if not (IN-0.01<rnorm(v.co.x,v.co.y)<RO)]
@@ -298,7 +321,7 @@ elif KIND=='lake':
         prof=(max(0,r-IN)/(1-IN))**0.6 if r<1.0 else max(0,1-(r-1.0)/(RO-1))**1.5
         hgt=0.13+0.06*nz(v.co.x,v.co.y,2.2,seed+9)
         v.co.z=0.005+prof*hgt
-    displace(rim,ntex('rimchips','VORONOI',noise_scale=0.09,distance_metric='DISTANCE'),0.035)
+    displace(rim,ntex('rimchips','VORONOI',noise_scale=0.09,distance_metric='DISTANCE'),0.024)
     displace(rim,ntex('rimgrain','CLOUDS',noise_scale=0.05,noise_depth=2),0.015)
     so=rim.modifiers.new('so','SOLIDIFY'); so.thickness=0.03; so.offset=-1
     rimm=rock_mat('rimrock',(0.012,0.009,0.008),(0.055,0.042,0.038),crack_glow=1.6,crack_scale=8)
@@ -308,21 +331,33 @@ elif KIND=='lake':
     nplates={1:3,2:4,3:6,4:7,5:9,6:10,7:13,8:14}[IDX]
     spots=[]
     for k in range(nplates):
-        for _ in range(200):
-            x,y=random.uniform(-AX*0.75,AX*0.75),random.uniform(-AY*0.7,AY*0.7)
-            if rnorm(x,y)<0.8 and all(math.dist((x,y),q)>0.34 for q in spots): break
+        found=False
+        for _ in range(1500):
+            x,y=random.uniform(-AX,AX),random.uniform(-AY,AY)
+            if rnorm(x,y)<0.8 and all(math.dist((x,y),q)>0.34 for q in spots): found=True; break
+        # (none if there's no room on the lava: a plate on dry ground looked dropped there)
+        if not found: continue
         spots.append((x,y))
         objs.append(boulder(x,y,random.uniform(0.1,0.2),pm,random.uniform(0.22,0.32),sink=0.36))
     # clinker boulders on the rim
     rk=rock_mat('clinker',(0.02,0.016,0.015),(0.1,0.08,0.07),crack_glow=0.8)
+    def on_rim(lo,hi):
+        # (none if the band isn't found: a stray boulder off in the open looked dropped)
+        for _ in range(3000):
+            x,y=random.uniform(-AX*1.1,AX*1.1),random.uniform(-AY*1.1,AY*1.1)
+            if lo<rnorm(x,y)<hi: return x,y
+        return None
     for k in range(6+IDX):
-        a=random.uniform(0,2*math.pi); rr=edge_r(a)*random.uniform(1.02,1.2)
-        objs.append(boulder(math.cos(a)*rr*AX,math.sin(a)*rr*AY,random.uniform(0.04,0.09),rk,0.6))
+        p_=on_rim(1.02,1.2)
+        if p_: objs.append(boulder(p_[0],p_[1],random.uniform(0.04,0.09),rk,0.6))
     # (loop 4) a few tall basalt spikes on the rim, so the outline isn't a smooth ring
     for k in range(2+IDX//3):
-        a=random.uniform(0,2*math.pi); rr=edge_r(a)*(1+0.1/RA)
-        hgt=random.uniform(0.22,0.38); r0=hgt*random.uniform(0.28,0.36)
-        bpy.ops.mesh.primitive_cone_add(vertices=random.choice((5,6,7)),radius1=r0,radius2=r0*0.08,depth=hgt,location=(math.cos(a)*rr*AX,math.sin(a)*rr*AY,hgt/2)); o=last()
+        p_=on_rim(1.02,1.12)
+        if not p_: continue
+        x,y=p_
+        # (smaller on the pools: they were as tall as the pool was wide)
+        hgt=random.uniform(0.22,0.38)*(0.55 if IDX<=2 else 1.0); r0=hgt*random.uniform(0.28,0.36)
+        bpy.ops.mesh.primitive_cone_add(vertices=random.choice((5,6,7)),radius1=r0,radius2=r0*0.08,depth=hgt,location=(x,y,hgt/2)); o=last()
         for v in o.data.vertices:
             if v.co.z>0: v.co.x+=random.uniform(-0.3,0.3)*r0; v.co.y+=random.uniform(-0.3,0.3)*r0
         o.rotation_euler=(random.uniform(-0.2,0.2),random.uniform(-0.2,0.2),random.uniform(0,6.3))
@@ -330,7 +365,14 @@ elif KIND=='lake':
         assign(o,rimm); objs.append(o)
     # the lava lights the rim's inner wall: low orange lights over it
     glows=[]
-    for k,(lx,ly) in enumerate(((-AX*0.4,0),(AX*0.4,0),(0,AY*0.3))):
+    # (over the lava wherever it is in its outline)
+    spots_l=[]
+    for _ in range(3):
+        for _t in range(600):
+            x,y=random.uniform(-AX,AX),random.uniform(-AY,AY)
+            if rnorm(x,y)<0.6: break
+        spots_l.append((x,y))
+    for k,(lx,ly) in enumerate(spots_l):
         L=bpy.data.lights.new('glow%d'%k,'POINT'); L.energy=9+3*AX; L.color=(1.0,0.38,0.08); L.shadow_soft_size=0.8
         lo=bpy.data.objects.new('glow%d'%k,L); bpy.context.collection.objects.link(lo); lo.location=(lx,ly,0.16); glows.append(lo)
     # turn it all so the lake's length runs across the picture (the camera looks along the diagonal)

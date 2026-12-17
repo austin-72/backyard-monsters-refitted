@@ -163,8 +163,46 @@ export class MapRoom3AssetCache extends ASObject {
      * low-detail map's ground, a cell a pixel (tools/mr3-art/ground.py), under the places' dots: IoMr3Minimap. */
     public static readonly IO_MINIMAP_GROUND: string = "worldmap/inferno/minimap_ground.png";
 
-    /** Inferno-only: a tribe outpost shows its tribe's own Under Hall; by MapRoom3Cell.wildMonsterTribeId (the server's tid). */
-    private static readonly IO_TRIBES: any[] = ["legionnaire", "kozu", "abunakki", "dreadnaut"];
+    /** Inferno-only: a tribe outpost shows its tribe's own Under Hall; by MapRoom3Cell.wildMonsterTribeId (the server's tid:
+     * 4 Moloch's, 17 December: services/maproom/v3/mr3Tribes.ts). */
+    private static readonly IO_TRIBES: any[] = ["legionnaire", "kozu", "abunakki", "dreadnaut", "moloch"];
+
+    /**
+     * Inferno-only (17 December, the user's "Allow some things to either be on fire or just random fires here and there in
+     * mr3, animated and realistic"): the fires' sheets (tools/mr3-art/fire.py: IO_FIRE_FRAMES frames side by side, each
+     * the given size): a fire on open ground, flames on a burning prop, a wrecked place burning.
+     */
+    public static readonly IO_FIRES: any[] = [["worldmap/inferno/fx/fire_ground.png", 46, 54], ["worldmap/inferno/fx/fire_prop.png", 44, 52], ["worldmap/inferno/fx/fire_big.png", 70, 74]];
+
+    public static readonly IO_FIRE_FRAMES: int = 16;
+
+    private m_IoFireFrames: any = {};
+
+    /** A fire's frames (IO_FIRES' kind 0-2), cut from its sheet once; null before the sheet has come. */
+    public ioFireFrames(kind: int): any[] {
+        let f: any[] = MapRoom3AssetCache.IO_FIRES[kind];
+        if (!f) {
+            return null;
+        }
+        let frames: any[] = this.m_IoFireFrames[kind];
+        if (frames) {
+            return frames;
+        }
+        let sheet: BitmapData = this.GetAsset(String(f[0]));
+        if (!sheet) {
+            return null;
+        }
+        frames = [];
+        let w: int = f[1] | 0;
+        let h: int = f[2] | 0;
+        for (let i: int = 0; i < MapRoom3AssetCache.IO_FIRE_FRAMES; i++) {
+            let bd: BitmapData = new BitmapData(w, h, true, 0);
+            bd.copyPixels(sheet, new Rectangle(i * w, 0, w, h), new Point(0, 0));
+            frames.push(bd);
+        }
+        this.m_IoFireFrames[kind] = frames;
+        return frames;
+    }
 
     public static ioWildMonsterBase(tribeId: int): string {
         let name: string = MapRoom3AssetCache.IO_TRIBES[tribeId] || MapRoom3AssetCache.IO_TRIBES[0];
@@ -200,6 +238,9 @@ export class MapRoom3AssetCache extends ASObject {
                 list.push(MapRoom3AssetCache.ioWildMonsterBase(i));
             }
             list.push(MapRoom3AssetCache.IO_MINIMAP_GROUND);
+            for (let f of MapRoom3AssetCache.IO_FIRES) {
+                list.push(f[0]);
+            }
         }
         ImageCache.GetImageGroupWithCallBack("map_room_3_assets", list, as3.bind(this, this.OnAssetsLoaded));
     }

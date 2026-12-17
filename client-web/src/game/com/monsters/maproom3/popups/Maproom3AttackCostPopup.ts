@@ -42,6 +42,11 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
             _loc3_++;
         }
         this.m_shinyCost = STORE.GetShinyCostFromTotalResources(_loc2_);
+        // (Inferno-only, 17 December: the server's Shiny price, which isn't the resources' worth: they cost 10 times the
+        // original's, the Shiny the original's (admintester's #119, the user's "only 10x resources"))
+        if (GLOBAL.INFERNO_ONLY && this.m_cell.ioPrice && this.m_cell.ioPriceShiny > 0) {
+            this.m_shinyCost = this.m_cell.ioPriceShiny;
+        }
         this.m_graphic.tBody.htmlText = KEYS.Get("msg_attackcost", { "v1": this.m_cell.name });
         this.m_graphic.mcInstant.tDescription.htmlText = KEYS.Get("msg_attackinstant");
         this.m_graphic.mcInstant.bAction.Setup(KEYS.Get("btn_useshiny", { "v1": this.m_shinyCost }));
@@ -56,9 +61,12 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
                 if (!_loc8_) {
                     _loc7_.alpha = 0.25;
                 }
-                _loc7_.gotoAndStop(_loc3_);
+                // (Inferno-only, 17 December, admintester's #116 "wrong resource types displayed": the attack is paid in the
+                // player's Inferno resources, whatever yard is on screen: their pictures (icon_costs' frames 7-10, as
+                // BUILDINGOPTIONSPOPUP's), not the overworld's twigs and pebbles)
+                _loc7_.gotoAndStop(GLOBAL.INFERNO_ONLY && _loc3_ <= 4 ? _loc3_ + 6 : _loc3_);
                 _loc7_.tValue.htmlText = "<b><font color=\"#" + _loc9_ + "\">" + GLOBAL.FormatNumber(_loc8_) + "</font></b>";
-                _loc7_.tTitle.htmlText = "<b>" + KEYS.Get(as3.str(GLOBAL._resourceNames[_loc3_ - 1])) + "</b>";
+                _loc7_.tTitle.htmlText = "<b>" + KEYS.Get(as3.str((GLOBAL.INFERNO_ONLY && GLOBAL.iresourceNames ? GLOBAL.iresourceNames : GLOBAL._resourceNames)[_loc3_ - 1])) + "</b>";
             }
             _loc3_++;
         }
@@ -85,6 +93,10 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
         let _loc5_: SecNum = null;
         if (this.m_totalNeededResources) {
             _loc2_ = STORE.GetShinyCostFromTotalResources(this.m_totalNeededResources) >>> 0;
+            // (Inferno-only: never more than the attack's own Shiny price, which is what the server takes for it)
+            if (GLOBAL.INFERNO_ONLY && this.m_cell.ioPriceShiny > 0) {
+                _loc2_ = Math.min(_loc2_, this.m_shinyCost) >>> 0;
+            }
             GLOBAL.Message(KEYS.Get("msg_needresourcesattack", { "v1": GLOBAL.FormatNumber(this.m_totalNeededResources), "v2": GLOBAL.FormatNumber(_loc2_) }), KEYS.Get("btn_getresources"), as3.bind(this, this.clickedResourceTopoff));
         } else {
             _loc3_ = this.m_cell.attackCost;
@@ -101,6 +113,9 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
 
     private clickedResourceTopoff(): void {
         let _loc1_: uint = STORE.GetShinyCostFromTotalResources(this.m_totalNeededResources) >>> 0;
+        if (GLOBAL.INFERNO_ONLY && this.m_cell.ioPriceShiny > 0) {
+            _loc1_ = Math.min(_loc1_, this.m_shinyCost) >>> 0;
+        }
         if (BASE._pendingPurchase.length == 0) {
             if (Boolean(_loc1_) && _loc1_ > BASE._credits.Get()) {
                 POPUPS.DisplayGetShiny();

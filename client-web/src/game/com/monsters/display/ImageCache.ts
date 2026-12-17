@@ -128,6 +128,12 @@ export class ImageCache extends ASObject {
                 if (param2 != null) {
                     _loc9_.callbacks.push([param2, param5, param6]);
                 }
+                // (Inferno-only, 17 December: a picture asked for ahead of time, at the back (IoMr3Art), moves up when
+                // something needs it now)
+                if (GLOBAL.INFERNO_ONLY && param4 < _loc9_.priority) {
+                    _loc9_.priority = param4;
+                    as3.sortOn(ImageCache.getInstance().queue, "priority", Array.NUMERIC);
+                }
                 _loc8_ = true;
                 break;
             }

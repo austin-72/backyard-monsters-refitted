@@ -9077,5 +9077,11 @@
     "io_mr3_zoom_4": "Harita",
     "io_mr3_end_taking": "Kazandin! Ele geciriliyor...",
     "io_mr3_end_wrecked": "Bu kabilenin bahçesini yerle bir ettin! Harita Odasi 3'ten kayboldu.",
-    "io_mr3_end_nottaken": "Sunucu %90'in altinda yikim saydi, bu yer senin degil. Tekrar dene."
+    "io_mr3_end_nottaken": "Sunucu %90'in altinda yikim saydi, bu yer senin degil. Tekrar dene.",
+    "io_mr3_repair": "Onar",
+    "io_mr3_repair_now": "Hemen onar (#v1#)",
+    "io_mr3_repairing": "Onariliyor · #v1#",
+    "io_mr3_repair_started": "Onarim basladi: #v1# icinde yeniden saglam.",
+    "io_mr3_repair_done": "Onarildi.",
+    "io_mr3_repair_damaged": "Bu yer %#v1# hasarli: burada onar."
 }

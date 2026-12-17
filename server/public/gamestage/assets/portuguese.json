@@ -8988,5 +8988,11 @@
     "io_mr3_zoom_4": "Mapa",
     "io_mr3_end_taking": "Você venceu! Tomando posse...",
     "io_mr3_end_wrecked": "Você destruiu o pátio desta tribo! Ele sumiu da Sala de Mapas 3.",
-    "io_mr3_end_nottaken": "O servidor contou menos de 90% de destruição, então este lugar não é seu. Tente de novo."
+    "io_mr3_end_nottaken": "O servidor contou menos de 90% de destruição, então este lugar não é seu. Tente de novo.",
+    "io_mr3_repair": "Reparar",
+    "io_mr3_repair_now": "Reparar agora (#v1#)",
+    "io_mr3_repairing": "Reparando · #v1#",
+    "io_mr3_repair_started": "Reparo iniciado: inteiro de novo em #v1#.",
+    "io_mr3_repair_done": "Reparado.",
+    "io_mr3_repair_damaged": "Este lugar está #v1#% danificado: repare-o aqui."
 }

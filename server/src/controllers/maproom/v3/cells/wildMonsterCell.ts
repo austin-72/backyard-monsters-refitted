@@ -1,7 +1,7 @@
 import type { Loaded } from "@mikro-orm/core";
 import { STRUCTURE_RANGE } from "../../../../config/MapRoom3Config.js";
 import { EnumBaseRelationship } from "../../../../enums/EnumBaseRelationship.js";
-import { Tribes } from "../../../../enums/Tribes.js";
+import { mr3CellTribe } from "../../../../services/maproom/v3/mr3Tribes.js";
 import { WorldMapCell } from "../../../../database/models/worldmapcell.model.js";
 import { generateBaseId } from "../../../../utils/generateBaseId.js";
 import { calculateStructureLevel } from "../../../../services/maproom/v3/calculateStructureLevel.js";
@@ -23,7 +23,8 @@ type Cell = Loaded<WorldMapCell, "save", WildMonsterCellFields>;
 export const wildMonsterCell = async (cell: Cell, worldId: string): Promise<CellData> => {
   const [cellX, cellY] = [cell.x, cell.y];
 
-  const tribeIndex = (cellX + cellY) % Tribes.length;
+  // (Inferno-only, 17 December: Moloch's strongholds and their defenders too: mr3CellTribe)
+  const tribe = mr3CellTribe(cellX, cellY);
 
   const level = calculateStructureLevel(cellX, cellY, cell.base_type);
   const baseid = generateBaseId(worldId, cellX, cellY, MapRoomVersion.V3);
@@ -34,8 +35,8 @@ export const wildMonsterCell = async (cell: Cell, worldId: string): Promise<Cell
   return {
     uid: 0,
     bid: baseid,
-    n: Tribes[tribeIndex],
-    tid: tribeIndex,
+    n: tribe.name,
+    tid: tribe.tid,
     x: cellX,
     y: cellY,
     i: altitude,

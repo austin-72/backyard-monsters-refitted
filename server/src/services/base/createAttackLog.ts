@@ -1,3 +1,4 @@
+import { mr3TribeWmid } from "../maproom/v3/ioMr3.js";
 import { questAttackEnded, questPlayerAttackEnded } from "../quests/questHooks.js";
 import { AttackLogs } from "../../database/models/attacklogs.model.js";
 import { Save } from "../../database/models/save.model.js";
@@ -28,8 +29,9 @@ export const tribeLogName = (save: Save) => {
   let wmid = Number(save.wmid) || 0;
   // (only these wmids on Map Room 3 here (the server makes no other yards with them); its cell, when loaded, says so too)
   if (infernoOnlyConfig.enabled && wmid >= 102 && wmid <= 104 && Number(save.cell?.map_version ?? 3) === 3) {
-    const id = String(save.baseid ?? "");
-    wmid = (((parseInt(id.slice(-6, -3)) || 0) + (parseInt(id.slice(-3)) || 0)) % 4) * 10 + 1;
+    // (17 December: or Moloch's: mr3TribeWmid)
+    wmid = mr3TribeWmid(String(save.baseid ?? ""));
+    if (wmid === MOLOCH_WMID) return "Moloch";
   }
   return names[Math.floor(wmid / 10)] ?? (save.name || "Wild monsters");
 };

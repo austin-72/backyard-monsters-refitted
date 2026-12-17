@@ -8989,5 +8989,11 @@
     "io_mr3_zoom_4": "Mapa",
     "io_mr3_end_taking": "¡Lo has ganado! Tomándolo...",
     "io_mr3_end_wrecked": "¡Has arrasado el patio de esta tribu! Ha desaparecido de la Sala de Mapas 3.",
-    "io_mr3_end_nottaken": "El servidor contó menos del 90% destruido, así que este lugar no es tuyo. Inténtalo de nuevo."
+    "io_mr3_end_nottaken": "El servidor contó menos del 90% destruido, así que este lugar no es tuyo. Inténtalo de nuevo.",
+    "io_mr3_repair": "Reparar",
+    "io_mr3_repair_now": "Reparar ahora (#v1#)",
+    "io_mr3_repairing": "Reparando · #v1#",
+    "io_mr3_repair_started": "Reparación en marcha: entero de nuevo en #v1#.",
+    "io_mr3_repair_done": "Reparado.",
+    "io_mr3_repair_damaged": "Este lugar está dañado un #v1#%: repáralo aquí."
 }

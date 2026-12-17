@@ -1,16 +1,16 @@
 import * as as3 from "as3";
 import { Vector, int, uint } from "as3";
-import { BitmapData, Sprite } from "flash/display";
+import { BitmapData, Shape, Sprite } from "flash/display";
 import { MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { ColorTransform, Matrix, Point } from "flash/geom";
 import { Timer, getTimer } from "flash/utils";
 import { pick as pickAt } from "flash/display/core";
-import { ArrowKeyState, GLOBAL, IoMr3Lod, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
+import { ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { ioSettleId: 0, ioDragMoved: false, ioLay: null, ioBuffLayer: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioSettleId: 0, ioDragMoved: false, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
@@ -167,10 +167,12 @@ export class MapRoom3Window extends Sprite {
             this.m_MouseoverRangeAlphaLayer.visible = false;
             this.m_RangeGlowLayer.filters = [];
             this.m_MouseoverRangeGlowLayer.filters = [];
-            this.m_RangeLayer.transform.colorTransform = new ColorTransform(1, 0.5, 0.18, 1, 0, 0, 0, 0);
-            this.m_MouseoverRangeLayer.transform.colorTransform = new ColorTransform(1, 0.5, 0.18, 1, 0, 0, 0, 0);
-            this.m_RangeLayer.alpha = 0.1;
-            this.m_MouseoverRangeLayer.alpha = 0.08;
+            // (17 December, the user's: "In high LOD, like in maproom 2 it should be a white range outline with
+            // semitransparent fill": white, as MR2's cells in reach light up, not an ember tint)
+            this.m_RangeLayer.transform.colorTransform = new ColorTransform(1, 1, 1, 1, 0, 0, 0, 0);
+            this.m_MouseoverRangeLayer.transform.colorTransform = new ColorTransform(1, 1, 1, 1, 0, 0, 0, 0);
+            this.m_RangeLayer.alpha = 0.16;
+            this.m_MouseoverRangeLayer.alpha = 0.1;
             this.m_MouseoverRangeGlowLayer.alpha = 0.7;
         }
         this.m_TileLayer.mouseEnabled = false;
@@ -181,8 +183,20 @@ export class MapRoom3Window extends Sprite {
             this.ioBuffLayer.mouseEnabled = false;
             this.ioBuffLayer.mouseChildren = false;
             this.m_ScrollingCanvas.addChild(this.ioBuffLayer);
+            // (17 December: the fires, moving too: on the ground and the props under the places, and the wrecked places'
+            // over them; never in the blocks kept as pictures (ioChunk), which would be drawn again every frame)
+            this.ioFireLayer = new Sprite();
+            this.ioFireLayer.mouseEnabled = false;
+            this.ioFireLayer.mouseChildren = false;
+            this.m_ScrollingCanvas.addChild(this.ioFireLayer);
         }
         this.m_ScrollingCanvas.addChild(this.m_TileLayer);
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioFireTopLayer = new Sprite();
+            this.ioFireTopLayer.mouseEnabled = false;
+            this.ioFireTopLayer.mouseChildren = false;
+            this.m_ScrollingCanvas.addChild(this.ioFireTopLayer);
+        }
         this.m_InfoLayer = new Sprite();
         this.m_InfoLayer.mouseEnabled = false;
         this.m_InfoLayer.mouseChildren = false;
@@ -246,6 +260,34 @@ export class MapRoom3Window extends Sprite {
 
     /** Inferno-only: the strongholds' lights (MapRoom3CellGraphic.DrawBuffedEffect). */
     public ioBuffLayer: Sprite;
+
+    /** Inferno-only (17 December): one's own places' reach, its hexes filled and one outline round them (IoMr3Reach.drawHex). */
+    private ioReachFill: Shape = null;
+    private ioReachEdge: Shape = null;
+
+    private ioDrawReach(): void {
+        if (!this.m_MapData || !this.m_RangeLayer || !this.m_RangeGlowLayer) {
+            return;
+        }
+        if (this.ioReachFill == null) {
+            this.ioReachFill = new Shape();
+            this.ioReachEdge = new Shape();
+        }
+        if (this.ioReachFill.parent != this.m_RangeLayer) {
+            this.m_RangeLayer.addChildAt(this.ioReachFill, 0);
+        }
+        if (this.ioReachEdge.parent != this.m_RangeGlowLayer) {
+            this.m_RangeGlowLayer.addChildAt(this.ioReachEdge, 0);
+        }
+        // (as thick on screen at every zoom, as the edges were)
+        let s: number = Math.max(0.25, this.ioDrawScale);
+        let width: number = Math.round((3 / s) * 4) / 4;
+        IoMr3Reach.drawHex(this.ioReachFill.graphics, this.ioReachEdge.graphics, this.m_MapData.playerOwnedCells, this.m_MapData.mapWidth | 0, this.m_MapData.mapHeight | 0, width);
+    }
+
+    /** Inferno-only: the fires under the places (ground, props) and over them (wrecked places): MapRoom3CellGraphic.ioAddFire. */
+    public ioFireLayer: Sprite;
+    public ioFireTopLayer: Sprite;
 
     /** Inferno-only: the cells a block of the map holds, across and down (ioChunk). */
     public static readonly IO_CHUNK: int = 6;
@@ -335,6 +377,10 @@ export class MapRoom3Window extends Sprite {
     }
 
     public TickFast(): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            IoMr3Art.tick();
+            this.ioDrawReach();
+        }
         MapRoom3CellGraphic.ioBuffTick = (MapRoom3CellGraphic.ioBuffTick + 1) | 0;
         let _loc1_: uint = this.m_TileBuffer.length >>> 0;
         let _loc2_: uint = 0;
@@ -542,6 +588,13 @@ export class MapRoom3Window extends Sprite {
         this.m_TileLookup.length = 0;
         this.m_ScrollingCanvas.removeChild(this.m_InfoLayer);
         this.m_ScrollingCanvas.removeChild(this.m_TileLayer);
+        for (let fl of [this.ioFireLayer, this.ioFireTopLayer]) {
+            if (fl && fl.parent) {
+                fl.parent.removeChild(fl);
+            }
+        }
+        this.ioFireLayer = null;
+        this.ioFireTopLayer = null;
         if (this.ioBuffLayer) {
             this.m_ScrollingCanvas.removeChild(this.ioBuffLayer);
             this.ioBuffLayer = null;
@@ -1097,6 +1150,9 @@ export class MapRoom3Window extends Sprite {
             this.m_MousedoverCellGraphic.mousedover = false;
             this.m_MousedoverCellGraphic = null;
         }
+        if (GLOBAL.INFERNO_ONLY) {
+            IoMr3Art.hover(param1 != null ? param1.cell : null);
+        }
         if (param1 != null && param1.cell != null && param1.cell.DoesContainDisplayableBase()) {
             this.m_MousedoverCellGraphic = param1;
             this.m_MousedoverCellGraphic.mousedover = true;
@@ -1126,6 +1182,10 @@ export class MapRoom3Window extends Sprite {
                 MapRoom3Window.ioNoteRecent(param1.cell);
             }
             this.m_SelectedCellGraphic.selected = true;
+            // (Inferno-only, 17 December: its yard's pictures start loading while the card is read: IoMr3Art)
+            if (GLOBAL.INFERNO_ONLY) {
+                IoMr3Art.picked(param1.cell);
+            }
             _loc2_ = this.m_ScrollingCanvas.x + this.m_SelectedCellGraphic.x * this.m_ScrollingCanvas.scaleX + MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX * 0.5;
             _loc3_ = this.m_ScrollingCanvas.y + this.m_SelectedCellGraphic.y * this.m_ScrollingCanvas.scaleY + MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY * 0.5;
             this.m_MouseoverInfo.Show(this.m_SelectedCellGraphic.cell, _loc2_, _loc3_, true);

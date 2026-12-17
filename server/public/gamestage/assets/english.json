@@ -8988,5 +8988,11 @@
     "io_mr3_zoom_4": "Map",
     "io_mr3_end_taking": "You have won it! Taking it over...",
     "io_mr3_end_wrecked": "You have wrecked this tribe's yard! It is gone from Map Room 3.",
-    "io_mr3_end_nottaken": "The server counted under 90% destroyed, so this place is not yours. Try again."
+    "io_mr3_end_nottaken": "The server counted under 90% destroyed, so this place is not yours. Try again.",
+    "io_mr3_repair": "Repair",
+    "io_mr3_repair_now": "Repair now (#v1#)",
+    "io_mr3_repairing": "Repairing · #v1#",
+    "io_mr3_repair_started": "Repairs started: whole again in #v1#.",
+    "io_mr3_repair_done": "Repaired.",
+    "io_mr3_repair_damaged": "This place is #v1#% damaged: repair it here."
 }

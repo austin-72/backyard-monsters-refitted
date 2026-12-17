@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi } from "@game";
+import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi , IoMr3Reach } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's minimap,
@@ -238,7 +238,7 @@ export class IoMr3Minimap extends Sprite {
             this._bmd.copyPixels(ground, new Rectangle(0, 0, this._w, this._h), new Point(0, 0));
         }
         let homes: any[] = [];
-        let marks: any = { "sh": [], "op": [], "pl": [] };
+        let marks: any = { "sh": [], "op": [], "pl": [], "ml": [] };
         let i: int = 0;
         let n: int = Math.min(raw.length, this._w * this._h);
         this._bmd.lock();
@@ -253,7 +253,12 @@ export class IoMr3Minimap extends Sprite {
                 homes.push([x, y, code - 10]);
                 continue;
             }
-            if (code == 2) {
+            // (17 December: 6 a tribe yard of Moloch's, 7 a stronghold of Moloch's: few, landmarks, marked in his red)
+            if (code == 7) {
+                marks.sh.push([x, y, 1]);
+            } else if (code == 6) {
+                marks.ml.push([x, y]);
+            } else if (code == 2) {
                 marks.sh.push([x, y]);
             } else if (code == 4) {
                 marks.op.push([x, y]);
@@ -291,6 +296,9 @@ export class IoMr3Minimap extends Sprite {
     /** The tribes' colours (the tribe of a place is (x + y) % 4, as the server's: Legionnaire, Kozu, Abunakki, Dreadnaut). */
     private static readonly TRIBE_COLOUR: any[] = [0xB8B0A8, 0xB070E0, 0xE8A040, 0x60D060];
 
+    /** Moloch's places (codes 6 and 7): his red, darker than the lava's. */
+    private static readonly MOLOCH: uint = 0xD8202A;
+
     /** The ground's colour (16 December, loop 3: lighter, a lava brown; the dots on it were lost on near-black; then the ground's netherrack red). */
     private static readonly GROUND: uint = 0x6A2618;
 
@@ -321,17 +329,16 @@ export class IoMr3Minimap extends Sprite {
         let w: any = MapRoom3.mapRoom3Window;
         let data: any = w ? w.m_MapData : null;
         if (data && data.playerOwnedCells) {
-            g.lineStyle(1, 0xFF7A26, 0.55);
-            for (let c of as3.values(data.playerOwnedCells)) {
-                let r: number = Math.max(1, c.attackRange | 0);
-                g.drawEllipse((c.cellX + 0.5 - r) * sx, (c.cellY + 0.5 - r) * sy, 2 * r * sx, 2 * r * sy);
-            }
-            g.lineStyle();
+            // (17 December, admintester's #120: the cells really in reach, one outline round them all: IoMr3Reach)
+            IoMr3Reach.draw(g, data.playerOwnedCells, this._w | 0, this._h | 0, 0, 0, sx, sy, 1);
         }
         // (16 December, loop 3: bigger, each with a dark edge, so they read on the ground)
         g.lineStyle(1, 0x1A0A05, 0.7);
         for (let p of m.sh) {
-            dot(p[0], p[1], 1.7, 0xF0B848, 0.95);
+            dot(p[0], p[1], 1.7, p[2] ? IoMr3Minimap.MOLOCH : 0xF0B848, 0.95);
+        }
+        for (let p of m.ml || []) {
+            dot(p[0], p[1], 1.3, IoMr3Minimap.MOLOCH, 0.95);
         }
         for (let p of m.pl) {
             dot(p[0], p[1], 2, IoMr3Minimap.colour(p[2]));
@@ -380,6 +387,9 @@ export class IoMr3Minimap extends Sprite {
             case 5:
                 // (a lava lake: a landmark here too)
                 return 0xC0500F;
+            case 6:
+            case 7:
+                return IoMr3Minimap.MOLOCH;
             case 10:
             case 11:
                 return cb ? 0xFFFFFF : 0x5EC8FF;

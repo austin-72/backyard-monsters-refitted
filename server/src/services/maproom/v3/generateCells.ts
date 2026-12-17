@@ -32,6 +32,8 @@ export interface GeneratedCell {
   level?: number;
   /** Inferno-only: a lava lake's cell (its seed, or a cell under its picture): blocked, no home goes here */
   lake?: boolean;
+  /** A defender's: the cellKey of the stronghold or resource place it guards (17 December: Moloch's are Moloch's) */
+  of?: number;
 }
 
 /**
@@ -110,7 +112,8 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
           x: fortX, 
           y: fortY, 
           type: EnumYardType.FORTIFICATION, 
-          level: defenderLevels[i]
+          level: defenderLevels[i],
+          of: key,
         });
 
         occupiedCells.add((fortX << 16) | fortY);
@@ -150,7 +153,8 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
          x: fortX, 
          y: fortY, 
          type: EnumYardType.FORTIFICATION, 
-         level: defenderLevels[i]
+         level: defenderLevels[i],
+         of: key,
         });
 
       occupiedCells.add((fortX << 16) | fortY);

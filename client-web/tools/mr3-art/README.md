@@ -10,6 +10,8 @@ Makes everything under `server/public/assets/worldmap/inferno/` (Inferno-only Ma
 | `icons.py` | `icons/*.png` and the stronghold's bookmark thumbnail: a player's home is the very picture Map Room 2 shows for a player's yard (`mr2_underhall.png`); the rest put together from the Inferno's own building art the way the yard places it (`INFERNOYARDPROPS` imageData): the Inferno Outpost (a stronghold) and each tribe's own Under Hall (its outposts) |
 | `blender/` | the resource cell (`icons/resource_cell.png` and its bookmark thumbnail) and the bone fields (`tiles/bones*.png`), modelled and rendered in Blender (Cycles), then scaled down by `finish.py`: run `blender/render.sh` (see its top for the bpy setup). The resource cell is a soul-pod well after the Soul Crucible and the Resource Pod: a stone dais with an ember seam and a golden rune ring, a golden cradle holding a glowing pod of lumps in a veined skin, stone spikes. The bone fields are lumpy mounds of grave dirt with long bones, rib cages, horns and skulls. |
 | `alert_tower.py` | the stronghold defenders (`icons/fortification_*_v2.png`): the original alert tower recoloured for the Inferno (molten band, darker iron, bone spikes), and the original relation lights |
+| `fire.py` | (17 December, the user's "Allow some things to either be on fire or just random fires here and there in mr3, animated and realistic") `fx/fire_ground.png`, `fx/fire_prop.png`, `fx/fire_big.png`: looping sprite sheets of 16 frames, flames made from noise that rises (an FFT-filtered random field that wraps in time, so the loop has no jump), shaped into tongues, coloured by temperature, with sparks and smoke; a ground fire with a glow and scorch, flames for a burning prop, a wrecked place burning. The game puts them on about one bone field or boulder in three, one open-ground cell in thirty and every wrecked place (MapRoom3CellGraphic.ioAddFire) |
+| `props_blend.py` | (17 December, "any prop that is on the ground for looks ... either blends or sits right") the faint soft shadow round the boulders, obsidian and bone fields faded out in an oval inside its picture, so no edge of the picture shows on any ground. Run once on freshly made tiles |
 | `ui.py` | `rollover/background.png`, `hud/buttons_background.png`: the card and the button bars' dark panels |
 
 `compose.py` and `cands.py` are helpers. Needs Python 3 with Pillow, numpy, opencv-python and cairocffi.
@@ -18,6 +20,12 @@ Makes everything under `server/public/assets/worldmap/inferno/` (Inferno-only Ma
     python3 ground.py && python3 icons.py && python3 center_icons.py && python3 ui.py && python3 alert_tower.py
     BPY=/path/to/bpyenv/bin/python OUT=$MR3_ART_OUT sh blender/render.sh
     BPY=/path/to/bpyenv/bin/python OUT=$MR3_ART_OUT sh blender/scenery.sh
+
+(17 December: the lava patches and lakes have outlines of their own, `Blob` in `blender/common.py`: a crescent, a fork,
+a kidney, a chain of pools, an arm, kept inside the ellipse the server keeps clear for a lake; the bone fields lie on
+nothing, the map's own ground under them, only their shadows drawn.)
+
+    python3 fire.py && python3 props_blend.py $MR3_ART_OUT/tiles
 
 then copy the contents of `MR3_ART_OUT` into `server/public/assets/worldmap/inferno/`. Seeds are fixed, so the
 same pictures come out again.

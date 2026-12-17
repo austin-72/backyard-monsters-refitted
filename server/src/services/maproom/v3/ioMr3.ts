@@ -14,6 +14,7 @@ import { isStaff } from "../../admin/admin.js";
 import { tagOf } from "../../alliance/allianceTag.js";
 import { getGeneratedCells, cellKey } from "./generateCells.js";
 import { getHexDistance } from "./getHexNeighborOffsets.js";
+import { mr3CellTribe } from "./mr3Tribes.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
@@ -226,6 +227,10 @@ export const mr3Holdings = async (userid: number, worldid: string): Promise<Mr3H
 /** The original's attack price per cell out of reach, by the attacker's Under Hall level (MapRoom3Cell.ts). */
 export const ATTACK_COST_BY_HALL = [0, 100, 200, 400, 800, 1600, 4000, 10000, 25000, 75000, 225000];
 
+/** (17 December, admintester's #119: "the price to attack things out of your range needs to be 10x what it currently is")
+ * how many times the original's price in resources an attack out of reach costs (the Shiny price stays the original's). */
+export const MR3_PRICE_TIMES = 10;
+
 /** The yard's Under Hall level (building type 14). */
 export const hallLevel = (buildings: unknown): number => {
   if (!buildings || typeof buildings !== "object") return 0;
@@ -262,8 +267,10 @@ export const mr3AttackPrice = async (user: User, save: Save, x: number, y: numbe
   }
   if (past <= 0) return { past: 0, each: 0, shiny: 0 };
   const hall = Math.min(hallLevel(save.buildingdata), ATTACK_COST_BY_HALL.length - 1);
-  const each = past * ATTACK_COST_BY_HALL[hall];
-  return { past, each, shiny: each > 0 ? shinyForResources(each * 3) : 0 };
+  // (the Shiny as the original's: the user's "Dont make it cost 10x shiny, only 10x resources")
+  const base = past * ATTACK_COST_BY_HALL[hall];
+  const each = base * MR3_PRICE_TIMES;
+  return { past, each, shiny: base > 0 ? shinyForResources(base * 3) : 0 };
 };
 
 /**
@@ -291,11 +298,11 @@ export const ioMr3Target = async (user: User, attacker: Save, target: Save, base
 export const isMr3StructureWmid = (wmid: number) =>
   wmid === EnumYardType.RESOURCE || wmid === EnumYardType.STRONGHOLD || wmid === EnumYardType.FORTIFICATION;
 
-/** The Inferno tribe whose yard a Map Room 3 structure is (tribeSaveV3: (x + y) % 4), as the game knows it. */
+/** The Inferno tribe whose yard a Map Room 3 structure is (mr3CellTribe: (x + y) % 4, or Moloch's), as the game knows it. */
 export const mr3TribeWmid = (baseid: string): number => {
   const x = parseInt(String(baseid).slice(-6, -3)) || 0;
   const y = parseInt(String(baseid).slice(-3)) || 0;
-  return ((x + y) % 4) * 10 + 1;
+  return mr3CellTribe(x, y).wmid;
 };
 
 // ---- bookmarks -----------------------------------------------------------------------------------------------------

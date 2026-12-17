@@ -1,3 +1,4 @@
+import { applyDueRepair } from "../../../../services/maproom/v3/mr3Repair.js";
 import { MapRoomVersion } from "../../../../enums/MapRoom.js";
 import { Save } from "../../../../database/models/save.model.js";
 import { User } from "../../../../database/models/user.model.js";
@@ -5,6 +6,8 @@ import { postgres } from "../../../../server.js";
 import { tribeSaveHandler } from "../../../../services/maproom/tribeSaveHandler.js";
 import { getCurrentDateTime } from "../../../../utils/getCurrentDateTime.js";
 import { MR1_TRIBE_IDS } from "../../../../game-data/tribes/v1/index.js";
+import { mr3StaleTribeSave } from "../../../../services/maproom/v3/tribeSaveV3.js";
+import { isAttackActive } from "../../../../services/base/isAttackActive.js";
 
 /**
  * The expiration time for a wild monster save in seconds.
@@ -25,6 +28,20 @@ export const expireWildSave = async (
   worldid: string | null | undefined,
   user: User
 ) => {
+  // (Inferno-only, 17 December: a Map Room 3 tribe yard stored as another tribe's than its place is now (the places
+  // Moloch took then): made again, when nobody is attacking it)
+  if (mapversion === MapRoomVersion.V3 && worldid && mr3StaleTribeSave(save) && !isAttackActive(save)) {
+    if (save.basesaveid) {
+      postgres.em.remove(save);
+      await postgres.em.flush();
+    }
+    return (await tribeSaveHandler(baseid, mapversion, worldid, user)) ?? save;
+  }
+  // (17 December: a Map Room 3 place whose repair is done shown whole: services/maproom/v3/mr3Repair.ts)
+  if (mapversion === MapRoomVersion.V3 && save.basesaveid && (await applyDueRepair(save))) {
+    postgres.em.persist(save);
+    await postgres.em.flush();
+  }
   if (mapversion === MapRoomVersion.V3 || save.wmid === 0) return save;
   if (getCurrentDateTime() - save.savetime <= WILD_MONSTER_EXPIRATION) return save;
 

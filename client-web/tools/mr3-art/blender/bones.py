@@ -104,22 +104,21 @@ char=mat('char',(0.03,0.02,0.017),rough=0.85,noise=(30,(0.012,0.009,0.008),(0.07
 void=mat('void',(0.01,0.005,0.004),rough=1.0)
 shadow_catcher(12)
 
-# ---------- the mound
-RX,RY,RZ=1.0,0.72,0.34
+# ---------- the ground
+# (17 December, the user's: "the skull and bones have their own background that doesnt always fit with what they are
+# sitting on, maybe we need the bones that are resting on nothing": no mound of grave dirt under them any more; they lie
+# on the map's own ground (the shadow catcher: only their shadows are drawn, so whatever ground is under them shows),
+# the half-buried skull sunk into it. A few dark pebbles and bone chips among them, no patch.)
+RX,RY,RZ=1.0,0.72,0.0
 def mound_z(x,y):
-    q=1-(x/RX)**2-(y/RY)**2
-    return RZ*math.sqrt(q) if q>0 else 0.0
-bpy.ops.mesh.primitive_uv_sphere_add(segments=64,ring_count=32,radius=1,location=(0,0,0)); m=bpy.context.object; m.scale=(RX,RY,RZ); assign(m,dirt)
-smooth(m,3)
-dm=m.modifiers.new('dis','DISPLACE'); tx=bpy.data.textures.new('lumps','CLOUDS'); tx.noise_scale=0.4; tx.noise_depth=3; dm.texture=tx; dm.strength=0.16
-dm2=m.modifiers.new('dis2','DISPLACE'); tx2=bpy.data.textures.new('grain','CLOUDS'); tx2.noise_scale=0.07; tx2.noise_depth=2; dm2.texture=tx2; dm2.strength=0.05
-for k in range(55):
-    a=random.uniform(0,2*math.pi); d=math.sqrt(random.uniform(0,0.95))
-    x,y=math.cos(a)*RX*d,math.sin(a)*RY*d; z=mound_z(x,y)
-    r=random.uniform(0.018,0.045)
-    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=r,location=(x,y,z+r*0.2)); o=bpy.context.object
+    return 0.0
+for k in range(14):
+    a=random.uniform(0,2*math.pi); d=math.sqrt(random.uniform(0.1,0.85))
+    x,y=math.cos(a)*RX*d,math.sin(a)*RY*d
+    r=random.uniform(0.015,0.035)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=r,location=(x,y,r*0.25)); o=bpy.context.object
     o.scale=(1,random.uniform(0.7,1.2),random.uniform(0.5,0.8)); o.rotation_euler=(0,0,random.uniform(0,6.3))
-    assign(o,pebble if random.random()<0.55 else dirt)
+    assign(o,pebble)
 
 # ---------- helpers
 def group(x,y,z):
@@ -325,5 +324,5 @@ for k in range(6+3*IDX):
     if random.random()<0.6: shard(*p,random.uniform(0.05,0.12),random.uniform(0,6.3),random.uniform(0.01,0.018))
     else: knuckle(*p,random.uniform(0.8,1.2))
 lights(key=3.6,fill=0.6)
-iso_camera(2.85,target=(0,0,0.2))
+iso_camera(2.85,target=(0,0,0.08))
 render(OUT,W*4,H*4)

@@ -16,6 +16,8 @@ import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { fetchTribeData } from "../v2/tribeSaveV2.js";
 import { devilify } from "../../../game-data/tribes/devil/devilify.js";
+import { molochStronghold } from "../../../game-data/tribes/devil/molochStrongholds.js";
+import { MR3_MOLOCH_WMID, mr3CellTribe, mr3MolochLevel } from "./mr3Tribes.js";
 
 /** Bone walls (building 17). */
 const WALL = 17;
@@ -95,7 +97,25 @@ export const tribeSaveV3 = async (baseid: string, worldid: string): Promise<Save
   // wmid (RESOURCE, STRONGHOLD, FORTIFICATION; a tribe outpost its tribe's), which baseSave's takeover reads; the game
   // is sent the tribe's (baseLoad).
   if (infernoOnlyConfig.enabled && structureType !== undefined) {
-    const tribeIndex = (cellX + cellY) % Tribes.length;
+    const tribe = mr3CellTribe(cellX, cellY);
+    const tribeIndex = tribe.moloch ? (cellX + cellY) % Tribes.length : tribe.index;
+    // (17 December, the user's "Moloch should be a rare wild monster tribe spawn like in MR2": a tribe yard of Moloch's is
+    // one of Map Room 2's Moloch strongholds (the Inferno's own descent yards, Inferno buildings and monsters already,
+    // their loot), at Moloch's level nearest the place's (mr3MolochLevel); a stronghold of Moloch's keeps its own layout
+    // and is Moloch's to the game (baseLoad's wmid: mr3TribeWmid))
+    if (tribe.moloch && structureType === EnumYardType.OUTPOST) {
+      const molochLevel = mr3MolochLevel(genCell!.level ?? 45);
+      const yard = molochStronghold(molochLevel, tribe.variant);
+      return postgres.em.create(Save, {
+        ...yard,
+        buildingdata: structuredClone(yard.buildingdata ?? {}),
+        baseid,
+        level: molochLevel,
+        wmid: MR3_MOLOCH_WMID,
+        worldid,
+        savetime: getCurrentDateTime(),
+      }, { partial: true });
+    }
     const level =
       structureType === EnumYardType.OUTPOST || structureType === EnumYardType.FORTIFICATION
         ? genCell!.level ?? 45
@@ -189,4 +209,17 @@ export const tribeSaveV3 = async (baseid: string, worldid: string): Promise<Save
   }
 
   return null;
+};
+/**
+ * Inferno-only (17 December): a stored Map Room 3 tribe yard (a wild tribe's, type "tribe") whose tribe isn't its
+ * place's any more (mr3CellTribe: the places that became Moloch's then, or stopped being). baseModeView makes it again.
+ */
+export const mr3StaleTribeSave = (save: { baseid?: string | null; type?: string | null; wmid?: number | null }): boolean => {
+  if (!infernoOnlyConfig.enabled || save.type !== "tribe" || !save.baseid) return false;
+  const id = String(save.baseid);
+  const x = parseInt(id.slice(-6, -3));
+  const y = parseInt(id.slice(-3));
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  if (getGeneratedCells().get(cellKey(x, y))?.type !== EnumYardType.OUTPOST) return false;
+  return Number(save.wmid) !== mr3CellTribe(x, y).wmid;
 };

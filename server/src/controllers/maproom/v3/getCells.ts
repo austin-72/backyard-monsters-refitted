@@ -1,3 +1,4 @@
+import { MR3_MOLOCH_TID } from "../../../services/maproom/v3/mr3Tribes.js";
 import { User } from "../../../database/models/user.model.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { CellSchema } from "../../../schemas/CellSchema.js";
@@ -305,7 +306,8 @@ export const getMapRoomCells: KoaController = async (ctx) => {
       // Override defender levels: player-owned take priority, then generated
       if (playerDefenderLevels.has(key)) {
         cellData.l = playerDefenderLevels.get(key);
-      } else if (genCell?.level && !cell.uid) {
+      } else if (genCell?.level && !cell.uid && !(genCell.type === EnumYardType.OUTPOST && cellData.tid === MR3_MOLOCH_TID)) {
+        // (17 December: not a tribe yard of Moloch's: it is at his level, tribeOutpostCell)
         cellData.l = genCell.level;
       }
 

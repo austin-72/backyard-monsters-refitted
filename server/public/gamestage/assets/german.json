@@ -9077,5 +9077,11 @@
     "io_mr3_zoom_4": "Karte",
     "io_mr3_end_taking": "Du hast gewonnen! Wird übernommen...",
     "io_mr3_end_wrecked": "Du hast den Hof dieses Stammes zerstört! Er ist von Kartenraum 3 verschwunden.",
-    "io_mr3_end_nottaken": "Der Server hat weniger als 90 % Zerstörung gezählt, der Ort gehört dir also nicht. Versuch es nochmal."
+    "io_mr3_end_nottaken": "Der Server hat weniger als 90 % Zerstörung gezählt, der Ort gehört dir also nicht. Versuch es nochmal.",
+    "io_mr3_repair": "Reparieren",
+    "io_mr3_repair_now": "Jetzt reparieren (#v1#)",
+    "io_mr3_repairing": "Wird repariert · #v1#",
+    "io_mr3_repair_started": "Reparatur begonnen: in #v1# wieder ganz.",
+    "io_mr3_repair_done": "Repariert.",
+    "io_mr3_repair_damaged": "Dieser Ort ist zu #v1#% beschädigt: repariere ihn hier."
 }

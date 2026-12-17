@@ -43,7 +43,9 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             // (Inferno-only, 15 December: a yard from Map Room 3 (MapRoomManager.ioViewingMr3) has Map Room 3's Attack:
             // its reach and price, AttackMR3)
             let ioMr3: boolean = MapRoomManager.instance.ioMr3Like;
-            if ((GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || ioMr3) && (ioMr3 || !MapRoomManager.instance.viewOnly) && GLOBAL._currentCell && (ioMr3 || MapRoomManager.instance.flingerInRange || GLOBAL.ioTestMode())) {
+            // (17 December: not on a place of one's own looked at from Map Room 3 (its card has Repair there))
+            let ioMine: boolean = ioMr3 && GLOBAL._currentCell != null && Boolean((GLOBAL._currentCell as any).isOwnedByPlayer);
+            if (!ioMine && (GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || ioMr3) && (ioMr3 || !MapRoomManager.instance.viewOnly) && GLOBAL._currentCell && (ioMr3 || MapRoomManager.instance.flingerInRange || GLOBAL.ioTestMode())) {
                 if (GLOBAL._currentCell.isDestroyed && GLOBAL._currentCell.baseType != 2) {
                     this.mc.bAttack.SetupKey("newmap_take_btn");
                 } else {
@@ -315,6 +317,9 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 }
                 let each: int = Number(data.each) | 0;
                 cell.ioPrice = [each, each, each, 0];
+                // (17 December: the Shiny price is the server's own, not worked out from the resources: those cost 10
+                // times the original's out of reach, the Shiny the original's)
+                cell.ioPriceShiny = Number(data.shiny) || 0;
                 cell.ioPriceAt = getTimer();
                 this.AttackMR3(param1);
             }, (e: any): void => {

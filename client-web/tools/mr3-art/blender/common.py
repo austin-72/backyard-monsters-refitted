@@ -134,3 +134,93 @@ def frame_camera(cam,objs,w,h,margin=1.06,shadow=0.0):
     cx,cy=(x0+x1)/2,(y0+y1)/2
     cam.location=cam.matrix_world@Vector((cx,cy,0))
     asp=w/h; cam.data.ortho_scale=max(x1-x0,(y1-y0)*asp)*margin if asp>=1 else max((x1-x0)/asp,(y1-y0))*margin
+
+
+class Blob:
+    """(17 December, the user's: "the art that is on the map (lava pools and alike) do not have to be circles/ovals but
+    can be complex shapes") an outline of its own, in a unit box (x, y in -1..1): a few soft strokes along bent paths
+    (a crescent, a fork, a kidney, a chain of pools) summed as a field, warped by noise, and kept inside the unit
+    ellipse (so a lake stays inside the footprint the server keeps clear for it: generateCells phase 3.5).
+    `r(x, y)`: below 1 inside, 1 on the edge, more outside, about like a distance scaled to the shape's size (rims and
+    shores are drawn between two values of it, as with the ellipses before). Seeded: the same shape for the same seed."""
+    def __init__(self, seed, kind=None, lobes=None, fat=1.0):
+        rnd = random.Random(seed)
+        self.seed = seed * 1.7 + 3.1
+        self.kind = kind or rnd.choice(('crescent', 'fork', 'kidney', 'chain', 'arm'))
+        self.strokes = []  # (x, y, radius)
+        def path(pts, r0, r1, n):
+            for i in range(n + 1):
+                t = i / n
+                # a quadratic through the points
+                (ax, ay), (bx, by), (cx, cy) = pts
+                x = (1 - t) ** 2 * ax + 2 * (1 - t) * t * bx + t * t * cx
+                y = (1 - t) ** 2 * ay + 2 * (1 - t) * t * by + t * t * cy
+                self.strokes.append((x, y, r0 + (r1 - r0) * t))
+        k = self.kind
+        if k == 'crescent':
+            a0 = rnd.uniform(0, 6.3); sweep = rnd.uniform(2.2, 3.4); R = rnd.uniform(0.45, 0.6)
+            for i in range(19):
+                t = i / 18; a = a0 + sweep * t
+                self.strokes.append((math.cos(a) * R, math.sin(a) * R * 0.85, 0.08 + 0.15 * math.sin(math.pi * t)))
+        elif k == 'fork':
+            c = (rnd.uniform(-0.15, 0.15), rnd.uniform(-0.15, 0.15))
+            base = rnd.uniform(0, 6.3)
+            for j in range(3):
+                a = base + j * 2.1 + rnd.uniform(-0.4, 0.4); L = rnd.uniform(0.5, 0.78)
+                mid = (c[0] + math.cos(a + 0.5) * L * 0.5, c[1] + math.sin(a + 0.5) * L * 0.5)
+                path([c, mid, (c[0] + math.cos(a) * L, c[1] + math.sin(a) * L)], 0.2, 0.07, 12)
+        elif k == 'kidney':
+            a = rnd.uniform(0, 6.3)
+            for j, (d, r) in enumerate(((0.0, 0.34), (0.42, 0.26), (-0.4, 0.22))):
+                b = a + j * 1.9 + rnd.uniform(-0.3, 0.3)
+                self.strokes.append((math.cos(b) * d, math.sin(b) * d, r))
+            # a bay bitten out of one side
+            self.bite = (math.cos(a + 1.0) * 0.55, math.sin(a + 1.0) * 0.55, 0.28)
+        elif k == 'chain':
+            a = rnd.uniform(0, 6.3); n = rnd.choice((3, 4))
+            for j in range(n):
+                t = j / (n - 1) - 0.5
+                x = math.cos(a) * t * 1.25 + math.cos(a + 1.57) * rnd.uniform(-0.18, 0.18)
+                y = math.sin(a) * t * 1.25 + math.sin(a + 1.57) * rnd.uniform(-0.18, 0.18)
+                self.strokes.append((x, y, rnd.uniform(0.15, 0.24)))
+                if j:
+                    px, py, _ = self.strokes[-2]
+                    for s in (0.33, 0.66):
+                        self.strokes.append((px + (x - px) * s, py + (y - py) * s, 0.06))
+        else:  # arm: a body with one long arm off it
+            a = rnd.uniform(0, 6.3); c = (math.cos(a) * 0.3, math.sin(a) * 0.3)
+            self.strokes.append((c[0], c[1], 0.34))
+            b = a + math.pi + rnd.uniform(-0.6, 0.6)
+            path([c, (c[0] + math.cos(b + 0.6) * 0.5, c[1] + math.sin(b + 0.6) * 0.5), (c[0] + math.cos(b) * 1.05, c[1] + math.sin(b) * 1.05)], 0.16, 0.06, 14)
+        self.bite = getattr(self, 'bite', None)
+        # (fat: every stroke that much wider: a patch broad as the old ones, a lake's arms as they are)
+        if fat != 1.0:
+            self.strokes = [(x, y, r * fat) for x, y, r in self.strokes]
+        # the field's level that is the edge, and its scale
+        self.T = 1.0
+
+    def field(self, x, y):
+        # warped by noise, so the strokes don't show as round
+        wx = x + 0.12 * nz_(x, y, 1.7, self.seed) + 0.04 * nz_(x, y, 5.0, self.seed + 2)
+        wy = y + 0.12 * nz_(x, y, 1.7, self.seed + 7) + 0.04 * nz_(x, y, 5.0, self.seed + 9)
+        f = 0.0
+        for sx, sy, r in self.strokes:
+            d2 = ((wx - sx) ** 2 + (wy - sy) ** 2) / (r * r)
+            if d2 < 9: f += math.exp(-d2)
+        if self.bite:
+            bx, by, br = self.bite
+            f -= 1.6 * math.exp(-((wx - bx) ** 2 + (wy - by) ** 2) / (br * br))
+        # kept inside the unit ellipse: fades to nothing at its edge
+        e = x * x + y * y
+        if e > 0.72: f *= max(0.0, (1.0 - e) / 0.28)
+        return f
+
+    def r(self, x, y):
+        f = self.field(x, y)
+        if f <= 1e-4: return 4.0
+        # (exp(-d2) at the edge: r = sqrt(d2 at the edge + log(T/f)) / sqrt(d2 at the edge): about a distance)
+        return max(0.0, math.sqrt(max(0.0, 1.0 + math.log(0.37 / f) / 1.0)))
+
+
+def nz_(x, y, f=1.0, seed=0.0):
+    return mathutils.noise.noise(Vector((x * f + seed, y * f - seed, seed * 0.37)))

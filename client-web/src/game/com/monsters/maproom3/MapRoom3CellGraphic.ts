@@ -8,7 +8,7 @@ import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapR
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
-        as3.fields(this, { m_Cell: null, m_TileBitmap: null, m_BackgroundLayer: null, m_CellOverlayLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_HighlightLayer: null, m_IconLayer: null, m_LineLayer: null, m_InfoLayer: null, m_Hitbox: null, m_BuffEffect: null, m_CellIndex: 0, m_Selected: false, m_Mousedover: false, ioBuff: null, ioBuffFrames: null, ioDrawnKey: null });
+        as3.fields(this, { m_Cell: null, m_TileBitmap: null, m_BackgroundLayer: null, m_CellOverlayLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_HighlightLayer: null, m_IconLayer: null, m_LineLayer: null, m_InfoLayer: null, m_Hitbox: null, m_BuffEffect: null, m_CellIndex: 0, m_Selected: false, m_Mousedover: false, ioBuff: null, ioBuffFrames: null, ioDrawnKey: null, ioMainIcon: null, ioFire: null, ioFireFrames: null, ioFirePhase: 0 });
     }
 
     public static readonly HEX_WIDTH: number = 104;
@@ -16,6 +16,74 @@ export class MapRoom3CellGraphic extends Sprite {
     public static readonly HEX_HEIGHT: number = 68;
 
     public static readonly HEX_HEIGHT_OVERLAP: number = 50;
+
+    /** Inferno-only (17 December): the hover and pick ring on the ground: its size, and its centre's height in the hex. */
+    private static readonly IO_RING_W: number = 96;
+
+    private static readonly IO_RING_H: number = 36;
+
+    private static readonly IO_RING_Y: number = 42;
+
+    /** ioFoot's answers by picture. */
+    private static readonly IO_FEET: Map<BitmapData, any> = new Map();
+
+    /**
+     * A picture's foot: the middle of its opaque bottom rows ({ cx, by: the last opaque row, w: their width }), in the
+     * picture's pixels; null when it has none. Once a picture.
+     */
+    private static ioFoot(bmd: BitmapData): any {
+        if (MapRoom3CellGraphic.IO_FEET.has(bmd)) {
+            return MapRoom3CellGraphic.IO_FEET.get(bmd);
+        }
+        let out: any = null;
+        try {
+            let w: int = bmd.width | 0;
+            let h: int = bmd.height | 0;
+            let bottom: int = -1;
+            let top: int = -1;
+            for (let y: int = h - 1; y >= 0 && bottom < 0; y--) {
+                for (let x: int = 0; x < w; x += 2) {
+                    if ((bmd.getPixel32(x, y) >>> 24) > 60) {
+                        bottom = y;
+                        break;
+                    }
+                }
+            }
+            for (let y: int = 0; y < h && top < 0; y++) {
+                for (let x: int = 0; x < w; x += 2) {
+                    if ((bmd.getPixel32(x, y) >>> 24) > 60) {
+                        top = y;
+                        break;
+                    }
+                }
+            }
+            if (bottom >= 0 && top >= 0) {
+                // the base: the bottom fifth of what is drawn
+                let from: int = Math.max(top, bottom - Math.max(4, ((bottom - top) * 0.2) | 0)) | 0;
+                let minX: int = w;
+                let maxX: int = -1;
+                for (let y: int = from; y <= bottom; y++) {
+                    for (let x: int = 0; x < w; x++) {
+                        if ((bmd.getPixel32(x, y) >>> 24) > 60) {
+                            if (x < minX) {
+                                minX = x;
+                            }
+                            if (x > maxX) {
+                                maxX = x;
+                            }
+                        }
+                    }
+                }
+                if (maxX >= minX) {
+                    out = { "cx": (minX + maxX + 1) * 0.5, "by": bottom + 1, "w": maxX - minX + 1 };
+                }
+            }
+        } catch (e) {
+            out = null;
+        }
+        MapRoom3CellGraphic.IO_FEET.set(bmd, out);
+        return out;
+    }
 
     public static readonly HEX_EDGE_LENGTH: number = 36;
 
@@ -39,6 +107,9 @@ export class MapRoom3CellGraphic extends Sprite {
     private m_RangeLayer: Sprite;
     private m_RangeGlowLayer: Sprite;
     private m_HighlightLayer: Sprite;
+
+    /** Inferno-only: the place's own picture in m_IconLayer (DrawTile), for the ring round its foot. */
+    private ioMainIcon: Bitmap = null;
     private m_IconLayer: Sprite;
     private m_LineLayer: Sprite;
     private m_InfoLayer: Sprite;
@@ -90,8 +161,9 @@ export class MapRoom3CellGraphic extends Sprite {
         return GLOBAL.INFERNO_ONLY ? MapRoom3.mapRoom3Window.ioChunk(layer, this.x, this.y) : layer;
     }
 
-    /** Inferno-only: the reach's edge, an ember line (no masks or knocked-out glows: MapRoom3Window's reach layers). */
-    public static readonly IO_REACH_EDGE: uint = 0xFF7A26;
+    /** Inferno-only: the reach's edge, a white line as MR2's (17 December, the user's; no masks or knocked-out glows:
+     * MapRoom3Window's reach layers). */
+    public static readonly IO_REACH_EDGE: uint = 0xFFFFFF;
 
     private static DrawProceduralRangeHexagon(param1: Graphics, param2: uint, param3: number, param4: number, param5: number, param6: number, ioEdge: boolean = false): void {
         if (ioEdge) {
@@ -237,6 +309,13 @@ export class MapRoom3CellGraphic extends Sprite {
             this.m_BuffEffect.spriteData = null;
             this.m_BuffEffect = null;
         }
+        if (this.ioFire != null) {
+            if (this.ioFire.parent) {
+                this.ioFire.parent.removeChild(this.ioFire);
+            }
+            this.ioFire = null;
+            this.ioFireFrames = null;
+        }
         if (this.ioBuff != null && this.ioBuff.parent) {
             this.ioBuff.parent.removeChild(this.ioBuff);
         }
@@ -278,11 +357,68 @@ export class MapRoom3CellGraphic extends Sprite {
         return n > 0 ? (((MapRoom3CellGraphic.ioBuffTick >> 1) * 2) % n) | 0 : 0;
     }
 
+    /**
+     * Inferno-only (17 December, the user's "Allow some things to either be on fire or just random fires here and there
+     * in mr3, animated and realistic"): this cell's fire, if it has one (ioAddFire): about one bone field or boulder in
+     * three burning, now and then a fire on open ground, and every wrecked place. Its frames shown in turn with the lights'
+     * tick, each fire at its own point of its loop; hidden zoomed out, where it would be a speck and only cost drawing.
+     */
+    private ioFire: Bitmap;
+    private ioFireFrames: any[];
+    private ioFirePhase: int;
+
+    /** The fires show from this zoom in (MapRoom3Window.ioDrawScale). */
+    private static readonly IO_FIRE_MIN_SCALE: number = 0.62;
+
+    /** The cell's fixed number for its fire (another than the ground patches' ioLook hash). */
+    private ioFireHash(): int {
+        let x: int = this.m_Cell.cellX | 0;
+        let y: int = this.m_Cell.cellY | 0;
+        let h: int = (Math.imul(x + 17, 0x2545F491) ^ Math.imul(y + 101, 0x9E3779B1)) | 0;
+        h = Math.imul(h ^ (h >>> 15), 0x85EBCA6B) | 0;
+        return (h ^ (h >>> 13)) & 0x7FFFFFFF;
+    }
+
+    /**
+     * A fire of kind (MapRoom3AssetCache.IO_FIRES: 0 ground, 1 a prop, 2 a wrecked place) with its foot at (fx, fy) in
+     * `layer`'s coordinates, at scale k.
+     */
+    private ioAddFire(kind: int, layer: Sprite, fx: number, fy: number, k: number = 1): void {
+        let frames: any[] = MapRoom3AssetCache.instance.ioFireFrames(kind);
+        if (!frames || !layer) {
+            return;
+        }
+        let f: any[] = MapRoom3AssetCache.IO_FIRES[kind];
+        this.ioFireFrames = frames;
+        this.ioFirePhase = this.ioFireHash() % frames.length;
+        this.ioFire = new Bitmap(frames[this.ioFirePhase]);
+        this.ioFire.scaleX = this.ioFire.scaleY = k;
+        // (each sheet's foot: the ground fires' at 86% of the frame, a prop's at 95%: fire.py)
+        let foot: number = kind == 1 ? 0.95 : 0.86;
+        this.ioFire.x = Math.round(fx - (f[1] as number) * k * 0.5);
+        this.ioFire.y = Math.round(fy - (f[2] as number) * k * foot);
+        this.ioFire.visible = MapRoom3.mapRoom3Window == null || MapRoom3.mapRoom3Window.ioDrawScale >= MapRoom3CellGraphic.IO_FIRE_MIN_SCALE;
+        layer.addChild(this.ioFire);
+    }
+
     /** Inferno-only: a stronghold's light, a picture of the frames cut once (ioBuffFrames), shown in turn. */
     private ioBuff: Bitmap;
     private ioBuffFrames: any[];
 
     public TickFast(): void {
+        if (this.ioFire != null) {
+            let show: boolean = MapRoom3.mapRoom3Window == null || MapRoom3.mapRoom3Window.ioDrawScale >= MapRoom3CellGraphic.IO_FIRE_MIN_SCALE;
+            if (this.ioFire.visible != show) {
+                this.ioFire.visible = show;
+            }
+            if (show) {
+                let n: int = this.ioFireFrames.length;
+                let fb: BitmapData = this.ioFireFrames[(((MapRoom3CellGraphic.ioBuffTick >> 1) + this.ioFirePhase) % n + n) % n];
+                if (this.ioFire.bitmapData != fb) {
+                    this.ioFire.bitmapData = fb;
+                }
+            }
+        }
         // (Inferno-only, 16 December night, Map Room 3's drag: a light's frame shown is one of the frames cut once, all in
         // step, not each light's own picture copied out of the sheet every tick (90 of them zoomed out, a new picture each
         // time a place came into view))
@@ -433,9 +569,22 @@ export class MapRoom3CellGraphic extends Sprite {
                 this.m_TileBitmap.x += this.x;
                 this.m_TileBitmap.y += this.y;
                 this.ioOn(MapRoom3.mapRoom3Window.baseLayer).addChild(this.m_TileBitmap);
+                // (17 December: about one bone field (altitude 50-59) or boulder (60-69) in three burning, flames over
+                // its middle, on the same layer just over it)
+                let alt: int = this.m_Cell.cellHeight;
+                if (GLOBAL.INFERNO_ONLY && alt >= 50 && alt < 70 && !this.m_Cell.DoesContainDisplayableBase() && this.ioFireHash() % 3 == 0) {
+                    let tw: number = Math.abs(this.m_TileBitmap.width);
+                    let th: number = this.m_TileBitmap.height;
+                    let left: number = this.m_TileBitmap.scaleX < 0 ? this.m_TileBitmap.x - tw : this.m_TileBitmap.x;
+                    this.ioAddFire(1, MapRoom3.mapRoom3Window.ioFireLayer, left + tw * (0.42 + (this.ioFireHash() % 17) / 100), this.m_TileBitmap.y + th * 0.78, Math.max(0.9, Math.min(1.35, tw / 85)));
+                }
             } else {
                 this.m_BackgroundLayer.addChild(this.m_TileBitmap);
             }
+        }
+        // (17 December: now and then a fire on open ground (a cell with no patch, no place, no lake): about one in 30)
+        if (GLOBAL.INFERNO_ONLY && this.m_TileBitmap == null && this.ioFire == null && this.m_Cell.cellHeight < 32 && !this.m_Cell.DoesContainDisplayableBase() && !this.m_Cell.isBlocked && this.ioFireHash() % 30 == 7) {
+            this.ioAddFire(0, MapRoom3.mapRoom3Window.ioFireLayer, this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5 + (this.ioFireHash() % 21) - 10, this.y + MapRoom3CellGraphic.HEX_HEIGHT * 0.62);
         }
     }
 
@@ -546,6 +695,11 @@ export class MapRoom3CellGraphic extends Sprite {
         if (this.m_Cell.hasCellsInAttackRange == false && (this.m_Mousedover == false || this.m_Cell.attackRange < 2)) {
             return;
         }
+        // (Inferno-only, 17 December: one's own places' reach is drawn by the map, all together, as the hexes it covers
+        // under one outline: MapRoom3Window.ioDrawReach, IoMr3Reach.drawHex)
+        if (GLOBAL.INFERNO_ONLY && this.m_Cell.hasCellsInAttackRange == true) {
+            return;
+        }
         let _loc1_: int = this.m_Cell.attackRange;
         if (_loc1_ < 2) {
             this.DrawCircularRange();
@@ -617,6 +771,17 @@ export class MapRoom3CellGraphic extends Sprite {
             _loc1_.x = Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc1_.width) * 0.5);
             _loc1_.y = Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc1_.height) * 0.5);
             this.m_IconLayer.addChildAt(_loc1_, 0);
+        }
+        // (Inferno-only, 17 December: the place's own picture, for the ring round its foot: DrawHighlightLayer)
+        this.ioMainIcon = _loc1_;
+        // (17 December: a wrecked place burning, over its picture, its foot on the picture's)
+        if (GLOBAL.INFERNO_ONLY && this.m_Cell.isDestroyed && _loc1_ != null && _loc1_.bitmapData != null) {
+            let ft: any = MapRoom3CellGraphic.ioFoot(_loc1_.bitmapData);
+            let fx: number = ft ? _loc1_.x + ft.cx : MapRoom3CellGraphic.HEX_WIDTH * 0.5;
+            let fy: number = ft ? _loc1_.y + ft.by - 4 : MapRoom3CellGraphic.HEX_HEIGHT * 0.7;
+            // (on the fires' layer over the places, in the map's coordinates; the place's picture's scale doesn't change
+            // zoomed in, where the fires show)
+            this.ioAddFire(2, MapRoom3.mapRoom3Window.ioFireTopLayer, this.x + this.m_IconLayer.x + fx * this.m_IconLayer.scaleX, this.y + this.m_IconLayer.y + fy * this.m_IconLayer.scaleY, ft ? Math.max(0.6, Math.min(1.1, ft.w / 70)) : 0.9);
         }
         if (_loc2_) {
             (_loc4_ = new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_ICON_FULLY_FORTIFIED_BACK))).x = Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc4_.width) * 0.5);
@@ -1132,13 +1297,47 @@ export class MapRoom3CellGraphic extends Sprite {
             if (this.m_IconLayer && this.m_IconLayer.parent == this && this.m_HighlightLayer.parent == this && this.getChildIndex(this.m_HighlightLayer) < this.getChildIndex(this.m_IconLayer)) {
                 this.setChildIndex(this.m_HighlightLayer, this.getChildIndex(this.m_IconLayer));
             }
+            // (17 December, the user's: "make the circle around your hover better so it doesnt seem like it is a high circle
+            // but just right": a ring on the ground round the place's foot, flatter (as the ground is seen) and lower; its
+            // far half, behind the place, only faint, so it doesn't run across the picture as a halo; its near half full)
             let gr: Graphics = this.m_HighlightLayer.graphics;
-            let w: number = MapRoom3CellGraphic.HEX_WIDTH;
-            let h: number = MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP;
-            gr.lineStyle(this.m_Selected ? 5 : 4, 0x2A0E04, this.m_Selected ? 0.55 : 0.4);
-            gr.drawEllipse(0, 0, w, h);
-            gr.lineStyle(this.m_Selected ? 2.5 : 2, this.m_Selected ? 0xFFB050 : 0xFF9A40, this.m_Selected ? 1 : 0.85);
-            gr.drawEllipse(0, 0, w, h);
+            // (round the picture's own foot, the opaque bottom of the place's picture (ioFoot), as wide as its base; else
+            // the hex's middle)
+            let rw: number = MapRoom3CellGraphic.IO_RING_W;
+            let cx: number = MapRoom3CellGraphic.HEX_WIDTH * 0.5;
+            let footY: number = MapRoom3CellGraphic.IO_RING_Y + MapRoom3CellGraphic.IO_RING_H * 0.3;
+            let foot: any = this.ioMainIcon && this.ioMainIcon.bitmapData && this.m_IconLayer ? MapRoom3CellGraphic.ioFoot(this.ioMainIcon.bitmapData) : null;
+            if (foot) {
+                let k: number = this.m_IconLayer.scaleX || 1;
+                cx = this.m_IconLayer.x + (this.ioMainIcon.x + foot.cx) * k;
+                footY = this.m_IconLayer.y + (this.ioMainIcon.y + foot.by) * k;
+                rw = Math.max(44, Math.min(104, foot.w * k * 1.2));
+            }
+            let rx: number = rw * 0.5;
+            let ry: number = rw * MapRoom3CellGraphic.IO_RING_H / MapRoom3CellGraphic.IO_RING_W * 0.5;
+            // (the ring's near edge a little below the foot: the place stands inside it)
+            let cy: number = footY - ry * 0.55 - this.m_HighlightLayer.y;
+            let sel: boolean = this.m_Selected;
+            let ring = (from: number, to: number, width: number, colour: uint, alpha: number): void => {
+                gr.lineStyle(width, colour, alpha);
+                const STEPS: int = 24;
+                for (let k: int = 0; k <= STEPS; k++) {
+                    let t: number = from + (to - from) * k / STEPS;
+                    let px: number = cx + Math.cos(t) * rx;
+                    let py: number = cy + Math.sin(t) * ry;
+                    if (k == 0) {
+                        gr.moveTo(px, py);
+                    } else {
+                        gr.lineTo(px, py);
+                    }
+                }
+            };
+            // far half (angles pi .. 2 pi: the top of the ellipse), faint
+            ring(Math.PI, Math.PI * 2, sel ? 4 : 3, 0x2A0E04, sel ? 0.2 : 0.14);
+            ring(Math.PI, Math.PI * 2, sel ? 2 : 1.5, sel ? 0xFFB050 : 0xFF9A40, sel ? 0.38 : 0.28);
+            // near half (0 .. pi), full, with its dark edge
+            ring(0, Math.PI, sel ? 5 : 4, 0x2A0E04, sel ? 0.55 : 0.42);
+            ring(0, Math.PI, sel ? 2.5 : 2, sel ? 0xFFB050 : 0xFF9A40, sel ? 1 : 0.88);
             gr.lineStyle();
             return;
         }

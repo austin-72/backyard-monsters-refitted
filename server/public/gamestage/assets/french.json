@@ -8988,5 +8988,11 @@
     "io_mr3_zoom_4": "Carte",
     "io_mr3_end_taking": "Tu l'as remporté ! Prise en cours...",
     "io_mr3_end_wrecked": "Tu as détruit le camp de cette tribu ! Il a disparu de la Salle des cartes 3.",
-    "io_mr3_end_nottaken": "Le serveur a compté moins de 90 % de destruction : ce lieu n'est pas à toi. Réessaie."
+    "io_mr3_end_nottaken": "Le serveur a compté moins de 90 % de destruction : ce lieu n'est pas à toi. Réessaie.",
+    "io_mr3_repair": "Réparer",
+    "io_mr3_repair_now": "Réparer maintenant (#v1#)",
+    "io_mr3_repairing": "Réparation · #v1#",
+    "io_mr3_repair_started": "Réparation lancée : de nouveau intact dans #v1#.",
+    "io_mr3_repair_done": "Réparé.",
+    "io_mr3_repair_damaged": "Ce lieu est endommagé à #v1#% : répare-le ici."
 }

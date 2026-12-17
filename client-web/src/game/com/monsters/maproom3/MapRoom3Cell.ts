@@ -6,7 +6,7 @@ import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMap
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { ioPrice: null, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioPrice: null, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -197,6 +197,9 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
 
     /** Inferno-only: the server's price of an attack on this cell, [bone, coal, sulfur, magma], once asked for. */
     public ioPrice: any[];
+
+    /** Inferno-only: the server's Shiny price of that attack (worldmapv3/ioprice's shiny), with ioPrice. */
+    public ioPriceShiny: number;
 
     /** Inferno-only: when ioPrice came; when the server last said there's no price (in reach); asked and not answered */
     public ioPriceAt: number;
@@ -402,6 +405,14 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public LoadForAttack(): void {
+        // (Inferno-only, 17 December, the user's "loading/opening mr3 bases is incredibly slow": the place's data asked
+        // for again first was one more trip to the server (a fifth of a second and more) before the yard was even asked
+        // for; a look needs nothing newer than the card's (the map keeps its places fresh, and an attack's own load is
+        // refused by the server on a place someone else is attacking), so the yard is asked for at once)
+        if (GLOBAL.INFERNO_ONLY && this.m_CellData && !this.isLocked && this.baseID > 0) {
+            this.ioLoadYard();
+            return;
+        }
         this.LoadLatestData(as3.bind(this, this.OnLoadedForAttack));
     }
 
@@ -431,6 +442,11 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
             GLOBAL.Message(KEYS.Get("mr3_base_locked_cannot_attack"), KEYS.Get("btn_ok"));
             return;
         }
+        this.ioLoadYard();
+    }
+
+    /** The place's yard loaded to look at (OnLoadedForAttack, after its data). */
+    private ioLoadYard(): void {
         GLOBAL._currentCell = this;
         let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
         if (this.userID == 0) {

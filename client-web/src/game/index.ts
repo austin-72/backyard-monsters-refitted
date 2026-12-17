@@ -1108,6 +1108,8 @@ export { IoMr3Minimap } from "./com/monsters/maproom3/IoMr3Minimap";
 export { IoMr3Find } from "./com/monsters/maproom3/IoMr3Find";
 export { IoMr3Targets } from "./com/monsters/maproom3/IoMr3Targets";
 export { IoMr3Lod } from "./com/monsters/maproom3/IoMr3Lod";
+export { IoMr3Art } from "./com/monsters/maproom3/IoMr3Art";
+export { IoMr3Reach } from "./com/monsters/maproom3/IoMr3Reach";
 export { Bookmark } from "./com/monsters/maproom3/bookmarks/Bookmark";
 export { BookmarkDisplay } from "./com/monsters/maproom3/bookmarks/BookmarkDisplay";
 export { BookmarksDisplayList } from "./com/monsters/maproom3/bookmarks/BookmarksDisplayList";

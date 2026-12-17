@@ -1,7 +1,7 @@
 import type { Loaded } from "@mikro-orm/core";
 import { EnumBaseRelationship } from "../../../../enums/EnumBaseRelationship.js";
 import { EnumYardType } from "../../../../enums/EnumYardType.js";
-import { Tribes } from "../../../../enums/Tribes.js";
+import { mr3CellTribe, mr3MolochLevel } from "../../../../services/maproom/v3/mr3Tribes.js";
 import { WorldMapCell } from "../../../../database/models/worldmapcell.model.js";
 import { generateBaseId } from "../../../../utils/generateBaseId.js";
 import { getGeneratedCells, cellKey } from "../../../../services/maproom/v3/generateCells.js";
@@ -15,7 +15,8 @@ type Cell = Loaded<WorldMapCell, "save", TribeOutpostCellFields>;
 export const tribeOutpostCell = async (cell: Cell, worldId: string): Promise<CellData> => {
   const [cellX, cellY] = [cell.x, cell.y];
 
-  const tribeIndex = (cellX + cellY) % Tribes.length;
+  // (Inferno-only, 17 December: now and then Moloch's, at Moloch's level: mr3CellTribe)
+  const tribe = mr3CellTribe(cellX, cellY);
   const genCell = getGeneratedCells().get(cellKey(cellX, cellY));
   const baseid = generateBaseId(worldId, cellX, cellY, MapRoomVersion.V3);
 
@@ -25,12 +26,12 @@ export const tribeOutpostCell = async (cell: Cell, worldId: string): Promise<Cel
     uid: 0,
     b: EnumYardType.EMPTY,
     bid: baseid,
-    n: Tribes[tribeIndex],
-    tid: tribeIndex,
+    n: tribe.name,
+    tid: tribe.tid,
     x: cellX,
     y: cellY,
     i: altitude,
-    l: genCell?.level ?? 0,
+    l: tribe.moloch ? mr3MolochLevel(genCell?.level ?? 0) : genCell?.level ?? 0,
     rel: EnumBaseRelationship.ENEMY,
     dm: cell?.save?.damage || 0,
     d: cell?.save?.destroyed || 0,

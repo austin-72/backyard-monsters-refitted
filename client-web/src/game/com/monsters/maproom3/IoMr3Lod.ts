@@ -3,7 +3,7 @@ import { int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { Point } from "flash/geom";
-import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 } from "@game";
+import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3Reach } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "zoom 1 is all the way in/default, 2 is out more, 3 should be low lod but zoomed
@@ -230,12 +230,9 @@ export class IoMr3Lod extends Sprite {
         let w: any = MapRoom3.mapRoom3Window;
         let data: any = w ? w.m_MapData : null;
         if (data && data.playerOwnedCells) {
-            g.lineStyle(2, 0xFF7A26, 0.8);
-            for (let c of as3.values(data.playerOwnedCells)) {
-                let r: number = Math.max(1, c.attackRange | 0);
-                g.drawEllipse(ox + (c.cellX + 0.5 - r) * s, oy + (c.cellY + 0.5 - r) * s, 2 * r * s, 2 * r * s);
-            }
-            g.lineStyle();
+            // (17 December, admintester's #120: the cells really in reach, one outline round them all: IoMr3Reach)
+            // (the user's: "light blue with semitransparent fill like in MR2 in low LOD")
+            IoMr3Reach.draw(g, data.playerOwnedCells, this._mapW | 0, this._mapH | 0, ox, oy, s, s, 2);
         }
         if (m) {
             g.lineStyle(1, 0x1A0A05, 0.8);

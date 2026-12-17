@@ -5,7 +5,7 @@ import { Event, IOErrorEvent, KeyboardEvent, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { TextField, TextFieldAutoSize } from "flash/text";
 import { getTimer } from "flash/utils";
-import { IoSaveWait, IoPlanShare, ALLIANCES, ALLIANCEWINDOW, ATTACK, AllianceConstants, BASE, BFOUNDATION, BRESOURCE, BSTORAGE, BUILDING5, Chat, EnumYardType, GLOBAL, InstanceManager, IoAllianceUi, IoChatMenu, IoCritterMenu, IoLeaderboards, IoMapShare, IoMapSnapshot, IoMapUi, IoPet, IoPets, IoPetsPanel, IoQuests, IoSign, IoToast, IoUnderworld, IoWhosOnline, KEYS, LOGIN, MAP, MapRoomCell, MapRoomManager, SOUNDS, UI2, URLLoaderApi, com_monsters_maproom_advanced_MapRoom as MapRoom, IoYardHelp } from "@game";
+import { IoSaveWait, IoPlanShare, ALLIANCES, ALLIANCEWINDOW, ATTACK, AllianceConstants, BASE, BFOUNDATION, BRESOURCE, BSTORAGE, BUILDING5, Chat, EnumYardType, GLOBAL, InstanceManager, IoAllianceUi, IoChatMenu, IoCritterMenu, IoLeaderboards, IoMapShare, IoMapSnapshot, IoMapUi, IoPet, MapRoom3Cell, IoPets, IoPetsPanel, IoQuests, IoSign, IoToast, IoUnderworld, IoWhosOnline, KEYS, LOGIN, MAP, MapRoomCell, MapRoomManager, SOUNDS, UI2, URLLoaderApi, com_monsters_maproom_advanced_MapRoom as MapRoom, IoYardHelp } from "@game";
 
 /**
  * Inferno-only (15 October, QoL #667-#669, #671, #672, #676): looking at another player's yard.
@@ -156,6 +156,8 @@ export class IoVisitUi extends ASObject {
             }
         }
         IoVisitUi._at = null;
+        IoVisitUi._repair = null;
+        IoVisitUi._repairBusy = false;
         IoVisitUi._looks = 0;
         IoVisitUi._nextSlow = (getTimer() + 1000) | 0;
         // (the panel: QoL #669 the owner chip, #672 Bookmark and Share, #667 Open on map and Attack, #668 the steps)
@@ -237,6 +239,7 @@ export class IoVisitUi extends ASObject {
             }
             IoVisitUi.refreshChip();
             IoVisitUi.placeMarks();
+            IoVisitUi.repairTick();
         }
     }
 
@@ -245,6 +248,21 @@ export class IoVisitUi extends ASObject {
     private static locate(): boolean {
         if (IoVisitUi._at) {
             return true;
+        }
+        // (Inferno-only, 17 December, the user's "loading/opening mr3 bases is incredibly slow": a yard looked at from
+        // Map Room 3 is found at its Map Room 3 place, its cell's: it was looked for in Map Room 2's world snapshot,
+        // the whole world (about 200 KB) asked for with every yard looked at, and found at its Map Room 2 place)
+        let cell3: MapRoom3Cell = as3.as(GLOBAL._currentCell, MapRoom3Cell);
+        if (BASE.ioFromMr3 && cell3) {
+            IoVisitUi._at = { "x": cell3.cellX, "y": cell3.cellY, "prot": 0, "pflag": cell3.hasDamageProtection ? 1 : 0, "locked": 0, "aid": cell3.allianceID | 0, "online": -1, "alliance": null, "mr3": 1 };
+            // (17 December: a place of one's own: whether it needs repairing (askRepair))
+            if (cell3.isOwnedByPlayer && cell3.cellType != EnumYardType.PLAYER) {
+                IoVisitUi.askRepair("ask");
+            }
+            return true;
+        }
+        if (BASE.ioFromMr3) {
+            return false;
         }
         let cell: MapRoomCell = as3.as(GLOBAL._currentCell, MapRoomCell);
         if (IoVisitUi._fromMap && cell) {
@@ -271,7 +289,7 @@ export class IoVisitUi extends ASObject {
 
     private static found(): void {
         // (QoL #667: the visit counts for the quest book's "look at yards" quest, once a cell, as from the map)
-        if (IoVisitUi._at) {
+        if (IoVisitUi._at && !(IoVisitUi._at.mr3 | 0)) {
             IoQuests.viewed(IoVisitUi._at.x | 0, IoVisitUi._at.y | 0);
         }
     }
@@ -464,7 +482,7 @@ export class IoVisitUi extends ASObject {
         let aid: int = IoVisitUi.allianceId();
         parts.push("<font color=\"" + IoWhosOnline.tagColor(aid) + "\">" + KEYS.Get("io_visit_stance_" + IoVisitUi.stance(aid)) + "</font>");
         if (IoVisitUi._at) {
-            parts.push(IoMapUi.coord(IoVisitUi._at.x | 0, IoVisitUi._at.y | 0));
+            parts.push(((IoVisitUi._at.mr3 | 0) == 1 ? "MR3 " : "") + IoMapUi.coord(IoVisitUi._at.x | 0, IoVisitUi._at.y | 0));
         } else if (IoVisitUi._looks < IoVisitUi.LOOKS) {
             parts.push("…");
         }
@@ -603,11 +621,40 @@ export class IoVisitUi extends ASObject {
         let known: boolean = IoVisitUi._at != null;
         let marked: boolean = known && IoVisitUi.bookmarked();
         let buttons: any[] = [];
-        buttons.push([marked ? KEYS.Get("io_visit_bookmarked") : KEYS.Get("io_visit_bookmark"), "ioVisitBookmark", IoVisitUi.bookmarkClick, "grey", known && !marked, 1]);
+        // (a Map Room 3 place: its own bookmarks are on its map's card)
+        let onMr3: boolean = known && (IoVisitUi._at.mr3 | 0) == 1;
+        if (!onMr3) {
+            buttons.push([marked ? KEYS.Get("io_visit_bookmarked") : KEYS.Get("io_visit_bookmark"), "ioVisitBookmark", IoVisitUi.bookmarkClick, "grey", known && !marked, 1]);
+        }
         buttons.push([KEYS.Get("io_visit_share"), "ioVisitShare", IoVisitUi.shareClick, "grey", known, 1]);
+        // (17 December, the user's "how are you supposed to heal your outposts [in MR3]": one's own damaged Map Room 3
+        // place: Repair (whole after a while, free) or Repair now (Shiny), as the original's damaged popup offered)
+        let rp: any = IoVisitUi._repair;
+        if (rp && Number(rp.damage) > 0) {
+            let left: number = Number(rp.until) - IoVisitUi.repairClock();
+            if (Number(rp.until) > 0 && left > 0) {
+                buttons.push([KEYS.Get("io_mr3_repairing", { "v1": GLOBAL.ioDuration(left) }), "ioVisitRepair", null, "grey", false, 1.4]);
+            } else {
+                buttons.push([KEYS.Get("io_mr3_repair"), "ioVisitRepair", (e: MouseEvent): void => {
+                    IoVisitUi.askRepair("repair");
+                }, "gold", true, 1]);
+            }
+            buttons.push([KEYS.Get("io_mr3_repair_now", { "v1": rp.shiny | 0 }), "ioVisitRepairNow", (e: MouseEvent): void => {
+                IoVisitUi.askRepair("now");
+            }, "grey", true, 1.3]);
+        }
         // (QoL #673: the yard's layout, without its traps, as the Yard Planner's Import code)
         buttons.push([KEYS.Get("io_plan3_copy_btn"), "ioPlan3CopyLayout", IoPlanShare.CopyVisitedLayout, "grey", GLOBAL.INFERNO_ONLY, 1.3]);
-        if (player && !IoVisitUi._fromMap) {
+        // (17 December, admintester's #117: "Why are there two open on map and open map buttons? Open map opens to where
+        // you left off which is where the base is at anyways": none while the bar has its Open Map, a visit from a map
+        // (Map Room 3's yards are no Map Room 2 cell, so _fromMap is false for them))
+        let barOpensMap: boolean = false;
+        try {
+            barOpensMap = UI2._visitor && UI2._visitor.mc && UI2._visitor.mc.bReturn && UI2._visitor.mc.bReturn.labelKey == "btn_openmap";
+        } catch (e) {
+            barOpensMap = false;
+        }
+        if (player && !IoVisitUi._fromMap && !barOpensMap) {
             buttons.push([KEYS.Get("io_visit_open_map"), "ioVisitOpenMap", IoVisitUi.openMapClick, "grey", true, 1.45]);
             if (IoVisitUi.offerAttack()) {
                 buttons.push([KEYS.Get("map_attack_btn"), "ioVisitAttack", IoVisitUi.attackClick, "gold", true, 1]);
@@ -761,7 +808,7 @@ export class IoVisitUi extends ASObject {
 
     private static bookmarked(): boolean {
         IoVisitUi.syncBookmarks();
-        return IoVisitUi._at != null && MapRoom.ioBookmarkIndex(IoVisitUi._at.x | 0, IoVisitUi._at.y | 0) >= 0;
+        return IoVisitUi._at != null && !(IoVisitUi._at.mr3 | 0) && MapRoom.ioBookmarkIndex(IoVisitUi._at.x | 0, IoVisitUi._at.y | 0) >= 0;
     }
 
     private static bookmarkClick(e: MouseEvent = null): void {
@@ -793,7 +840,91 @@ export class IoVisitUi extends ASObject {
         }
         let btn: DisplayObject = IoVisitUi._panel.getChildByName("ioVisitShare");
         let at: Point = btn ? GLOBAL._layerTop.globalToLocal(btn.localToGlobal(new Point(btn.width / 2, 0))) : new Point(GLOBAL._SCREENCENTER.x, GLOBAL._SCREENCENTER.y);
-        IoMapShare.ShowChooser(GLOBAL._layerTop, at.x, at.y, GLOBAL._SCREEN, IoVisitUi._at.x | 0, IoVisitUi._at.y | 0);
+        IoMapShare.ShowChooser(GLOBAL._layerTop, at.x, at.y, GLOBAL._SCREEN, IoVisitUi._at.x | 0, IoVisitUi._at.y | 0, (IoVisitUi._at.mr3 | 0) == 1);
+    }
+
+    // ---- Repairing one's own Map Room 3 place (17 December: server services/maproom/v3/mr3Repair.ts)
+    /** The server's answer on the place shown: { damage, until, seconds, shiny, now }, and when it came (getTimer). */
+    private static _repair: any = null;
+    private static _repairAt: int = 0;
+    private static _repairBusy: boolean = false;
+    private static _repairLabel: string = "";
+
+    /** The server's clock now, as far as the last answer says. */
+    private static repairClock(): number {
+        let rp: any = IoVisitUi._repair;
+        return rp ? Number(rp.now) + (getTimer() - IoVisitUi._repairAt) / 1000 : GLOBAL.Timestamp();
+    }
+
+    /** ask: how it is; repair: start a repair; now: repaired at once, for Shiny. */
+    private static askRepair(how: string): void {
+        let at: any = IoVisitUi._at;
+        if (!at || !(at.mr3 | 0) || IoVisitUi._repairBusy) {
+            return;
+        }
+        let base: string = IoVisitUi._baseId;
+        IoVisitUi._repairBusy = true;
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iorepair", [["x", at.x | 0], ["y", at.y | 0], ["how", how]], (data: any): void => {
+            IoVisitUi._repairBusy = false;
+            if (base != IoVisitUi._baseId) {
+                return;
+            }
+            if (!data || (data.error && data.error !== 0)) {
+                GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_t3t_srv_conn"));
+                return;
+            }
+            let was: any = IoVisitUi._repair;
+            IoVisitUi._repair = data;
+            IoVisitUi._repairAt = getTimer() | 0;
+            if (how == "ask" && !was && Number(data.damage) > 0 && !(Number(data.until) > 0)) {
+                IoToast.Show(KEYS.Get("io_mr3_repair_damaged", { "v1": data.damage | 0 }), 5000);
+            }
+            if (how == "repair" && Number(data.until) > 0) {
+                IoToast.Show(KEYS.Get("io_mr3_repair_started", { "v1": GLOBAL.ioDuration(Number(data.until) - Number(data.now)) }), 4000);
+            }
+            if (Number(data.damage) <= 0 && was && Number(was.damage) > 0) {
+                IoVisitUi.showRepaired();
+            }
+            if (how == "now" && BASE._credits) {
+                BASE._credits.Set(Number(data.credits) | 0);
+                UI2.Update();
+            }
+            IoVisitUi.layout();
+        }, (e: any): void => {
+            IoVisitUi._repairBusy = false;
+            GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
+        });
+    }
+
+    /** The place shown whole: its buildings at full health, as the server has made them. */
+    private static showRepaired(): void {
+        for (let b of InstanceManager.getInstancesByClass(BFOUNDATION) ?? []) {
+            let f: BFOUNDATION = b as BFOUNDATION;
+            if (f.health < f.maxHealth) {
+                (f as any)._destroyed = false;
+                f.Repaired();
+                f.Update();
+            }
+        }
+        IoToast.Show(KEYS.Get("io_mr3_repair_done"), 3000);
+    }
+
+    /** Every second while a repair is under way: its time left, then the place asked about again (it is whole). */
+    private static repairTick(): void {
+        let rp: any = IoVisitUi._repair;
+        if (!rp || !(Number(rp.until) > 0) || Number(rp.damage) <= 0) {
+            return;
+        }
+        let left: number = Number(rp.until) - IoVisitUi.repairClock();
+        if (left <= 0) {
+            IoVisitUi.askRepair("ask");
+            return;
+        }
+        let label: string = GLOBAL.ioDuration(left);
+        if (label != IoVisitUi._repairLabel) {
+            IoVisitUi._repairLabel = label;
+            IoVisitUi.layout();
+        }
     }
 
     // ---- Open on map, Attack (QoL #667)

@@ -10,9 +10,14 @@ import { userCell } from "../v2/cells/userCell.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
 import { getGeneratedCells } from "../../../services/maproom/v3/generateCells.js";
+import { mr3CellTribe } from "../../../services/maproom/v3/mr3Tribes.js";
 import { IO_MR3_ECONOMY, MR3_TAKEOVER_DAMAGE } from "../../../config/MapRoom3Config.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
-import { mr3AllianceTags } from "../../../services/maproom/v3/ioMr3.js";
+import { isMr3StructureWmid, mr3AllianceTags, mr3TribeWmid } from "../../../services/maproom/v3/ioMr3.js";
+import { Save } from "../../../database/models/save.model.js";
+import { tribeSaveV3 } from "../../../services/maproom/v3/tribeSaveV3.js";
+import { mr3Repair } from "../../../services/maproom/v3/mr3Repair.js";
+import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
 
 /**
@@ -79,7 +84,7 @@ const MINIMAP_CODE: Record<number, number> = {
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): the whole map for the
  * minimap, one byte a cell, row by row (base64): 0 nothing, 1 a resource place, 2 a stronghold, 3 a defender, 4 a tribe
- * outpost, 5 a lava lake; then what players hold: 10 your home, 11 a place you hold, 12 your alliance's or a friendly one's, 13 a
+ * outpost, 5 a lava lake, 6 a tribe yard of Moloch's, 7 a stronghold of Moloch's (17 December: mr3CellTribe); then what players hold: 10 your home, 11 a place you hold, 12 your alliance's or a friendly one's, 13 a
  * hostile's, 14 a neutral's (a home's code + 10: 20-24 the same, for a player's home).
  */
 export const ioMr3MinimapCtl: KoaController = async (ctx) => {
@@ -92,7 +97,8 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
     const base = new Uint8Array(W * H);
     for (const c of getGeneratedCells().values()) {
       // (5: a lava lake's cell)
-      const code = c.type !== undefined ? MINIMAP_CODE[c.type] : c.lake ? 5 : undefined;
+      let code = c.type !== undefined ? MINIMAP_CODE[c.type] : c.lake ? 5 : undefined;
+      if ((code === 4 || code === 2) && mr3CellTribe(c.x, c.y).moloch) code = code === 4 ? 6 : 7;
       if (code && c.x >= 0 && c.x < W && c.y >= 0 && c.y < H) base[c.y * W + c.x] = code;
     }
     ioMinimapBase = base;
@@ -202,4 +208,80 @@ export const ioMr3ArmyCtl: KoaController = async (ctx) => {
   }
   ctx.status = Status.OK;
   ctx.body = { error: 0, home };
+};
+
+const ArtSchema = z.object({ x: z.coerce.number().int().min(0).max(1000), y: z.coerce.number().int().min(0).max(1000) });
+
+/** What ioMr3ArtCtl said of a place lately: its buildings change only when it is attacked or built in. */
+const artCache = new Map<string, { at: number; art: number[][]; wmid: number }>();
+const ART_TTL_MS = 10 * 60 * 1000;
+
+/**
+ * Inferno-only (17 December, the user's "loading/opening mr3 bases is incredibly slow"): the buildings of a Map Room 3
+ * place's yard, each kind and level once ([type, level]), and its tribe's wmid, without the yard. The game asks for them
+ * when a place is picked on the map (MapRoom3Window.ioPrefetchArt) and starts loading their pictures while the card is
+ * read: a yard's Inferno buildings are pictures of their own, not in the game's art pack, a few MB a yard, and they
+ * were all asked for only once the yard was on screen (its buildings came in one by one over seconds).
+ */
+export const ioMr3ArtCtl: KoaController = async (ctx) => {
+  const { x, y } = ArtSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  const worldid = user.save?.worldid;
+  if (!worldid) throw mr3Refusal("No main yard.");
+  const baseid = generateBaseId(worldid, x, y, MapRoomVersion.V3);
+  const now = Date.now();
+  const hit = artCache.get(baseid);
+  if (hit && now - hit.at < ART_TTL_MS) {
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, art: hit.art, wmid: hit.wmid };
+    return;
+  }
+  const em = postgres.em.fork();
+  // a player's home: their main yard; a place stored (attacked, held): its save; else the yard it would be made as
+  const home = await em.findOne(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3, x, y, base_type: EnumYardType.PLAYER, uid: { $gt: 0 } }, { fields: ["uid"] });
+  let buildings: Record<string, any> | null = null;
+  let wmid = 0;
+  if (home) {
+    const main = await em.findOne(Save, { userid: home.uid, type: "main" }, { fields: ["buildingdata"] });
+    buildings = (main?.buildingdata as Record<string, any>) ?? null;
+  } else {
+    const stored = await em.findOne(Save, { baseid }, { fields: ["buildingdata", "wmid", "baseid"], orderBy: { basesaveid: "asc" } });
+    const save = stored ?? (await tribeSaveV3(baseid, worldid));
+    buildings = (save?.buildingdata as Record<string, any>) ?? null;
+    wmid = Number(save?.wmid) || 0;
+    if (save && isMr3StructureWmid(wmid)) wmid = mr3TribeWmid(baseid);
+  }
+  const seen = new Set<string>();
+  const art: number[][] = [];
+  for (const b of Object.values(buildings ?? {})) {
+    const t = Number(b?.t) || 0;
+    const l = Math.max(1, Number(b?.l) || 1);
+    if (!t || seen.has(t + ":" + l)) continue;
+    seen.add(t + ":" + l);
+    art.push([t, l]);
+  }
+  if (artCache.size > 4000) artCache.clear();
+  artCache.set(baseid, { at: now, art, wmid });
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, art, wmid };
+};
+
+const RepairSchema = z.object({
+  x: z.coerce.number().int().min(0).max(1000),
+  y: z.coerce.number().int().min(0).max(1000),
+  how: z.enum(["ask", "repair", "now"]).optional().default("ask"),
+});
+
+/**
+ * Inferno-only (17 December): a Map Room 3 place of one's own repaired (services/maproom/v3/mr3Repair.ts): `how` ask (its
+ * damage, a repair under way, the time and the Shiny price), repair (whole after a while), now (whole now, for Shiny).
+ */
+export const ioMr3RepairCtl: KoaController = async (ctx) => {
+  const { x, y, how } = RepairSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  const state = await mr3Repair(user, x, y, how);
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...state, now: Math.floor(Date.now() / 1000), credits: Number(user.save?.credits) || 0 };
 };

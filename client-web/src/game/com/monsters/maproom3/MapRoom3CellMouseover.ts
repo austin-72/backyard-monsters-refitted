@@ -327,6 +327,9 @@ export class MapRoom3CellMouseover extends Sprite {
                 }
                 let each: int = Number(data.each) | 0;
                 cell.ioPrice = [each, each, each, 0];
+                // (17 December: the Shiny price is the server's own, not worked out from the resources: those cost 10
+                // times the original's out of reach, the Shiny the original's)
+                cell.ioPriceShiny = Number(data.shiny) || 0;
                 cell.ioPriceAt = getTimer();
                 if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
                     this.ioStatus.htmlText = this.ioStatusLine(cell);
@@ -628,6 +631,9 @@ export class MapRoom3CellMouseover extends Sprite {
     }
 
     private ClearInfo(): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3CellMouseoverButton.ioHideTip();
+        }
         this.m_ButtonDisplay.visible = false;
         while (this.m_ButtonDisplay.numChildren > 0) {
             this.m_ButtonDisplay.removeChildAt(0);

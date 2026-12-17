@@ -28,7 +28,21 @@ export const healIdleWrecks = async (now = Math.floor(Date.now() / 1000)): Promi
     [BaseType.MAIN, BaseType.OUTPOST, wrecked, since, since],
     "all"
   )) as { baseid: string; userid: number }[];
-  return rows.map((r) => ({ baseid: String(r.baseid), userid: Number(r.userid) }));
+  // (17 December, the user's answer on Map Room 3's places: "2 (7 days later like in our mr2)": a Map Room 3 place,
+  // a player's or still wild, at any damage (one of a player's is taken at 90%, so it would never be "wrecked"), made
+  // whole after the same `days` untouched; the original's repairs are its card's (services/maproom/v3/mr3Repair.ts))
+  const mr3 = (await postgres.em.fork().getConnection().execute(
+    `UPDATE bym.save s SET buildinghealthdata = '{}'::jsonb, damage = 0, destroyed = 0
+      WHERE s.type <> ? AND (s.damage > 0 OR s.destroyed > 0) AND s.savetime < ?
+        AND length(s.baseid::text) = 15 AND left(s.baseid::text, 1) = '3'
+        AND NOT EXISTS (
+          SELECT 1 FROM jsonb_array_elements(CASE WHEN jsonb_typeof(s.attacks::jsonb) = 'array' THEN s.attacks::jsonb ELSE '[]'::jsonb END) e
+           WHERE coalesce((e->>'starttime')::bigint, 0) >= ?)
+      RETURNING s.baseid, s.saveuserid AS userid`,
+    [BaseType.MAIN, since, since],
+    "all"
+  )) as { baseid: string; userid: number }[];
+  return [...rows, ...mr3].map((r) => ({ baseid: String(r.baseid), userid: Number(r.userid) }));
 };
 
 let timer: ReturnType<typeof setInterval> | null = null;
