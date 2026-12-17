@@ -38,3 +38,13 @@ same pictures come out again.
   (`inferno/icons/guard_tower.png`, `resource_cell.png`) from our recoloured buildings (`buildings/iguardtower`,
   `buildings/iresourceoutpost`), at the original icons' size, with a soft shadow (the user's "use our recolored
   outpost buildings on the map").
+
+## The large lava pools' lava and the minimap's ground (17 December afternoon)
+
+- `blender/lava_tile.py OUT W`: the large pools' lava (`worldmap/inferno/lava_pool.jpg`), a picture that repeats with no
+  seam (every texture is 4D noise or Voronoi on a torus, the crust only bump and colour): a fiery molten surface with
+  rafts of porous black crust, glowing at their edges and in a few veins, as Map Room 2's lava but not the same; seen
+  from the map's 30 degrees (half as tall as wide). `SAMPLES=32 BPY=... $BPY blender/lava_tile.py -- /tmp/lava.png 768`,
+  then scaled to 768 x 384 and saved as JPEG (quality 90). The game draws the pools (IoMr3Lava): sunk, a cliff down the
+  far side, the shore's spires and boulders from the tiles.
+- `ground.py`: the minimap's ground is 400 x 400 now (the map's new size).

@@ -130,10 +130,11 @@ _os.makedirs(OUTDIR, exist_ok=True)
 cv2.imwrite(OUTDIR + "/background.jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
 print("mean", img.reshape(-1, 3).mean(0).round(), "clearings", round(float(cm.mean()), 3), "basalt", round(float(bm.mean()), 3))
 
-# --- (16 December night) the minimap's and the low-detail map's ground (IoMr3Minimap), 250 x 250, a cell a pixel:
+# --- (16 December night) the minimap's and the low-detail map's ground (IoMr3Minimap), 400 x 400 (17 December: the map's
+# new size), a cell a pixel:
 # the same three grounds (netherrack red, basalt, bone gravel) in broad fields across the whole map (the tiled picture
 # itself repeats every ten cells or so, a weave seen from that far), a little darker so the places' dots read
-MW = 250
+MW = 400
 def mnoise(beta, seed, lo, hi):
     r = np.random.default_rng(seed)
     f = np.fft.fftfreq(MW) * MW

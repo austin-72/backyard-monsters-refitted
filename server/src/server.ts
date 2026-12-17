@@ -1,3 +1,5 @@
+import { startMr3Wild } from "./services/maproom/v3/mr3Wild.js";
+import { mr3RehomeFromDeadGround } from "./services/maproom/v3/ioMr3.js";
 import { ensureWarTables } from "./services/alliance/war.js";
 import "./config/normalizeEnv.js"; // first: every other module reads process.env.ENV as it loads
 import { countServerErrors } from "./services/admin/health.js";
@@ -178,6 +180,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   await ensureIoShop().catch((err) => logger.error(`Shop: columns not ready: ${err}`));
   // (Inferno-only, 15 December: Blood Oath's wars, Intel Network: services/alliance/war.ts)
   if (infernoOnlyConfig.enabled) await ensureWarTables().catch((err) => logger.error(`Alliance wars: tables not ready: ${err}`));
+  // (Inferno-only, 17 December: Map Room 3's wrecked tribe yards, moved 12 hours on: services/maproom/v3/mr3Wild.ts)
+  await startMr3Wild().catch((err) => logger.error(`Map Room 3 respawns: not ready: ${err}`));
+  // (and the 400 x 400 map's dead ground: a home it puts in lava or a spire wall moves to open ground)
+  setTimeout(() => mr3RehomeFromDeadGround().then((n) => n && logger.info(`Map Room 3: ${n} home(s) moved off the lava and walls`)).catch((err) => logger.error(`Map Room 3 homes: ${err}`)), 3000);
   await ensureDevilContract().catch((err) => logger.error(`Devil's Contract: column not ready: ${err}`));
   // (27 November: helping out with another player's jobs, services/yard/yardHelp.ts)
   await ensureYardHelp().catch((err) => logger.error(`Yard help: table not ready: ${err}`));

@@ -3,7 +3,7 @@ import { int, uint, Vector } from "as3";
 import { MovieClip, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFormat } from "flash/text";
-import { EnumBaseRelationship, EnumYardType, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic } from "@game";
+import { EnumBaseRelationship, EnumYardType, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, IoMr3Wrap } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's Targets, as
@@ -177,6 +177,11 @@ export class IoMr3Targets extends Sprite {
 
     /** Hex distance between two cells (odd rows half a cell to the right: MapRoom3Window's layout). */
     public static distance(ax: int, ay: int, bx: int, by: int): int {
+        // (17 December: the map wraps round)
+        return IoMr3Wrap.distance(ax, ay, bx, by);
+    }
+
+    private static distanceFlat(ax: int, ay: int, bx: int, by: int): int {
         let aq: number = ax - (ay - (ay & 1)) / 2;
         let bq: number = bx - (by - (by & 1)) / 2;
         let dq: number = aq - bq;

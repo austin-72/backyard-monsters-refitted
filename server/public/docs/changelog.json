@@ -1,7 +1,18 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "entries": [
+    {
+      "date": "2026-12-17",
+      "headline": "Watch Live shows where each attack is",
+      "items": [
+        {
+          "area": "Replays",
+          "title": "Where an attack is, in Watch Live",
+          "text": "Each attack in the Watch Live list now ends with where the yard is and on which map, for example \"at 12, 34 on MR2\"."
+        }
+      ]
+    },
     {
       "date": "2026-12-16",
       "headline": "The map buttons on their own row, wrecked yards that heal after a quiet week, attacks on online players from Map Room 1, and fixes",

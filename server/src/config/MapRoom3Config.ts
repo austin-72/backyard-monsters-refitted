@@ -86,15 +86,18 @@ export const STRUCTURE_LEVELS: Record<number, number[]> = {
 };
 
 /** Attack range in cells for a player's main yard. */
-export const PLAYER_RANGE = 10;
+// (Inferno-only, 17 December, the user's "Increase the range of everything by 1-2 cells": 12, the original's 10)
+export const PLAYER_RANGE = 12;
 
 /** Minimum hex distance required between any two player yards. */
 export const MIN_PLAYER_DISTANCE = 7;
 
 /** Attack range in cells per structure type and level. */
 export const STRUCTURE_RANGE: Record<number, Record<number, number>> = {
-  [EnumYardType.STRONGHOLD]: { 30: 10, 40: 15, 50: 20 },
-  [EnumYardType.RESOURCE]: { 10: 2, 20: 3, 30: 4, 40: 5, 50: 6 },
+  // (Inferno-only, 17 December, the user's "Increase the range of everything by 1-2 cells": the original's were
+  // strongholds 10, 15, 20 and resource cells 2, 3, 4, 5, 6)
+  [EnumYardType.STRONGHOLD]: { 30: 12, 40: 17, 50: 22 },
+  [EnumYardType.RESOURCE]: { 10: 3, 20: 4, 30: 6, 40: 7, 50: 8 },
 };
 
 /** Resource production rate in units per second per level (client displays as ×60/min). */

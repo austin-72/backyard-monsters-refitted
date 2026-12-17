@@ -3,7 +3,7 @@ import { ASObject, Vector, int, uint } from "as3";
 import { BitmapData } from "flash/display";
 import { Point, Rectangle } from "flash/geom";
 import { Dictionary } from "flash/utils";
-import { ImageCache, SingletonLock, SpriteData, SPRITES , GLOBAL } from "@game";
+import { ImageCache, SingletonLock, SpriteData, SPRITES , GLOBAL, IoMr3Lava } from "@game";
 
 export class MapRoom3AssetCache extends ASObject {
     static {
@@ -252,6 +252,13 @@ export class MapRoom3AssetCache extends ASObject {
                 list.push(MapRoom3AssetCache.ioWildMonsterBase(i));
             }
             list.push(MapRoom3AssetCache.IO_MINIMAP_GROUND);
+            // (17 December: the large lava pools' lava and the scenery along their shores: IoMr3Lava)
+            list.push(IoMr3Lava.TEX);
+            for (let pr of IoMr3Lava.PROPS) {
+                if (list.indexOf(pr[0]) < 0) {
+                    list.push(pr[0]);
+                }
+            }
             for (let f of MapRoom3AssetCache.IO_FIRES) {
                 list.push(f[0]);
             }

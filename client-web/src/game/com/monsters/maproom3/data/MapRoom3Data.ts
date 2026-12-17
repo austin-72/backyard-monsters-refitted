@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Point } from "flash/geom";
 import { Dictionary, getTimer } from "flash/utils";
-import { Bookmark, EnumYardType, IMapRoomCell, KEYS, LOGIN, PLEASEWAIT, MapRoom3, MapRoom3AllianceData, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, URLLoaderApi , GLOBAL } from "@game";
+import { Bookmark, EnumYardType, IMapRoomCell, KEYS, LOGIN, PLEASEWAIT, MapRoom3, MapRoom3AllianceData, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, URLLoaderApi , GLOBAL, IoMr3Wrap } from "@game";
 
 export class MapRoom3Data extends ASObject {
     static {
@@ -49,6 +49,11 @@ export class MapRoom3Data extends ASObject {
         }
         this.m_Width = serverData.width | 0;
         this.m_Height = serverData.height | 0;
+        // (Inferno-only, 17 December: the map wraps round: IoMr3Wrap)
+        if (GLOBAL.INFERNO_ONLY && this.m_Width > 0 && this.m_Height > 0) {
+            IoMr3Wrap.W = this.m_Width;
+            IoMr3Wrap.H = this.m_Height;
+        }
         this.m_BorderCell = new MapRoom3Cell(0, 0, MapRoom3TileSetManager.BORDER_CELL_HEIGHT, EnumYardType.BORDER);
         let _loc2_: int = (this.m_Width * this.m_Height) | 0;
         this.m_MapRoom3Cells = new Vector<MapRoom3Cell>(_loc2_, false, MapRoom3Cell);
@@ -65,8 +70,8 @@ export class MapRoom3Data extends ASObject {
 
     private static GenerateDefaultMapData(): any {
         let _loc4_: int = 0;
-        // (Inferno-only: Map Room 3 is 250 x 250 here, a quarter of the original's, as the server's)
-        let _loc1_: int = GLOBAL.INFERNO_ONLY ? 250 : 500;
+        // (Inferno-only: Map Room 3 is 400 x 400 here (17 December; 250 x 250 before), as the server's)
+        let _loc1_: int = GLOBAL.INFERNO_ONLY ? 400 : 500;
         let _loc2_: any = {};
         _loc2_.width = _loc1_;
         _loc2_.height = _loc1_;
@@ -125,7 +130,7 @@ export class MapRoom3Data extends ASObject {
             this.m_CellCreationIndexY;
             while (this.m_CellCreationIndexY < this.m_Height) {
                 index = this.GetCellIndex(this.m_CellCreationIndexX, this.m_CellCreationIndexY);
-                cellData = this.m_CreatingMapData.data[index];
+                cellData = this.m_CreatingMapData.data[index] || { "h": 0, "t": EnumYardType.EMPTY };
                 as3.vset(this.m_MapRoom3Cells, index, new MapRoom3Cell(this.m_CellCreationIndexX, this.m_CellCreationIndexY, cellData.h | 0, cellData.t | 0));
                 // Timeout check disabled for faster loading
                 // if(getTimer() - timer > CELL_CREATION_LOOP_TIMEOUT)
@@ -256,6 +261,10 @@ export class MapRoom3Data extends ASObject {
     }
 
     private GetCellIndex(param1: int, param2: int): int {
+        // (Inferno-only, 17 December: the map wraps round, so every x, y is a cell of it)
+        if (GLOBAL.INFERNO_ONLY && this.m_Width > 0 && this.m_Height > 0) {
+            return (((param2 % this.m_Height + this.m_Height) % this.m_Height) * this.m_Width + ((param1 % this.m_Width + this.m_Width) % this.m_Width)) | 0;
+        }
         return (param1 < 0 || param2 < 0 || param1 >= this.m_Width || param2 >= this.m_Height ? -1 : param2 * this.m_Width + param1) | 0;
     }
 
@@ -290,6 +299,10 @@ export class MapRoom3Data extends ASObject {
         while (_loc5_ < _loc4_) {
             _loc7_ = as3.vget(param1, _loc5_).cellX;
             _loc8_ = as3.vget(param1, _loc5_).cellY;
+            if (GLOBAL.INFERNO_ONLY) {
+                _loc7_ = IoMr3Wrap.x(_loc7_);
+                _loc8_ = IoMr3Wrap.y(_loc8_);
+            }
             if (!(_loc7_ < 0 || _loc7_ >= this.m_Width || _loc8_ < 0 || _loc8_ >= this.m_Height)) {
                 _loc9_ = MapRoomManager.instance.CalculateCellId(_loc7_, _loc8_);
                 if (!(this.m_ExpiryTimeByCellId.get(_loc9_) != null && (this.m_ExpiryTimeByCellId.get(_loc9_) == -1 || _loc3_ < this.m_ExpiryTimeByCellId.get(_loc9_)))) {
@@ -352,6 +365,11 @@ export class MapRoom3Data extends ASObject {
             }
             _loc3_ += _loc5_;
             _loc4_ += _loc6_;
+            // (Inferno-only, 17 December: the cells round a view across the map's side are the far side's)
+            if (GLOBAL.INFERNO_ONLY) {
+                _loc13_ = IoMr3Wrap.x(_loc13_);
+                _loc14_ = IoMr3Wrap.y(_loc14_);
+            }
             if (!(_loc13_ < 0 || _loc13_ >= this.m_Width || _loc14_ < 0 || _loc14_ >= this.m_Height)) {
                 _loc15_ = MapRoomManager.instance.CalculateCellId(_loc13_, _loc14_);
                 if (!(this.m_ExpiryTimeByCellId.get(_loc15_) != null && (this.m_ExpiryTimeByCellId.get(_loc15_) == -1 || _loc9_ < this.m_ExpiryTimeByCellId.get(_loc15_)))) {
@@ -496,9 +514,9 @@ export class MapRoom3Data extends ASObject {
         }
     }
 
-    /** Inferno-only: a stronghold no more: the places around it no longer in its range (20, the largest). */
+    /** Inferno-only: a stronghold no more: the places around it no longer in its range (22, the largest: 17 December, +2). */
     private ioUnlinkStronghold(c: MapRoom3Cell): void {
-        for (let t of this.GetHexCellsInRange(c, 20)) {
+        for (let t of this.GetHexCellsInRange(c, 22)) {
             MapRoom3Data.ioDrop(t.inRangeOfStrongholds, c);
         }
     }

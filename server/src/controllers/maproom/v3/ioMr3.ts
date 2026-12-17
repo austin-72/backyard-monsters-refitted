@@ -1,3 +1,4 @@
+import { mr3WildMoves } from "../../../services/maproom/v3/mr3Wild.js";
 import { z } from "zod";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
@@ -85,7 +86,7 @@ const MINIMAP_CODE: Record<number, number> = {
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): the whole map for the
  * minimap, one byte a cell, row by row (base64): 0 nothing, 1 a resource place, 2 a stronghold, 3 a defender, 4 a tribe
- * outpost, 5 a lava lake, 6 a tribe yard of Moloch's, 7 a stronghold of Moloch's (17 December: mr3CellTribe); then what players hold: 10 your home, 11 a place you hold, 12 your alliance's or a friendly one's, 13 a
+ * outpost, 5 a lava lake (8 a large pool's, 9 a spire wall's, 17 December), 6 a tribe yard of Moloch's, 7 a stronghold of Moloch's (17 December: mr3CellTribe); then what players hold: 10 your home, 11 a place you hold, 12 your alliance's or a friendly one's, 13 a
  * hostile's, 14 a neutral's (a home's code + 10: 20-24 the same, for a player's home).
  */
 export const ioMr3MinimapCtl: KoaController = async (ctx) => {
@@ -98,13 +99,18 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
     const base = new Uint8Array(W * H);
     for (const c of getGeneratedCells().values()) {
       // (5: a lava lake's cell)
-      let code = c.type !== undefined ? MINIMAP_CODE[c.type] : c.lake ? 5 : undefined;
+      // (17 December: 8 a large lava pool's cell, 9 a spire wall's: the game draws the pools from these, IoMr3Lava)
+      let code = c.type !== undefined ? MINIMAP_CODE[c.type] : c.pool ? 8 : c.wall ? 9 : c.lake ? 5 : undefined;
       if ((code === 4 || code === 2) && mr3CellTribe(c.x, c.y).moloch) code = code === 4 ? 6 : 7;
       if (code && c.x >= 0 && c.x < W && c.y >= 0 && c.y < H) base[c.y * W + c.x] = code;
     }
     ioMinimapBase = base;
   }
   const map = Uint8Array.from(ioMinimapBase);
+  // (17 December: the tribe yards that moved on this world (mr3Wild): where they stand, and the spots they left)
+  const moves = mr3WildMoves(user.save.worldid ?? "");
+  for (const [x, y] of moves.gone) map[y * W + x] = 0;
+  for (const [x, y, moloch] of moves.at) map[y * W + x] = moloch ? 6 : 4;
   const held = await postgres.em.find(
     WorldMapCell,
     { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: { $gt: 0 }, destroyed_at: null },

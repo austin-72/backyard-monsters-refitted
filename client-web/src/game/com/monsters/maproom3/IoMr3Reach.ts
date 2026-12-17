@@ -1,6 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, int, uint } from "as3";
 import { Graphics } from "flash/display";
+import { GLOBAL, IoMr3Wrap } from "@game";
 
 /**
  * Inferno-only (17 December, admintester's #120: "the range circles are not drawing the accurate hexes, fix this and only
@@ -34,6 +35,10 @@ export class IoMr3Reach extends ASObject {
 
     /** The hex distance between two cells (odd rows shifted right). */
     public static hexDistance(x1: int, y1: int, x2: int, y2: int): int {
+        // (17 December: the map wraps round: the shortest way, IoMr3Wrap)
+        if (GLOBAL.INFERNO_ONLY) {
+            return IoMr3Wrap.distance(x1, y1, x2, y2);
+        }
         let q1: int = (x1 - ((y1 - (y1 & 1)) >> 1)) | 0;
         let q2: int = (x2 - ((y2 - (y2 & 1)) >> 1)) | 0;
         let s1: int = (-q1 - y1) | 0;
@@ -53,15 +58,18 @@ export class IoMr3Reach extends ASObject {
             let cx: int = c.cellX | 0;
             let cy: int = c.cellY | 0;
             let r: int = Math.max(1, c.attackRange | 0) | 0;
-            for (let y: int = Math.max(0, cy - r); y <= Math.min(h - 1, cy + r); y++) {
-                for (let x: int = Math.max(0, cx - r - 1); x <= Math.min(w - 1, cx + r + 1); x++) {
-                    if (IoMr3Reach.hexDistance(cx, cy, x, y) <= r) {
-                        inside[y * w + x] = 1;
+            // (17 December, the user's "make the side wrap": a reach over the map's side goes on at the other; the rows'
+            // shift lines up across it, the height being even)
+            for (let y: int = (cy - r) | 0; y <= cy + r; y++) {
+                for (let x: int = (cx - r - 1) | 0; x <= cx + r + 1; x++) {
+                    if (IoMr3Wrap.flat(cx, cy, x, y) <= r) {
+                        inside[(((y % h) + h) % h) * w + (((x % w) + w) % w)] = 1;
                     }
                 }
             }
         }
-        let at = (x: int, y: int): int => (x < 0 || y < 0 || x >= w || y >= h ? 0 : inside[y * w + x]);
+        // (round the wrap: no edge drawn where the reach goes on over the map's side)
+        let at = (x: int, y: int): int => inside[(((y % h) + h) % h) * w + (((x % w) + w) % w)];
         let hs: any[] = [];
         let vs: any[] = [];
         // edges along the top of each row y (between rows y-1 and y), joined into runs
@@ -155,13 +163,17 @@ export class IoMr3Reach extends ASObject {
      * and one out of it. A hex: 104 wide, 68 tall, rows 50 apart, odd rows shifted half a hex right (MapRoom3CellGraphic).
      * Drawn again only when the places or their ranges change; false when nothing changed.
      */
-    public static drawHex(gFill: Graphics, gEdge: Graphics, places: any, w: int, h: int, edgeWidth: number, force: boolean = false): boolean {
+    public static drawHex(gFill: Graphics, gEdge: Graphics, places: any, w: int, h: int, edgeWidth: number, force: boolean = false, copies: any[] = null): boolean {
         let list: any[] = [];
         for (let c of as3.values(places)) {
             list.push(c);
         }
         IoMr3Reach.make(list, w, h);
-        let key: string = IoMr3Reach._key + "|" + edgeWidth;
+        // (17 December: the map wraps round: drawn at each copy of the map the view shows, [dx, dy] whole maps over)
+        if (copies == null || copies.length == 0) {
+            copies = [[0, 0]];
+        }
+        let key: string = IoMr3Reach._key + "|" + edgeWidth + "|" + copies.join(";");
         if (!force && key == IoMr3Reach._hexKey) {
             return false;
         }
@@ -177,10 +189,13 @@ export class IoMr3Reach extends ASObject {
         const BOT: number = 68;
         const SIDE: number = 50;
         gFill.beginFill(0xFFFFFF, 1);
+        for (let cp of copies) {
+        let cx0: number = cp[0] * w * W;
+        let cy0: number = cp[1] * h * ROW;
         for (let e of IoMr3Reach._f) {
             let y: int = e[0] | 0;
-            let ox: number = (y & 1) * W * 0.5;
-            let y0: number = y * ROW;
+            let ox: number = cx0 + (y & 1) * W * 0.5;
+            let y0: number = cy0 + y * ROW;
             gFill.moveTo(ox + e[1] * W, y0 + SIDE);
             gFill.lineTo(ox + e[1] * W, y0 + TOP);
             for (let x: int = e[1]; x < e[2]; x++) {
@@ -193,9 +208,12 @@ export class IoMr3Reach extends ASObject {
                 gFill.lineTo(ox + x * W, y0 + SIDE);
             }
         }
+        }
         gFill.endFill();
         gEdge.lineStyle(edgeWidth, 0xFFFFFF, 0.9);
         let inside = (x: int, y: int): boolean => {
+            x = (((x % w) + w) % w) | 0;
+            y = (((y % h) + h) % h) | 0;
             for (let e of IoMr3Reach._rows[y] || []) {
                 if (x >= e[1] && x < e[2]) {
                     return true;
@@ -203,11 +221,14 @@ export class IoMr3Reach extends ASObject {
             }
             return false;
         };
+        for (let cp of copies) {
+        let cx0: number = cp[0] * w * W;
+        let cy0: number = cp[1] * h * ROW;
         for (let e of IoMr3Reach._f) {
             let y: int = e[0] | 0;
             let odd: boolean = (y & 1) == 1;
-            let ox: number = (y & 1) * W * 0.5;
-            let y0: number = y * ROW;
+            let ox: number = cx0 + (y & 1) * W * 0.5;
+            let y0: number = cy0 + y * ROW;
             for (let x: int = e[1]; x < e[2]; x++) {
                 let L: number = ox + x * W;
                 // the six sides: E, W, NE, NW, SE, SW (odd rows shifted right: the server's getHexNeighborOffsets)
@@ -238,6 +259,7 @@ export class IoMr3Reach extends ASObject {
                     gEdge.lineTo(L, y0 + SIDE);
                 }
             }
+        }
         }
         gEdge.lineStyle();
         return true;

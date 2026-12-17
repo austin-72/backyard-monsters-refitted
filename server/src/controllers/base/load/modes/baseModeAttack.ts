@@ -1,3 +1,4 @@
+import { mr3WildGen } from "../../../../services/maproom/v3/mr3Wild.js";
 import { applyDueRepair } from "../../../../services/maproom/v3/mr3Repair.js";
 import { Status } from "../../../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../../../middleware/clientSafeError.js";
@@ -15,7 +16,6 @@ import { isUnder } from "../../../../services/maproom/v2/underworld.js";
 import { underworldConfig } from "../../../../config/UnderworldConfig.js";
 import { validateRange } from "../../../../services/maproom/v2/validateRange.js";
 import { ioMr1CheckTarget } from "../../../../services/maproom/v1/ioMapRoom1.js";
-import { getGeneratedCells, cellKey } from "../../../../services/maproom/v3/generateCells.js";
 import { infernoOnlyConfig } from "../../../../config/InfernoOnlyConfig.js";
 import { createAttackLog } from "../../../../services/base/createAttackLog.js";
 import { updateResources, Operation } from "../../../../services/base/updateResources.js";
@@ -181,7 +181,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
       if (!world) throw new Error("No world found.");
 
       if (mapversion === MapRoomVersion.V3) {
-        const genCell = getGeneratedCells().get(cellKey(cellX, cellY));
+        // (17 December: a tribe yard that moved stands where it is now: mr3Wild)
+        const genCell = mr3WildGen(userSave.worldid, cellX, cellY);
 
         cell = new WorldMapCell(world, cellX, cellY, genCell?.altitude ?? 0);
         cell.uid = save.saveuserid;

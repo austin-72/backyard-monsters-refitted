@@ -1,3 +1,6 @@
+import { mr3WildEvict } from "./mr3Wild.js";
+import { RequestContext } from "@mikro-orm/core";
+import { logger } from "../../../utils/logger.js";
 import { postgres, redis } from "../../../server.js";
 import { roleOf } from "../../../chat/chatModeration.js";
 import { User } from "../../../database/models/user.model.js";
@@ -12,7 +15,7 @@ import { infernoOnlyConfig, mapRoom3Enabled } from "../../../config/InfernoOnlyC
 import { IO_MR3_ECONOMY, MIN_PLAYER_DISTANCE, PLAYER_RANGE, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
 import { isStaff } from "../../admin/admin.js";
 import { tagOf } from "../../alliance/allianceTag.js";
-import { getGeneratedCells, cellKey } from "./generateCells.js";
+import { isDeadCell, getGeneratedCells, cellKey } from "./generateCells.js";
 import { getHexDistance } from "./getHexNeighborOffsets.js";
 import { mr3CellTribe } from "./mr3Tribes.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
@@ -78,14 +81,12 @@ export const requireMr3 = async (ctx: any, next: () => Promise<unknown>) => {
 
 // ---- a player's place ----------------------------------------------------------------------------------------------
 
-const EDGE_MARGIN = 3;
-
 /** A cell a home may take: no structure (a tribe outpost may be built over: it is only a wild yard), no one's cell. */
 const freeForHome = (db: { base_type: number; uid: number } | undefined, x: number, y: number): boolean => {
   if (db) return db.base_type === EnumYardType.OUTPOST && !db.uid;
   const gen = getGeneratedCells().get(cellKey(x, y));
-  // (Inferno-only: not in a lava lake)
-  if (gen?.lake) return false;
+  // (Inferno-only: not in a lava lake or pool, nor in a spire wall)
+  if (isDeadCell(gen)) return false;
   return gen?.type === undefined || gen.type === EnumYardType.OUTPOST;
 };
 
@@ -102,19 +103,21 @@ const findHomePlace = async (worldid: string, notUser: number): Promise<{ x: num
   const homes = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3, base_type: EnumYardType.PLAYER, uid: { $gt: 0, $ne: notUser } }, { fields: ["x", "y"] });
   const taken = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3 }, { fields: ["x", "y", "base_type", "uid"] });
   const byKey = new Map(taken.map((c) => [cellKey(c.x, c.y), c]));
-  const span = MapRoom3.WIDTH - 2 * EDGE_MARGIN;
+  // (17 December: the map wraps round, so it has no edge to keep off: anywhere on it)
+  const W = MapRoom3.WIDTH;
+  const H = MapRoom3.HEIGHT;
   const ok = (x: number, y: number) =>
     freeForHome(byKey.get(cellKey(x, y)), x, y) && homes.every((h) => getHexDistance(h.x, h.y, x, y) >= MIN_PLAYER_DISTANCE);
   for (let i = 0; i < 400; i++) {
-    const x = EDGE_MARGIN + Math.floor(Math.random() * span);
-    const y = EDGE_MARGIN + Math.floor(Math.random() * span);
+    const x = Math.floor(Math.random() * W);
+    const y = Math.floor(Math.random() * H);
     if (ok(x, y)) return { x, y };
   }
-  const start = Math.floor(Math.random() * span * span);
-  for (let k = 0; k < span * span; k++) {
-    const n = (start + k) % (span * span);
-    const x = EDGE_MARGIN + (n % span);
-    const y = EDGE_MARGIN + Math.floor(n / span);
+  const start = Math.floor(Math.random() * W * H);
+  for (let k = 0; k < W * H; k++) {
+    const n = (start + k) % (W * H);
+    const x = n % W;
+    const y = Math.floor(n / W);
     if (ok(x, y)) return { x, y };
   }
   throw mr3Refusal("Map Room 3 is full on your world.");
@@ -128,6 +131,8 @@ const placeHome = async (user: User, save: Save, x: number, y: number): Promise<
     if (c.save) em.remove(c.save);
     em.remove(c);
   }
+  // (17 December: a tribe yard that moved here (mr3Wild) goes somewhere else)
+  await mr3WildEvict(save.worldid!, x, y);
   const world = em.getReference(World, save.worldid!);
   const gen = getGeneratedCells().get(cellKey(x, y));
   const home = new WorldMapCell(world, x, y, gen?.altitude ?? 50);
@@ -458,4 +463,29 @@ export const mr3Status = async () => {
   const rows = await postgres.em.getConnection().execute<{ n: string }[]>(
     `SELECT count(*)::int AS n FROM bym.world_map_cell WHERE map_version = 3 AND base_type = ? AND uid > 0`, [EnumYardType.PLAYER]);
   return { public: await mr3Public(), homes: Number(rows[0]?.n) || 0 };
+};
+
+/**
+ * Inferno-only (17 December: the map is 400 x 400 now, a quarter of it lava pools and spire walls): a Map Room 3 home that
+ * the new map puts in a lava pool or lake or a spire wall moves to a free place (as an admin's move: no wait started).
+ * Run at the server's start; nothing for homes on open ground.
+ */
+export const mr3RehomeFromDeadGround = async (): Promise<number> => {
+  if (!infernoOnlyConfig.enabled) return 0;
+  return RequestContext.create(postgres.orm.em, async () => {
+    const homes = await postgres.em.find(WorldMapCell, { map_version: MapRoomVersion.V3, base_type: EnumYardType.PLAYER, uid: { $gt: 0 } });
+    let moved = 0;
+    for (const home of homes) {
+      if (!isDeadCell(getGeneratedCells().get(cellKey(home.x, home.y)))) continue;
+      const user = await postgres.em.findOne(User, { userid: home.uid }, { populate: ["save"] });
+      if (!user?.save) continue;
+      try {
+        await moveMr3Home(user, user.save, true);
+        moved++;
+      } catch (err) {
+        logger.error(`Map Room 3: could not move a home off the dead ground: ${err}`);
+      }
+    }
+    return moved;
+  });
 };

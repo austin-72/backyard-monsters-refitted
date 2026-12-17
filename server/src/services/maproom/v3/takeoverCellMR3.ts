@@ -1,3 +1,4 @@
+import { getDefenderCoords } from "./getDefenderCoords.js";
 import { BaseType } from "../../../enums/Base.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { Save } from "../../../database/models/save.model.js";
@@ -13,7 +14,6 @@ import {
 } from "../../../config/MapRoom3Config.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { cellKey, getGeneratedCells } from "./generateCells.js";
-import { getHexNeighborOffsets } from "./getHexNeighborOffsets.js";
 import { isMR3Structure } from "./utils/isMR3Structure.js";
 import { logger } from "../../../utils/logger.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
@@ -171,8 +171,9 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
     case EnumYardType.FORTIFICATION: {
       const cells = getGeneratedCells();
 
-      for (const [dx, dy] of getHexNeighborOffsets(cell.y)) {
-        const neighbor = cells.get(cellKey(cell.x + dx, cell.y + dy));
+      // (17 December: across the map's sides too: it wraps round)
+      for (const [nx, ny] of getDefenderCoords(cell.x, cell.y)) {
+        const neighbor = cells.get(cellKey(nx, ny));
 
         if (!neighbor) continue;
 

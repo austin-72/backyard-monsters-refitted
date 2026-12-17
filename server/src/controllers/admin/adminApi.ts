@@ -1,3 +1,4 @@
+import { reloadMr3Wild, sweepMr3Wild } from "../../services/maproom/v3/mr3Wild.js";
 import { readFileSync } from "fs";
 import { gauntletProgress, gauntletWindow, isGauntletBaseId, resetGauntlet, setGauntletOverride } from "../../services/events/gauntlet.js";
 import { hfoAdminNextDay, hfoAdminReset, hfoAdminStart, hfoCounts, hfoFinalWaveWon, hfoProgress, setHfoEnabled } from "../../services/events/hfo.js";
@@ -243,6 +244,15 @@ const actions: Record<string, Action> = {
     await setMr3Public(state === "on");
     await logAdminAction(admin, state === "on" ? "mr3-public-on" : "mr3-public-off", null, "");
     return { mr3: await mr3Status() };
+  },
+
+  // Map Room 3's wrecked tribe yards (services/maproom/v3/mr3Wild.ts): read again from the table, and those wrecked 12
+  // hours ago or more moved now, not at the minute's sweep (for testing)
+  mr3WildSweep: async (admin) => {
+    await reloadMr3Wild();
+    const moved = await sweepMr3Wild();
+    await logAdminAction(admin, "mr3-wild-sweep", null, `${moved} moved`);
+    return { moved };
   },
 
   // A player's Map Room 3 home moved somewhere free (no wait, theirs isn't started)

@@ -1,3 +1,5 @@
+import { mr3WildDown } from "../../../services/maproom/v3/mr3Wild.js";
+import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
 import { rewardCredits } from "../../../game-data/store/purchaseKeys.js";
 import { acceptedInvites } from "../../../services/user/referrals.js";
 import { flushWithFreshTotals, trackTotals } from "../../../services/base/freshTotals.js";
@@ -522,6 +524,10 @@ export const baseSave: KoaController = async (ctx) => {
         });
 
         if (cell && !cell.destroyed_at) cell.destroyed_at = new Date();
+        // (Inferno-only, 17 December, the user's: a Map Room 3 tribe yard wrecked 90% or more stays 12 hours, then
+        // stands whole somewhere else on the map: services/maproom/v3/mr3Wild.ts)
+        if (infernoOnlyConfig.enabled && isMr3BaseId(String(baseSave.baseid)))
+          await mr3WildDown(baseSave.worldid, String(baseSave.baseid)).catch((err) => logger.error(`Map Room 3 respawns: ${err}`));
       }
     }
     // Grant damage protection to the defender main yard when the attack ends.

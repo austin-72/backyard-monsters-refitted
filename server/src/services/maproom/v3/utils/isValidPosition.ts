@@ -1,4 +1,3 @@
-import { CELL_EDGE } from "../../../../config/MapRoom3Config.js";
 import { MapRoom3 } from "../../../../enums/MapRoom.js";
 
 /**
@@ -9,8 +8,6 @@ import { MapRoom3 } from "../../../../enums/MapRoom.js";
  * @returns True if the position is within the valid playable area (excluding edge cells)
  */
 export const isValidPosition = (x: number, y: number): boolean => {
-  return (
-    x >= CELL_EDGE && x < MapRoom3.WIDTH - CELL_EDGE &&
-    y >= CELL_EDGE && y < MapRoom3.HEIGHT - CELL_EDGE
-  );
+  // (Inferno-only, 17 December: the map wraps round, so it has no edge: every cell on it)
+  return x >= 0 && x < MapRoom3.WIDTH && y >= 0 && y < MapRoom3.HEIGHT;
 };

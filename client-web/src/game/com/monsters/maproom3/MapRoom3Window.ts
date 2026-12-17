@@ -1,12 +1,12 @@
 import * as as3 from "as3";
 import { Vector, int, uint } from "as3";
-import { BitmapData, Shape, Sprite } from "flash/display";
+import { BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
-import { ColorTransform, Matrix, Point } from "flash/geom";
+import { ColorTransform, Matrix, Point, Rectangle } from "flash/geom";
 import { Timer, getTimer } from "flash/utils";
 import { pick as pickAt } from "flash/display/core";
-import { ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
+import { ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoMr3Wrap, IoMr3Lava, IoMr3Filters, IoMr3Relief, MapRoom3AssetCache, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
 export class MapRoom3Window extends Sprite {
     static {
@@ -122,9 +122,22 @@ export class MapRoom3Window extends Sprite {
         this.m_ScrollingCanvas = new Sprite();
         this.m_ScrollingCanvas.mouseEnabled = false;
         this.addChild(this.m_ScrollingCanvas);
+        // (Inferno-only, 17 December: the large lava pools, under the ground's patches and the places: IoMr3Lava)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioLavaLayer = new Sprite();
+            this.ioLavaLayer.mouseEnabled = false;
+            this.ioLavaLayer.mouseChildren = false;
+            this.m_ScrollingCanvas.addChild(this.ioLavaLayer);
+        }
         this.m_BaseLayer = new Sprite();
         this.m_BaseLayer.mouseEnabled = false;
         this.m_ScrollingCanvas.addChild(this.m_BaseLayer);
+        // (Inferno-only, 17 December, the user's "Add depth for the different terrains like in MR2, but smooth depth": the
+        // ground's heights shaded over it and its patches, under the places: IoMr3Relief)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioReliefLayer = new Shape();
+            this.m_ScrollingCanvas.addChild(this.ioReliefLayer);
+        }
         this.m_RangeAlphaLayer = new Sprite();
         this.m_RangeAlphaLayer.mouseEnabled = false;
         this.m_RangeAlphaLayer.mouseChildren = false;
@@ -261,6 +274,57 @@ export class MapRoom3Window extends Sprite {
     /** Inferno-only: the strongholds' lights (MapRoom3CellGraphic.DrawBuffedEffect). */
     public ioBuffLayer: Sprite;
 
+    /** Inferno-only (17 December): the large lava pools (IoMr3Lava). */
+    public ioLavaLayer: Sprite;
+    public ioReliefLayer: Shape;
+    private ioReachOff: boolean;
+    private ioLavaArt: boolean;
+
+    /** The pools drawn near the view (UpdateMap): the part of the map in sight, in its own pixels. */
+    private ioDrawLava(): void {
+        if (!this.ioLavaLayer || !this.m_ScrollingCanvas) {
+            return;
+        }
+        // (drawn again once the lava's picture has come: drawn plain orange until then)
+        let art: boolean = MapRoom3AssetCache.instance.GetAsset(IoMr3Lava.TEX) != null;
+        if (art != this.ioLavaArt) {
+            this.ioLavaArt = art;
+            IoMr3Lava.clear(this.ioLavaLayer);
+        }
+        let s: number = this.m_ScrollingCanvas.scaleX;
+        let v: Rectangle = new Rectangle((GLOBAL.StageX - this.m_ScrollingCanvas.x) / s, (GLOBAL.StageY - this.m_ScrollingCanvas.y) / s, GLOBAL.StageWidth / s, GLOBAL.StageHeight / s);
+        IoMr3Lava.update(this.ioLavaLayer, v);
+        if (this.ioReliefLayer) {
+            let g: Graphics = this.ioReliefLayer.graphics;
+            g.clear();
+            IoMr3Relief.fill(g, v.x - 60, v.y - 60, v.width + 120, v.height + 120);
+        }
+    }
+
+    /** Inferno-only (17 December): the filters changed (IoMr3Filters): the places, the reach and the maps drawn again. */
+    public ioFiltersChanged(): void {
+        if (this.ioCleared) {
+            return;
+        }
+        this.ioLastRefresh = 0;
+        this.Refresh();
+        this.ioDrawReach();
+        if (this.ioLod) {
+            this.ioLod.redraw();
+        }
+        if (MapRoom3.mapRoom3WindowHUD && MapRoom3.mapRoom3WindowHUD.ioMinimap) {
+            (MapRoom3.mapRoom3WindowHUD.ioMinimap as any).drawMarks();
+        }
+    }
+
+    /** The pools' cells came (or changed): drawn anew. */
+    public ioLavaChanged(): void {
+        if (this.ioLavaLayer) {
+            IoMr3Lava.clear(this.ioLavaLayer);
+            this.ioDrawLava();
+        }
+    }
+
     /** Inferno-only (17 December): one's own places' reach, its hexes filled and one outline round them (IoMr3Reach.drawHex). */
     private ioReachFill: Shape = null;
     private ioReachEdge: Shape = null;
@@ -285,9 +349,33 @@ export class MapRoom3Window extends Sprite {
             this.m_RangeGlowLayer.addChildAt(this.ioReachEdge, 0);
         }
         // (as thick on screen at every zoom, as the edges were)
+        // (17 December: the filters' "My reach" off: none)
+        if (!IoMr3Filters.reach) {
+            this.ioReachFill.graphics.clear();
+            this.ioReachEdge.graphics.clear();
+            this.ioReachOff = true;
+            return;
+        }
+        if (this.ioReachOff) {
+            this.ioReachOff = false;
+            fresh = true;
+        }
         let s: number = Math.max(0.25, this.ioDrawScale);
         let width: number = Math.round((3 / s) * 4) / 4;
-        IoMr3Reach.drawHex(this.ioReachFill.graphics, this.ioReachEdge.graphics, this.m_MapData.playerOwnedCells, this.m_MapData.mapWidth | 0, this.m_MapData.mapHeight | 0, width, fresh);
+        // (17 December: the map wraps round: drawn on each copy of the map the view reaches into)
+        let copies: any[] = [];
+        if (this.m_CenterPoint) {
+            let mw: int = this.m_MapData.mapWidth | 0;
+            let mh: int = this.m_MapData.mapHeight | 0;
+            let bw: int = (this.GetBufferWidth() * 0.5 + 2) | 0;
+            let bh: int = (this.GetBufferHeight() * 0.5 + 2) | 0;
+            for (let ky: int = Math.floor((this.m_CenterPoint.y - bh) / mh) | 0; ky <= Math.floor((this.m_CenterPoint.y + bh) / mh); ky++) {
+                for (let kx: int = Math.floor((this.m_CenterPoint.x - bw) / mw) | 0; kx <= Math.floor((this.m_CenterPoint.x + bw) / mw); kx++) {
+                    copies.push([kx, ky]);
+                }
+            }
+        }
+        IoMr3Reach.drawHex(this.ioReachFill.graphics, this.ioReachEdge.graphics, this.m_MapData.playerOwnedCells, this.m_MapData.mapWidth | 0, this.m_MapData.mapHeight | 0, width, fresh, copies);
     }
 
     /** Inferno-only: the fires under the places (ground, props) and over them (wrecked places): MapRoom3CellGraphic.ioAddFire. */
@@ -377,6 +465,11 @@ export class MapRoom3Window extends Sprite {
         if (param1 != null) {
             this.m_CenterPoint.x = param1.x;
             this.m_CenterPoint.y = param1.y;
+            // (Inferno-only, 17 December: opened again where it was, on the map itself, not a copy far round)
+            if (GLOBAL.INFERNO_ONLY) {
+                this.m_CenterPoint.x = IoMr3Wrap.x(param1.x);
+                this.m_CenterPoint.y = IoMr3Wrap.y(param1.y);
+            }
         }
         this.CenterOn(this.m_CenterPoint);
     }
@@ -426,6 +519,10 @@ export class MapRoom3Window extends Sprite {
 
     private OnMouseDown(param1: MouseEvent): void {
         this.ioStoppedFlight = false;
+        // (Inferno-only, 17 December: a press on the map closes the filters' panel, as Map Room 2's)
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.mapRoom3WindowHUD && MapRoom3.mapRoom3WindowHUD.ioFilters) {
+            MapRoom3.mapRoom3WindowHUD.ioFilters.ioStageDown(param1.target as any);
+        }
         // (Inferno-only: a drag stops a move under way where it is; it fought the move's tween, which snapped it back)
         if (GLOBAL.INFERNO_ONLY && this.m_CenterPointForLoadingLocked) {
             // (and the click it makes opens nothing: loop 3, it opened whatever place had flown under the pointer)
@@ -599,6 +696,10 @@ export class MapRoom3Window extends Sprite {
             }
         }
         this.ioFireLayer = null;
+        if (this.ioLavaLayer) {
+            IoMr3Lava.clear(this.ioLavaLayer);
+            this.ioLavaLayer = null;
+        }
         this.ioFireTopLayer = null;
         if (this.ioBuffLayer) {
             this.m_ScrollingCanvas.removeChild(this.ioBuffLayer);
@@ -699,13 +800,32 @@ export class MapRoom3Window extends Sprite {
         return new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
     }
 
+    /**
+     * Inferno-only (17 December, the user's "make the side wrap"): a place (any x, y: wrapped onto the map) as its copy
+     * nearest the middle of the view, where the map is laid out now: going there is the short way round.
+     */
+    public ioNearest(at: Point): Point {
+        let x: int = IoMr3Wrap.x(at.x);
+        let y: int = IoMr3Wrap.y(at.y);
+        let c: Point = this.m_CenterPoint;
+        if (!c) {
+            return new Point(x, y);
+        }
+        return new Point(IoMr3Wrap.nearX(x, c.x) | 0, IoMr3Wrap.nearY(y, c.y) | 0);
+    }
+
+    /** Inferno-only: the middle of the view on the map (wrapped onto it, 0 .. its size). */
+    public get ioCenterOnMap(): Point {
+        return this.m_CenterPoint ? new Point(IoMr3Wrap.x(this.m_CenterPoint.x), IoMr3Wrap.y(this.m_CenterPoint.y)) : null;
+    }
+
     /** Inferno-only: the map moved to a place from the minimap (`final`: the drag is over, a place to go Back from). */
     public ioGoTo(at: Point, final: boolean): void {
         if (this.ioCleared || !at) {
             return;
         }
-        // (only places on the map: "999,999" typed into Find is its edge)
-        at = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
+        // (17 December: the map wraps round: the place's copy nearest the view)
+        at = this.ioNearest(at);
         if (final) {
             this.ioRemember();
         }
@@ -720,7 +840,7 @@ export class MapRoom3Window extends Sprite {
         if (this.ioCleared || !at || !this.m_ScrollingCanvas) {
             return;
         }
-        at = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
+        at = this.ioNearest(at);
         if (this.ioLod) {
             this.ioCloseLod();
             this.ioZoomTo(MapRoom3Window.IO_ZOOMS[1], NaN, NaN, 0);
@@ -762,7 +882,7 @@ export class MapRoom3Window extends Sprite {
         if (!GLOBAL.INFERNO_ONLY || !this.m_CenterPoint || this.m_CenterPointForLoadingLocked) {
             return;
         }
-        let here: any[] = [this.m_CenterPoint.x | 0, this.m_CenterPoint.y | 0];
+        let here: any[] = [IoMr3Wrap.x(this.m_CenterPoint.x), IoMr3Wrap.y(this.m_CenterPoint.y)];
         let last: any[] = MapRoom3Window.ioBack.length ? MapRoom3Window.ioBack[MapRoom3Window.ioBack.length - 1] : null;
         if (last && Math.abs(last[0] - here[0]) + Math.abs(last[1] - here[1]) < 2) {
             return;
@@ -801,8 +921,8 @@ export class MapRoom3Window extends Sprite {
                 this.ioCloseLod();
                 this.ioZoomTo(MapRoom3Window.IO_ZOOMS[1], NaN, NaN, 0);
             }
-            // (a place on the map only: a link in chat could say 999,999)
-            param1 = new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, param1.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, param1.y | 0)));
+            // (17 December: the map wraps round: the place's copy nearest the view, so the map goes the short way round)
+            param1 = this.ioNearest(param1);
             // (the move before this one opens no card at its end)
             this.ioPendingCard = null;
             TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
@@ -929,6 +1049,9 @@ export class MapRoom3Window extends Sprite {
         let _loc23_: number = NaN;
         this.AdjustCenterPoint();
         this.DrawBackground();
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioDrawLava();
+        }
         this.DrawRangeAlphaLayer(this.m_RangeAlphaLayer);
         this.DrawRangeAlphaLayer(this.m_MouseoverRangeAlphaLayer);
         _loc2_ = this.GetBufferWidth();
@@ -1049,8 +1172,14 @@ export class MapRoom3Window extends Sprite {
                 _loc14_ = null;
                 if (_loc16_ != null && _loc13_ < _loc16_.length) {
                     _loc14_ = as3.vget(_loc16_, _loc13_++);
-                    _loc10_ = _loc14_.cellX;
-                    _loc11_ = _loc14_.cellY;
+                    // (Inferno-only, 17 December: the map wraps round: the place's copy nearest this cell of the view)
+                    if (GLOBAL.INFERNO_ONLY) {
+                        _loc10_ = IoMr3Wrap.nearX(_loc14_.cellX, (_loc8_ + _loc5_) | 0) | 0;
+                        _loc11_ = IoMr3Wrap.nearY(_loc14_.cellY, (_loc9_ + _loc6_) | 0) | 0;
+                    } else {
+                        _loc10_ = _loc14_.cellX;
+                        _loc11_ = _loc14_.cellY;
+                    }
                 }
             }
             _loc7_++;
@@ -1085,6 +1214,10 @@ export class MapRoom3Window extends Sprite {
             return;
         }
         if (!MapRoom3Tutorial.instance.isClickableCell(_loc2_.cell)) {
+            return;
+        }
+        // (Inferno-only, 17 December: a place the filters hide opens nothing)
+        if (GLOBAL.INFERNO_ONLY && IoMr3Filters.look(_loc2_.cell) <= 0) {
             return;
         }
         this.SetSelectedCellGraphic(_loc2_);
@@ -1498,6 +1631,10 @@ export class MapRoom3Window extends Sprite {
     }
 
     private AdjustHorizontalBounds(param1: int): int {
+        // (Inferno-only, 17 December, the user's "make the side wrap": the map goes on round, no edge to stop at)
+        if (GLOBAL.INFERNO_ONLY) {
+            return param1;
+        }
         let _loc2_: number = 0;
         _loc2_ = (MapRoom3CellGraphic.HEX_WIDTH * this.m_ScrollingCanvas.scaleX) | 0;
         // (Inferno-only, 16 December: the cell's size unrounded: 0.75, 0.35 and 0.25 give fractions, and rounding them
@@ -1517,6 +1654,9 @@ export class MapRoom3Window extends Sprite {
     }
 
     private AdjustVerticalBounds(param1: int): int {
+        if (GLOBAL.INFERNO_ONLY) {
+            return param1;
+        }
         let _loc2_: number = 0;
         let _loc3_: number = 0;
         _loc2_ = (MapRoom3CellGraphic.HEX_HEIGHT * this.m_ScrollingCanvas.scaleY) | 0;

@@ -31,6 +31,9 @@ const canOverride = (dbCell: WorldMapCell | null, genCell: GeneratedCell | undef
   // No database cell, check generated cell
   if (genCell?.type !== undefined) return genCell.type === EnumYardType.OUTPOST;
 
+  // (Inferno-only, 17 December: not the dead ground: lava, spire walls)
+  if (genCell?.lake || genCell?.wall) return false;
+
   // No database cell, no generated structure = terrain/empty, can override
   return true;
 };
@@ -57,11 +60,11 @@ export const findFreeSector = async (world: World, em: EntityManager<PostgreSqlD
   const genCellsByCoord = getGeneratedCells();
 
   // Define safe zone boundaries (avoid edges to ensure defender positions fit)
-  const EDGE_MARGIN = 3;
-  const MIN_X = EDGE_MARGIN;
-  const MAX_X = MapRoom3.WIDTH - EDGE_MARGIN;
-  const MIN_Y = EDGE_MARGIN;
-  const MAX_Y = MapRoom3.HEIGHT - EDGE_MARGIN;
+  // (17 December: the map wraps round: no edge to keep off, the defenders' cells are across it: getDefenderCoords)
+  const MIN_X = 0;
+  const MAX_X = MapRoom3.WIDTH;
+  const MIN_Y = 0;
+  const MAX_Y = MapRoom3.HEIGHT;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
     // Generate random position within safe boundaries

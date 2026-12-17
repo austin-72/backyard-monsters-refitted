@@ -18,8 +18,11 @@ export enum MapRoom2 {
 export enum MapRoom3 {
   // Inferno-only (15 December, the user's: a quarter of the original's 500 x 500, as Map Room 2's 800 x 800 became
   // 400 x 400; 625 players, as Map Room 2's worlds; structures are generated in proportion: generateCells.ts)
-  WIDTH = 250,
-  HEIGHT = 250,
+  // (17 December, the user's: "Change the size of the MR3 map (from 250x250 to 400x400) and make the side wrap": its sides
+  // meet, left and right, top and bottom: getHexDistance, wrapX, wrapY. HEIGHT stays even, so the odd rows' shift lines up
+  // across the wrap.)
+  WIDTH = 400,
+  HEIGHT = 400,
   MAX_PLAYERS = 625,
 }
 

@@ -337,6 +337,9 @@ The `backup` service backs up the database every day at 4:00 (Chicago time by de
 - A player's card has a **Map Room 3** row: their home, the resource cells and strongholds they hold, what the cells
   add an hour and to storage, and how long before they may move their home again. **Move MR3 home** moves it to a
   free place now (for a player stuck or boxed in), without starting their own once-a-day wait.
+- Since 17 December the map is 400 x 400 and wraps round (its sides meet). About a quarter of it is lava pools and rock
+  spire walls, where nothing stands. A tribe yard wrecked 90% or more stays 12 hours, then stands whole somewhere else on
+  the map (same tribe and level). The admin API's `mr3WildSweep` moves any that are due at once (for testing).
 
 ## 11. Not supported
 

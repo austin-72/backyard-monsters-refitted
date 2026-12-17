@@ -17,7 +17,10 @@ import { intelTargetOf } from "../../../services/alliance/war.js";
 import { mr3AllianceTags } from "../../../services/maproom/v3/ioMr3.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import type { CellData } from "../../../types/CellData.js";
-import { getCellBounds, type Coord } from "../../../services/maproom/v3/utils/getCellBounds.js";
+import { wrappedRanges, type Coord } from "../../../services/maproom/v3/utils/getCellBounds.js";
+import { mr3WildGen } from "../../../services/maproom/v3/mr3Wild.js";
+import { generateBaseId } from "../../../utils/generateBaseId.js";
+import { Save } from "../../../database/models/save.model.js";
 import { getDefenderLevels } from "../../../services/maproom/v3/getDefenderLevels.js";
 import { TRIBE_REGEN_TIME } from "../../../config/MapRoom3Config.js";
 import { getLastSeen } from "../../../services/maproom/getLastSeen.js";
@@ -158,16 +161,19 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     const coordsList = [...coords.values()];
 
-    const { minX, maxX, minY, maxY } = getCellBounds(coordsList);
+    // (Inferno-only, 17 December: the map wraps round, so the cells asked for near a side are near both its ends: the
+    // ranges the shortest way round, wrappedRanges)
+    const pad = infernoOnlyConfig.enabled ? 8 : 1;
+    const xRanges = wrappedRanges(coordsList.map((c) => c.x), MapRoom3.WIDTH, pad);
+    const yRanges = wrappedRanges(coordsList.map((c) => c.y), MapRoom3.HEIGHT, pad);
+    const boxes = xRanges.flatMap(([x0, x1]) => yRanges.map(([y0, y1]) => ({ x: { $gte: x0, $lte: x1 }, y: { $gte: y0, $lte: y1 } })));
 
     const dbCells = await postgres.em.find(
       WorldMapCell,
       {
         world: worldid,
         map_version: MapRoomVersion.V3,
-        // (Inferno-only: wider, to see a player's home standing in a lava lake whose seed is asked for)
-        x: { $gte: minX - (infernoOnlyConfig.enabled ? 8 : 1), $lte: maxX + (infernoOnlyConfig.enabled ? 8 : 1) },
-        y: { $gte: minY - (infernoOnlyConfig.enabled ? 8 : 1), $lte: maxY + (infernoOnlyConfig.enabled ? 8 : 1) },
+        $or: boxes,
       },
       { populate: ["save"], fields: CELL_SAVE_FIELDS },
     );
@@ -186,6 +192,8 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // so Phase 5 treats those positions as empty and repopulates from generated data.
     for (const [key, dbCell] of dbCellsByCoord) {
       if (!dbCell.destroyed_at) continue;
+      // (Inferno-only, 17 December, the user's: a wrecked tribe yard moves 12 hours on, somewhere else: mr3Wild, not here)
+      if (infernoOnlyConfig.enabled) continue;
       if (Date.now() - dbCell.destroyed_at.getTime() < TRIBE_REGEN_TIME) continue;
 
       if (dbCell.save) postgres.em.remove(dbCell.save);
@@ -260,13 +268,28 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     const cellsToReturn = new Map<string, CellData>();
 
+    // (Inferno-only, 17 December: a tribe yard shows its own damage, a wrecked one wrecked for the 12 hours it stays
+    // before it moves (mr3Wild): their yards' saves, by the cells' base ids, in one query)
+    const wildSaves = new Map<string, { damage: number; destroyed: number }>();
+    if (infernoOnlyConfig.enabled) {
+      const ids: string[] = [];
+      for (const [key, { x, y }] of coords) {
+        if (dbCellsByCoord.has(key)) continue;
+        if (mr3WildGen(worldid, x, y)?.type === EnumYardType.OUTPOST) ids.push(generateBaseId(worldid, x, y, MapRoomVersion.V3));
+      }
+      if (ids.length) {
+        const saves = await postgres.em.find(Save, { baseid: { $in: ids }, type: "tribe" }, { fields: ["baseid", "damage", "destroyed"] as never });
+        for (const sv of saves) wildSaves.set(String(sv.baseid), { damage: Number(sv.damage) || 0, destroyed: Number(sv.destroyed) || 0 });
+      }
+    }
+
     for (const [key, { x, y }] of coords) {
       if (cellsToReturn.has(key)) continue;
 
       let cell: MapCell;
       
       const dbCell = dbCellsByCoord.get(key);
-      const genCell = generateCells.get(cellKey(x, y));
+      const genCell = mr3WildGen(worldid, x, y);
 
       const isBorder = x < 0 || x >= MapRoom3.WIDTH || y < 0 || y >= MapRoom3.HEIGHT;
 
@@ -275,7 +298,8 @@ export const getMapRoomCells: KoaController = async (ctx) => {
         cell = new WorldMapCell(undefined, x, y, 0);
         cell.base_type = EnumYardType.FORTIFICATION;
       } else if (dbCell) {
-        if (dbCell.destroyed_at) {
+        // (Inferno-only, 17 December: a wrecked tribe yard stays where it is, wrecked, for its 12 hours: mr3Wild)
+        if (dbCell.destroyed_at && !(infernoOnlyConfig.enabled && !dbCell.uid && dbCell.base_type === EnumYardType.OUTPOST)) {
           cell = new WorldMapCell(undefined, dbCell.x, dbCell.y, dbCell.terrainHeight);
         } else {
           cell = dbCell;
@@ -296,6 +320,10 @@ export const getMapRoomCells: KoaController = async (ctx) => {
           }
           cell = new WorldMapCell(undefined, genCell.x, genCell.y, alt);
           cell.base_type = genCell.type || 0;
+          if (genCell.type === EnumYardType.OUTPOST) {
+            const ws = wildSaves.get(generateBaseId(worldid, x, y, MapRoomVersion.V3));
+            if (ws) (cell as unknown as { save: unknown }).save = ws;
+          }
         } else {
           cell = new WorldMapCell(undefined, x, y, 0);
         }

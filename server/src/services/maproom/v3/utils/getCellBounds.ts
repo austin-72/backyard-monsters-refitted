@@ -28,3 +28,31 @@ export const getCellBounds = (coords: Coord[]): Bounds => {
   return { minX, maxX, minY, maxY };
 }
 
+
+/**
+ * Inferno-only (17 December: the map wraps round): the ranges along one axis (0 .. size-1) that hold these values and
+ * `pad` either side, the shortest way round: one range, or two where they sit either side of the map's edge (a view across
+ * the side asks for cells near 0 and near the far end). Each range [lo, hi], inside 0 .. size-1.
+ */
+export const wrappedRanges = (values: number[], size: number, pad: number): [number, number][] => {
+  if (!values.length) return [];
+  const sorted = [...new Set(values)].sort((a, b) => a - b);
+  // the widest gap between values (round the end too): the ranges are everything but it
+  let gapAt = sorted.length - 1;
+  let gap = sorted[0] + size - sorted[sorted.length - 1];
+  for (let i = 0; i < sorted.length - 1; i++) {
+    const g = sorted[i + 1] - sorted[i];
+    if (g > gap) {
+      gap = g;
+      gapAt = i;
+    }
+  }
+  const lo = sorted[(gapAt + 1) % sorted.length] - pad;
+  const hi = sorted[gapAt] + pad;
+  if (gap <= 2 * pad + 1) return [[0, size - 1]];
+  // lo .. hi going round: split where it crosses the edge
+  const span = (((hi - lo) % size) + size) % size;
+  const a = ((lo % size) + size) % size;
+  if (a + span < size) return [[a, a + span]];
+  return [[a, size - 1], [0, (a + span) % size]];
+};

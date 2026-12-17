@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi , IoMr3Reach } from "@game";
+import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi , IoMr3Reach, IoMr3Lava, IoMr3Filters, IoMr3Relief } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's minimap,
@@ -82,8 +82,8 @@ export class IoMr3Minimap extends Sprite {
     public $ctor(size?: int): void {
         super.$ctor();
         this._size = size;
-        this._w = 250;
-        this._h = 250;
+        this._w = 400;
+        this._h = 400;
         this.name = "ioMr3Minimap";
         this._head = new Sprite();
         this._head.buttonMode = true;
@@ -228,6 +228,13 @@ export class IoMr3Minimap extends Sprite {
         this._w = Math.max(1, data.width | 0);
         this._h = Math.max(1, data.height | 0);
         let raw: string = atob(String(data.map));
+        // (17 December: the large lava pools are drawn on the map from these: IoMr3Lava)
+        IoMr3Lava.setCodes(raw, this._w, this._h);
+        // (and the ground's heights: IoMr3Relief)
+        IoMr3Relief.setCodes(raw, this._w, this._h);
+        if (MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.ioLavaChanged();
+        }
         if (this._bmd) {
             this._bmd.dispose();
         }
@@ -328,7 +335,7 @@ export class IoMr3Minimap extends Sprite {
         // your reach round your home (its range) and your places, faint
         let w: any = MapRoom3.mapRoom3Window;
         let data: any = w ? w.m_MapData : null;
-        if (data && data.playerOwnedCells) {
+        if (data && data.playerOwnedCells && IoMr3Filters.reach) {
             // (17 December, admintester's #120: the cells really in reach, one outline round them all: IoMr3Reach)
             IoMr3Reach.draw(g, data.playerOwnedCells, this._w | 0, this._h | 0, 0, 0, sx, sy, 1);
         }
@@ -356,7 +363,7 @@ export class IoMr3Minimap extends Sprite {
             }
         }
         // your bookmarks: small gold diamonds
-        let bms: any = BookmarksManager.instance ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
+        let bms: any = BookmarksManager.instance && IoMr3Filters.bookmarks ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
         for (let b of as3.values(bms ?? [])) {
             let bx: number = (b.cellX + 0.5) * sx;
             let by: number = (b.cellY + 0.5) * sy;
@@ -385,8 +392,12 @@ export class IoMr3Minimap extends Sprite {
             case 4:
                 return 0x6A3024;
             case 5:
+            // (17 December: 8 a large lava pool's cell, as a lake's; 9 a spire wall's, basalt grey)
+            case 8:
                 // (a lava lake: a landmark here too)
                 return 0xC0500F;
+            case 9:
+                return 0x55494A;
             case 6:
             case 7:
                 return IoMr3Minimap.MOLOCH;
@@ -412,7 +423,9 @@ export class IoMr3Minimap extends Sprite {
         let scale: number = w.ioScale;
         let cw: number = GLOBAL.StageWidth / (MapRoom3CellGraphic.HEX_WIDTH * scale);
         let ch: number = GLOBAL.StageHeight / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * scale);
-        return [w.centerPoint.x - cw * 0.5, w.centerPoint.y - ch * 0.5, cw, ch];
+        // (17 December: the map wraps round: the middle on the map itself; the box over a side drawn at both, drawView)
+        let c: any = w.ioCenterOnMap || w.centerPoint;
+        return [c.x - cw * 0.5, c.y - ch * 0.5, cw, ch];
     }
 
     private drawView(): void {
@@ -430,12 +443,21 @@ export class IoMr3Minimap extends Sprite {
         let g: Graphics = this._view.graphics;
         g.clear();
         g.lineStyle(1.5, 0xFFF3E2, 0.95, true);
-        // (clipped to the map at its edges)
-        let x0: number = Math.max(0, box[0] * sx);
-        let y0: number = Math.max(0, box[1] * sy);
-        let x1: number = Math.min(this._size, (box[0] + box[2]) * sx);
-        let y1: number = Math.min(this._size, (box[1] + box[3]) * sy);
-        g.drawRect(x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0));
+        // (clipped to the map at its edges; 17 December: the map wraps round, so a box over a side goes on at the other)
+        for (let ky of [-1, 0, 1]) {
+            for (let kx of [-1, 0, 1]) {
+                let bx0: number = (box[0] + kx * this._w) * sx;
+                let by0: number = (box[1] + ky * this._h) * sy;
+                let x0: number = Math.max(0, bx0);
+                let y0: number = Math.max(0, by0);
+                let x1: number = Math.min(this._size, bx0 + box[2] * sx);
+                let y1: number = Math.min(this._size, by0 + box[3] * sy);
+                if (x1 <= x0 || y1 <= y0) {
+                    continue;
+                }
+                g.drawRect(x0, y0, Math.max(2, x1 - x0), Math.max(2, y1 - y0));
+            }
+        }
     }
 
     private cellUnderMouse(): Point {

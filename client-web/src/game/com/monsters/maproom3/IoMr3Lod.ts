@@ -2,8 +2,8 @@ import * as as3 from "as3";
 import { int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
-import { Point } from "flash/geom";
-import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3Reach } from "@game";
+import { Matrix, Point } from "flash/geom";
+import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3Reach, IoMr3Wrap, IoMr3Filters, IoMr3Relief } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "zoom 1 is all the way in/default, 2 is out more, 3 should be low lod but zoomed
@@ -16,7 +16,7 @@ import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3
  */
 export class IoMr3Lod extends Sprite {
     static {
-        as3.fields(this, { _w: 0, _h: 0, _zoom: 1, _cx: 125, _cy: 125, _bmp: null, _marks: null, _tip: null, _tipText: null, _pressing: false, _dragging: false, _pressX: 0, _pressY: 0, _pressCx: 0, _pressCy: 0, _stage: null, _onPick: null, _mapW: 250, _mapH: 250 });
+        as3.fields(this, { _w: 0, _h: 0, _zoom: 1, _cx: 200, _cy: 200, _bmp: null, _marks: null, _tip: null, _tipText: null, _pressing: false, _dragging: false, _pressX: 0, _pressY: 0, _pressCx: 0, _pressCy: 0, _stage: null, _onPick: null, _mapW: 400, _mapH: 400 });
     }
 
     private _w: number;
@@ -95,7 +95,7 @@ export class IoMr3Lod extends Sprite {
 
     /** The cell in the middle of the view. */
     public get centre(): Point {
-        return new Point(Math.floor(this._cx), Math.floor(this._cy));
+        return new Point(IoMr3Wrap.x(Math.floor(this._cx)), IoMr3Wrap.y(Math.floor(this._cy)));
     }
 
     /** Screen pixels a cell (the whole map fits the view at 1). */
@@ -164,6 +164,10 @@ export class IoMr3Lod extends Sprite {
         if (clicked && this._onPick != null) {
             let p: Point = this.globalToLocal(new Point(e.stageX, e.stageY));
             let at: Point = this.cellAt(p.x, p.y);
+            // (17 December: the map wraps round: zoomed in, a click past a side is the other side's cell)
+            if (this._zoom > 1) {
+                at = new Point(IoMr3Wrap.x(at.x), IoMr3Wrap.y(at.y));
+            }
             if (at.x >= 0 && at.y >= 0 && at.x < this._mapW && at.y < this._mapH) {
                 this._onPick(at);
             }
@@ -172,6 +176,9 @@ export class IoMr3Lod extends Sprite {
 
     private showTip(lx: number, ly: number): void {
         let at: Point = this.cellAt(lx, ly);
+        if (this._zoom > 1) {
+            at = new Point(IoMr3Wrap.x(at.x), IoMr3Wrap.y(at.y));
+        }
         if (at.x < 0 || at.y < 0 || at.x >= this._mapW || at.y >= this._mapH) {
             this._tip.visible = false;
             return;
@@ -193,14 +200,23 @@ export class IoMr3Lod extends Sprite {
     public redraw(): void {
         let mm: IoMr3Minimap = MapRoom3.mapRoom3WindowHUD ? MapRoom3.mapRoom3WindowHUD.ioMinimap : null;
         let bmd: BitmapData = mm ? mm.cellsData : null;
+        // (17 December: the map's size from its header: 400 x 400 now)
+        let wd: any = MapRoom3.mapRoom3Window ? (MapRoom3.mapRoom3Window as any).m_MapData : null;
+        if (wd && wd.mapWidth > 0) {
+            this._mapW = wd.mapWidth | 0;
+            this._mapH = wd.mapHeight | 0;
+        }
         let s: number = this.scale;
-        // (the whole map in the middle of the view; zoomed in, its edges no further than the middle)
+        // (the whole map in the middle of the view; 17 December, the user's "make the side wrap": zoomed in, the map
+        // goes on round past its sides, drawn again there)
+        let wrapView: boolean = this._zoom > 1;
         if (this._zoom <= 1) {
             this._cx = this._mapW * 0.5;
             this._cy = this._mapH * 0.5;
+        } else {
+            this._cx = ((this._cx % this._mapW) + this._mapW) % this._mapW;
+            this._cy = ((this._cy % this._mapH) + this._mapH) % this._mapH;
         }
-        this._cx = Math.max(0, Math.min(this._mapW, this._cx));
-        this._cy = Math.max(0, Math.min(this._mapH, this._cy));
         let ox: number = this._w * 0.5 - this._cx * s;
         let oy: number = this._h * 0.5 - this._cy * s;
         let g0: Graphics = this.graphics;
@@ -208,6 +224,18 @@ export class IoMr3Lod extends Sprite {
         g0.beginFill(0x1A0C06, 1);
         g0.drawRect(0, 0, this._w, this._h);
         g0.endFill();
+        if (bmd && wrapView) {
+            // (the map's picture repeated over the whole view, as the map wraps round)
+            this._bmp.visible = false;
+            let m0: Matrix = new Matrix();
+            m0.scale(s, s);
+            m0.translate(ox, oy);
+            g0.beginBitmapFill(bmd, m0, true, false);
+            g0.drawRect(0, 0, this._w, this._h);
+            g0.endFill();
+        } else {
+            this._bmp.visible = true;
+        }
         if (bmd) {
             this._bmp.bitmapData = bmd;
             this._bmp.smoothing = false;
@@ -218,10 +246,33 @@ export class IoMr3Lod extends Sprite {
         this.scrollRect = null;
         let g: Graphics = this._marks.graphics;
         g.clear();
-        // the map's edge
-        g.lineStyle(2, 0x8A4A26, 1);
-        g.drawRect(ox, oy, this._mapW * s, this._mapH * s);
-        g.lineStyle();
+        // (17 December: the ground's heights, shaded: IoMr3Relief)
+        if (wrapView) {
+            IoMr3Relief.fill(g, 0, 0, this._w, this._h, s / 104, s / 50, ox, oy);
+        } else {
+            IoMr3Relief.fill(g, ox, oy, this._mapW * s, this._mapH * s, s / 104, s / 50, ox, oy);
+        }
+        // the map's edge (the whole map only: zoomed in, it goes on round)
+        if (!wrapView) {
+            g.lineStyle(2, 0x8A4A26, 1);
+            g.drawRect(ox, oy, this._mapW * s, this._mapH * s);
+            g.lineStyle();
+        }
+        // (17 December: the marks drawn on each copy of the map the view shows)
+        let copies: any[] = [[0, 0]];
+        if (wrapView) {
+            copies = [];
+            for (let ky: int = Math.floor(-oy / (this._mapH * s)) | 0; ky <= Math.floor((this._h - oy) / (this._mapH * s)); ky++) {
+                for (let kx: int = Math.floor(-ox / (this._mapW * s)) | 0; kx <= Math.floor((this._w - ox) / (this._mapW * s)); kx++) {
+                    copies.push([kx, ky]);
+                }
+            }
+        }
+        let ox0: number = ox;
+        let oy0: number = oy;
+        for (let cp of copies) {
+        ox = ox0 + cp[0] * this._mapW * s;
+        oy = oy0 + cp[1] * this._mapH * s;
         let m: any = mm ? mm.markData : null;
         let px = (x: number): number => ox + (x + 0.5) * s;
         let py = (y: number): number => oy + (y + 0.5) * s;
@@ -229,7 +280,7 @@ export class IoMr3Lod extends Sprite {
         // your reach, round your places
         let w: any = MapRoom3.mapRoom3Window;
         let data: any = w ? w.m_MapData : null;
-        if (data && data.playerOwnedCells) {
+        if (data && data.playerOwnedCells && IoMr3Filters.reach) {
             // (17 December, admintester's #120: the cells really in reach, one outline round them all: IoMr3Reach)
             // (the user's: "light blue with semitransparent fill like in MR2 in low LOD")
             IoMr3Reach.draw(g, data.playerOwnedCells, this._mapW | 0, this._mapH | 0, ox, oy, s, s, 2);
@@ -261,7 +312,7 @@ export class IoMr3Lod extends Sprite {
             }
         }
         // your bookmarks
-        let bms: any = BookmarksManager.instance ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
+        let bms: any = BookmarksManager.instance && IoMr3Filters.bookmarks ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
         for (let b of as3.values(bms ?? [])) {
             let bx: number = px(b.cellX);
             let by: number = py(b.cellY);
@@ -275,6 +326,7 @@ export class IoMr3Lod extends Sprite {
             g.lineTo(bx, by - r);
             g.endFill();
             g.lineStyle();
+        }
         }
         // clipped to the view
         let mask: Shape = this.getChildByName("ioLodMask") as Shape;

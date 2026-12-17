@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Dictionary, getTimer } from "flash/utils";
-import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, PLEASEWAIT, TRIBES, URLLoaderApi } from "@game";
+import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, IoMr3Wrap, PLEASEWAIT, TRIBES, URLLoaderApi } from "@game";
 
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
@@ -80,6 +80,10 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public static GetHexDistanceBetween(param1: IMapRoomCell, param2: IMapRoomCell): int {
+        // (Inferno-only, 17 December: the map wraps round: the shortest way, over a side or two if that's shorter)
+        if (GLOBAL.INFERNO_ONLY) {
+            return IoMr3Wrap.distance(param1.cellX, param1.cellY, param2.cellX, param2.cellY);
+        }
         let _loc3_: int = 0;
         let _loc4_: int = 0;
         let _loc5_: int = 0;

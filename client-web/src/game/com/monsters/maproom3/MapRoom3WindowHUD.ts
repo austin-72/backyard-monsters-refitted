@@ -5,11 +5,11 @@ import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
 import { Point } from "flash/geom";
-import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager } from "@game";
+import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
     static {
-        as3.fields(this, { ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
+        as3.fields(this, { ioFilters: null, ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
     }
 
     private static readonly MENU_BUTTONS_BAR_MARGIN_WIDTH: uint = 10;
@@ -32,6 +32,8 @@ export class MapRoom3WindowHUD extends Sprite {
     private m_ResourcesDisplay: MapRoom3ResourcesDisplay;
     private m_OptionButtonsBar: Sprite;
     private m_ZoomOutButton: Sprite;
+    /** Inferno-only (17 December): the map's filters' button and panel. */
+    public ioFilters: IoMr3Filters;
     private m_ZoomInButton: Sprite;
     private m_FullscreenButton: Sprite;
     private m_OptionButtonToolTip: bubblepopup5;
@@ -198,11 +200,23 @@ export class MapRoom3WindowHUD extends Sprite {
             _loc6_ = (_loc6_ + (this.m_BookmarksButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
             this.ioTips();
         }
-        this.m_CoordinatesPanel.x = _loc6_;
-        this.m_CoordinatesPanel.y = _loc5_;
-        _loc6_ = (_loc6_ + (this.m_CoordinatesPanel.width + MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH)) | 0;
+        // (Inferno-only, 17 December, admintester's #136: "move the coordinates to the bar under on the left side of all
+        // the buttons": where you are, first in the yard's row)
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.m_CoordinatesPanel.x = _loc6_;
+            this.m_CoordinatesPanel.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.m_CoordinatesPanel.width + MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH)) | 0;
+        } else {
+            _loc6_ = (_loc6_ - MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING + MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH) | 0;
+        }
         this.m_LeftMenuButtonsContainerBackground.width = _loc6_;
         _loc6_ = MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH | 0;
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_RightMenuButtonsBar.addChild(this.m_CoordinatesPanel);
+            this.m_CoordinatesPanel.x = _loc6_;
+            this.m_CoordinatesPanel.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.m_CoordinatesPanel.width + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        }
         this.m_FindBaseButton.x = _loc6_;
         this.m_FindBaseButton.y = _loc5_;
         _loc6_ = (_loc6_ + (this.m_FindBaseButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
@@ -258,6 +272,10 @@ export class MapRoom3WindowHUD extends Sprite {
             this.ioDockWas = UI_BOTTOM._missions ? UI_BOTTOM._missions.visible : true;
             this.ioMinimap = new IoMr3Minimap(GLOBAL._SCREEN && GLOBAL._SCREEN.width >= 1100 ? 180 : 150);
             this.addChild(this.ioMinimap);
+            // (17 December, the user's "Add a filters button to the top where the - + and full screen button are, it should
+            // work like the filters button in MR2": IoMr3Filters, left of the zoom and full screen buttons)
+            this.ioFilters = new IoMr3Filters();
+            this.addChild(this.ioFilters);
         }
         this.UpdateResourcesDisplay();
         this.PositionHUDElements();
@@ -451,7 +469,9 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_RightMenuButtonsBar = null;
         this.m_CoordinatesPanel.removeChild(this.m_CoordinatesLabel);
         this.m_CoordinatesPanel.removeChild(this.m_CoordinatesBackground);
-        this.m_LeftMenuButtonsBar.removeChild(this.m_CoordinatesPanel);
+        if (this.m_CoordinatesPanel.parent) {
+            this.m_CoordinatesPanel.parent.removeChild(this.m_CoordinatesPanel);
+        }
         // (Inferno-only: Bookmarks is in the right bar there)
         if (this.m_BookmarksButton.parent) {
             this.m_BookmarksButton.parent.removeChild(this.m_BookmarksButton);
@@ -570,6 +590,11 @@ export class MapRoom3WindowHUD extends Sprite {
     private PositionOptionsButtonBar(): void {
         this.m_OptionButtonsBar.x = GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - this.m_OptionButtonsBar.width - MapRoom3WindowHUD.OPTION_BUTTONS_BAR_PADDING_RIGHT;
         this.m_OptionButtonsBar.y = GLOBAL._SCREEN.y + MapRoom3WindowHUD.OPTION_BUTTONS_BAR_PADDING_TOP;
+        if (this.ioFilters) {
+            this.ioFilters.x = Math.round(this.m_OptionButtonsBar.x - IoMr3Filters.size - 6);
+            this.ioFilters.y = Math.round(this.m_OptionButtonsBar.y + (this.m_OptionButtonsBar.height - IoMr3Filters.size) * 0.5);
+            this.ioFilters.panelRight = this.m_OptionButtonsBar.x + this.m_OptionButtonsBar.width - this.ioFilters.x;
+        }
         if (this.ioMinimap) {
             this.ioMinimap.x = GLOBAL._SCREEN.x + GLOBAL._SCREEN.width - this.ioMinimap.size - 12;
             this.ioMinimap.y = this.m_OptionButtonsBar.y + this.m_OptionButtonsBar.height + 10;

@@ -1,5 +1,5 @@
 import { EnumYardType } from "../../../enums/EnumYardType.js";
-import { getHexNeighborOffsets } from "./getHexNeighborOffsets.js";
+import { getHexNeighborOffsets, wrapX, wrapY } from "./getHexNeighborOffsets.js";
 
 type Coord = [number, number];
 
@@ -26,7 +26,8 @@ export const getDefenderCoords = (x: number, y: number, cellType = EnumYardType.
   if (cached) return cached;
 
   const offsets = getHexNeighborOffsets(y);
-  const coords: Coord[] = offsets.map(([dx, dy]): Coord => [x + dx, y + dy]);
+  // (Inferno-only, 17 December: the map wraps round: a place at an edge has its neighbours across it)
+  const coords: Coord[] = offsets.map(([dx, dy]): Coord => [wrapX(x + dx), wrapY(y + dy)]);
 
   coordsCache.set(cacheKey, coords);
   return coords;

@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, DisplayObject, Graphics, Shape, Sprite } from "flas
 import { BitmapFilterQuality, GlowFilter } from "flash/filters";
 import { Point } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL } from "@game";
+import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL, IoMr3Wrap, IoMr3Filters } from "@game";
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
@@ -489,7 +489,7 @@ export class MapRoom3CellGraphic extends Sprite {
         }
         let d: any = (c as any).m_CellData;
         let left: number = c.ioProtEnds - GLOBAL.Timestamp();
-        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + (MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioDrawScale : 1) + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null);
+        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + (MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioDrawScale : 1) + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null) + ",f" + IoMr3Filters.version;
         for (let s of (c.inRangeOfStrongholds ?? [])) {
             k += "|s" + s.cellX + "," + s.cellY + "," + s.isOwnedByPlayer + "," + s.userID + "," + s.wildMonsterTribeId;
         }
@@ -521,11 +521,24 @@ export class MapRoom3CellGraphic extends Sprite {
             this.ioPrune();
             return;
         }
+        // (Inferno-only, 17 December: the map's filters (IoMr3Filters): a place left out not drawn, or faded)
+        let ioF: number = GLOBAL.INFERNO_ONLY ? IoMr3Filters.look(this.m_Cell) : 1;
+        if (ioF <= 0) {
+            this.ioPrune();
+            return;
+        }
         this.DrawCellOverlayLayer();
         this.DrawIconLayer();
         this.ioPrune();
         this.DrawInfoLayer();
         this.DrawDamageBarLayer();
+        if (GLOBAL.INFERNO_ONLY) {
+            for (let l of [this.m_IconLayer, this.m_CellOverlayLayer, this.m_InfoLayer, (this as any).m_DamageBarLayer, (this as any).ioBuff]) {
+                if (l) {
+                    l.alpha = ioF;
+                }
+            }
+        }
     }
 
     /** Inferno-only: a lava lake's filler cells' altitude (the seeds are 81-88) */
@@ -1025,8 +1038,15 @@ export class MapRoom3CellGraphic extends Sprite {
     }
 
     private DrawConnectingLineTo(param1: MapRoom3Cell, param2: uint): void {
-        let _loc3_: number = Number(param1.cellX * MapRoom3CellGraphic.HEX_WIDTH + (!(!(param1.cellY % 2)) ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0));
-        let _loc4_: number = param1.cellY * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP;
+        // (Inferno-only, 17 December: the map wraps round: the other place's copy nearest this one)
+        let tx: number = param1.cellX;
+        let ty: number = param1.cellY;
+        if (GLOBAL.INFERNO_ONLY) {
+            ty = IoMr3Wrap.nearY(ty, Math.round(this.y / MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP));
+            tx = IoMr3Wrap.nearX(tx, Math.round(this.x / MapRoom3CellGraphic.HEX_WIDTH));
+        }
+        let _loc3_: number = Number(tx * MapRoom3CellGraphic.HEX_WIDTH + (!(!(ty % 2)) ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0));
+        let _loc4_: number = ty * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP;
         let _loc5_: Shape = null;
         (_loc5_ = new Shape()).graphics.lineStyle(MapRoom3CellGraphic.CONNECTING_LINE_THICKNESS, param2, MapRoom3CellGraphic.CONNECTING_LINE_ALPHA);
         _loc5_.graphics.lineTo(_loc3_ - this.x, _loc4_ - this.y);

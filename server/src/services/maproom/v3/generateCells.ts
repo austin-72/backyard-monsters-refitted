@@ -1,17 +1,17 @@
 import alea from "alea";
 
-import { createNoise2D } from "simplex-noise";
+import { createNoise4D } from "simplex-noise";
 import { MapRoom3 } from "../../../enums/MapRoom.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { getDefenderCoords } from "./getDefenderCoords.js";
 import { getDefenderLevels } from "./getDefenderLevels.js";
 import { calculateStructureLevel } from "./calculateStructureLevel.js";
 import { isValidPosition } from "./utils/isValidPosition.js";
+import { getHexNeighborOffsets, wrapX, wrapY } from "./getHexNeighborOffsets.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 
 import {
   CELL_SEED,
-  CELL_EDGE,
   PLACEMENT_NOISE_SCALE,
   PLACEMENT_THRESHOLD,
   MAX_CELL_ALTITUDE,
@@ -32,6 +32,10 @@ export interface GeneratedCell {
   level?: number;
   /** Inferno-only: a lava lake's cell (its seed, or a cell under its picture): blocked, no home goes here */
   lake?: boolean;
+  /** Inferno-only (17 December): a large lava pool's cell (lake too: nothing stands there), drawn by its pool */
+  pool?: boolean;
+  /** Inferno-only (17 December): a wall cell, the rock spires */
+  wall?: boolean;
   /** A defender's: the cellKey of the stronghold or resource place it guards (17 December: Moloch's are Moloch's) */
   of?: number;
 }
@@ -60,11 +64,143 @@ let cachedCells: Map<number, GeneratedCell> | null = null;
 /** Packs x,y coordinates into a single numeric key for Map lookups. */
 export const cellKey = (x: number, y: number): number => (x << 16) | y;
 
+
+// ============================================================================
+// Inferno-only (17 December, the user's: "make larger pools of lava and reuse what are currently the edges of the map in
+// parts of the map. There should be some small section of map that are basically nothing as they use the wall things or
+// they are large lava pools. If currently the map is 80% interactable things, make it closer to 60% after the change.
+// The large clusters of lava and walls should feel natural.") The map is a torus now (it wraps round both ways), and
+// about a quarter of it is dead ground: large lava pools (drawn by the game as one smooth pool each over its cells:
+// the game's IoMr3Lava, from the minimap's cells) and ridges of the rock spires that were the map's edge (WALL_ALT). Every noise is the torus's own
+// (torusNoise), so nothing has a seam where the sides meet.
+// ============================================================================
+
+/** A large lava pool's cells: drawn as nothing (the pool's own picture, the game's IoMr3Lava, covers them). */
+export const POOL_ALT = 90;
+/** A wall cell: the rock spires the map's edge was drawn with (the tile set's 99-100 range: 100, the edge's own height). */
+export const WALL_ALT = 100;
+
+/** The share of the map's cells in large lava pools, and in spire walls (the small lakes come on top, about 2%). */
+const LAVA_SHARE = 0.125;
+const WALL_SHARE = 0.1;
+
+/** A cell's middle in the map's pixels (zoom 1: 104 a column, 50 a row, odd rows half a cell right). */
+const cellMid = (x: number, y: number) => ({ px: x * 104 + (y & 1 ? 52 : 0) + 52, py: y * 50 + 34 });
+
+/** Noise over the torus: the map's pixels round both ways (4D simplex on two circles), features about `scale` px. */
+const torusNoise = (seed: string, scale: number) => {
+  const n4 = createNoise4D(alea(seed));
+  const PW = MapRoom3.WIDTH * 104;
+  const PH = MapRoom3.HEIGHT * 50;
+  const r1 = PW / (2 * Math.PI) / scale;
+  const r2 = PH / (2 * Math.PI) / scale;
+  return (px: number, py: number): number => {
+    const a = (2 * Math.PI * px) / PW;
+    const b = (2 * Math.PI * py) / PH;
+    return n4(r1 * Math.cos(a), r1 * Math.sin(a), r2 * Math.cos(b), r2 * Math.sin(b));
+  };
+};
+
+/** Two octaves. */
+const torusFbm = (seed: string, scale: number) => {
+  const a = torusNoise(seed + "-a", scale);
+  const b = torusNoise(seed + "-b", scale / 2.3);
+  return (px: number, py: number) => a(px, py) * 0.72 + b(px, py) * 0.28;
+};
+
+const neighbours = (x: number, y: number): [number, number][] =>
+  getHexNeighborOffsets(y).map(([dx, dy]) => [wrapX(x + dx), wrapY(y + dy)]);
+
+/** The cells of `cells` in groups that touch (round the wrap too). */
+const components = (cells: Set<number>): number[][] => {
+  const seen = new Set<number>();
+  const out: number[][] = [];
+  for (const start of cells) {
+    if (seen.has(start)) continue;
+    const group: number[] = [];
+    const stack = [start];
+    seen.add(start);
+    while (stack.length) {
+      const k = stack.pop()!;
+      group.push(k);
+      for (const [nx, ny] of neighbours(k >> 16, k & 0xffff)) {
+        const nk = cellKey(nx, ny);
+        if (cells.has(nk) && !seen.has(nk)) {
+          seen.add(nk);
+          stack.push(nk);
+        }
+      }
+    }
+    out.push(group);
+  }
+  return out;
+};
+
+/** The value at which `share` of the values are above. */
+const quantile = (values: Float64Array, share: number): number => {
+  const sorted = Float64Array.from(values).sort();
+  return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(sorted.length * (1 - share))))];
+};
+
+/** Where the dead ground is: the lava pools' cells (by pool) and the walls'. */
+const deadGround = (): { lava: Set<number>; wall: Set<number> } => {
+  const W = MapRoom3.WIDTH;
+  const H = MapRoom3.HEIGHT;
+  const N = W * H;
+  // the pools: broad blobs (about 15 cells across, 30 rows down: the cells are twice as wide as a row is tall)
+  const lavaN = torusFbm(CELL_SEED + "-pools", 1500);
+  // the walls: ridges (where a noise crosses nought), only in some parts of the map (a broad mask)
+  const ridgeN = torusFbm(CELL_SEED + "-ridges", 2600);
+  const maskN = torusNoise(CELL_SEED + "-ridgemask", 4200);
+  const lavaV = new Float64Array(N);
+  const wallV = new Float64Array(N);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const { px, py } = cellMid(x, y);
+      lavaV[y * W + x] = lavaN(px, py);
+      const ridge = Math.pow(1 - Math.min(1, Math.abs(ridgeN(px, py)) * 2.5), 3);
+      const mask = Math.min(1, Math.max(0, (maskN(px, py) + 0.15) * 1.6));
+      wallV[y * W + x] = ridge * mask;
+    }
+  }
+  const lavaT = quantile(lavaV, LAVA_SHARE * 1.08);
+  let lava = new Set<number>();
+  for (let i = 0; i < N; i++) if (lavaV[i] > lavaT) lava.add(cellKey(i % W, Math.floor(i / W)));
+  // (no specks: a pool under 30 cells is dry ground; a dry hole of under 10 cells in a pool is lava)
+  const keep = new Set<number>();
+  for (const g of components(lava)) if (g.length >= 30) for (const k of g) keep.add(k);
+  lava = keep;
+  const dry = new Set<number>();
+  for (let i = 0; i < N; i++) {
+    const k = cellKey(i % W, Math.floor(i / W));
+    if (!lava.has(k)) dry.add(k);
+  }
+  for (const g of components(dry)) if (g.length < 10) for (const k of g) lava.add(k);
+  // the walls: the highest ridges off the lava (and a cell clear of it, so a pool's shore isn't spires all round)
+  const nearLava = new Set<number>();
+  for (const k of lava) for (const [nx, ny] of neighbours(k >> 16, k & 0xffff)) nearLava.add(cellKey(nx, ny));
+  const free = new Float64Array(N).fill(-9);
+  for (let i = 0; i < N; i++) {
+    const k = cellKey(i % W, Math.floor(i / W));
+    if (!lava.has(k) && !nearLava.has(k)) free[i] = wallV[i];
+  }
+  const wallT = quantile(free, WALL_SHARE * 1.1);
+  let wall = new Set<number>();
+  for (let i = 0; i < N; i++) if (free[i] > wallT && free[i] > -9) wall.add(cellKey(i % W, Math.floor(i / W)));
+  // (no lone spires: a wall of under 6 cells is ground)
+  const keepW = new Set<number>();
+  for (const g of components(wall)) if (g.length >= 6) for (const k of g) keepW.add(k);
+  wall = keepW;
+  return { lava, wall };
+};
+
 /**
- * Generates all procedural cells for Map Room 3 and returns them as a Map.
- * Results are cached at module level - only generated once per server lifetime.
+ * Generates all procedural cells for Map Room 3 and returns them as a Map. Results are cached at module level - only
+ * generated once per server lifetime.
  *
- * Cells include: strongholds, resources, tribe outposts, defenders, and terrain (bushes/clover).
+ * Cells include: the dead ground (large lava pools, spire walls), strongholds, resources, tribe outposts, defenders, the
+ * small lava lakes, and terrain (the ground's patches). Inferno-only (17 December): the map wraps round, so there is no
+ * edge, every placement checks its neighbours across the sides, and the noises are the torus's own.
  */
 export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   if (cachedCells) return cachedCells;
@@ -73,91 +209,85 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   const occupiedCells = new Set<number>();
 
   const { WIDTH, HEIGHT } = MapRoom3;
+  const W = WIDTH;
+  const H = HEIGHT;
 
   // ============================================================================
-  // PHASE 1: Strongholds
+  // PHASE 0 (Inferno-only): the dead ground, first, so nothing else goes there
+  // ============================================================================
+  const dead = deadGround();
+  for (const k of dead.lava) {
+    cells.push({ x: k >> 16, y: k & 0xffff, altitude: POOL_ALT, lake: true, pool: true });
+    occupiedCells.add(k);
+  }
+  for (const k of dead.wall) {
+    cells.push({ x: k >> 16, y: k & 0xffff, altitude: WALL_ALT, wall: true });
+    occupiedCells.add(k);
+  }
+  const freeAll = (x: number, y: number, withDefenders: boolean) =>
+    !occupiedCells.has(cellKey(x, y)) && (!withDefenders || getDefenderCoords(x, y).every(([dx, dy]) => !occupiedCells.has(cellKey(dx, dy))));
+
+  // ============================================================================
+  // PHASE 1: Strongholds, one to each square of a grid (about STRONGHOLD_GRID_SIZE), jittered; one off the dead ground
+  // or none in that square
   // ============================================================================
   const strongholdRng = alea(STRONGHOLD_SEED);
+  const nx = Math.round(W / STRONGHOLD_GRID_SIZE);
+  const ny = Math.round(H / STRONGHOLD_GRID_SIZE);
 
-  for (let gridY = CELL_EDGE; gridY < HEIGHT - CELL_EDGE; gridY += STRONGHOLD_GRID_SIZE) {
-    for (let gridX = CELL_EDGE; gridX < WIDTH - CELL_EDGE; gridX += STRONGHOLD_GRID_SIZE) {
-
-      const centerX = gridX + Math.floor(STRONGHOLD_GRID_SIZE / 2);
-      const centerY = gridY + Math.floor(STRONGHOLD_GRID_SIZE / 2);
-
-      const jitterX = Math.floor((strongholdRng() - 0.5) * 2 * STRONGHOLD_JITTER);
-      const jitterY = Math.floor((strongholdRng() - 0.5) * 2 * STRONGHOLD_JITTER);
-
-      const x = centerX + jitterX;
-      const y = centerY + jitterY;
-
+  for (let gy = 0; gy < ny; gy++) {
+    for (let gx = 0; gx < nx; gx++) {
+      const centerX = Math.floor(((gx + 0.5) * W) / nx);
+      const centerY = Math.floor(((gy + 0.5) * H) / ny);
+      let placed: [number, number] | null = null;
+      for (let t = 0; t < 8 && !placed; t++) {
+        const jx = Math.floor((strongholdRng() - 0.5) * 2 * STRONGHOLD_JITTER);
+        const jy = Math.floor((strongholdRng() - 0.5) * 2 * STRONGHOLD_JITTER);
+        const x = wrapX(centerX + jx);
+        const y = wrapY(centerY + jy);
+        if (freeAll(x, y, true)) placed = [x, y];
+      }
+      if (!placed) continue;
+      const [x, y] = placed;
       const key = cellKey(x, y);
-
-      if (!isValidPosition(x, y) || occupiedCells.has(key)) continue;
-
       cells.push({ x, y, type: EnumYardType.STRONGHOLD });
       occupiedCells.add(key);
 
-      const defenders = getDefenderCoords(x, y);
-      
       const strongholdLevel = calculateStructureLevel(x, y, EnumYardType.STRONGHOLD);
       const defenderLevels = getDefenderLevels(EnumYardType.STRONGHOLD, strongholdLevel);
-
+      const defenders = getDefenderCoords(x, y);
       if (!defenderLevels) continue;
-
       for (let i = 0; i < defenders.length; i++) {
         const [fortX, fortY] = defenders[i];
-
-        cells.push({ 
-          x: fortX, 
-          y: fortY, 
-          type: EnumYardType.FORTIFICATION, 
-          level: defenderLevels[i],
-          of: key,
-        });
-
-        occupiedCells.add((fortX << 16) | fortY);
+        cells.push({ x: fortX, y: fortY, type: EnumYardType.FORTIFICATION, level: defenderLevels[i], of: key });
+        occupiedCells.add(cellKey(fortX, fortY));
       }
     }
   }
 
   // ============================================================================
-  // PHASE 2: Resource Outposts
+  // PHASE 2: Resource Outposts (as many tries to the map's area as before; the dead ground takes its share)
   // ============================================================================
   const resourceRng = alea(RESOURCE_SEED);
-  const maxResourceAttempts = (WIDTH - 2 * CELL_EDGE) * (HEIGHT - 2 * CELL_EDGE) * 0.08;
+  const maxResourceAttempts = W * H * 0.08;
 
   for (let attempt = 0; attempt < maxResourceAttempts; attempt++) {
-    const x = CELL_EDGE + Math.floor(resourceRng() * (WIDTH - 2 * CELL_EDGE));
-    const y = CELL_EDGE + Math.floor(resourceRng() * (HEIGHT - 2 * CELL_EDGE));
-    
+    const x = Math.floor(resourceRng() * W);
+    const y = Math.floor(resourceRng() * H);
     const key = cellKey(x, y);
-    
-    if (occupiedCells.has(key)) continue;
-
-    const defenders = getDefenderCoords(x, y);
-    if (defenders.some(([dx, dy]) => occupiedCells.has((dx << 16) | dy  ))) continue;
+    if (!freeAll(x, y, true)) continue;
 
     cells.push({ x, y, type: EnumYardType.RESOURCE });
     occupiedCells.add(key);
 
     const resourceLevel = calculateStructureLevel(x, y, EnumYardType.RESOURCE);
     const defenderLevels = getDefenderLevels(EnumYardType.RESOURCE, resourceLevel);
-
     if (!defenderLevels) continue;
-
+    const defenders = getDefenderCoords(x, y);
     for (let i = 0; i < defenders.length; i++) {
       const [fortX, fortY] = defenders[i];
-
-      cells.push({
-         x: fortX, 
-         y: fortY, 
-         type: EnumYardType.FORTIFICATION, 
-         level: defenderLevels[i],
-         of: key,
-        });
-
-      occupiedCells.add((fortX << 16) | fortY);
+      cells.push({ x: fortX, y: fortY, type: EnumYardType.FORTIFICATION, level: defenderLevels[i], of: key });
+      occupiedCells.add(cellKey(fortX, fortY));
     }
   }
 
@@ -165,51 +295,46 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   // PHASE 3: Tribe Outposts
   // ============================================================================
   const tribeRng = alea(TRIBE_OUTPOST_SEED);
-  const maxAttempts = (WIDTH - 2 * CELL_EDGE) * (HEIGHT - 2 * CELL_EDGE) * 0.15;
+  const maxAttempts = W * H * 0.15;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const x = CELL_EDGE + Math.floor(tribeRng() * (WIDTH - 2 * CELL_EDGE));
-    const y = CELL_EDGE + Math.floor(tribeRng() * (HEIGHT - 2 * CELL_EDGE));
-
+    const x = Math.floor(tribeRng() * W);
+    const y = Math.floor(tribeRng() * H);
     const key = cellKey(x, y);
-    
+    const outpostLevels = STRUCTURE_LEVELS[EnumYardType.OUTPOST];
+    const level = outpostLevels[Math.floor(tribeRng() * outpostLevels.length)];
     if (!occupiedCells.has(key)) {
-      const outpostLevels = STRUCTURE_LEVELS[EnumYardType.OUTPOST];
-      const level = outpostLevels[Math.floor(tribeRng() * outpostLevels.length)];
-
       cells.push({ x, y, type: EnumYardType.OUTPOST, level });
       occupiedCells.add(key);
     }
   }
 
   // ============================================================================
-  // PHASE 3.5 (Inferno-only): lava lakes, about one in three 10 x 10 blocks
+  // PHASE 3.5 (Inferno-only): the small lava lakes (pictures), about one 10 x 10 block in four, where there's room
   // ============================================================================
   const nearLake = new Set<number>();
   if (infernoOnlyConfig.enabled) {
-    const lakeRng = alea(CELL_SEED + "-lakes");
+    const lakeRng = alea(CELL_SEED + "-lakes-v2");
     const BLOCK = 10;
-    const MARGIN = 4;
-    for (let by = 0; by < HEIGHT; by += BLOCK) {
-      for (let bx = 0; bx < WIDTH; bx += BLOCK) {
-        // (loop 4, the critics': three in four blocks try, so a lake is usually in view close up)
-        if (lakeRng() > 0.75) continue;
+    for (let by = 0; by < H; by += BLOCK) {
+      for (let bx = 0; bx < W; bx += BLOCK) {
+        if (lakeRng() > 0.25) continue;
         const roll = lakeRng();
         let shape = roll < 0.4 ? 0 : roll < 0.75 ? 1 : roll < 0.9 ? 2 : 3;
         const variant = lakeRng() < 0.5 ? 0 : 1;
         let placed = false;
         for (; shape >= 0 && !placed; shape--) {
           const { w, h } = LAKE_SHAPES[shape];
+          const rx = Math.ceil(w / 104) + 2;
+          const ry = Math.ceil(h / 50) + 2;
           for (let attempt = 0; attempt < 30 && !placed; attempt++) {
             const sx = bx + Math.floor(lakeRng() * BLOCK);
             const sy = by + Math.floor(lakeRng() * BLOCK);
-            if (sx < CELL_EDGE + MARGIN || sy < CELL_EDGE + MARGIN || sx >= WIDTH - CELL_EDGE - MARGIN || sy >= HEIGHT - CELL_EDGE - MARGIN) continue;
+            // (not across the map's sides: its picture is drawn at its seed)
+            if (sx - rx < 0 || sy - ry < 0 || sx + rx >= W || sy + ry >= H) continue;
             const c = cellPx(sx, sy);
-            // the lake's cells: centres inside its picture's ellipse grown by about half a cell, all of them free
             const under: number[] = [];
             let clear = true;
-            const rx = Math.ceil(w / 104) + 2;
-            const ry = Math.ceil(h / 50) + 2;
             for (let y = sy - ry; y <= sy + ry && clear; y++) {
               for (let x = sx - rx; x <= sx + rx; x++) {
                 const p = cellPx(x, y);
@@ -219,7 +344,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
                 if (!near) continue;
                 const key = cellKey(x, y);
                 if (occupiedCells.has(key) || !isValidPosition(x, y)) { clear = false; break; }
-                under.push(key); // (the margin too: no home is put down there later, half on the lake)
+                under.push(key);
               }
             }
             if (!clear) continue;
@@ -232,8 +357,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
               occupiedCells.add(key);
             }
             lakeFootprints.set(seedKey, under);
-            // (and the ground's patches kept off its shore: the lake is the landmark, not one more patch)
-            for (const key of under) for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) nearLake.add(cellKey((key >> 16) + dx, (key & 0xffff) + dy));
+            for (const key of under) for (const [nx2, ny2] of neighbours(key >> 16, key & 0xffff)) nearLake.add(cellKey(nx2, ny2));
             placed = true;
           }
         }
@@ -242,60 +366,65 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   }
 
   // ============================================================================
-  // PHASE 4: Bushes/Clover
+  // PHASE 4: the ground's patches (bushes/clover in the original). Inferno-only: rubble, boulders and obsidian thicker
+  // round the spire walls, embers round the lava pools, so the dead ground fades into the land
   // ============================================================================
-  const noise = createNoise2D(alea(CELL_SEED));
-  const cloverRng = alea(CELL_SEED + "-clover");
+  const noise = torusNoise(CELL_SEED, PLACEMENT_NOISE_SCALE * 104);
+  const cloverRng = alea(CELL_SEED + "-clover-v2");
+  const nearWall = new Set<number>();
+  const nearPool = new Set<number>();
+  const ring = (from: Set<number>, into: Set<number>, steps: number) => {
+    let front = [...from];
+    const seen = new Set<number>(from);
+    for (let s2 = 0; s2 < steps; s2++) {
+      const nextF: number[] = [];
+      for (const k of front) {
+        for (const [nx2, ny2] of neighbours(k >> 16, k & 0xffff)) {
+          const nk = cellKey(nx2, ny2);
+          if (seen.has(nk)) continue;
+          seen.add(nk);
+          into.add(nk);
+          nextF.push(nk);
+        }
+      }
+      front = nextF;
+    }
+  };
+  ring(dead.wall, nearWall, 2);
+  ring(dead.lava, nearPool, 1);
 
-  for (let y = CELL_EDGE; y < MapRoom3.HEIGHT - CELL_EDGE; y++) {
-    for (let x = CELL_EDGE; x < MapRoom3.WIDTH - CELL_EDGE; x++) {
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
       const key = cellKey(x, y);
-
       if (occupiedCells.has(key) || nearLake.has(key)) continue;
 
       let altitude: number | null = null;
-
-      const noiseValue = noise(
-        x / PLACEMENT_NOISE_SCALE,
-        y / PLACEMENT_NOISE_SCALE
-      );
-
-      if (noiseValue > PLACEMENT_THRESHOLD) {
-        // Map noise value to altitude, excluding clover range (32-49)
-        const normalizedValue =
-          (noiseValue - PLACEMENT_THRESHOLD) / (1 - PLACEMENT_THRESHOLD);
-
-        const lowerRange = 31 - MIN_CELL_ALTITUDE + 1;
-        const upperRange = MAX_CELL_ALTITUDE - 50 + 1;
-        const totalRange = lowerRange + upperRange;
-
-        const scaledValue = normalizedValue * totalRange;
-
-        if (scaledValue < lowerRange) {
-          altitude = Math.floor(MIN_CELL_ALTITUDE + scaledValue);
-        } else {
-          altitude = Math.floor(50 + (scaledValue - lowerRange));
-        }
+      const r = cloverRng();
+      if (nearWall.has(key) && r < 0.5) {
+        // boulders (60-69) and obsidian (70-79), by the cell
+        altitude = 60 + Math.floor(cloverRng() * 20);
+      } else if (nearPool.has(key) && r < 0.45) {
+        altitude = 32 + Math.floor(cloverRng() * 17);
       } else {
-        const cloverChance = cloverRng();
-
-        if (cloverChance > 0.7) {
-          // 30% chance for clover
-          const cloverVariant = cloverRng();
-          altitude = Math.floor(32 + cloverVariant * 17); // 32-49 range
+        const { px, py } = cellMid(x, y);
+        const noiseValue = noise(px, py);
+        if (noiseValue > PLACEMENT_THRESHOLD) {
+          const normalizedValue = (noiseValue - PLACEMENT_THRESHOLD) / (1 - PLACEMENT_THRESHOLD);
+          const lowerRange = 31 - MIN_CELL_ALTITUDE + 1;
+          const upperRange = MAX_CELL_ALTITUDE - 50 + 1;
+          const scaledValue = normalizedValue * (lowerRange + upperRange);
+          altitude = scaledValue < lowerRange ? Math.floor(MIN_CELL_ALTITUDE + scaledValue) : Math.floor(50 + (scaledValue - lowerRange));
+        } else if (r > 0.7) {
+          altitude = Math.floor(32 + cloverRng() * 17);
         }
       }
-
-      if (altitude !== null) {
-        cells.push({
-          x,
-          y,
-          altitude
-        });
-      }
+      if (altitude !== null) cells.push({ x, y, altitude });
     }
   }
 
-  cachedCells = new Map(cells.map(cell => [cellKey(cell.x, cell.y), cell]));
+  cachedCells = new Map(cells.map((cell) => [cellKey(cell.x, cell.y), cell]));
   return cachedCells;
 };
+
+/** Inferno-only: a cell nothing can stand on (a lake's, a pool's, a wall's). */
+export const isDeadCell = (c: GeneratedCell | undefined): boolean => !!c && (!!c.lake || !!c.wall);
