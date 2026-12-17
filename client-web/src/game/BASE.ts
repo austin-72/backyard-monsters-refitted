@@ -8,7 +8,7 @@ import { SharedObject, URLRequest, netHooks } from "flash/net";
 import { System } from "flash/system";
 import { TextField } from "flash/text";
 import { Dictionary, getTimer, setTimeout } from "flash/utils";
-import { MapRoom3Cell, IoSaveWait, IoUnderHallSkins, IoBaiter, IoBrag, IoLiveWatch, IoWatch, IoVisitUi, IoDave, IoFmi, IoFmiWaves, IoTrophies, IoTrophy, ACADEMY, ACHIEVEMENTS, ALLIANCES, ATTACK, AutoBankManager, BDECORATION, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING1, BUILDING10, BUILDING11, BUILDING112, BUILDING113, BUILDING115, BUILDING117, BUILDING118, BUILDING12, BUILDING13, BUILDING14, BUILDING15, BUILDING16, BUILDING17, BUILDING18, BUILDING19, BUILDING2, BUILDING20, BUILDING21, BUILDING22, BUILDING23, BUILDING24, BUILDING25, BUILDING26, BUILDING27, BUILDING3, BUILDING4, BUILDING5, BUILDING51, BUILDING52, BUILDING6, BUILDING7, BUILDING8, BUILDING9, BUILDINGINFO, BUILDINGS, BUY, BWALL, BYMConfig, BaseBuffHandler, BaseTemplate, BaseTemplateNode, BlackSpurtzCannon, BuildingOverlay, Bunker, CASINO, CHAMPIONCAGE, CHAMPIONCHAMBER, CHECKER, CREATURELOCKER, CREATURES, CREEPS, CUSTOMATTACKS, CellData, ChampionBase, Chat, Console, EFFECTS, Elastic, EnumYardType, FBPROMO_711_CLIP, FIREBALLS, Fire, FrontPageHandler, GAME, GIBLETS, GIFTS, GLOBAL, GRID, HATCHERYCC, GuardTower, HOUSING, HOUSINGBUNKER, ICoreBuilding, IHandler, INFERNOPORTAL, INFERNOQUAKETOWER, INFERNO_CANNON_TOWER, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_MAGMA_TOWER, InstanceManager, InventoryManager, IoAttackLogs, IoBugReport, IoChangelog, IoWhosOnline, IoDailyPopup, IoDesigner, IoGauntlet, IoHfo, IoHfoIce, IoHfoWaves, IoLeaderboards, IoOutpostsPopup, IoPets, IoTerrainPopup, IoQuests, IoQuestBook, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoTestMode, IoUnderworld, KEYS, LOGGER, LOGIN, MAP, MAPBG, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MARKETING, MONSTERBAITER, MONSTERLAB, MUSHROOMS, MapRoom3, MapRoom3OutpostSecured, MapRoom3Tutorial, MapRoomCell, MapRoomManager, MonsterMadness, MouseWheelEnabler, NewPopupSystem, OutpostDefender, PATHING, PLEASEWAIT, POPUPS, POWERUPS, PROJECTILES, ParticleText, PlannerTemplate, Player, PopupLostMainBase, QUESTS, QUEUE, RADIO, RasterData, ReplayableEventHandler, ResourceBombs, ResourceCapacityBaseBuff, ResourceOutpost, ResourcePackages, RewardHandler, SOUNDS, SPECIALEVENT, SPECIALEVENT_WM1, SPRITES, STORE, SecNum, SiegeBuilding, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SpurtzCannon, TRIBES, TUTORIAL, Targeting, TweenLite, UI2, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, com_monsters_maproom_advanced_MapRoom as MapRoom, md5, popup_attackedme, popup_damaged, popup_damagedbase_onvisit, popup_levelup, popup_loot, popup_prefab, popup_prefab_help, print, IoSign, IoTd2Tower, IoTilt, IoToast, MAILBOX, IoAllianceBanner, IoChampionStatue, IoShop, IoTot, IoSynergy, IoDevil, IoYardHelp, IoJobs, IoFreezeWatch } from "@game";
+import { MapRoom3Cell, IoSaveWait, IoUnderHallSkins, IoBaiter, IoBrag, IoLiveWatch, IoWatch, IoVisitUi, IoDave, IoFmi, IoFmiWaves, IoTrophies, IoTrophy, ACADEMY, ACHIEVEMENTS, ALLIANCES, ATTACK, AutoBankManager, BDECORATION, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING1, BUILDING10, BUILDING11, BUILDING112, BUILDING113, BUILDING115, BUILDING117, BUILDING118, BUILDING12, BUILDING13, BUILDING14, BUILDING15, BUILDING16, BUILDING17, BUILDING18, BUILDING19, BUILDING2, BUILDING20, BUILDING21, BUILDING22, BUILDING23, BUILDING24, BUILDING25, BUILDING26, BUILDING27, BUILDING3, BUILDING4, BUILDING5, BUILDING51, BUILDING52, BUILDING6, BUILDING7, BUILDING8, BUILDING9, BUILDINGINFO, BUILDINGS, BUY, BWALL, BYMConfig, BaseBuffHandler, BaseTemplate, BaseTemplateNode, BlackSpurtzCannon, BuildingOverlay, Bunker, CASINO, CHAMPIONCAGE, CHAMPIONCHAMBER, CHECKER, CREATURELOCKER, CREATURES, CREEPS, CUSTOMATTACKS, CellData, ChampionBase, Chat, Console, EFFECTS, Elastic, EnumYardType, FBPROMO_711_CLIP, FIREBALLS, Fire, FrontPageHandler, GAME, GIBLETS, GIFTS, GLOBAL, GRID, HATCHERYCC, GuardTower, HOUSING, HOUSINGBUNKER, ICoreBuilding, IHandler, INFERNOPORTAL, INFERNOQUAKETOWER, INFERNO_CANNON_TOWER, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_MAGMA_TOWER, InstanceManager, InventoryManager, IoAttackLogs, IoBugReport, IoChangelog, IoWhosOnline, IoDailyPopup, IoDesigner, IoGauntlet, IoHfo, IoHfoIce, IoHfoWaves, IoLeaderboards, IoOutpostsPopup, IoPets, IoTerrainPopup, IoQuests, IoQuestBook, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoTestMode, IoUnderworld, KEYS, LOGGER, LOGIN, MAP, MAPBG, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MARKETING, MONSTERBAITER, MONSTERLAB, MUSHROOMS, MapRoom3, MapRoom3OutpostSecured, MapRoom3Tutorial, MapRoomCell, MapRoomManager, MonsterMadness, MouseWheelEnabler, NewPopupSystem, OutpostDefender, PATHING, PLEASEWAIT, POPUPS, POWERUPS, PROJECTILES, ParticleText, PlannerTemplate, Player, PopupLostMainBase, QUESTS, QUEUE, RADIO, RasterData, ReplayableEventHandler, ResourceBombs, ResourceCapacityBaseBuff, ResourceOutpost, ResourcePackages, RewardHandler, SOUNDS, SPECIALEVENT, SPECIALEVENT_WM1, SPRITES, STORE, SecNum, SiegeBuilding, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SpurtzCannon, TRIBES, TUTORIAL, Targeting, TweenLite, UI2, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, com_monsters_maproom_advanced_MapRoom as MapRoom, md5, popup_attackedme, popup_attackend, popup_damaged, popup_damagedbase_onvisit, popup_levelup, popup_loot, popup_prefab, popup_prefab_help, print, IoSign, IoTd2Tower, IoTilt, IoToast, MAILBOX, IoAllianceBanner, IoChampionStatue, IoShop, IoTot, IoSynergy, IoDevil, IoYardHelp, IoJobs, IoFreezeWatch } from "@game";
 
 export class BASE extends ASObject {
     public static _baseID: number;
@@ -496,6 +496,9 @@ export class BASE extends ASObject {
 
     /** Inferno-only (15 December): the yard on screen came from Map Room 3 (a look or an attack): its way back is there. */
     public static ioFromMr3: boolean = false;
+
+    /** Inferno-only (16 December evening): what the last attack from Map Room 3 took, { type, data } (the save's takeover). */
+    public static ioMr3Taken: any = null;
 
     public static LoadBase(url: string = null, userId: number = 0, baseId: number = 0, baseMode: string = "build", isError: boolean = false, baseType: int = -1, cellId: number = 0, keyValuePairs: any[] = null): boolean {
         // (Inferno-only, 27 November, Goldair1's report #4: the freeze recorder's steps: IoFreezeWatch)
@@ -3787,8 +3790,17 @@ export class BASE extends ASObject {
                 ATTACK.End();
             }
             if (serverData.takeover) {
-                securedOutpost = new MapRoom3OutpostSecured(BASE.yardType, serverData.takeover);
-                POPUPS.Push(securedOutpost);
+                // (Inferno-only, 16 December evening: a place taken from Map Room 3 is told on the attack's own result
+                // popup (popup_attackend.ioTaken); a second popup queued behind it came up over the home yard)
+                if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
+                    BASE.ioMr3Taken = { "type": BASE.yardType, "data": serverData.takeover };
+                    if (popup_attackend.ioOpen) {
+                        popup_attackend.ioOpen.ioTaken();
+                    }
+                } else {
+                    securedOutpost = new MapRoom3OutpostSecured(BASE.yardType, serverData.takeover);
+                    POPUPS.Push(securedOutpost);
+                }
             }
         } else if (GLOBAL.INFERNO_ONLY && serverData.errorDetails && serverData.errorDetails.data && serverData.errorDetails.data.io_refused == "watching") {
             // (18 October) the yard is under another player's attack: nothing of it is saved until that is over, and
@@ -4093,6 +4105,12 @@ export class BASE extends ASObject {
         }
         BASE._paging = true;
         let mapVersion: int = MapRoomManager.instance.mapRoomVersion;
+        // (Inferno-only, 16 December, bug report #117: a yard from Map Room 3 is paged as Map Room 3's, as it was loaded;
+        // paged as Map Room 2's, a Map Room 3 tribe yard not stored yet was "That yard does not exist." and the game
+        // halted while it was looked at)
+        if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
+            mapVersion = MapRoomManager.MAP_ROOM_VERSION_3;
+        }
         if (BASE.usesInfernoBackend || BASE.isEventBaseId(BASE._baseID) && GLOBAL.mode == "wmattack") {
             new URLLoaderApi().load(GLOBAL._infBaseURL + "updatesaved", [["baseid", BASE._loadedBaseID], ["version", GLOBAL._version.Get()], ["lastupdate", UPDATES._lastUpdateID], ["type", tmpMode], ["mapversion", mapVersion]], handleLoadSuccessful, handleLoadError);
         } else {

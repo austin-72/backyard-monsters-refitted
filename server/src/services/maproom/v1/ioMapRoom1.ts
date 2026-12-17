@@ -104,11 +104,13 @@ const startDamages = async (userIds: number[]): Promise<Map<number, number>> => 
  * - io_war: in the viewer's Blood Oath war, a yard of the rival's: the points a 90% attack on it scores now (5 for a
  *   main yard; 0 when it is already 90% or more wrecked). Absent otherwise.
  * - io_online: online now as others see them (not those appearing offline).
+ * - attacksto / attacksfrom (the Battles column): every attack between the two in the attack log, any yard, any map.
  */
 export const ioMr1Details = async (user: User, bases: NeighbourData[], before: Map<number, number>): Promise<NeighbourData[]> => {
   if (!bases.length) return bases;
   const ids = bases.map((b) => Number(b.userid));
-  const [rows, war, online] = await Promise.all([
+  const marks = ids.map(() => "?").join(",");
+  const [rows, war, online, fought] = await Promise.all([
     postgres.em.getConnection().execute<{ userid: number; id: number | null; name: string | null; tag: string | null; image: number | null; crest: string | null }[]>(
       `SELECT u.userid, a.id, a.name, a.tag, a.image, a.crest FROM bym."user" u LEFT JOIN bym.alliance a ON a.id = u.alliance_id
         WHERE u.userid IN (${ids.map(() => "?").join(",")})`,
@@ -116,7 +118,22 @@ export const ioMr1Details = async (user: User, bases: NeighbourData[], before: M
     ),
     runningWarOf(user.alliance_id).catch(() => null),
     onlineNow(),
+    // (16 December evening, admintester's #115: "previous battles are not being counted correctly for anything prior
+    // to MR1": the list's own counts start with Map Room 1's attacks (registerAttacker); every attack between the two
+    // players, on any yard of theirs from any map, is in the attack log)
+    postgres.em.getConnection().execute<{ a: number; d: number; n: string | number }[]>(
+      `SELECT attacker_userid AS a, defender_userid AS d, count(*) AS n FROM bym.attack_logs
+        WHERE (attacker_userid = ? AND defender_userid IN (${marks})) OR (defender_userid = ? AND attacker_userid IN (${marks}))
+        GROUP BY 1, 2`,
+      [user.userid, ...ids, user.userid, ...ids]
+    ).catch(() => [] as { a: number; d: number; n: string | number }[]),
   ]);
+  const to = new Map<number, number>();
+  const from = new Map<number, number>();
+  for (const f of fought) {
+    if (Number(f.a) === Number(user.userid)) to.set(Number(f.d), Number(f.n) || 0);
+    else from.set(Number(f.a), Number(f.n) || 0);
+  }
   const byUser = new Map(rows.map((r) => [Number(r.userid), r]));
   const mine = user.alliance_id ? Number(user.alliance_id) : 0;
   const stances = await findRelationships(mine || null, [...new Set(rows.map((r) => Number(r.id) || 0).filter((id) => id > 0 && id !== mine))]);
@@ -139,6 +156,8 @@ export const ioMr1Details = async (user: User, bases: NeighbourData[], before: M
       io_crest: aid ? (a?.crest ?? null) : null,
       io_rel: relOf(aid),
       io_online: online.has(Number(b.userid)) ? 1 : 0,
+      attacksto: Math.max(Number(b.attacksto) || 0, to.get(Number(b.userid)) ?? 0),
+      attacksfrom: Math.max(Number(b.attacksfrom) || 0, from.get(Number(b.userid)) ?? 0),
     };
     if (rival && aid === rival) out.io_war = (before.get(Number(b.userid)) ?? 0) >= WAR_RULES.destroyed ? 0 : WAR_RULES.main;
     return out;

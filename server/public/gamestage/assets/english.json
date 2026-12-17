@@ -8985,5 +8985,8 @@
     "io_mr3_zoom_1": "Far",
     "io_mr3_zoom_2": "Map 4×",
     "io_mr3_zoom_3": "Map 2×",
-    "io_mr3_zoom_4": "Map"
+    "io_mr3_zoom_4": "Map",
+    "io_mr3_end_taking": "You have won it! Taking it over...",
+    "io_mr3_end_wrecked": "You have wrecked this tribe's yard! It is gone from Map Room 3.",
+    "io_mr3_end_nottaken": "The server counted under 90% destroyed, so this place is not yours. Try again."
 }

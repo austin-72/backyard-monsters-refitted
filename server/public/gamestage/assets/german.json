@@ -9074,5 +9074,8 @@
     "io_mr3_zoom_1": "Fern",
     "io_mr3_zoom_2": "Karte 4×",
     "io_mr3_zoom_3": "Karte 2×",
-    "io_mr3_zoom_4": "Karte"
+    "io_mr3_zoom_4": "Karte",
+    "io_mr3_end_taking": "Du hast gewonnen! Wird übernommen...",
+    "io_mr3_end_wrecked": "Du hast den Hof dieses Stammes zerstört! Er ist von Kartenraum 3 verschwunden.",
+    "io_mr3_end_nottaken": "Der Server hat weniger als 90 % Zerstörung gezählt, der Ort gehört dir also nicht. Versuch es nochmal."
 }

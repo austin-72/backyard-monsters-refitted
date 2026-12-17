@@ -52,6 +52,7 @@ import { startAscent } from "./services/casino/ascentRounds.js";
 import { startDerby } from "./services/casino/derbyRounds.js";
 import { startDice } from "./services/casino/diceRounds.js";
 import { startTribeReset } from "./services/maproom/v2/tribeReset.js";
+import { startIdleHeal } from "./services/yard/idleHeal.js";
 import { cleanDuplicateYards } from "./services/maproom/v2/duplicateYards.js";
 import { startWartBloom } from "./services/events/wartBloom.js";
 import { startReplayCleanup } from "./services/replays/replays.js";
@@ -255,6 +256,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   startDice();
   // Map Room 2: tribe yards made fresh 12 hours after their last attack (Inferno-only)
   startTribeReset();
+  // (16 December, admintester's #112) players' yards wrecked 90% and untouched for 7 days made whole (Inferno-only)
+  startIdleHeal();
   // (18 October) wild monster yards made twice and left beside an outpost taken from them (Inferno-only)
   void cleanDuplicateYards();
   // The Wart Bloom: its start and end announced in Global chat (Inferno-only)

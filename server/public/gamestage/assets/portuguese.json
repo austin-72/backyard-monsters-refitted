@@ -8985,5 +8985,8 @@
     "io_mr3_zoom_1": "Longe",
     "io_mr3_zoom_2": "Mapa 4×",
     "io_mr3_zoom_3": "Mapa 2×",
-    "io_mr3_zoom_4": "Mapa"
+    "io_mr3_zoom_4": "Mapa",
+    "io_mr3_end_taking": "Você venceu! Tomando posse...",
+    "io_mr3_end_wrecked": "Você destruiu o pátio desta tribo! Ele sumiu da Sala de Mapas 3.",
+    "io_mr3_end_nottaken": "O servidor contou menos de 90% de destruição, então este lugar não é seu. Tente de novo."
 }

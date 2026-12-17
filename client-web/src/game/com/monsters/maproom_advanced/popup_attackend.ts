@@ -3,14 +3,20 @@ import { int } from "as3";
 import { DisplayObject, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
-import { IoDesigner, BASE, Button_CLIP, SOUNDS, EnumYardType, GLOBAL, IoGauntlet, IoSiege, KEYS, MAPROOM_DESCENT, MapRoomCell, MapRoomManager, POPUPS, com_monsters_maproom_advanced_MapRoom as MapRoom, popup_attackend_CLIP } from "@game";
+import { IoDesigner, BASE, Button_CLIP, SOUNDS, EnumYardType, GLOBAL, IoGauntlet, IoSiege, KEYS, MAPROOM_DESCENT, MapRoom3Cell, MapRoom3OutpostSecured, MapRoomCell, MapRoomManager, POPUPS, com_monsters_maproom_advanced_MapRoom as MapRoom, popup_attackend_CLIP } from "@game";
 
 export class popup_attackend extends popup_attackend_CLIP {
     [key: string]: any;
 
     static {
-        as3.fields(this, { _success: false, _ioAct: "", _ioExtra: null, _ioMore: null });
+        as3.fields(this, { _success: false, _ioAct: "", _ioExtra: null, _ioMore: null, _ioMr3Type: 0 });
     }
+
+    /** Inferno-only (16 December evening): the result popup on screen after an attack from Map Room 3, for BASE's takeover. */
+    public static ioOpen: popup_attackend = null;
+
+    /** Inferno-only: the Map Room 3 place's type (EnumYardType) when the attack was from Map Room 3, else 0. */
+    private _ioMr3Type: int;
 
     private _success: boolean;
 
@@ -76,6 +82,23 @@ export class popup_attackend extends popup_attackend_CLIP {
                 this.tMessage.htmlText = "";
             }
         }
+        // Inferno-only (16 December evening, the user's "test and confirm ... taking over outposts works"): won from Map
+        // Room 3: a tribe's yard is wrecked and gone; a resource place, stronghold or defender is the player's, its
+        // words (MapRoom3OutpostSecured.ioTexts) put here when the save's takeover comes back (ioTaken). It said "You
+        // have wrecked this tribe's yard!" for all of them, and offered Map Room 2's paid Take over.
+        if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
+            let mr3: MapRoom3Cell = as3.as(GLOBAL._currentCell, MapRoom3Cell);
+            this._ioMr3Type = mr3 ? mr3.cellType : BASE.yardType;
+            if (this._success) {
+                BASE.ioMr3Taken = null;
+                popup_attackend.ioOpen = this;
+                if (this._ioMr3Type == EnumYardType.RESOURCE || this._ioMr3Type == EnumYardType.STRONGHOLD || this._ioMr3Type == EnumYardType.FORTIFICATION) {
+                    this.tMessage.htmlText = KEYS.Get("io_mr3_end_taking");
+                } else {
+                    this.tMessage.htmlText = KEYS.Get("io_mr3_end_wrecked");
+                }
+            }
+        }
         // Inferno-only Moloch's Gauntlet: its own words, and home (not the map) afterwards.
         if (IoGauntlet.inAttack()) {
             this.tTitle.htmlText = IoGauntlet.endTitle(this._success);
@@ -117,7 +140,10 @@ export class popup_attackend extends popup_attackend_CLIP {
             return;
         }
         let cell: any = GLOBAL._currentCell;
-        if (this._success && (cell._base | 0) != 2) {
+        // (Map Room 3: taken already, or not; back to Map Room 3, or home)
+        if (this._ioMr3Type) {
+            this._ioAct = "map";
+        } else if (this._success && (cell._base | 0) != 2) {
             this._ioAct = "takeover";
         } else if (this._success) {
             this._ioAct = "map";
@@ -304,6 +330,16 @@ export class popup_attackend extends popup_attackend_CLIP {
 
     private ioStep(what: string): void {
         SOUNDS.Play("click1");
+        if (popup_attackend.ioOpen == this) {
+            popup_attackend.ioOpen = null;
+        }
+        // (from Map Room 3: home, then Map Room 3 again, as the attack's own end does (ATTACK))
+        if (this._ioMr3Type && what != "home") {
+            MapRoomManager.instance.ioOpenMr3WhenHome = true;
+            BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+            POPUPS.Next();
+            return;
+        }
         if (what == "home") {
             BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
             POPUPS.Next();
@@ -321,10 +357,61 @@ export class popup_attackend extends popup_attackend_CLIP {
         POPUPS.Next();
     }
 
+    /** Inferno-only (16 December evening): the save's takeover is back (BASE): what was taken, on this popup. */
+    public ioTaken(): void {
+        let t: string[] = BASE.ioMr3Taken ? MapRoom3OutpostSecured.ioTexts(this._ioMr3Type || BASE.ioMr3Taken.type, BASE.ioMr3Taken.data) : null;
+        if (!t) {
+            return;
+        }
+        this.tTitle.htmlText = t[0];
+        this.tMessage.htmlText = t[1];
+        this.ioTallBox();
+    }
+
+    /**
+     * Inferno-only (16 December evening): the white box made tall enough for its message (a place taken has four
+     * lines more, cut off at "2 cell attack range"), the buttons under it moved down and the frame grown with them.
+     */
+    private ioTallBox(): void {
+        let box: Shape = this.ioBox();
+        let more: number = Math.ceil(this.tMessage.textHeight + 6 - this.tMessage.height);
+        if (!box || more <= 0) {
+            return;
+        }
+        let r: Rectangle = box.getBounds(this);
+        let below: number = r.bottom - 2;
+        // (by its scale, its top kept where it was)
+        box.scaleY = box.scaleY * (r.height + more) / r.height;
+        box.y += r.y - box.getBounds(this).y;
+        this.tMessage.height += more;
+        let bottom: number = 0;
+        let fr: any = this.mcFrame;
+        for (let i: int = 0; i < this.numChildren; i++) {
+            let c: DisplayObject = this.getChildAt(i);
+            if (c === box || c === fr || c === this.tMessage || c === this.tTitle) {
+                continue;
+            }
+            if (c.y >= below) {
+                c.y += more;
+            }
+            if (c.visible && c instanceof Button_CLIP) {
+                bottom = Math.max(bottom, c.getBounds(this).bottom);
+            }
+        }
+        if (fr && fr.ioResize && bottom > 0) {
+            fr.ioResize(fr.width, bottom + 30 - fr.y, fr.x, fr.y);
+        }
+    }
+
     private Tick(param1: Event): void {
         if (BASE._saveCounterA == BASE._saveCounterB) {
             this.bAction.Enabled = true;
             this.tProcessing.htmlText = "";
+            // (Map Room 3: the save is back: the place taken (ioTaken did it), or, at under 90% on the server, not)
+            if (this._success && popup_attackend.ioOpen == this && this._ioMr3Type != EnumYardType.EMPTY && !BASE.ioMr3Taken) {
+                this.tMessage.htmlText = KEYS.Get("io_mr3_end_nottaken");
+                GLOBAL.ioFitHeight(this.tMessage);
+            }
             if (this._ioAct) {
                 this.bAction.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => this.ioStep("main"));
                 for (let b of this._ioExtra) {

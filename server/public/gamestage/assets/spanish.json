@@ -8986,5 +8986,8 @@
     "io_mr3_zoom_1": "Lejos",
     "io_mr3_zoom_2": "Mapa 4×",
     "io_mr3_zoom_3": "Mapa 2×",
-    "io_mr3_zoom_4": "Mapa"
+    "io_mr3_zoom_4": "Mapa",
+    "io_mr3_end_taking": "¡Lo has ganado! Tomándolo...",
+    "io_mr3_end_wrecked": "¡Has arrasado el patio de esta tribu! Ha desaparecido de la Sala de Mapas 3.",
+    "io_mr3_end_nottaken": "El servidor contó menos del 90% destruido, así que este lugar no es tuyo. Inténtalo de nuevo."
 }

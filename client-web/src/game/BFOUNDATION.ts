@@ -864,6 +864,11 @@ export class BFOUNDATION extends GameObject {
                     let _loc4_: string = null;
                     let _loc5_: BitmapData = null;
                     let _loc6_: BuildingAssetContainer = null;
+                    // (Inferno-only, 16 December, bug report #99: a building already cleared away (its yard left: Home from an
+                    // attack's result, a look at another yard) still had its picture come, and the cleared offsets threw)
+                    if (GLOBAL.INFERNO_ONLY && (!this._offsets || !this._rasterPt || !this._rasterData || !this._fortFrontContainer || !this._fortBackContainer)) {
+                        return;
+                    }
                     if (param2 == "fort" + this._renderFortLevel) {
                         this._fortFrontContainer.Clear();
                         this._fortBackContainer.Clear();

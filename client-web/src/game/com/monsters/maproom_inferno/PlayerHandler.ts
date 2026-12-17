@@ -1,8 +1,8 @@
 import * as as3 from "as3";
-import { int } from "as3";
+import { int, uint } from "as3";
 import { DisplayObject, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
-import { BASE, Contact, DescentMapRoom, EnumYardType, GLOBAL, IoMapUi, KEYS, LOGGER, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, SOUNDS, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, com_monsters_maproom_inferno_model_BaseObject as BaseObject } from "@game";
+import { BASE, Contact, DescentMapRoom, EnumYardType, GLOBAL, IoMapUi, KEYS, LOGGER, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, SOUNDS, UI_VISITOR, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, com_monsters_maproom_inferno_model_BaseObject as BaseObject } from "@game";
 
 export class PlayerHandler extends Sprite {
     static {
@@ -22,7 +22,18 @@ export class PlayerHandler extends Sprite {
 
     /** The relation's colour, "#RRGGBB" for HTML text: Map Room 2's name bar colours. */
     public static ioRelHtml(data: BaseObject): string {
-        let hex: string = (IoMapUi.relationColour(PlayerHandler.ioRel(data)) & 0xFFFFFF).toString(16).toUpperCase();
+        // (16 December evening, admintester's #113: "yellow text on this page is impossible to see": the map's
+        // relation colours are for its dark ground; on the list's white rows a light one is darkened until it reads)
+        let c: uint = IoMapUi.relationColour(PlayerHandler.ioRel(data)) & 0xFFFFFF;
+        let r: number = (c >> 16) & 0xFF;
+        let g: number = (c >> 8) & 0xFF;
+        let b: number = c & 0xFF;
+        let lum: number = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (lum > 105) {
+            let k: number = 105 / lum;
+            c = ((Math.round(r * k) << 16) | (Math.round(g * k) << 8) | Math.round(b * k)) >>> 0;
+        }
+        let hex: string = c.toString(16).toUpperCase();
         while (hex.length < 6) {
             hex = "0" + hex;
         }
@@ -295,7 +306,11 @@ export class PlayerHandler extends Sprite {
         let _loc5_: string = KEYS.Get("map_attack_btn2");
         let _loc7_: boolean = Boolean(this._BRIDGE.HOUSING) && this._BRIDGE.HOUSING._housingUsed.Get() > 0 || GLOBAL._playerGuardianData != null && !MAPROOM_DESCENT.DescentPassed;
         if (_loc2_.wm.Get() == 0) {
-            if (_loc2_.saved.Get() >= GLOBAL.Timestamp() - 62) {
+            // (Inferno-only, 16 December evening, the user's: "Map room 1 2 and 3 should all allow attacks while online and
+            // do what has always been done on the server which is make the defending player spectate the attack": with
+            // live attacks on (flag io_liveattacks) a player in their yard can be attacked, and watches it, as on Map
+            // Room 2 (services/replays/liveAttacks.ts); the old "is currently in their yard" refusal only without them)
+            if (_loc2_.saved.Get() >= GLOBAL.Timestamp() - 62 && !(GLOBAL.INFERNO_ONLY && Boolean(GLOBAL._flags) && (GLOBAL._flags.io_liveattacks | 0) == 1)) {
                 _loc3_ = false;
                 _loc4_ = KEYS.Get("map_msg_ownerinyard", { "v1": _loc2_.ownerName });
             } else if (GLOBAL._flags.attacking == 0) {
@@ -388,8 +403,17 @@ export class PlayerHandler extends Sprite {
         // (Inferno-only, 15 December: an attack on a player's main yard, sent as Map Room 1's (no range: the server checks
         // the yard is on the attacker's list); the game stays on Map Room 2 otherwise)
         if (GLOBAL.INFERNO_ONLY) {
-            BASE.ioMr1Next = true;
-            BASE.LoadBase(null, 0, Number(param1), GLOBAL.e_BASE_MODE.ATTACK, false, EnumYardType.MAIN_YARD);
+            // (16 December evening, bug report #116: the army is the main yard's housed monsters, as Map Room 3's: the
+            // main yard the one yard in range, so the attack's saves take the monsters used off it)
+            let bridge: any = this._BRIDGE;
+            UI_VISITOR.ioArmyFrom(GLOBAL._mapURL + "ioarmy", (): void => {
+                BASE.ioMr1Next = true;
+                BASE.LoadBase(null, 0, Number(param1), GLOBAL.e_BASE_MODE.ATTACK, false, EnumYardType.MAIN_YARD);
+                if (bridge.MAPROOM._mc) {
+                    bridge.MAPROOM._mc.Hide();
+                }
+            });
+            return;
         } else {
             MapRoomManager.instance.mapRoomVersion = MapRoomManager.MAP_ROOM_VERSION_1;
             BASE.LoadBase(null, 0, Number(param1), param2, false, EnumYardType.INFERNO_YARD);

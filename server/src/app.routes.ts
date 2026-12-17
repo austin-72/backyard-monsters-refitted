@@ -473,6 +473,9 @@ router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, require
 router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3PriceCtl);
 router.post("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
 router.get("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
+// (16 December evening, bug report #116: Map Room 1's attacks take the same army: the main yard's housed monsters)
+router.post("/worldmapv2/ioarmy", verifyUserAuth, verifyAccountStatus, ioMr3ArmyCtl);
+router.get("/worldmapv2/ioarmy", verifyUserAuth, verifyAccountStatus, ioMr3ArmyCtl);
 router.post("/worldmapv3/iobookmarks", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3BookmarksCtl);
 router.get("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3MinimapCtl);
 router.get("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3FindCtl);

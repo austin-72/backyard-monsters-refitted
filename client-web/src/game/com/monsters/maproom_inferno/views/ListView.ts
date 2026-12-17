@@ -77,7 +77,13 @@ export class ListView extends ListView_CLIP {
             }
             let narrow: boolean = btn.width < 60;
             let w: int = Math.max(20, (btn.width - (narrow ? 10 : 16)) | 0) | 0;
-            let t: any = IoMapUi.label(KEYS.Get(pair[1]), narrow ? 9 : 10, 0x333333, true, w, "center");
+            let size: int = narrow ? 9 : 10;
+            let t: any = IoMapUi.label(KEYS.Get(pair[1]), size, 0x333333, true, w, "center");
+            // (16 December evening: "Level" showed as "Leve" in its narrow column: smaller until it fits)
+            while (t.textWidth > w - 4 && size > 7) {
+                size--;
+                t = IoMapUi.label(KEYS.Get(pair[1]), size, 0x333333, true, w, "center");
+            }
             t.x = narrow ? 0 : 2;
             t.y = (((btn.height - 17) / 2) | 0) + (narrow ? 1 : 0);
             btn.addChild(t);

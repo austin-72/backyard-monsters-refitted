@@ -346,7 +346,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
     private loadAttack(param1: any = null): void {
         // (Inferno-only: the army first, ioArmy)
         if (GLOBAL.INFERNO_ONLY) {
-            this.ioArmy((): void => {
+            UI_VISITOR.ioArmyFrom(MapRoomManager.instance.mapRoom3URL + "ioarmy", (): void => {
                 this.loadAttackNow(param1);
             });
             return;
@@ -361,9 +361,12 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
      * and the attack's saves take the used ones off it (BASE.getMR2MonsterUpdateSaveData). Before, nothing was counted,
      * so the Attack button stayed grey and an attack had no monsters.
      */
-    private ioArmy(then: Function): void {
+    // (16 December evening: Map Room 1's attacks too (PlayerHandler.onAttackB, worldmapv2/ioarmy): they had no army of
+    // their own, and took whatever an earlier Map Room 2 attack had left counted, with no yard in range to take the
+    // monsters used off ("BASE.Save: No Cells in Range", bug report #116))
+    public static ioArmyFrom(url: string, then: Function): void {
         PLEASEWAIT.Show(KEYS.Get("wait_processing"));
-        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioarmy", [], (data: any): void => {
+        new URLLoaderApi().load(url, [], (data: any): void => {
             PLEASEWAIT.Hide();
             let home: any = data ? data.home : null;
             if (!home) {

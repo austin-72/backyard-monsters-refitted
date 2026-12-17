@@ -8985,5 +8985,8 @@
     "io_mr3_zoom_1": "Loin",
     "io_mr3_zoom_2": "Carte 4×",
     "io_mr3_zoom_3": "Carte 2×",
-    "io_mr3_zoom_4": "Carte"
+    "io_mr3_zoom_4": "Carte",
+    "io_mr3_end_taking": "Tu l'as remporté ! Prise en cours...",
+    "io_mr3_end_wrecked": "Tu as détruit le camp de cette tribu ! Il a disparu de la Salle des cartes 3.",
+    "io_mr3_end_nottaken": "Le serveur a compté moins de 90 % de destruction : ce lieu n'est pas à toi. Réessaie."
 }

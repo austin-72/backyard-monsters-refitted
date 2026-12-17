@@ -9074,5 +9074,8 @@
     "io_mr3_zoom_1": "Uzak",
     "io_mr3_zoom_2": "Harita 4×",
     "io_mr3_zoom_3": "Harita 2×",
-    "io_mr3_zoom_4": "Harita"
+    "io_mr3_zoom_4": "Harita",
+    "io_mr3_end_taking": "Kazandin! Ele geciriliyor...",
+    "io_mr3_end_wrecked": "Bu kabilenin bahçesini yerle bir ettin! Harita Odasi 3'ten kayboldu.",
+    "io_mr3_end_nottaken": "Sunucu %90'in altinda yikim saydi, bu yer senin degil. Tekrar dene."
 }

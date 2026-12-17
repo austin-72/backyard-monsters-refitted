@@ -189,6 +189,18 @@ export const infernoOnlyConfig = {
   },
 
   /**
+   * (16 December, admintester's #112: "Make it so that bases that were previously wrecked past 90% heal on their own
+   * after 7 days of no activity") A player's main yard or outpost wrecked `wrecked`% or more, with no save of it and no
+   * attack on it for `days` days, is made whole again by itself: every building back to full health, no damage
+   * (services/yard/idleHeal.ts, a sweep every 30 minutes). Wild yards have their own 12-hour reset (tribeReset.ts).
+   */
+  idleHeal: {
+    enabled: true,
+    days: 7,
+    wrecked: 90,
+  },
+
+  /**
    * Wild tribe attacks on the player's main yard (never outposts; the game plans and runs them while the
    * player is on, and never in the first minute after logging in). At most one per `minHours` per player:
    * the next one can come `minHours` after the last started. `molochChance` of them are Moloch's, the rest split
