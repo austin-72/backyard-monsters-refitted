@@ -2196,7 +2196,8 @@ export class UI_TOP extends UI_TOP_CLIP {
     /** The design bar under the top bar while a Designer draft is on screen (GLOBAL.ioDesign). */
     private ioDesignBar(): void {
         let design: any = GLOBAL.ioDesign();
-        let id: string = design ? String(design.kind) + ":" + String(design.key) + ":" + BASE._loadedBaseID : null;
+        // (17 December: and whether it has a Yard Planner: the bar has Planner when it has none)
+        let id: string = design ? String(design.kind) + ":" + String(design.key) + ":" + BASE._loadedBaseID + ":" + (IoDesigner.draftHasPlanner() ? 1 : 0) : null;
         if (this._ioDesignBar && this._ioDesignBarFor != id) {
             if (this._ioDesignBar.parent) {
                 this._ioDesignBar.parent.removeChild(this._ioDesignBar);

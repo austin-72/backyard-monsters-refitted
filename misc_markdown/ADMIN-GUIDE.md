@@ -280,6 +280,10 @@ The `backup` service backs up the database every day at 4:00 (Chicago time by de
   building on your own account, put back as it was when you switch it off) and the **Designer** (edit the
   six kits, the tribe levels and Moloch's bases). See `INFERNO-ONLY-NOTES.md`, "Admin test mode" and "The
   Designer (admins; 27 September)".
+  - Since 17 December the Designer also has a **Map Room 3** tab: each tribe's outposts, the strongholds (Moloch's
+    too), resource outposts and fortifications, at each level. In any draft, a building's menu has **Set level**
+    (its level and calcification, down as well as up), a wall's has **Set all walls**, and the design bar has
+    **Planner** (the Yard Planner) when the yard has none.
 
 ## 10b. Since 15 October
 

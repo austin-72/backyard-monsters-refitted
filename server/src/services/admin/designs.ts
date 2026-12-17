@@ -11,6 +11,7 @@ import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { getDefaultBaseData } from "../../game-data/getDefaultBaseData.js";
 import { descentTemplate, molochStock } from "../../game-data/tribes/devil/molochStrongholds.js";
 import { tribeTemplate } from "../maproom/v2/tribeSaveV2.js";
+import { isMr3BaseId, mr3Layout, mr3Layouts, mr3StockYard } from "../maproom/v3/mr3Layouts.js";
 import { MOLOCH_WMID } from "../maproom/v2/tribeForCell.js";
 import { OUTPOST_BUILDINGS } from "../maproom/v2/playerKits.js";
 import { renderKitPictures, type KitBuilding } from "../kits/kitPreview.js";
@@ -77,7 +78,10 @@ import { logger } from "../../utils/logger.js";
 
 export class DesignError extends Error {}
 
-export type Kind = "kit" | "tribe" | "moloch";
+export type Kind = "kit" | "tribe" | "moloch" | "mr3";
+
+/** The layouts with monsters of their own (all but kits). */
+type YardKind = "tribe" | "moloch" | "mr3";
 
 const DESIGN_BASE = 800_000_000_000_000;
 
@@ -103,6 +107,9 @@ const EMPTY_KIT: BuildingData = { "0": { id: 0, t: OUTPOST_HALL, X: -65, Y: -55,
 /** Plenty to show in the draft's resource bar (building there is free anyway). */
 const PLENTY = 999_999_999;
 
+/** The first draft number of the Map Room 3 layouts (kits 1-6, Moloch 101-113, tribes 200-599). */
+const MR3_INDEX = 600;
+
 // ---------------------------------------------------------------------------------------------
 // What can be designed
 // ---------------------------------------------------------------------------------------------
@@ -127,6 +134,12 @@ const parseKey = (kind: Kind, key: string) => {
     if (!match || !ladders()[tribe]?.includes(level)) throw new DesignError(`There is no wild tribe level ${key}.`);
     return { tribe, level, index: 200 + tribe * 100 + level };
   }
+  // (17 December: a Map Room 3 layout, mr3Layouts.ts; its drafts are numbered 600 on, in mr3Layouts' order)
+  if (kind === "mr3") {
+    const at = mr3Layouts().findIndex((l) => l.key === key);
+    if (at < 0) throw new DesignError(`There is no Map Room 3 layout ${key}.`);
+    return { at, index: MR3_INDEX + at };
+  }
   throw new DesignError(`Unknown kind of layout: ${kind}.`);
 };
 
@@ -147,6 +160,8 @@ export const parseDesignBaseId = (baseid: string | number | null | undefined) =>
     const level = (index - 200) % 100;
     if (ladders()[tribe]?.includes(level)) return { userid, kind: "tribe" as Kind, key: `${tribe}-${level}` };
   }
+  const mr3 = index >= MR3_INDEX ? mr3Layouts()[index - MR3_INDEX] : undefined;
+  if (mr3) return { userid, kind: "mr3" as Kind, key: mr3.key };
   return null;
 };
 
@@ -161,6 +176,7 @@ const strongholdLevels = (n: number) =>
 const title = (kind: Kind, key: string) => {
   if (kind === "kit") return `Outpost kit ${key}` + (kitName(Number(key)) ? `: ${kitName(Number(key))}` : "");
   if (kind === "moloch") return `Moloch base ${key} (Gate ${ROMAN[Number(key) - 1]}: ${GATE_NAMES[Number(key) - 1]})`;
+  if (kind === "mr3") return `Map Room 3: ${mr3Layout(key)?.name ?? key}`;
   const { tribe, level } = parseKey(kind, key) as { tribe: number; level: number };
   return `${TRIBE_NAMES[tribe]} level ${level}`;
 };
@@ -353,6 +369,7 @@ const stockLayout = (kind: Kind, key: string): BuildingData => {
   const k = parseKey(kind, key) as unknown as Record<string, number>;
   if (kind === "tribe") return structuredClone((tribeTemplate(k.tribe, k.level).buildingdata ?? {}) as BuildingData);
   if (kind === "moloch") return structuredClone((molochStock(k.n)?.buildingdata ?? {}) as BuildingData);
+  if (kind === "mr3") return structuredClone((mr3StockYard(key)?.buildingdata ?? {}) as BuildingData);
   const original = getDesign("kit-original", key);
   return original ? structuredClone(original.buildingdata) : kitToYard(readKits().kits[k.slot - 1]);
 };
@@ -440,11 +457,11 @@ const levelsOf = (academy: unknown): Record<string, { level: number }> => {
 };
 
 /** The monsters and levels a tribe level or Moloch base has now: the designed ones, or the stock yard's. */
-const currentDefenders = (kind: "tribe" | "moloch", key: string): Defenders => {
+const currentDefenders = (kind: YardKind, key: string): Defenders => {
   const design = getDesign(kind, key);
   if (design?.defenders) return structuredClone(design.defenders) as Defenders;
   const k = parseKey(kind, key) as unknown as Record<string, number>;
-  const stock = (kind === "tribe" ? tribeTemplate(k.tribe, k.level) : molochStock(k.n)) as
+  const stock = (kind === "tribe" ? tribeTemplate(k.tribe, k.level) : kind === "mr3" ? mr3StockYard(key) : molochStock(k.n)) as
     | { monsters?: unknown; academy?: unknown }
     | undefined;
   return { monsters: countsOf(stock?.monsters), academy: levelsOf(stock?.academy) };
@@ -495,6 +512,17 @@ export const listDesigns = () => {
         versions: designHistory("moloch", key).length,
       };
     }),
+    // (17 December: Map Room 3's places, mr3Layouts.ts)
+    mr3: mr3Layouts().map((l) => ({
+      kind: "mr3",
+      key: l.key,
+      name: l.name,
+      note: l.what === "s" ? "also Moloch's strongholds on Map Room 3" : "",
+      buildings: count(currentLayout("mr3", l.key)),
+      monsters: Object.values(currentDefenders("mr3", l.key).monsters).reduce((a, b) => a + b, 0),
+      ...describe(getDesign("mr3", l.key)),
+      versions: designHistory("mr3", l.key).length,
+    })),
   };
 };
 
@@ -520,7 +548,7 @@ export const openDesign = async (admin: User, kind: Kind, key: string, resume = 
   const changed =
     draftNow &&
     (!same(cleanBuildings((draftNow.buildingdata ?? {}) as BuildingData), cleanBuildings((buildingdata ?? {}) as BuildingData)) ||
-      (kind !== "kit" && !same(countsOf(draftNow.monsters), currentDefenders(kind as "tribe" | "moloch", key).monsters)));
+      (kind !== "kit" && !same(countsOf(draftNow.monsters), currentDefenders(kind as YardKind, key).monsters)));
   if (draftNow && changed) {
     if (resume === "") return { ...answer, askResume: 1, draftAt: Number(draftNow.savetime) };
     if (resume === "1") return answer;
@@ -534,10 +562,10 @@ export const openDesign = async (admin: User, kind: Kind, key: string, resume = 
   } else {
     const template = kind === "tribe"
       ? tribeTemplate((k as { tribe: number }).tribe, (k as { level: number }).level)
-      : descentTemplate((k as { n: number }).n);
+      : kind === "mr3" ? mr3StockYard(key) : descentTemplate((k as { n: number }).n);
     const { baseid: _reserved, cellid: _cell, ...rest } = (template ?? {}) as Record<string, unknown>;
     // the monsters in its Compounds and their levels, as {id: how many} and {id: {level}}
-    const defenders = currentDefenders(kind as "tribe" | "moloch", key);
+    const defenders = currentDefenders(kind as YardKind, key);
     scaffold = { ...rest, monsters: defenders.monsters, academy: defenders.academy };
   }
 
@@ -672,6 +700,42 @@ export const setDefenders = async (admin: User, baseid: string, monsters: unknow
   return { monsters: counts, levels: Object.fromEntries(Object.entries(academy).map(([id, a]) => [id, a.level])) };
 };
 
+/**
+ * 17 December, the user's: the building menu's Set level / Set all walls in a draft. These buildings of the draft (the
+ * game saved it just before) get this level (1-100; the game keeps it within the building's own), down as well as up,
+ * and this calcification (0-4; -1: as they are), without countdowns or damage; the game loads the draft again.
+ */
+export const setLevels = async (admin: User, baseid: string, ids: unknown, level: unknown, fort: unknown) => {
+  const { draft } = await draftOf(admin, baseid);
+  const list = Array.isArray(ids) ? ids.map((v) => String(Math.floor(Number(v)))).filter((v) => /^\d{1,6}$/.test(v)) : [];
+  if (list.length === 0) throw new DesignError("Which buildings?");
+  if (list.length > 5000) throw new DesignError("Too many buildings at once.");
+  const lvl = Math.floor(Number(level));
+  if (!(lvl >= 1 && lvl <= 100)) throw new DesignError("A level from 1.");
+  const f = Math.floor(Number(fort ?? -1));
+  if (!(f >= -1 && f <= 4)) throw new DesignError("Calcification from 0 to 4.");
+  const data = structuredClone((draft.buildingdata ?? {}) as BuildingData);
+  // (the game's ids are the buildings' own "id" fields; its keys are usually the same)
+  const want = new Set(list);
+  let changed = 0;
+  for (const [k, b] of Object.entries(data)) {
+    if (!b || typeof b !== "object" || typeof b.t !== "number") continue;
+    if (!want.has(String(b.id ?? k))) continue;
+    const { cB: _cB, cU: _cU, cF: _cF, cR: _cR, hp: _hp, rE: _rE, prefab: _prefab, ...rest } = b as Record<string, unknown>;
+    rest.l = lvl;
+    if (f === 0) delete rest.fort;
+    else if (f > 0) rest.fort = f;
+    data[k] = rest;
+    changed++;
+  }
+  if (changed === 0) throw new DesignError("Those buildings are not in the draft any more. Open it again from the Designer.");
+  const health = { ...((draft.buildinghealthdata ?? {}) as Record<string, unknown>) };
+  for (const id of want) delete health[id];
+  const em = postgres.em.fork();
+  await em.nativeUpdate(Save, { baseid, type: "design", userid: admin.userid } as never, { buildingdata: data, buildinghealthdata: health } as never);
+  return { changed, level: lvl, fort: f };
+};
+
 /** Back to the stock layout (kits: as the kit was before an admin first changed it). */
 export const resetDesign = async (admin: User, kind: Kind, key: string) => {
   parseKey(kind, key);
@@ -746,7 +810,7 @@ export const tryItYard = async (admin: User, baseid: string, start: boolean): Pr
   if (!yard) throw new DesignError("The design is not open any more. Open it again from the Designer.");
   if (start) await redis.set(tryItKey(admin.userid), baseid, "EX", String(TRY_IT_TTL));
   const k = parseKey(parsed.kind, parsed.key) as unknown as Record<string, number>;
-  const stock = (parsed.kind === "tribe" ? tribeTemplate(k.tribe, k.level) : descentTemplate(k.n)) as { resources?: unknown } | undefined;
+  const stock = (parsed.kind === "tribe" ? tribeTemplate(k.tribe, k.level) : parsed.kind === "mr3" ? mr3StockYard(parsed.key) : descentTemplate(k.n)) as { resources?: unknown } | null | undefined;
   const loot = stock?.resources && typeof stock.resources === "object" ? structuredClone(stock.resources) : { r1: 0, r2: 0, r3: 0, r4: 0 };
   yard.type = BaseType.TRIBE;
   yard.userid = 0;
@@ -754,6 +818,13 @@ export const tryItYard = async (admin: User, baseid: string, start: boolean): Pr
   // (a tribe level's yards are that tribe's, as tribeForCell makes them; a Moloch base, as a Siege's yard is: 0)
   yard.wmid = parsed.kind === "tribe" ? k.tribe * 10 + 1 : 0;
   if (parsed.kind === "tribe") yard.level = k.level;
+  // (17 December: a Map Room 3 layout attacked as a tribe's yard of its level: its own tribe's for an outpost, else
+  // Hellionnaire's, as a place of the kind can be)
+  const mr3 = parsed.kind === "mr3" ? mr3Layout(parsed.key) : null;
+  if (mr3) {
+    yard.wmid = Math.max(0, mr3.tribe) * 10 + 1;
+    yard.level = mr3.level;
+  }
   yard.resources = loot as never;
   yard.buildinghealthdata = {};
   yard.attacks = [];
@@ -796,18 +867,28 @@ const storedYards = async (kind: Kind, key: string, countOnly: boolean, untouche
     const levels = strongholdLevels(Number(key));
     if (levels.length === 0) return 0;
     where = { type: BaseType.TRIBE, wmid: MOLOCH_WMID, level: { $in: levels } };
+  } else if (kind === "mr3") {
+    // (17 December: a Map Room 3 layout's places stored on the map: wild ones (type tribe; a place a player holds is
+    // theirs), of its kind (an outpost its tribe's wmid, a structure the structure's) and level)
+    const l = mr3Layout(key);
+    if (!l) return 0;
+    where = { type: BaseType.TRIBE, wmid: l.wmid, level: l.level };
   } else {
     return 0;
   }
+  // (Map Room 3's places are only a Map Room 3 layout's; Map Room 2's tribe yards and Moloch strongholds only Map Room
+  // 2's: a Map Room 3 tribe outpost has the same wmid and level as a Map Room 2 tribe yard)
+  const mapOk = (baseid: unknown) => (kind === "mr3") === isMr3BaseId(baseid as string);
   const busySince = getCurrentDateTime() - ATTACK_TIMEOUT;
   const saves = (await em.find(Save, { ...where, destroyed: 0 } as never, { fields: ["baseid", "attackid", "savetime", "damage"] }))
-    .filter((s) => !isGauntletBaseId(s.baseid) && !(s.attackid !== 0 && (s.savetime ?? 0) >= busySince))
+    .filter((s) => mapOk(s.baseid) && !isGauntletBaseId(s.baseid) && !(s.attackid !== 0 && (s.savetime ?? 0) >= busySince))
     // (14 October, QoL #286: "untouched only" leaves damaged yards, players' progress, as they are)
     .filter((s) => !untouchedOnly || !(Number(s.damage) > 0));
   if (countOnly || saves.length === 0) return saves.length;
   const ids = saves.map((s) => s.baseid);
   const yards = await em.nativeDelete(Save, { baseid: { $in: ids }, type: BaseType.TRIBE });
-  await em.nativeDelete(WorldMapCell, { base_type: MapRoomCell.WM, baseid: { $in: ids } });
+  // (Map Room 3's places have no cell row: the save is all)
+  if (kind !== "mr3") await em.nativeDelete(WorldMapCell, { base_type: MapRoomCell.WM, baseid: { $in: ids } });
   return yards;
 };
 
@@ -980,7 +1061,11 @@ const sumOf = (counts: Record<string, number>) => Object.values(counts).reduce((
 const sourcesFor = (kind: Kind) => {
   const lists = listDesigns();
   if (kind === "kit") return lists.kits.filter((k) => k.buildings > 0).map((k) => ({ kind: k.kind, key: k.key, name: k.name }));
-  return [...lists.tribes, ...lists.moloch].map((r) => ({ kind: r.kind, key: r.key, name: r.kind === "moloch" ? `Moloch ${r.name}` : r.name }));
+  return [...lists.tribes, ...lists.moloch, ...lists.mr3].map((r) => ({
+    kind: r.kind,
+    key: r.key,
+    name: r.kind === "moloch" ? `Moloch ${r.name}` : r.kind === "mr3" ? `Map Room 3: ${r.name}` : r.name,
+  }));
 };
 
 /**
@@ -1048,7 +1133,7 @@ export const copyFrom = async (admin: User, baseid: string, fromKind: Kind, from
   const { kind } = await draftOf(admin, baseid);
   parseKey(fromKind, fromKey);
   if ((kind === "kit") !== (fromKind === "kit")) {
-    throw new DesignError(kind === "kit" ? "A kit can only start from another kit (an outpost's buildings)." : "A wild tribe or Moloch layout can only start from another wild tribe or Moloch layout.");
+    throw new DesignError(kind === "kit" ? "A kit can only start from another kit (an outpost's buildings)." : "A wild tribe, Moloch or Map Room 3 layout can only start from another of those.");
   }
   const em = postgres.em.fork();
   if (what === "buildings") {
@@ -1058,7 +1143,7 @@ export const copyFrom = async (admin: User, baseid: string, fromKind: Kind, from
     await em.nativeUpdate(Save, { baseid, type: "design", userid: admin.userid } as never, { buildingdata, buildinghealthdata: {} } as never);
   } else if (what === "monsters") {
     if (kind === "kit") throw new DesignError("A kit has no monsters of its own: an outpost's are its player's.");
-    const defenders = currentDefenders(fromKind as "tribe" | "moloch", fromKey);
+    const defenders = currentDefenders(fromKind as YardKind, fromKey);
     await em.nativeUpdate(Save, { baseid, type: "design", userid: admin.userid } as never, { monsters: defenders.monsters, academy: defenders.academy } as never);
   } else {
     throw new DesignError("Copy what: buildings or monsters?");
@@ -1184,13 +1269,13 @@ export const importDesigns = async (admin: User, text: unknown, apply: boolean) 
   if (Number(file.version) !== 1) throw new DesignError(`Version ${String(file.version).slice(0, 10)} of the designs file is not known here (1 is).`);
 
   const skipped: string[] = [];
-  const layouts = new Map<string, { kind: "tribe" | "moloch"; key: string; buildingdata: BuildingData; defenders: Defenders | null; changed: boolean }>();
+  const layouts = new Map<string, { kind: YardKind; key: string; buildingdata: BuildingData; defenders: Defenders | null; changed: boolean }>();
   for (const row of (Array.isArray(file.designs) ? file.designs : []).slice(0, 500) as Record<string, unknown>[]) {
     const kind = String(row?.kind ?? "").slice(0, 20);
     const key = String(row?.key ?? "").slice(0, 40);
     if (kind === "kit-original" || kind.startsWith("hist-")) continue;
-    if (kind !== "tribe" && kind !== "moloch") {
-      skipped.push(`${kind} ${key}: not a wild tribe or Moloch layout`);
+    if (kind !== "tribe" && kind !== "moloch" && kind !== "mr3") {
+      skipped.push(`${kind} ${key}: not a wild tribe, Moloch or Map Room 3 layout`);
       continue;
     }
     try {
@@ -1249,6 +1334,8 @@ export const importDesigns = async (admin: User, text: unknown, apply: boolean) 
     tribesChanged: all.filter((l) => l.kind === "tribe" && l.changed).length,
     moloch: all.filter((l) => l.kind === "moloch").length,
     molochChanged: all.filter((l) => l.kind === "moloch" && l.changed).length,
+    mr3: all.filter((l) => l.kind === "mr3").length,
+    mr3Changed: all.filter((l) => l.kind === "mr3" && l.changed).length,
     kits: kits.map((k) => ({ slot: k.slot, name: k.kit.name, buildings: Object.keys(k.kit.buildings).length, changed: k.changed ? 1 : 0 })),
     skipped: skipped.slice(0, 20),
     skippedCount: skipped.length,

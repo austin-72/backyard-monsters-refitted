@@ -17,17 +17,19 @@ import {
   storedCounts,
   resetDesign,
   setDefenders,
+  setLevels,
   setKitInfo,
   useVersion,
   type Kind,
 } from "../../services/admin/designs.js";
 
-const KINDS = new Set<string>(["kit", "tribe", "moloch"]);
+const KINDS = new Set<string>(["kit", "tribe", "moloch", "mr3"]);
 
 /**
  * POST admin/design (from the game, logged in, admins only): the Designer (services/admin/designs.ts).
  * Body: action = list | open (kind, key) | save (baseid) | reset (kind, key) | replace (kind, key) | close |
- * defenders (baseid, monsters: JSON {id: how many}, levels: JSON {id: level}).
+ * defenders (baseid, monsters: JSON {id: how many}, levels: JSON {id: level}) |
+ * levels (baseid, ids: JSON [building id], level, fort: 0-4 or -1; 17 December: Set level / Set all walls).
  * 15 October (QoL #412-#420): check (baseid: what Save would change, and whether someone saved meanwhile) |
  * save (baseid, force=1: over a newer save; without it a newer save answers {conflict: 1, by, at}) |
  * tools (baseid: kept versions, layouts to start from, a kit's name and price) | useversion (kind, key, id) |
@@ -107,6 +109,17 @@ export const adminDesign: KoaController = async (ctx) => {
           }
         };
         ctx.body = { error: 0, ...(await setDefenders(user, String(body.baseid ?? ""), json(body.monsters), json(body.levels))) };
+        return;
+      }
+      // (17 December: Set level / Set all walls in a draft)
+      case "levels": {
+        let ids: unknown = body.ids;
+        try {
+          ids = typeof ids === "string" ? JSON.parse(ids) : ids;
+        } catch {
+          throw new DesignError("Those buildings could not be read.");
+        }
+        ctx.body = { error: 0, ...(await setLevels(user, String(body.baseid ?? ""), ids, body.level, body.fort)) };
         return;
       }
       case "close":

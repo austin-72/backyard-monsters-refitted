@@ -4,7 +4,7 @@ import { MovieClip } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { ColorTransform, Point, Rectangle } from "flash/geom";
 import { TextField, TextFieldAutoSize } from "flash/text";
-import { ACADEMY, ALLIANCEWINDOW, AllianceMessagePopup, ArcadeWindow, BASE, BFOUNDATION, BRESOURCE, BRIMSTONEPIT, BTOWER, BTRAP, BUILDING13, BUILDING14, BUILDINGOPTIONS, BUY, Button_CLIP, CHAMPIONCAGE, CHAMPIONCHAMBER, CREATURELOCKER, CREATURES, CasinoWindow, DEVILSARCADE, GLOBAL, HATCHERY, HATCHERYCC, HOUSING, INFERNOPORTAL, InstanceManager, IoHfoIce, IoPhoneText, IoRelocate, IoTrapRearm, IoWallUpgrade, KEYS, LOGIN, MAP, MAPROOM, MAPROOM_DESCENT, MONSTERBAITER, MONSTERBUNKER, MONSTERLAB, MUSHROOMS, MapRoom3ConfirmMigrationPopup, MapRoom3RelocatePopup, MapRoomManager, PLANNER, RADIO, SALESPECIALSPOPUP, SIGNS, STORE, SiegeFactory, SiegeLab, TUTORIAL, buildingInfoData, IoSign, SOUNDS, IoShop, IoChampionStatue, IoCrucible, SOULCRUCIBLE } from "@game";
+import { ACADEMY, ALLIANCEWINDOW, AllianceMessagePopup, ArcadeWindow, BASE, BFOUNDATION, BRESOURCE, BRIMSTONEPIT, BTOWER, BTRAP, BUILDING13, BUILDING14, BUILDINGOPTIONS, BUY, Button_CLIP, CHAMPIONCAGE, CHAMPIONCHAMBER, CREATURELOCKER, CREATURES, CasinoWindow, DEVILSARCADE, GLOBAL, HATCHERY, HATCHERYCC, HOUSING, INFERNOPORTAL, InstanceManager, IoHfoIce, IoPhoneText, IoRelocate, IoTrapRearm, IoWallUpgrade, KEYS, LOGIN, MAP, MAPROOM, MAPROOM_DESCENT, MONSTERBAITER, MONSTERBUNKER, MONSTERLAB, MUSHROOMS, MapRoom3ConfirmMigrationPopup, MapRoom3RelocatePopup, MapRoomManager, PLANNER, RADIO, SALESPECIALSPOPUP, SIGNS, STORE, SiegeFactory, SiegeLab, TUTORIAL, buildingInfoData, IoSign, SOUNDS, IoShop, IoChampionStatue, IoCrucible, SOULCRUCIBLE, IoDesigner } from "@game";
 
 export class BUILDINGINFO extends ASObject {
     public static _mc: MovieClip = null;
@@ -326,6 +326,14 @@ export class BUILDINGINFO extends ASObject {
                                 _loc1_.push(["io_btn_wallsres", 30, 1]);
                             }
                         }
+                        // (Inferno-only, 17 December, the user's: in a Designer draft, any building's level (and
+                        // calcification) set at once, down as well as up; every wall at once to one level)
+                        if (GLOBAL.ioDesign() != null && BUILDINGINFO._props.type != "decoration" && BUILDINGINFO._props.type != "taunt" && BUILDINGINFO._props.type != "gift" && (IoDesigner.maxLevelOf(BUILDINGINFO._building) > 1 || IoDesigner.maxFortOf(BUILDINGINFO._building) > 0)) {
+                            _loc1_.push(["io_btn_designlevel", 30, 1]);
+                            if (BUILDINGINFO._props.type == "wall") {
+                                _loc1_.push(["io_btn_designwalls", 30, 1]);
+                            }
+                        }
                         if (BUILDINGINFO._props.type == "resource" && !_loc3_) {
                             if (!GLOBAL._harvesterOverdrive || GLOBAL._harvesterOverdrive < GLOBAL.Timestamp()) {
                                 // (Inferno-only, bug report B23: it opens Production Overdrive, and says so)
@@ -439,6 +447,13 @@ export class BUILDINGINFO extends ASObject {
                 } else if (_loc1_[_loc8_][0] == "btn_bank") {
                     _loc14_.labelKey = "btn_bank";
                     _loc14_.Setup(KEYS.Get("btn_bank", { "v1": _loc1_[_loc8_][3] }), false, 110, _loc1_[_loc8_][1] | 0);
+                    _loc14_.x = 6;
+                    _loc14_.y = _loc7_;
+                    _loc7_ = (_loc7_ + (_loc14_.height + 2)) | 0;
+                } else if (_loc1_[_loc8_][0] == "io_btn_designlevel" || _loc1_[_loc8_][0] == "io_btn_designwalls") {
+                    // (admins' Designer only: English, as the Designer is)
+                    _loc14_.labelKey = as3.str(_loc1_[_loc8_][0]);
+                    _loc14_.Setup(_loc1_[_loc8_][0] == "io_btn_designlevel" ? "Set level" : "Set all walls", false, 110, _loc1_[_loc8_][1] | 0);
                     _loc14_.x = 6;
                     _loc14_.y = _loc7_;
                     _loc7_ = (_loc7_ + (_loc14_.height + 2)) | 0;
@@ -714,6 +729,9 @@ export class BUILDINGINFO extends ASObject {
         }
         if (param1.target.labelKey == "io_btn_wallsres") {
             IoWallUpgrade.Show();
+        }
+        if (param1.target.labelKey == "io_btn_designlevel" || param1.target.labelKey == "io_btn_designwalls") {
+            IoDesigner.levelClick(BUILDINGINFO._building, param1.target.labelKey == "io_btn_designwalls");
         }
         if (param1.target.labelKey == "btn_upgradeall") {
             if (BASE.isInfernoMainYardOrOutpost) {

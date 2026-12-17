@@ -17,6 +17,7 @@ import { isMr3StructureWmid, mr3AllianceTags, mr3TribeWmid } from "../../../serv
 import { Save } from "../../../database/models/save.model.js";
 import { tribeSaveV3 } from "../../../services/maproom/v3/tribeSaveV3.js";
 import { mr3Repair } from "../../../services/maproom/v3/mr3Repair.js";
+import { onDesignsChanged } from "../../../services/admin/designStore.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
 
@@ -214,6 +215,8 @@ const ArtSchema = z.object({ x: z.coerce.number().int().min(0).max(1000), y: z.c
 
 /** What ioMr3ArtCtl said of a place lately: its buildings change only when it is attacked or built in. */
 const artCache = new Map<string, { at: number; art: number[][]; wmid: number }>();
+// (17 December: a layout saved in the Designer's Map Room 3 tab changes what places are made as)
+onDesignsChanged(() => artCache.clear());
 const ART_TTL_MS = 10 * 60 * 1000;
 
 /**

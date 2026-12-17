@@ -10,6 +10,8 @@ const infernoOnly = () => infernoOnlyConfig.enabled;
  *
  *   kind "tribe",  key "<tribe index>-<level>"   a wild tribe yard at one level of its ladder
  *   kind "moloch", key "1".."13"                 a Moloch descent base (Gauntlet gate N, Moloch strongholds)
+ *   kind "mr3",    key "o-<tribe>-<level>", "s-<level>", "r-<level>", "f-<level>"   a Map Room 3 place (17 December,
+ *                                                services/maproom/v3/mr3Layouts.ts)
  *   kind "kit-original", key "1".."6"            an outpost kit as it was before an admin first changed it
  *                                                (the kits themselves live in public/assets/kits/inferno-kits.json)
  *
@@ -36,10 +38,10 @@ const sql = async (query: string, params: unknown[] = []) => {
   return postgres.em.fork().getConnection().execute(query, params, "all");
 };
 
-export type DesignKind = "tribe" | "moloch" | "kit-original";
+export type DesignKind = "tribe" | "moloch" | "mr3" | "kit-original";
 
 /** QoL #412: the layouts whose saved versions are kept. */
-export type HistoryKind = "tribe" | "moloch" | "kit";
+export type HistoryKind = "tribe" | "moloch" | "mr3" | "kit";
 
 /** How many saved versions of each layout are kept (the one in use not counted). */
 export const HISTORY_KEPT = 5;
@@ -164,7 +166,7 @@ export const deleteDesign = async (kind: DesignKind, key: string) => {
  * and academy set to NULL), unlike saveDesign, which leaves them as they were. For putting a kept version back
  * and for imports.
  */
-export const putDesign = async (kind: "tribe" | "moloch", key: string, buildingdata: BuildingData, by: string, defenders: Defenders | null) => {
+export const putDesign = async (kind: "tribe" | "moloch" | "mr3", key: string, buildingdata: BuildingData, by: string, defenders: Defenders | null) => {
   await sql(
     `INSERT INTO bym.io_design (kind, key, buildingdata, monsters, academy, updated_by, updated_at)
      VALUES (?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, now())

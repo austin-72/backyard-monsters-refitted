@@ -6,7 +6,7 @@ import { DropShadowFilter, GlowFilter } from "flash/filters";
 import { FileFilter, FileReference } from "flash/net";
 import { AntiAliasType, TextField, TextFieldType, TextFormat, TextFormatAlign } from "flash/text";
 import { Timer } from "flash/utils";
-import { ATTACK, BASE, BFOUNDATION, BMUSHROOM, Button_CLIP, CellData, CREATURELOCKER, CREATURES, EnumYardType, frame_CLIP, GLOBAL, GRID, HOUSING, InstanceManager, IoKit, IoTestMode, KEYS, PLEASEWAIT, POPUPSETTINGS, SecNum, SOUNDS, URLLoaderApi } from "@game";
+import { ATTACK, BASE, BFOUNDATION, BMUSHROOM, Button_CLIP, CellData, CREATURELOCKER, CREATURES, EnumYardType, frame_CLIP, GLOBAL, GRID, HOUSING, InstanceManager, IoKit, IoTestMode, KEYS, PLANNER, PLEASEWAIT, POPUPSETTINGS, SecNum, SOUNDS, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: the Designer, for admins (the Designer button next to Admin in the top bar). A list of
@@ -43,7 +43,8 @@ export class IoDesigner extends ASObject {
 
     private static readonly H: int = 640;
 
-    private static readonly TABS: any[] = [["kits", "Outpost kits"], ["tribes", "Wild tribes"], ["moloch", "Moloch's bases"]];
+    // (17 December, the user's "add the ability for the admin to customize everything for mr3 as well": Map Room 3)
+    private static readonly TABS: any[] = [["kits", "Outpost kits"], ["tribes", "Wild tribes"], ["moloch", "Moloch's bases"], ["mr3", "Map Room 3"]];
 
     private static _tab: int = 1;
 
@@ -127,7 +128,7 @@ export class IoDesigner extends ASObject {
 
         let i: int = 0;
         while (i < IoDesigner.TABS.length) {
-            this._tabs.push(this.add(IoDesigner.button(as3.str(IoDesigner.TABS[i][1]), 150, 26, this.tabClick(i)), (fx + 28 + i * 158) | 0, (fy + 64) | 0));
+            this._tabs.push(this.add(IoDesigner.button(as3.str(IoDesigner.TABS[i][1]), 148, 26, this.tabClick(i)), (fx + 28 + i * 155) | 0, (fy + 64) | 0));
             i++;
         }
         this._list = as3.as(this._mc.addChild(new Sprite()), Sprite);
@@ -202,6 +203,7 @@ export class IoDesigner extends ASObject {
         IoDesigner._open = null;
         IoDesigner.closeMonsters();
         IoDesigner.closeTools();
+        IoDesigner.closeLevel();
     }
 
     private tabClick(index: int): Function {
@@ -224,17 +226,19 @@ export class IoDesigner extends ASObject {
             as3.cast(this._tabs[i], Sprite).alpha = Number(i == IoDesigner._tab ? 1 : 0.6);
             i++;
         }
-        let help: string = IoDesigner._tab == 0 ? "An outpost kit is designed in an outpost, with an outpost's buildings and limits. Save writes the kit players buy from the kit popup." : IoDesigner._tab == 1 ? "Each level of each tribe's yards. No building limits and no yard edge. Yards already on the map keep their layout until they are made again (Remake)." : "The Gauntlet's gates, I to XIII; the late ones are the Moloch strongholds on the map too. No building limits and no yard edge.";
+        let help: string = IoDesigner._tab == 0 ? "An outpost kit is designed in an outpost, with an outpost's buildings and limits. Save writes the kit players buy from the kit popup." : IoDesigner._tab == 1 ? "Each level of each tribe's yards. No building limits and no yard edge. Yards already on the map keep their layout until they are made again (Remake)." : IoDesigner._tab == 2 ? "The Gauntlet's gates, I to XIII; the late ones are the Moloch strongholds on the map too. No building limits and no yard edge." : "Map Room 3's places at each level: tribe outposts, strongholds (Moloch's too), resource outposts, fortifications. No building limits, no yard edge. Places on the map keep their layout until Remake.";
         let h: TextField = as3.as(this._list.addChild(IoDesigner.label(help, 10, 3811866, false, (IoDesigner.W - 56) | 0, TextFormatAlign.LEFT)), TextField);
         h.y = 0;
         y = 34;
+        // (17 December: Map Room 3's 26 rows closer together, to fit the window)
+        let pitch: int = rows.length > 20 ? 17 : 22;
         for (row of as3.values(rows)) {
-            this.addRow(row, y);
-            y += 22;
+            this.addRow(row, y, pitch - 1);
+            y += pitch;
         }
     }
 
-    private addRow(row: any, y: int): void {
+    private addRow(row: any, y: int, bh: int = 21): void {
         let kind: string = null;
         let key: string = null;
         kind = String(row.kind);
@@ -269,19 +273,19 @@ export class IoDesigner extends ASObject {
         s.x = 200;
         s.y = y + 3;
         IoDesigner.fitText(s, 234);
-        let b: Sprite = as3.as(this._list.addChild(IoDesigner.button("Edit", 50, 21, (e: MouseEvent): void => {
+        let b: Sprite = as3.as(this._list.addChild(IoDesigner.button("Edit", 50, bh, (e: MouseEvent): void => {
             IoDesigner.edit(kind, key);
         })), Sprite);
         b.x = 440;
         b.y = y;
         if (row.custom) {
-            b = as3.as(this._list.addChild(IoDesigner.button("Reset", 54, 21, (e: MouseEvent): void => {
+            b = as3.as(this._list.addChild(IoDesigner.button("Reset", 54, bh, (e: MouseEvent): void => {
                 this.resetClick(kind, key, String(row.name));
             })), Sprite);
             b.x = 494;
             b.y = y;
             if (kind != "kit") {
-                b = as3.as(this._list.addChild(IoDesigner.button("Remake", 64, 21, (e: MouseEvent): void => {
+                b = as3.as(this._list.addChild(IoDesigner.button("Remake", 64, bh, (e: MouseEvent): void => {
                     this.remakeClick(kind, key, String(row.name));
                 })), Sprite);
                 b.x = 552;
@@ -607,6 +611,171 @@ export class IoDesigner extends ASObject {
         });
     }
 
+    // ---- 17 December, the user's: Set level (and calcification) for a building, and every wall at once, in a draft
+    private static _lvlWin: MovieClip = null;
+    private static readonly LVL_W: int = 380;
+
+    /** A building's highest level here (its costs, as Upgrade goes; its health table if shorter). */
+    public static maxLevelOf(b: BFOUNDATION): int {
+        let max: int = b.getEffectiveLevelMax() | 0;
+        let hp: any[] = b._buildingProps && b._buildingProps.hp ? as3.as(b._buildingProps.hp, Array) : null;
+        if (hp && hp.length > 0 && hp.length < max) {
+            max = hp.length | 0;
+        }
+        return Math.max(1, max) | 0;
+    }
+
+    /** Its highest calcification (0: it can't be calcified). */
+    public static maxFortOf(b: BFOUNDATION): int {
+        if (!b._buildingProps || !b._buildingProps.can_fortify || !b._buildingProps.fortify_costs) {
+            return 0;
+        }
+        return Math.min(4, as3.as(b._buildingProps.fortify_costs, Array).length | 0) | 0;
+    }
+
+    /** The draft's buildings of a type (every wall, for Set all walls). */
+    private static ofType(type: int): any[] {
+        let out: any[] = [];
+        for (const $b of as3.values(BASE._buildingsAll)) {
+            let b: BFOUNDATION = as3.as($b, BFOUNDATION);
+            if (b && (b._type | 0) == type) {
+                out.push(b);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * The building menu's Set level (`all` false) or Set all walls (`all` true), in a Designer draft: a level from 1 to
+     * the building's highest, down as well as up, and its calcification where it has one. Apply saves the draft, sets
+     * them on the server (action levels) and loads the draft again, as the Monsters window does.
+     */
+    public static levelClick(building: BFOUNDATION, all: boolean): void {
+        if (IoDesigner._busy || !GLOBAL.ioDesign() || !building || !building._buildingProps) {
+            return;
+        }
+        IoDesigner.closeLevel();
+        let mc: MovieClip = new MovieClip();
+        mc.name = "ioDesignLevel";
+        IoDesigner._lvlWin = mc;
+        let maxLvl: int = IoDesigner.maxLevelOf(building);
+        let maxFort: int = IoDesigner.maxFortOf(building);
+        let targets: any[] = all ? IoDesigner.ofType(building._type | 0) : [building];
+        let lvl: int = Math.max(1, Math.min(maxLvl, building._lvl.Get() | 0)) | 0;
+        let fort: int = Math.max(0, Math.min(maxFort, building._fortification.Get() | 0)) | 0;
+        let h: int = (maxFort > 0 ? 250 : 210) | 0;
+        let fx: int = (-((IoDesigner.LVL_W / 2) | 0)) | 0;
+        let fy: int = (-((h / 2) | 0)) | 0;
+        let frame: frame_CLIP = as3.as(mc.addChild(new frame_CLIP()), frame_CLIP);
+        frame.width = IoDesigner.LVL_W;
+        frame.height = h;
+        frame.x = fx;
+        frame.y = fy;
+        frame.Setup(true, IoDesigner.closeLevel);
+        let name: string = KEYS.Get(as3.str(building._buildingProps.name));
+        let title: TextField = as3.as(mc.addChild(IoDesigner.label(all ? "Set all walls" : "Set level", 16, 2759178, true, (IoDesigner.LVL_W - 56) | 0, TextFormatAlign.CENTER)), TextField);
+        title.x = fx + 28;
+        title.y = fy + 24;
+        let levels: any = {};
+        for (const $t of as3.values(targets)) {
+            let lv: int = as3.as($t, BFOUNDATION)._lvl.Get() | 0;
+            levels[lv] = (levels[lv] | 0) + 1;
+        }
+        let now: any[] = [];
+        for (let k in levels) {
+            now.push("level " + k + (all ? ": " + levels[k] : ""));
+        }
+        let help: TextField = as3.as(mc.addChild(IoDesigner.label(all ? "Every wall in this yard (" + targets.length + ") to one level, up or down. Now " + now.join(", ") + "." : name + ", level " + (building._lvl.Get() | 0) + (maxFort > 0 ? ", calcification " + (building._fortification.Get() | 0) : "") + ". Up or down, from 1 to " + maxLvl + ".", 10, 3811866, false, (IoDesigner.LVL_W - 56) | 0, TextFormatAlign.LEFT)), TextField);
+        help.x = fx + 28;
+        help.y = fy + 54;
+        let row: Function = (text: string, y: int, get: Function, set: Function, lo: int, hi: int, key: string): void => {
+            let t: TextField = as3.as(mc.addChild(IoDesigner.label(text, 12, 2759178, true, 130, TextFormatAlign.LEFT)), TextField);
+            t.wordWrap = false;
+            t.height = 20;
+            t.x = fx + 40;
+            t.y = y + 2;
+            let v: TextField = as3.as(mc.addChild(IoDesigner.label(String(get()), 14, 2759178, true, 50, TextFormatAlign.CENTER)), TextField);
+            v.name = "ioLvlValue_" + key;
+            v.wordWrap = false;
+            v.height = 22;
+            v.x = fx + 236;
+            v.y = y + 1;
+            let step: Function = (by: int): Function => {
+                return (e: MouseEvent): void => {
+                    set(Math.max(lo, Math.min(hi, (get() | 0) + by)) | 0);
+                    v.text = String(get());
+                };
+            };
+            let put: Function = (b: Sprite, bx: int, n: string): void => {
+                b.name = n;
+                b.x = bx;
+                b.y = y;
+                mc.addChild(b);
+            };
+            put(IoDesigner.button("Min", 40, 24, step(-1000)), fx + 154, "ioLvl_" + key + "_min");
+            put(IoDesigner.button("-", 34, 24, step(-1)), fx + 198, "ioLvl_" + key + "_minus");
+            put(IoDesigner.button("+", 34, 24, step(1)), fx + 290, "ioLvl_" + key + "_plus");
+            put(IoDesigner.button("Max", 40, 24, step(1000)), fx + 328, "ioLvl_" + key + "_max");
+        };
+        row("Level", (fy + 100) | 0, (): int => lvl, (n: int): void => { lvl = n; }, 1, maxLvl, "level");
+        if (maxFort > 0) {
+            row("Calcification", (fy + 136) | 0, (): int => fort, (n: int): void => { fort = n; }, 0, maxFort, "fort");
+        }
+        let apply: Sprite = as3.as(mc.addChild(IoDesigner.button("Apply", 100, 28, (e: MouseEvent): void => {
+            let ids: any[] = [];
+            for (const $t of as3.values(targets)) {
+                ids.push(as3.as($t, BFOUNDATION)._id | 0);
+            }
+            IoDesigner.applyLevel(ids, lvl, maxFort > 0 ? fort : -1);
+        })), Sprite);
+        apply.name = "ioLvlApply";
+        apply.x = -106;
+        apply.y = fy + h - 62;
+        let cancel: Sprite = as3.as(mc.addChild(IoDesigner.button("Cancel", 100, 28, IoDesigner.closeLevel)), Sprite);
+        cancel.x = 6;
+        cancel.y = fy + h - 62;
+        GLOBAL.BlockerAdd(GLOBAL._layerTop);
+        GLOBAL._layerTop.addChild(mc);
+        POPUPSETTINGS.AlignToCenter(mc);
+        POPUPSETTINGS.ScaleUp(mc);
+    }
+
+    private static closeLevel(e: MouseEvent = null): void {
+        if (!IoDesigner._lvlWin) {
+            return;
+        }
+        GLOBAL.BlockerRemove();
+        if (IoDesigner._lvlWin.parent) {
+            IoDesigner._lvlWin.parent.removeChild(IoDesigner._lvlWin);
+        }
+        IoDesigner._lvlWin = null;
+    }
+
+    /** Saves the draft, sets these buildings' level (and calcification; -1: as they are) on the server, loads it again. */
+    private static applyLevel(ids: any[], level: int, fort: int): void {
+        let design: any = GLOBAL.ioDesign();
+        if (IoDesigner._busy || !design || ids.length == 0) {
+            return;
+        }
+        let baseid: string = String(BASE._loadedBaseID);
+        let kit: boolean = String(design.kind) == "kit";
+        IoDesigner._busy = true;
+        IoDesigner.closeLevel();
+        PLEASEWAIT.Show(ids.length > 1 ? "Setting " + ids.length + " buildings..." : "Setting the level...");
+        IoDesigner.whenSaved((): void => {
+            IoDesigner.call("levels", [["baseid", baseid], ["ids", JSON.stringify(ids)], ["level", level], ["fort", fort]], (serverData: any): void => {
+                IoDesigner._busy = false;
+                PLEASEWAIT.Hide();
+                // the draft again, as saved, with the new levels
+                BASE.LoadBase(null, 0, Number(baseid), GLOBAL.e_BASE_MODE.BUILD, false, kit ? EnumYardType.OUTPOST : EnumYardType.MAIN_YARD);
+            }, (message: string): void => {
+                IoDesigner._busy = false;
+                PLEASEWAIT.Hide();
+                GLOBAL.Message(message);
+            });
+        });
+    }
+
     // ---- the design bar (UI_TOP keeps one while a draft is on screen)
     public static makeBar(): Sprite {
         let bar: Sprite = new Sprite();
@@ -615,12 +784,6 @@ export class IoDesigner extends ASObject {
         // (the UI kit's obsidian panel, 11 October)
         // (15 October: kits 630 wide, with Tools; it was 620)
         // (QoL #416: tribes and Moloch 730 wide, with Try it and narrower buttons; it was 710)
-        if (!IoKit.panel(bar.graphics, 0, 0, free ? 730 : 630, 50)) {
-            bar.graphics.lineStyle(1, 16756816, 1);
-            bar.graphics.beginFill(2755076, 0.88);
-            bar.graphics.drawRoundRect(0, 0, free ? 730 : 630, 50, 10, 10);
-            bar.graphics.endFill();
-        }
         let t: TextField = as3.as(bar.addChild(IoDesigner.label("DESIGNING: " + (design ? String(design.title) : ""), 12, 16766346, true, 600, TextFormatAlign.LEFT)), TextField);
         t.name = "ioTitle";
         t.wordWrap = false;
@@ -639,6 +802,12 @@ export class IoDesigner extends ASObject {
         // (tribes and Moloch: Monsters, for the monsters in the Compounds; QoL #412/#413/#417: Tools)
         // (QoL #416: and Try it, a practice attack on the draft; the buttons from 300 to 720)
         let specs: any[] = free ? [["Save", 50, IoDesigner.saveClick], ["Reset", 50, IoDesigner.barResetClick], ["Monsters", 70, IoDesigner.monstersClick], ["Designer", 70, IoDesigner.Show], ["Tools", 50, IoDesigner.toolsClick], ["Try it", 50, IoDesigner.tryItClick, "ioTryIt"], ["Exit", 44, IoDesigner.exitClick]] : [["Save", 56, IoDesigner.saveClick], ["Reset", 56, IoDesigner.barResetClick], ["Designer", 76, IoDesigner.Show], ["Tools", 56, IoDesigner.toolsClick], ["Exit", 50, IoDesigner.exitClick]];
+        // (17 December, the user's "add a yard planner button in admin editing for bases that don't have a yard
+        // planner": the Yard Planner, before Exit, while the draft has none of its own (UI_TOP makes the bar again when
+        // that changes))
+        if (!IoDesigner.draftHasPlanner()) {
+            specs.splice(specs.length - 1, 0, ["Planner", 62, IoDesigner.plannerClick, "ioPlanner"]);
+        }
         for (let spec of as3.values(specs)) {
             let b: Sprite = as3.as(bar.addChild(IoDesigner.button(as3.str(spec[0]), spec[1] | 0, 26, spec[2])), Sprite);
             if (spec.length > 3) {
@@ -648,7 +817,30 @@ export class IoDesigner extends ASObject {
             b.y = 12;
             x = (x + ((spec[1] | 0) + 6)) | 0;
         }
+        // (the panel as wide as its buttons: 730 for tribes and Moloch, 630 for kits, more with Planner)
+        let w: int = Math.max(free ? 730 : 630, x + 4) | 0;
+        if (!IoKit.panel(bar.graphics, 0, 0, w, 50)) {
+            bar.graphics.lineStyle(1, 16756816, 1);
+            bar.graphics.beginFill(2755076, 0.88);
+            bar.graphics.drawRoundRect(0, 0, w, 50, 10, 10);
+            bar.graphics.endFill();
+        }
         return bar;
+    }
+
+    /** The draft on screen has a Yard Planner of its own (GLOBAL._bYardPlanner, set by the building). */
+    public static draftHasPlanner(): boolean {
+        // (one of the yard's own buildings: the last yard's may still be set while another loads)
+        let p: BFOUNDATION = GLOBAL._bYardPlanner;
+        return p != null && BASE._buildingsAll != null && BASE._buildingsAll["b" + p._id] === p;
+    }
+
+    /** The bar's Planner: the Yard Planner, as the building's own button opens it. */
+    private static plannerClick(e: MouseEvent = null): void {
+        if (IoDesigner._busy || !GLOBAL.ioDesign() || GLOBAL._loadmode != GLOBAL.e_BASE_MODE.BUILD) {
+            return;
+        }
+        PLANNER.Show();
     }
 
     /** Keeps a one-line label within `width`: a smaller size first, then cut short with an ellipsis. */
@@ -1416,8 +1608,8 @@ export class IoDesigner extends ASObject {
             let skipped: any[] = as3.is(serverData.skipped, Array) ? as3.as(serverData.skipped, Array) : [];
             let skippedText: string = skipped.length > 0 ? "<br><br><b>Left out (" + (serverData.skippedCount | 0) + "):</b> " + skipped.join("; ") + ((serverData.skippedCount | 0) > skipped.length ? "; ..." : "") : "";
             if (!apply) {
-                let changed: int = ((serverData.tribesChanged | 0) + (serverData.molochChanged | 0) + kitsChanged) | 0;
-                let msg: string = "<b>A designs file" + (serverData.exportedAt ? " exported " + String(serverData.exportedAt).substr(0, 16).replace("T", " ") + " (UTC)" : "") + "</b><br><br>Wild tribe layouts: " + (serverData.tribes | 0) + " (" + (serverData.tribesChanged | 0) + " differ from the ones in use)<br>Moloch bases: " + (serverData.moloch | 0) + " (" + (serverData.molochChanged | 0) + " differ)<br>Kits: " + (kitText.length > 0 ? kitText.join(", ") : "none") + skippedText;
+                let changed: int = ((serverData.tribesChanged | 0) + (serverData.molochChanged | 0) + (serverData.mr3Changed | 0) + kitsChanged) | 0;
+                let msg: string = "<b>A designs file" + (serverData.exportedAt ? " exported " + String(serverData.exportedAt).substr(0, 16).replace("T", " ") + " (UTC)" : "") + "</b><br><br>Wild tribe layouts: " + (serverData.tribes | 0) + " (" + (serverData.tribesChanged | 0) + " differ from the ones in use)<br>Moloch bases: " + (serverData.moloch | 0) + " (" + (serverData.molochChanged | 0) + " differ)<br>Map Room 3 layouts: " + (serverData.mr3 | 0) + " (" + (serverData.mr3Changed | 0) + " differ)<br>Kits: " + (kitText.length > 0 ? kitText.join(", ") : "none") + skippedText;
                 if (changed == 0) {
                     GLOBAL.Message(msg + "<br><br>Nothing in it differs from what is in use.");
                     return;
