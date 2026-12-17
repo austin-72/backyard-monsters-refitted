@@ -1,4 +1,5 @@
 import { mr3WildEvict } from "./mr3Wild.js";
+import { storageCeiling } from "../../anticheat/saveChecks.js";
 import { RequestContext } from "@mikro-orm/core";
 import { logger } from "../../../utils/logger.js";
 import { postgres, redis } from "../../../server.js";
@@ -190,17 +191,47 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Prom
   // (loop 5, the critics': one move at a time: two at once both passed the wait and both put a home down)
   const lock = `mr3:movelock:${user.userid}`;
   if ((await redis.set(lock, "1", "EX", "30", "NX")) !== "OK") throw mr3Refusal("Your home is already moving.");
+  let released = 0;
   try {
     const home = await mr3Home(user, save);
     const { x, y } = await findHomePlace(save.worldid, user.userid);
+    // (17 December, admintester's #141: the player's own move is Map Room 3's Relocate, and costs what Map Room 2's
+    // does there: every place held on Map Room 3 (resource outposts, strongholds, the defenders taken) goes back to the
+    // wild; Map Room 2's outposts and the resources stay. What the resource outposts made so far is banked first.)
+    if (!byAdmin) {
+      await ioMr3Bank(user, save).catch((err) => logger.warn(`MR3 relocate: no bank for ${user.userid}: ${err}`));
+      released = await mr3Release(user.userid, save.worldid);
+    }
     postgres.em.remove(home);
     await postgres.em.flush();
     const moved = await placeHome(user, save, x, y);
     if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
+    (moved as unknown as { ioReleased?: number }).ioReleased = released;
     return moved;
   } finally {
     await redis.del(lock);
   }
+};
+
+/**
+ * Every place a player holds on Map Room 3 (resource outposts, strongholds, defenders) let go: its cell and its yard
+ * removed, so the place is wild again (a fresh tribe yard there, as the map makes it). Returns how many.
+ */
+export const mr3Release = async (userid: number, worldid: string): Promise<number> => {
+  const em = postgres.em;
+  const cells = await em.find(WorldMapCell, {
+    uid: userid,
+    world: worldid,
+    map_version: MapRoomVersion.V3,
+    base_type: { $in: [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION] },
+  });
+  if (!cells.length) return 0;
+  const ids = cells.map((c) => c.baseid).filter((b) => !!b);
+  if (ids.length) await em.nativeDelete(Save, { baseid: { $in: ids }, userid });
+  for (const c of cells) em.remove(c);
+  await em.flush();
+  logger.info(`MR3 relocate: ${userid} let go of ${cells.length} place(s)`);
+  return cells.length;
 };
 
 /** Seconds left before the home may move again (0: now). */
@@ -391,14 +422,11 @@ export interface Mr3Economy {
   cells: number;
 }
 
-/** What the player's resource cells give (IO_MR3_ECONOMY), from their holdings. */
+/** What the player's resource cells give (IO_MR3_ECONOMY), from their holdings: every cell in full (17 December). */
 export const mr3Economy = (holdings: Mr3Holding[]): Mr3Economy => {
   const cells = holdings.filter((h) => h.type === EnumYardType.RESOURCE);
-  const rates = cells.map((h) => IO_MR3_ECONOMY.perHour[h.level] ?? 0).sort((a, b) => b - a);
-  let perHour = 0;
-  rates.forEach((r, i) => (perHour += i < IO_MR3_ECONOMY.fullCells ? r : r * IO_MR3_ECONOMY.laterShare));
-  perHour = Math.min(IO_MR3_ECONOMY.maxPerHour, Math.floor(perHour));
-  const storage = Math.min(IO_MR3_ECONOMY.maxStorage, cells.reduce((n, h) => n + (IO_MR3_ECONOMY.storage[h.level] ?? 0), 0));
+  const perHour = cells.reduce((n, h) => n + (IO_MR3_ECONOMY.perHour[h.level] ?? 0), 0);
+  const storage = cells.reduce((n, h) => n + (IO_MR3_ECONOMY.storage[h.level] ?? 0), 0);
   return { perHour, storage, cells: cells.length };
 };
 
@@ -409,14 +437,17 @@ export const mr3StorageOf = async (userid: number): Promise<number> => {
     const worldid = rows[0]?.worldid;
     return worldid ? mr3Economy(await mr3Holdings(userid, worldid)).storage : 0;
   } catch {
-    return IO_MR3_ECONOMY.maxStorage;
+    return 1_000_000_000;
   }
 };
 
 /**
- * The owner's main yard loads (baseLoad, build): what their resource cells made since the last time (at most
- * maxBankHours) goes into its resources; the first time, the clock only starts. Returns what the game is told
- * (io_mr3: the hourly rate and the storage it adds), or null with no resource cells.
+ * The owner's main yard loads (baseLoad, build): what their resource cells made since the last time goes into its
+ * resources; the first time, the clock only starts. (17 December, the user's: "autobank should not exceed the storage
+ * limits of the player": each resource filled up to the yard's storage (what the game last saved as its capacity,
+ * resources.r1max..., which counts these cells' storage, never past anticheat's storageCeiling), and no further; what is
+ * already over it is left as it is.) Returns what the game is told (io_mr3: the hourly rate and the storage it adds),
+ * or null with no resource cells.
  */
 export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | null> => {
   if (!save.worldid) return null;
@@ -427,16 +458,29 @@ export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | nu
   const last = Number(await redis.getset(key, String(now))) || 0;
   if (!eco.cells) return null;
   if (last > 0 && eco.perHour > 0) {
-    const hours = Math.min(IO_MR3_ECONOMY.maxBankHours, Math.max(0, now - last) / 3600);
+    const hours = Math.max(0, now - last) / 3600;
     const each = Math.floor(eco.perHour * hours);
     const magma = Math.floor(each * IO_MR3_ECONOMY.magmaShare);
     if (each > 0) {
       const res = (save.resources ?? {}) as Record<string, number>;
-      for (const k of ["r1", "r2", "r3"]) res[k] = (Number(res[k]) || 0) + each;
-      res.r4 = (Number(res.r4) || 0) + magma;
-      save.resources = res as typeof save.resources;
-      postgres.em.persist(save);
-      await postgres.em.flush();
+      const ceiling = await storageCeiling(user.userid).catch(() => Infinity);
+      let changed = false;
+      for (const k of ["r1", "r2", "r3", "r4"]) {
+        const have = Number(res[k]) || 0;
+        const saved = Number(res[`${k}max`]) || 0;
+        const cap = Math.min(saved > 0 ? saved : ceiling, ceiling);
+        const want = have + (k === "r4" ? magma : each);
+        const next = Math.max(have, Math.min(want, cap));
+        if (next !== have) {
+          res[k] = next;
+          changed = true;
+        }
+      }
+      if (changed) {
+        save.resources = res as typeof save.resources;
+        postgres.em.persist(save);
+        await postgres.em.flush();
+      }
     }
   }
   return eco;

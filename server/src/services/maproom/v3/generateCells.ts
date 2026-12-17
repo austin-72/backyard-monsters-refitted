@@ -367,7 +367,8 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
 
   // ============================================================================
   // PHASE 4: the ground's patches (bushes/clover in the original). Inferno-only: rubble, boulders and obsidian thicker
-  // round the spire walls, embers round the lava pools, so the dead ground fades into the land
+  // round the spire walls, so the dead ground fades into the land (17 December: the cells round the pools bare, their
+  // shore the client's)
   // ============================================================================
   const noise = torusNoise(CELL_SEED, PLACEMENT_NOISE_SCALE * 104);
   const cloverRng = alea(CELL_SEED + "-clover-v2");
@@ -403,8 +404,10 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
       if (nearWall.has(key) && r < 0.5) {
         // boulders (60-69) and obsidian (70-79), by the cell
         altitude = 60 + Math.floor(cloverRng() * 20);
-      } else if (nearPool.has(key) && r < 0.45) {
-        altitude = 32 + Math.floor(cloverRng() * 17);
+      } else if (nearPool.has(key)) {
+        // (17 December, the user's "floating" reports and "Bone background should be low depth (near lava)": nothing
+        // stands right by a pool; the client lays its low bone shore there)
+        continue;
       } else {
         const { px, py } = cellMid(x, y);
         const noiseValue = noise(px, py);

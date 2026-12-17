@@ -43,7 +43,8 @@ export const joinOrCreateWorld = async (
   user: User,
   save: Save,
   em: EntityManager<PostgreSqlDriver> = postgres.em,
-  relocate: Boolean = false
+  relocate: Boolean = false,
+  prefer: string | null = null
 ) => {
   let world: World | null = null;
 
@@ -63,6 +64,16 @@ export const joinOrCreateWorld = async (
       shuffledWorlds.splice(shuffledWorlds.indexOf(theirs), 1);
       shuffledWorlds.unshift(theirs);
       near = { x: home.x, y: home.y };
+    }
+  }
+
+  // (Inferno-only, 17 December, admintester's #141: a relocation on Map Room 2 stays on its world when it has room:
+  // Map Room 3, the world's, is kept as it was)
+  if (prefer) {
+    const same = shuffledWorlds.find((w) => w.uuid === prefer);
+    if (same) {
+      shuffledWorlds.splice(shuffledWorlds.indexOf(same), 1);
+      shuffledWorlds.unshift(same);
     }
   }
 

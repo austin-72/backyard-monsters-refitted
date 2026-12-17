@@ -14,7 +14,7 @@ export const relocate: KoaController = async (ctx) => {
   if (infernoOnlyConfig.enabled) {
     const home = await moveMr3Home(user, user.save!);
     ctx.status = Status.OK;
-    ctx.body = { error: 0, home: [home.x, home.y], mapheaderurl: "" };
+    ctx.body = { error: 0, home: [home.x, home.y], released: (home as unknown as { ioReleased?: number }).ioReleased ?? 0, mapheaderurl: "" };
     return;
   }
 

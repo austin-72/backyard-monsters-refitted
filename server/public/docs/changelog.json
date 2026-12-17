@@ -4,12 +4,22 @@
   "entries": [
     {
       "date": "2026-12-17",
-      "headline": "Watch Live shows where each attack is",
+      "headline": "Watch Live shows where each attack is, Relocate keeps your resources, and a fix for Spurtz and Marilyn Monstroe",
       "items": [
         {
           "area": "Replays",
           "title": "Where an attack is, in Watch Live",
           "text": "Each attack in the Watch Live list now ends with where the yard is and on which map, for example \"at 12, 34 on MR2\"."
+        },
+        {
+          "area": "Outposts",
+          "title": "Relocate keeps your resources",
+          "text": "Relocating your yard no longer takes your Bone, Coal, Sulfur and Magma: they stay as they were. Your outposts still return to the wild tribes, and the button is now called Relocate (MR2)."
+        },
+        {
+          "area": "Battles",
+          "title": "Spurtz and Marilyn Monstroe",
+          "text": "The Spurtz a Spurtz Cannon makes could get stuck around Marilyn Monstroe: those killed there stayed standing, and the rest stood about doing nothing once she was gone. Now they die when they're killed, and go back to defending when she's gone."
         }
       ]
     },
@@ -5889,7 +5899,11 @@
         {
           "area": "Map",
           "title": "Relocate your yard",
-          "text": "A Relocate button in the map room moves your main yard the way a new player is placed. Your resources go to 0 and your outposts return to the wild; not possible while you are under attack."
+          "text": "A Relocate button in the map room moves your main yard the way a new player is placed. Your resources go to 0 and your outposts return to the wild; not possible while you are under attack.",
+          "later": {
+            "date": "2026-12-17",
+            "note": "your resources are kept now"
+          }
         },
         {
           "area": "Battles",

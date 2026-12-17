@@ -101,8 +101,9 @@ const migrateBaseLocked: KoaController = async (ctx) => {
     const oldWorld = userSave.worldid;
     const oldBookmarks = currentUser.bookmarks;
 
-    await leaveWorld(currentUser, userSave);
-    await joinOrCreateWorld(currentUser, userSave, postgres.em, true);
+    // (17 December, admintester's #141: Map Room 3 left as it was, on the same world when it has room)
+    await leaveWorld(currentUser, userSave, { keepMr3: !!infernoOnlyConfig.enabled });
+    await joinOrCreateWorld(currentUser, userSave, postgres.em, true, infernoOnlyConfig.enabled ? oldWorld : null);
 
     if (infernoOnlyConfig.enabled && oldWorld && userSave.worldid === oldWorld && oldBookmarks) {
       currentUser.bookmarks = oldBookmarks;

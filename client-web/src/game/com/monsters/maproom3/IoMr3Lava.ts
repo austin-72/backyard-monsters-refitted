@@ -1,5 +1,5 @@
 import { ASObject, int, uint } from "as3";
-import { Bitmap, BitmapData, Graphics, Sprite } from "flash/display";
+import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Matrix, Rectangle } from "flash/geom";
 import { IoMr3Wrap, MapRoom3AssetCache } from "@game";
 
@@ -19,6 +19,10 @@ import { IoMr3Wrap, MapRoom3AssetCache } from "@game";
  */
 export class IoMr3Lava extends ASObject {
     public static readonly TEX: string = "worldmap/inferno/lava_pool.jpg";
+    /** The bone gravel of the pools' low shores (tools/mr3-art/ground.py). */
+    public static readonly SHORE_TEX: string = "worldmap/inferno/bone_shore.jpg";
+    /** The shore's levels (of its broad blobs' sum) and how much of the bone each lays on: outermost first. */
+    public static readonly SHORE: any[] = [[0.3, 0.35], [0.55, 0.45], [0.85, 0.6]];
 
     /** The scenery set along the shores (the tiles: spires small, boulders, obsidian), with the scale each is drawn at. */
     public static readonly PROPS: any[] = [
@@ -83,6 +87,23 @@ export class IoMr3Lava extends ASObject {
                     }
                 }
             }
+            // (the cells round it that are not the pool's: the outline kept off them, 17 December, the user's "floating"
+            // and "sticking out over lava" reports: the scenery and the places on them stood on the pool's cliff)
+            let around: any[] = [];
+            let aseen: Set<int> = new Set();
+            for (let c of list) {
+                let odd: boolean = (c[1] & 1) == 1;
+                let ns: any[] = odd ? [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]] : [[1, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1]];
+                for (let d of ns) {
+                    let nx: int = (c[0] + d[0]) | 0;
+                    let ny: int = (c[1] + d[1]) | 0;
+                    let k: int = ((((ny % h) + h) % h) * w + (((nx % w) + w) % w)) | 0;
+                    if (!set.has(k) && !aseen.has(k)) {
+                        aseen.add(k);
+                        around.push([nx, ny]);
+                    }
+                }
+            }
             let x0: number = Infinity;
             let y0: number = Infinity;
             let x1: number = -Infinity;
@@ -94,7 +115,7 @@ export class IoMr3Lava extends ASObject {
                 x1 = Math.max(x1, m[0]);
                 y1 = Math.max(y1, m[1]);
             }
-            pools.push({ "c": list, "b": [x0 - 140, y0 - 140, x1 + 140, y1 + 140], "r": null, "id": pools.length });
+            pools.push({ "c": list, "a": around, "b": [x0 - 200, y0 - 200, x1 + 200, y1 + 200], "r": null, "s": null, "id": pools.length });
         }
         IoMr3Lava.s_pools = pools;
     }
@@ -104,13 +125,15 @@ export class IoMr3Lava extends ASObject {
         return [x * IoMr3Lava.CW + ((y & 1) != 0 ? IoMr3Lava.CW * 0.5 : 0) + IoMr3Lava.CW * 0.5, y * IoMr3Lava.RH + 34];
     }
 
-    /** The pool's outline: metaballs over its cells, traced at a level, thinned. */
-    private static trace(pool: any): any[] {
+    /**
+     * Outlines of a pool: metaballs (SX, SY px) over its cells, less `push` of a ball over each cell round it, traced at
+     * each of `levels` and thinned: one list of rings a level.
+     */
+    private static trace(pool: any, SX: number, SY: number, push: number, levels: number[]): any[] {
         // (broad blobs, so the outline runs in curves past the rows of cells, not in their hexes' steps)
         const G: number = 8;
-        const SX: number = 70;
-        const SY: number = 42;
         let mids: any[] = pool.c.map((c: any[]): any[] => IoMr3Lava.mid(c[0], c[1]));
+        let negs: any[] = push > 0 ? pool.a.map((c: any[]): any[] => IoMr3Lava.mid(c[0], c[1])) : [];
         let x0: number = Infinity;
         let y0: number = Infinity;
         let x1: number = -Infinity;
@@ -130,25 +153,35 @@ export class IoMr3Lava extends ASObject {
         let f: Float32Array = new Float32Array(gw * gh);
         let rx: int = Math.ceil((3 * SX) / G) | 0;
         let ry: int = Math.ceil((3 * SY) / G) | 0;
-        for (let m of mids) {
+        let add = (m: any[], wgt: number): void => {
             let cx: int = Math.round((m[0] - x0) / G) | 0;
             let cy: int = Math.round((m[1] - y0) / G) | 0;
             for (let j: int = Math.max(0, cy - ry) | 0; j <= Math.min(gh - 1, cy + ry); j++) {
                 let dy: number = (y0 + j * G - m[1]) / SY;
                 for (let i: int = Math.max(0, cx - rx) | 0; i <= Math.min(gw - 1, cx + rx); i++) {
                     let dx: number = (x0 + i * G - m[0]) / SX;
-                    f[j * gw + i] += Math.exp(-(dx * dx + dy * dy));
+                    f[j * gw + i] += wgt * Math.exp(-(dx * dx + dy * dy));
                 }
             }
+        };
+        for (let m of mids) {
+            add(m, 1);
         }
-        let rings: any[] = [];
-        for (let ring of IoMr3Lava.marching(f, gw, gh, 1.0)) {
-            let pts: any[] = IoMr3Lava.simplify(ring.map((p: any[]): any[] => [x0 + p[0] * G, y0 + p[1] * G]), 2.0);
-            if (pts.length >= 4) {
-                rings.push(pts);
+        for (let m of negs) {
+            add(m, -push);
+        }
+        let out: any[] = [];
+        for (let level of levels) {
+            let rings: any[] = [];
+            for (let ring of IoMr3Lava.marching(f, gw, gh, level)) {
+                let pts: any[] = IoMr3Lava.simplify(ring.map((p: any[]): any[] => [x0 + p[0] * G, y0 + p[1] * G]), 2.0);
+                if (pts.length >= 4) {
+                    rings.push(pts);
+                }
             }
+            out.push(rings);
         }
-        return rings;
+        return out;
     }
 
     /** Marching squares: the closed outlines where f crosses `level` (grid units), the inside on their left. */
@@ -274,22 +307,38 @@ export class IoMr3Lava extends ASObject {
         sp.mouseEnabled = false;
         sp.mouseChildren = false;
         if (pool.r == null) {
-            pool.r = IoMr3Lava.trace(pool);
+            // (the outline kept off the cells round the pool: what stands on them stands on its shore, not on its cliff)
+            pool.r = IoMr3Lava.trace(pool, 70, 42, 0.9, [1.0])[0];
+            // (17 December, the user's "Bone background should be low depth (near lava)": the low ground round the pool
+            // bone gravel, fading out over a cell or so: broader blobs, traced at a few levels, each laid on the last)
+            pool.s = IoMr3Lava.trace(pool, 96, 58, 0, IoMr3Lava.SHORE.map((l: any[]): number => l[0]));
         }
         let rings: any[] = pool.r;
-        let g: Graphics = sp.graphics;
-        // the ground round it scorched and glowing
-        g.lineStyle(40, 0x2A0C05, 0.28);
-        IoMr3Lava.path(g, rings);
-        g.lineStyle(24, 0xFF5A12, 0.16);
-        IoMr3Lava.path(g, rings);
-        g.lineStyle();
+        let bone: BitmapData = MapRoom3AssetCache.instance.GetAsset(IoMr3Lava.SHORE_TEX);
+        for (let i: int = 0; i < pool.s.length; i++) {
+            let sh: Shape = new Shape();
+            if (bone) {
+                sh.graphics.beginBitmapFill(bone, null, true, true);
+            } else {
+                sh.graphics.beginFill(0x6E655A, 1);
+            }
+            IoMr3Lava.path(sh.graphics, pool.s[i]);
+            sh.graphics.endFill();
+            sh.alpha = IoMr3Lava.SHORE[i][1];
+            sp.addChild(sh);
+        }
+        // the ground right by it warmed by the lava
+        let warm: Shape = new Shape();
+        warm.graphics.lineStyle(24, 0xFF5A12, 0.14);
+        IoMr3Lava.path(warm.graphics, rings);
+        sp.addChild(warm);
         // (17 December, the user's "make the lava pools look better like how they look good in MR2, but not the exact
         // same" and "it must have depth": sunk well into the ground, as Map Room 2's lava sits below its land: the
         // pool's far side a basalt cliff going down to the lava (the outline drawn again lower and lower, lighter at
         // the lip, darker down it, warmed by the lava at its foot, with the columns' clefts down it), the lava DEPTH
         // below the lip; all of it inside the pool's outline (the near shore's lip hides the lava's near edge)
-        const DEPTH: number = 44;
+        // (17 December, the user's "a pool of lava - not sparse lava in a shallow pool": deeper)
+        const DEPTH: number = 58;
         const STEP: number = 3;
         let pit: Sprite = new Sprite();
         let pg: Graphics = pit.graphics;
@@ -406,6 +455,12 @@ export class IoMr3Lava extends ASObject {
                     if (hsh % 7 < 2) {
                         continue;
                     }
+                    // (17 December, the user's "floating" reports: only on the far shore, the pool below, a little back from
+                    // the lip, so what stands there stands on ground; on the near shore a spire stood up over the lava)
+                    if (!inside(px, py + 8) || inside(px, py - 8)) {
+                        continue;
+                    }
+                    py -= 10;
                     let pick: any[] = IoMr3Lava.PROPS[(hsh >> 4) % IoMr3Lava.PROPS.length];
                     let bmd: BitmapData = MapRoom3AssetCache.instance.GetAsset(pick[0]);
                     if (bmd) {

@@ -74,9 +74,11 @@ heat = math_(nt, 'ADD', math_(nt, 'MULTIPLY', fire, 0.55), math_(nt, 'MULTIPLY',
 hot = ramp(nt, heat, [(0.34, (0.32, 0.015, 0.002)), (0.44, (0.75, 0.07, 0.004)), (0.53, (1.0, 0.22, 0.015)), (0.62, (1.0, 0.45, 0.05)), (0.72, (1.0, 0.75, 0.28))])
 # the crust rafts: rough-edged blobs (a detailed noise over a level), about two fifths of the surface
 rn = noise4(R, 8.5, 7, 0.62, warp).outputs['Fac']
-skin = maprange(nt, rn, 0.5, 0.525)
+# (17 December, the user's "The lava should be a pool of lava - not sparse lava in a shallow pool": mostly open
+# molten lava, the crust a few small rafts drifting on it)
+skin = maprange(nt, rn, 0.6, 0.625)
 # their edge: the lava glowing up round them, and a soft scorch just inside
-edge = math_(nt, 'MULTIPLY', maprange(nt, rn, 0.47, 0.5), math_(nt, 'SUBTRACT', 1.0, skin))
+edge = math_(nt, 'MULTIPLY', maprange(nt, rn, 0.57, 0.6), math_(nt, 'SUBTRACT', 1.0, skin))
 # the crust: porous charcoal, pitted, flecked a little lighter
 pits = noise4(R, 70.0, 5, 0.7).outputs['Fac']
 fleck = maprange(nt, noise4(R, 110.0, 2, 0.5).outputs['Fac'], 0.62, 0.72)
@@ -92,7 +94,7 @@ nt.links.new(mixc(nt, (0.25, 0.04, 0.01), crustc, skin), p.inputs['Base Color'])
 p.inputs['Roughness'].default_value = 0.8
 # the rafts stand up off the lava, their tops pitted: bump, lit from the upper left
 bm_ = node(nt, 'ShaderNodeBump'); bm_.inputs['Strength'].default_value = 1.0; bm_.inputs['Distance'].default_value = 0.01
-nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', maprange(nt, rn, 0.5, 0.56), 0.8), math_(nt, 'MULTIPLY', math_(nt, 'MULTIPLY', pits, skin), 0.25)), bm_.inputs['Height'])
+nt.links.new(math_(nt, 'ADD', math_(nt, 'MULTIPLY', maprange(nt, rn, 0.6, 0.66), 0.8), math_(nt, 'MULTIPLY', math_(nt, 'MULTIPLY', pits, skin), 0.25)), bm_.inputs['Height'])
 nt.links.new(bm_.outputs['Normal'], p.inputs['Normal'])
 assign(pl, m)
 

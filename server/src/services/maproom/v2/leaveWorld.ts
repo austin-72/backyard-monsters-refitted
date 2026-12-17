@@ -25,11 +25,16 @@ import { getDefenderCoords } from "../v3/getDefenderCoords.js";
  * No-ops if the user is not currently in a world.
  * All operations run inside a single transaction.
  *
+ * Inferno-only (17 December, admintester's #141: "If you relocate in MR2 it should NOT affect your outposts and
+ * strongholds in MR3"): with `keepMr3`, Map Room 3 stays as it was: the Map Room 3 home and what is held there (their
+ * cells, map_version 3, and those places' yards) are left; only Map Room 2's home and outposts go. The relocation then
+ * stays on the same world (joinOrCreateWorld's `prefer`), Map Room 3 being the world's.
+ *
  * @param {User} user - The user leaving the world
  * @param {Save} save - The user's main save
  * @returns {Promise<void>}
  */
-export const leaveWorld = async (user: User, save: Save) => {
+export const leaveWorld = async (user: User, save: Save, opts: { keepMr3?: boolean } = {}) => {
   if (!save.worldid) return;
 
   const { userid } = user;
@@ -45,7 +50,7 @@ export const leaveWorld = async (user: User, save: Save) => {
       base_type: EnumYardType.PLAYER,
     });
 
-    if (homeCell) {
+    if (homeCell && !opts.keepMr3) {
       const defenderCoords = getDefenderCoords(homeCell.x, homeCell.y);
 
       const orphanedDefenders = await em.find(WorldMapCell, {
@@ -90,8 +95,14 @@ export const leaveWorld = async (user: User, save: Save) => {
       });
     }
 
-    await em.nativeDelete(Save, { userid, type: BaseType.OUTPOST });
-    await em.nativeDelete(WorldMapCell, { uid: userid });
+    if (opts.keepMr3) {
+      // (Map Room 3's places' yards are outposts too, mapversion 3: those stay)
+      await em.nativeDelete(Save, { userid, type: BaseType.OUTPOST, $or: [{ mapversion: { $ne: MapRoomVersion.V3 } }, { mapversion: null }] } as never);
+      await em.nativeDelete(WorldMapCell, { uid: userid, map_version: { $ne: MapRoomVersion.V3 } });
+    } else {
+      await em.nativeDelete(Save, { userid, type: BaseType.OUTPOST });
+      await em.nativeDelete(WorldMapCell, { uid: userid });
+    }
 
     save.worldid = null;
     save.usemap = 0;

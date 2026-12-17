@@ -103,19 +103,13 @@ export class IoMr3Relief extends ASObject {
         }
         // (the slopes up to a ridge and down to a hollow: a few cells wide)
         IoMr3Relief.blur(dead, W, H, 3 * P, 3);
-        // the rolling ground: waves fitting the map a whole number of times each way (no seam where its sides meet)
+        // (17 December, the user's "Bone background should be low depth (near lava), and the higher depth should be the
+        // black background looking stuff": the ground's own heights are in its picture now (background.jpg: the bone
+        // gravel low, the black basalt high, the slopes between them shaded), so no rolling waves here: only the pools'
+        // hollows and the walls' ridges)
         let f: Float32Array = new Float32Array(W * H);
-        const waves: any[] = [[3, 2, 0.5, 1.3], [5, -3, 0.35, 0.4], [2, 7, 0.3, 2.1], [8, 5, 0.2, 5.2], [11, -9, 0.12, 0.9], [-6, 13, 0.1, 3.7]];
-        for (let y: int = 0; y < H; y++) {
-            for (let x: int = 0; x < W; x++) {
-                let u: number = (x / W) * Math.PI * 2;
-                let v: number = (y / H) * Math.PI * 2;
-                let s: number = 0;
-                for (let wv of waves) {
-                    s += wv[2] * Math.sin(wv[0] * u + wv[1] * v + wv[3]);
-                }
-                f[y * W + x] = s + dead[y * W + x];
-            }
+        for (let k: int = 0; k < W * H; k++) {
+            f[k] = dead[k];
         }
         IoMr3Relief.blur(f, W, H, P, 2);
         IoMr3Relief.s_w = W;

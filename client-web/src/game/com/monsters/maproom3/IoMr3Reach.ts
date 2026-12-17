@@ -186,7 +186,10 @@ export class IoMr3Reach extends ASObject {
         const W: number = 104;
         const ROW: number = 50;
         const TOP: number = 17;
-        const BOT: number = 68;
+        // (17 December, 72's "why do I see slivers of the hexagon?": the hexes are 17 from the tip to the shoulder at the
+        // top and were 18 at the bottom, so each row's bottom overlapped the next row's top by a pixel; the fill being
+        // even-odd, that sliver was left unfilled along every row: 17 both ways, the rows meet exactly)
+        const BOT: number = 67;
         const SIDE: number = 50;
         gFill.beginFill(0xFFFFFF, 1);
         for (let cp of copies) {

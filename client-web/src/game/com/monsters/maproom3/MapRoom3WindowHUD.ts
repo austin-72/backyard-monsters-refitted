@@ -153,11 +153,9 @@ export class MapRoom3WindowHUD extends Sprite {
         this.m_RightMenuButtonsBar.addChild(this.m_EnterBaseButton);
         // (Inferno-only, 15 December: Move Home, between them: the player's Map Room 3 home moves somewhere free, once a
         // day; their yard stays where it is: services/maproom/v3/ioMr3.ts)
+        // (17 December, admintester's #141 and #142: not on the bar any more: the Map Room's own Relocate (MR3) does it, as
+        // Relocate (MR2) does Map Room 2's: BUILDINGINFO)
         if (GLOBAL.INFERNO_ONLY) {
-            this.ioMoveButton = new StoneButton();
-            this.ioMoveButton.SetupKey("io_mr3_move", 12);
-            this.ioMoveButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.ioMoveClicked));
-            this.m_RightMenuButtonsBar.addChild(this.ioMoveButton);
             // (and the resources at the top kept up: their parts may load after this is made)
             this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.ioTick));
         }
@@ -172,33 +170,25 @@ export class MapRoom3WindowHUD extends Sprite {
             this.m_BookmarksButton.y = _loc5_;
             _loc6_ = (_loc6_ + (this.m_BookmarksButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
         }
-        this.m_JumpButton.x = _loc6_;
-        this.m_JumpButton.y = _loc5_;
-        _loc6_ = (_loc6_ + (this.m_JumpButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
-        if (this.ioBackBtn) {
-            this.m_JumpButton.parent.addChild(this.ioBackBtn);
-            this.ioBackBtn.x = _loc6_;
-            this.ioBackBtn.y = _loc5_;
-            _loc6_ = (_loc6_ + (this.ioBackBtn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
-            this.ioBackButton();
-        }
-        if (this.ioFindBtn) {
-            this.m_JumpButton.parent.addChild(this.ioFindBtn);
-            this.ioFindBtn.x = _loc6_;
-            this.ioFindBtn.y = _loc5_;
-            _loc6_ = (_loc6_ + (this.ioFindBtn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
-        }
-        if (this.ioTargetsBtn) {
-            this.m_JumpButton.parent.addChild(this.ioTargetsBtn);
-            this.ioTargetsBtn.x = _loc6_;
-            this.ioTargetsBtn.y = _loc5_;
-            _loc6_ = (_loc6_ + (this.ioTargetsBtn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
-        }
         if (GLOBAL.INFERNO_ONLY) {
-            this.m_BookmarksButton.x = _loc6_;
-            this.m_BookmarksButton.y = _loc5_;
-            _loc6_ = (_loc6_ + (this.m_BookmarksButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+            // (17 December, admintester's #143: "Change order of this bar to be: Jump / Find / Bookmarks / Targets / Back")
+            for (let btn of [this.m_JumpButton, this.ioFindBtn, this.m_BookmarksButton, this.ioTargetsBtn, this.ioBackBtn]) {
+                if (!btn) {
+                    continue;
+                }
+                this.m_LeftMenuButtonsBar.addChild(btn);
+                btn.x = _loc6_;
+                btn.y = _loc5_;
+                _loc6_ = (_loc6_ + (btn.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+            }
+            if (this.ioBackBtn) {
+                this.ioBackButton();
+            }
             this.ioTips();
+        } else {
+            this.m_JumpButton.x = _loc6_;
+            this.m_JumpButton.y = _loc5_;
+            _loc6_ = (_loc6_ + (this.m_JumpButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
         }
         // (Inferno-only, 17 December, admintester's #136: "move the coordinates to the bar under on the left side of all
         // the buttons": where you are, first in the yard's row)
@@ -691,29 +681,6 @@ export class MapRoom3WindowHUD extends Sprite {
                 this.PositionBookmarksBar();
             }
         }
-    }
-
-    /** Inferno-only: Move Home asked first, then the server picks a free place; home, then Map Room 3 again, there. */
-    private ioMoveClicked(param1: MouseEvent): void {
-        // (16 December: a double click asked twice, and both could be answered)
-        if (getTimer() - this.ioMoveAt < 1000) {
-            return;
-        }
-        this.ioMoveAt = getTimer();
-        GLOBAL.Message(KEYS.Get("io_mr3_move_ask"), KEYS.Get("io_mr3_move"), (): void => {
-            PLEASEWAIT.Show(KEYS.Get("wait_relocating"));
-            new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "relocate", [], (data: any): void => {
-                PLEASEWAIT.Hide();
-                if (!data || (data.error && data.error !== 0)) {
-                    GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_move_failed"));
-                    return;
-                }
-                MapRoomManager.instance.ioMr3Moved();
-            }, (e: any): void => {
-                PLEASEWAIT.Hide();
-                GLOBAL.Message(KEYS.Get("io_mr3_move_failed"));
-            });
-        });
     }
 
     private OnBookmarksButtonClicked(param1: MouseEvent): void {

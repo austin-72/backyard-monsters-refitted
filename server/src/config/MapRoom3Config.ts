@@ -166,24 +166,22 @@ export const DEFENDER_LEVELS = {
 };
 
 /**
- * Inferno-only (15 December, the user's #20 and #21: resource cells add production and storage to the main yard, "in a
- * balanced way"): the original's 1 to 23 a second of each resource per cell, with no limit on cells, was far past the
- * Inferno's economy (a top Bone Harvester makes about 40,000 an hour). Here, per resource cell held:
- * - each of bone, coal and sulfur an hour by its level, magma a quarter of that;
- * - the best `fullCells` count in full, each one after at `laterShare`; at most `maxPerHour` of a resource in all;
- * - banked into the main yard when its owner loads it, for at most `maxBankHours` since the last time;
- * - storage of each resource added to the main yard's by level, at most `maxStorage` in all.
+ * Inferno-only (15 December, the user's #20 and #21: resource cells add production and storage to the main yard). Per
+ * resource cell held:
+ * - each of bone, coal and sulfur an hour by its level, magma `magmaShare` of that;
+ * - storage of each resource added to the main yard's by level;
+ * - banked into the main yard when its owner loads it, for all the time since the last time.
+ * (17 December, the user's own table: "every outpost should count in full. No hourly cap, keeps adding however long you
+ * are away ... The only thing we should do differently is autobank should not exceed the storage limits of the player":
+ * every cell counts in full, no cap on the rate, the time or the storage; what is banked fills the main yard up to its
+ * storage and no further, ioMr3Bank. Before: 2,000-24,000 an hour, magma a quarter, the best 3 in full and the rest at
+ * half, at most 100,000 an hour, 24 hours and 5,000,000 storage.)
  * services/maproom/v3/ioMr3.ts (ioMr3Bank); the game adds the storage (BASE.CalcResources, io_mr3).
  */
 export const IO_MR3_ECONOMY = {
-  perHour: { 10: 2000, 20: 4000, 30: 8000, 40: 14000, 50: 24000 } as Record<number, number>,
-  magmaShare: 0.25,
-  fullCells: 3,
-  laterShare: 0.5,
-  maxPerHour: 100000,
-  maxBankHours: 24,
-  storage: { 10: 50000, 20: 100000, 30: 250000, 40: 600000, 50: 1200000 } as Record<number, number>,
-  maxStorage: 5000000,
+  perHour: { 10: 7200, 20: 14400, 30: 36000, 40: 79200, 50: 165600 } as Record<number, number>,
+  magmaShare: 2,
+  storage: { 10: 250000, 20: 750000, 30: 1500000, 40: 4000000, 50: 8000000 } as Record<number, number>,
 };
 
 /** The damage (%) an attack must reach to take a Map Room 3 place over (baseSave's takeover test; told on the card). */

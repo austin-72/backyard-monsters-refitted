@@ -86,7 +86,7 @@ export class BUILDINGINFO extends ASObject {
     public static readonly IO_PHONE_GAP: int = 16;
 
     /** The buttons that can't be taken back. */
-    public static readonly IO_DANGER: any[] = ["btn_stopbuild", "btn_stopupgrade", "btn_stopfortify", "io_btn_relocate"];
+    public static readonly IO_DANGER: any[] = ["btn_stopbuild", "btn_stopupgrade", "btn_stopfortify", "io_btn_relocate", "io_btn_relocate3"];
 
     /** QoL #554: the dangerous ones moved last, the order kept otherwise. */
     public static ioDangerLast(list: any[]): any[] {
@@ -245,6 +245,10 @@ export class BUILDINGINFO extends ASObject {
                             // Inferno-only: Relocate, from the Map Room building only (10 October; it was in the map room)
                             if (GLOBAL.INFERNO_ONLY && BUILDINGINFO._props.id == MAPROOM.TYPE && BASE.isMainYard && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
                                 _loc1_.push(["io_btn_relocate", 30, false]);
+                                // (17 December, admintester's #141: Relocate (MR2) and Relocate (MR3), each its own map's)
+                                if (GLOBAL._flags && GLOBAL._flags.io_mr3) {
+                                    _loc1_.push(["io_btn_relocate3", 30, false]);
+                                }
                             }
                         } else if (BUILDINGINFO._props.id == 12) {
                             _loc1_.push(["btn_openstore", 30, true]);
@@ -717,6 +721,9 @@ export class BUILDINGINFO extends ASObject {
         }
         if (param1.target.labelKey == "io_btn_relocate") {
             IoRelocate.Ask();
+        }
+        if (param1.target.labelKey == "io_btn_relocate3") {
+            IoRelocate.Ask3();
         }
         if (param1.target.labelKey == "io_btn_signwrite") {
             IoSign.Write(as3.as(BUILDINGINFO._building, IoSign));

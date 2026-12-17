@@ -1,12 +1,12 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { IOErrorEvent } from "flash/events";
-import { GAME, GLOBAL, IoTextPrompt, KEYS, PLEASEWAIT, URLLoaderApi } from "@game";
+import { GAME, GLOBAL, IoTextPrompt, KEYS, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
 
 /**
- * Inferno-only: Relocate, from the map room's sidebar (MapRoomPopup). Warns first: the main yard is
- * placed somewhere new the way a new player is, bone, coal, sulfur and magma go to 0, and every outpost
- * goes back to the wild tribes. The server does it (POST base/relocate, relocateAnywhere.ts); the game
+ * Inferno-only: Relocate (MR2), from the Map Room building. Warns first: the main yard is placed somewhere
+ * new the way a new player is, and every outpost goes back to the wild tribes (17 December, admintester's
+ * #141: the resources are kept now, and Map Room 3 is left as it was). Relocate (MR3): Ask3. The server does it (POST base/relocate, relocateAnywhere.ts); the game
  * then starts again from the new place (reloaded), so the map, outposts and resources are all fresh.
  */
 export class IoRelocate extends ASObject {
@@ -46,6 +46,44 @@ export class IoRelocate extends ASObject {
                     return;
                 }
                 IoRelocate.Go();
+            });
+        }, null, KEYS.Get("io_danger_stay"));
+    }
+
+    /**
+     * Inferno-only (17 December, admintester's #141 and #142: "Relocate (MR3)", in the Map Room building, in place of
+     * Map Room 3's Move Home): the Map Room 3 home moves somewhere free (once a day), and every place held there
+     * (resource outposts, strongholds, defenders) goes back to the wild; the resources and Map Room 2's outposts stay
+     * (POST worldmapv3/relocate: services/maproom/v3/ioMr3.ts moveMr3Home). Then Map Room 3 opens at the new home.
+     */
+    public static Ask3(): void {
+        if (IoRelocate._busy) {
+            return;
+        }
+        GLOBAL.ioDanger(KEYS.Get("io_mr3_rl_body"), KEYS.Get("io_t3m_rl_btn"), (): void => {
+            IoTextPrompt.Show(KEYS.Get("io_mr3_rl_title"), KEYS.Get("io_t3m_rl_type"), "", 12, KEYS.Get("io_t3m_rl_btn"), (typed: string): void => {
+                if (String(typed).replace(/^\s+|\s+$/g, "").toUpperCase() != "RELOCATE") {
+                    GLOBAL.Message(KEYS.Get("io_mr3_rl_not_moved"));
+                    return;
+                }
+                if (IoRelocate._busy) {
+                    return;
+                }
+                IoRelocate._busy = true;
+                PLEASEWAIT.Show(KEYS.Get("wait_relocating"));
+                new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "relocate", [], (data: any): void => {
+                    PLEASEWAIT.Hide();
+                    IoRelocate._busy = false;
+                    if (!data || (data.error && data.error !== 0)) {
+                        GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_move_failed"));
+                        return;
+                    }
+                    MapRoomManager.instance.ioMr3Moved();
+                }, (e: any): void => {
+                    PLEASEWAIT.Hide();
+                    IoRelocate._busy = false;
+                    GLOBAL.Message(KEYS.Get("io_mr3_move_failed"));
+                });
             });
         }, null, KEYS.Get("io_danger_stay"));
     }

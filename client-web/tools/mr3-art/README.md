@@ -48,3 +48,10 @@ same pictures come out again.
   then scaled to 768 x 384 and saved as JPEG (quality 90). The game draws the pools (IoMr3Lava): sunk, a cliff down the
   far side, the shore's spires and boulders from the tiles.
 - `ground.py`: the minimap's ground is 400 x 400 now (the map's new size).
+
+## 17 December late afternoon
+
+- `blender/lava_tile.py`: the crust a few small rafts now (the user's "a pool of lava - not sparse lava in a shallow
+  pool").
+- `ground.py`: the ground's own heights baked in (bone gravel low, netherrack between, basalt high, smooth slopes, lit
+  from the upper left), and `bone_shore.jpg`, the gravel alone, for the pools' low shores (IoMr3Lava).

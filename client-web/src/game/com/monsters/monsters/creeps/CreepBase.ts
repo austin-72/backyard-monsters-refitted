@@ -1170,6 +1170,15 @@ export class CreepBase extends MonsterBase {
     }
 
     public tickBDecoy(): boolean {
+        // (Inferno-only, 17 December, 72's "the spurtz from spurtz cannon bug out against marilyn monstroe": a defender
+        // killed while drawn to the Decoy never died (this only counted it out of its bunker and went on), so the
+        // Spurtz the Spurtz Cannon makes, which have no bunker, stood round her dead; and once she was gone, with no
+        // monster near and no bunker to go back to, they stayed drawn to nothing. Killed: it dies as a defender does
+        // (tickBDefend, its bunker's count and all); she gone: a defender again)
+        if (GLOBAL.INFERNO_ONLY && this.health <= 0) {
+            this._behaviour = MonsterBase.k_sBHVR_DEFEND;
+            return this.tickBDefend();
+        }
         if (this.health <= 0) {
             if (this._homeBunker) {
                 if (Boolean(this._homeBunker._monsters) && !this._defenderRemoved) {
@@ -1201,6 +1210,9 @@ export class CreepBase extends MonsterBase {
             this._attacking = false;
             this._hasPath = false;
             this.findDefenseTargets();
+            if (GLOBAL.INFERNO_ONLY && this._behaviour == MonsterBase.k_sBHVR_DECOY) {
+                this._behaviour = MonsterBase.k_sBHVR_DEFEND;
+            }
         }
         return false;
     }

@@ -21,9 +21,12 @@ const refuse = (message: string) => new ClientSafeError({ message, status: Statu
  * POST /base/relocate: Inferno-only "Relocate" in the map room. The player starts again somewhere else
  * on the map, the way a new player is placed (joinOrCreateWorld: the spawn rules, near other players),
  * and pays for it with everything out there:
- *  - bone, coal, sulfur and magma in the main yard go to 0 (storage stays as it is),
  *  - every outpost is let go: its yard and map cell are removed, so the place is wild again (a fresh
  *    tribe yard grows there, as for any empty cell).
+ * (17 December, admintester's #141: "Make relocating in either NOT reset your resources. If you relocate in MR2 it
+ * should NOT affect your outposts and strongholds in MR3": the resources are kept, Map Room 3 is left as it was, and the
+ * yard stays on its world when it has room, Map Room 3 being the world's. Map Room 3's own Relocate:
+ * controllers/maproom/v3/relocate.ts)
  * No cooldown: that price is the limit. Refused while the main yard is being attacked (no running away
  * mid-attack), in admin test mode (its snapshot holds the old place), and twice at once.
  */
@@ -61,17 +64,12 @@ export const relocateAnywhere: KoaController = async (ctx) => {
       resources: { ...((save.resources ?? {}) as Record<string, number>) },
     };
 
-    // Resources to 0 (the storage limits stay); written with the rest by leaveWorld.
-    const resources = { ...((save.resources ?? {}) as Record<string, number>) };
-    for (const key of ["r1", "r2", "r3", "r4"]) resources[key] = 0;
-    save.resources = resources as never;
-
     const logId = await logPlayerAction(user.userid, user.username, "relocate", before);
     await keepOutpostSaves(logId, user.userid);
 
     // Outposts and home cell go (leaveWorld), then a new home the way a new player gets one.
-    await leaveWorld(user, save);
-    await joinOrCreateWorld(user, save, postgres.em, true);
+    await leaveWorld(user, save, { keepMr3: true });
+    await joinOrCreateWorld(user, save, postgres.em, true, oldWorld);
 
     // Bookmarks are places on a map: kept when the new home is on the same world (as the stock relocation).
     if (oldWorld && save.worldid === oldWorld && oldBookmarks) {
@@ -81,7 +79,7 @@ export const relocateAnywhere: KoaController = async (ctx) => {
 
     const coords = (save.homebase ?? []).map(Number);
     await addToPlayerLog(logId, { to: { world: save.worldid, home: coords } });
-    logger.info(`Relocate: '${user.username}' moved from ${from} to ${coords.join(",")}, ${outposts} outpost(s) let go, resources to 0`);
+    logger.info(`Relocate: '${user.username}' moved from ${from} to ${coords.join(",")}, ${outposts} outpost(s) let go`);
     ctx.status = Status.OK;
     ctx.body = { error: 0, coords, outposts };
   } finally {

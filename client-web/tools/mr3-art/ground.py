@@ -119,12 +119,24 @@ img = img * (1 - cm) + gravel * cm
 rim = (smooth(0.0, 0.8, cl) - smooth(0.8, 1.6, cl))[..., None] * 0.16
 img = img * (1 - rim) + np.array([56, 18, 12], np.float32) * rim
 
-# --- soft relief from the mottling, as the original's meadow has
-h = wblur(mott * 0.6 - cl * 0.25, 3)
-gx = np.roll(h, -1, 1) - np.roll(h, 1, 1)
-gy = np.roll(h, -1, 0) - np.roll(h, 1, 0)
-img *= np.clip(1 + (-gx - gy) * 2.2, 0.85, 1.15)[..., None]
-
+# --- (17 December, the user's "Add depth for the different terrains like in MR2, but smooth depth ... Bone background
+# should be low depth (near lava), and the higher depth should be the black background looking stuff"): each ground
+# at a height of its own, as Map Room 2's terrains stand at theirs: the bone gravel low, the netherrack red between, the
+# black basalt high; the slopes between them smooth (over a cell or so), lit from the upper left (the game's light),
+# the heights casting a soft shadow down to the lower right, the low ground a little darker
+H = wblur(bm[..., 0] * 1.0 - cm[..., 0] * 0.9 + mott * 0.12, 9)
+gx = np.roll(H, -1, 1) - np.roll(H, 1, 1)
+gy = np.roll(H, -1, 0) - np.roll(H, 1, 0)
+img *= np.clip(1 + (-gx * 1.0 - gy * 1.3) * 8.0, 0.6, 1.45)[..., None]
+cast = wblur(np.clip(np.roll(np.roll(H, 9, 0), 9, 1) - H - 0.04, 0, 1), 4)
+img *= (1 - 0.45 * np.clip(cast, 0, 1))[..., None]
+img *= (1 + 0.12 * np.clip(H, -1, 1))[..., None]
+# --- (17 December, the user's "Bone background should be low depth (near lava)"): the bone gravel alone, the lava
+# pools' low shores (IoMr3Lava lays it round each pool, fading out), at the ground's own size (it repeats: the gravel
+# is made on the torus)
+shore = np.clip(gravel * (0.92 + 0.08 * lit) * 0.95, 0, 255).astype(np.uint8)
+_os.makedirs(OUTDIR, exist_ok=True)
+cv2.imwrite(OUTDIR + "/bone_shore.jpg", cv2.cvtColor(shore, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 88])
 img = np.clip(img, 0, 255).astype(np.uint8)
 _os.makedirs(OUTDIR, exist_ok=True)
 cv2.imwrite(OUTDIR + "/background.jpg", cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 90])
