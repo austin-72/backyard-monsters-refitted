@@ -51,6 +51,8 @@ export interface LiveAttack {
   since: number;
   /** The attack's replay (null: replays are off, nothing to watch). */
   key: string | null;
+  /** (17 December night) 3: a place held on Map Room 3, whose x, y are Map Room 3's (the game says so, and opens it). */
+  mv?: number;
 }
 
 const isPlayersYard = (save: Save) => save.type === BaseType.MAIN || save.type === BaseType.OUTPOST;
@@ -67,6 +69,7 @@ export const noteLiveAttack = async (attacker: User, save: Save, key: string | n
     attackerId: attacker.userid,
     since: getCurrentDateTime(),
     key,
+    ...(Number(save.cell?.map_version) === 3 ? { mv: 3 } : {}),
   };
   try {
     await redis.set(yardKey(save.baseid), JSON.stringify(entry), "EX", String(LIVE_TTL));

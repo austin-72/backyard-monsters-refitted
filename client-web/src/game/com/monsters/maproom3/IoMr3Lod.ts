@@ -177,6 +177,10 @@ export class IoMr3Lod extends Sprite {
             return;
         }
         this._tipText.text = "X " + at.x + "  Y " + at.y;
+        // (17 December night: the HUD's coordinates box too, as over the map itself: it stayed on the middle)
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.ioShowCoords(at.x, at.y);
+        }
         let g: Graphics = this._tip.graphics;
         g.clear();
         IoMapUi.roundBox(g, 0, 0, this._tipText.textWidth + 16, 20, 0x170B06, 0.92, 0x8A4A26, 5, 1);

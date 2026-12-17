@@ -24,8 +24,9 @@ const seconds = (d: Date | null | undefined) => (d ? Math.floor(new Date(d).getT
  *
  * - no `id`: { error: 0, now, mine: [...], onme: [...] }, the most recent first, each row
  *   [id, attacktime, other side's name, other side's userid (0: a tribe), yard type, x, y, level, damage,
- *    buildings destroyed, ended (0/1), [loot r1..r4], replay key ("": none)] (and, for attacks on the player, the
- *   attacker's main yard: x, y, or -1, -1);
+ *    buildings destroyed, ended (0/1), [loot r1..r4], replay key ("": none), the attacker's main yard for attacks on
+ *    the player: x, y (-1, -1: none, and in the player's own attacks), the map the place is on (2, or 3: Map Room 3's
+ *    x, y; 17 December night)];
  * - `id`: { error: 0, id, report } the battle report of one of the player's logs (its html, as the attack's
  *   client wrote it: ATTACK.LogRead).
  *
@@ -98,11 +99,12 @@ export const getGameAttackLogs: KoaController = async (ctx) => {
     const older = await page(side, { at: from.attacktime, id: from.id });
     const replaysOlder = await replaysForLogs(older.logs.map((l) => l.id));
     const homesOlder = side === "onme" ? await homesOf(em, older.logs) : new Map<number, [number, number]>();
+    const mapsOlder = await mapsOf(em, older.logs);
     ctx.body = {
       error: 0,
       now: Math.floor(Date.now() / 1000),
       side,
-      rows: older.logs.map((l) => rowOf(l, side === "mine", replaysOlder, homesOlder)),
+      rows: older.logs.map((l) => rowOf(l, side === "mine", replaysOlder, homesOlder, mapsOlder)),
       more: older.more,
     };
     return;
@@ -117,11 +119,12 @@ export const getGameAttackLogs: KoaController = async (ctx) => {
   const replays = await replaysForLogs([...mine, ...onme].map((l) => l.id));
   // (QoL #89, 14 October: Revenge on "Attacks on me": where each attacker's main yard is now, last in the row)
   const homes = await homesOf(em, onme);
+  const maps = await mapsOf(em, [...mine, ...onme]);
   ctx.body = {
     error: 0,
     now: Math.floor(Date.now() / 1000),
-    mine: mine.map((l) => rowOf(l, true, replays, homes)),
-    onme: onme.map((l) => rowOf(l, false, replays, homes)),
+    mine: mine.map((l) => rowOf(l, true, replays, homes, maps)),
+    onme: onme.map((l) => rowOf(l, false, replays, homes, maps)),
     // (QoL #93)
     more: { mine: minePage.more, onme: onmePage.more },
     day,
@@ -136,7 +139,7 @@ const RECENT_MAX = 20;
 
 /**
  * Inferno-only (QoL #634): the attacks on the player in the last RECENT_MS, newest first, each
- * { id, at, name, uid, type, x, y, damage, ended (0/1), taken (0/1) }. `taken` only for an outpost: its cell
+ * { id, at, name, uid, type, x, y, damage, ended (0/1), taken (0/1), mv (the map: 2, or 3 on Map Room 3) }. `taken` only for an outpost: its cell
  * (by the log's baseid) belongs to someone else now, or no longer exists.
  */
 const recentOnMe = async (em: Em, userid: number) => {
@@ -154,6 +157,8 @@ const recentOnMe = async (em: Em, userid: number) => {
       if (!owners.has(String(c.baseid)) || Number(c.uid) === userid) owners.set(String(c.baseid), Number(c.uid));
     }
   }
+  // (17 December night: and the map each is on: 3, a place held on Map Room 3, its x, y Map Room 3's)
+  const maps = await mapsOf(em, logs as unknown as LogRow[]);
   return logs.map((l) => {
     const owner = l.baseid ? owners.get(String(l.baseid)) : undefined;
     return {
@@ -167,11 +172,29 @@ const recentOnMe = async (em: Em, userid: number) => {
       damage: l.damage ?? 0,
       ended: l.ended ? 1 : 0,
       taken: l.type === "outpost" && l.baseid && owner !== userid ? 1 : 0,
+      mv: maps.get(Number(l.id)) ?? 2,
     };
   });
 };
 
 type LogRow = Pick<AttackLogs, "id" | "attacktime" | "attacker_userid" | "attacker_username" | "defender_userid" | "defender_username" | "type" | "x" | "y" | "level" | "damage" | "destroyed" | "ended" | "loot">;
+
+/**
+ * (17 December night, the Map Room 3 bug hunt) Which map each log's x, y are on: 3 when its log says so (createAttackLog's
+ * report: mv, the place's cell on Map Room 3), else 2. A Map Room 3 place's x, y are Map Room 3's, and the game's Jump
+ * opened Map Room 2 there, somewhere else. (Not by the baseid: a Map Room 3 place and the Map Room 2 cell at the same
+ * x, y have the same one.)
+ */
+const mapsOf = async (em: Em, logs: LogRow[]) => {
+  const ids = [...new Set(logs.map((l) => Number(l.id)).filter((n) => n > 0))];
+  const out = new Map<number, number>();
+  if (ids.length) {
+    const rows = await em.getConnection().execute<{ id: number; mv: string | null }[]>(
+      `SELECT id, attackreport->>'mv' AS mv FROM bym.attack_logs WHERE id IN (${ids.map(() => "?").join(",")})`, ids);
+    for (const r of rows) if (Number(r.mv) === 3) out.set(Number(r.id), 3);
+  }
+  return out;
+};
 
 /** Where each attacker's main yard is now (their home cell), by userid. */
 const homesOf = async (em: Em, logs: LogRow[]) => {
@@ -185,7 +208,7 @@ const homesOf = async (em: Em, logs: LogRow[]) => {
 };
 
 /** A log as the game lists it (see the top). */
-const rowOf = (l: LogRow, attacker: boolean, replays: Map<number, string>, homes: Map<number, [number, number]>) => [
+const rowOf = (l: LogRow, attacker: boolean, replays: Map<number, string>, homes: Map<number, [number, number]>, maps: Map<number, number> = new Map()) => [
   l.id,
   seconds(l.attacktime),
   attacker ? l.defender_username : l.attacker_username,
@@ -199,7 +222,9 @@ const rowOf = (l: LogRow, attacker: boolean, replays: Map<number, string>, homes
   l.ended ? 1 : 0,
   lootOf(l.loot),
   replays.get(l.id) ?? "",
-  ...(attacker ? [] : homes.get(Number(l.attacker_userid)) ?? [-1, -1]),
+  ...(attacker ? [-1, -1] : homes.get(Number(l.attacker_userid)) ?? [-1, -1]),
+  // (17 December night: the map the place is on, last: 3 a Map Room 3 place, whose x, y are Map Room 3's)
+  maps.get(Number(l.id)) ?? 2,
 ];
 
 /** The most logs read for the 24 hours' totals (a side), far more than anyone attacks in a day. */

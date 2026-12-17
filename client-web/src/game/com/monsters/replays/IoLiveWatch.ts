@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { Point } from "flash/geom";
-import { BASE, com_monsters_maproom_advanced_MapRoom as MapRoom, EnumYardType, GLOBAL, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoWatch, KEYS, LOGGER, LOGIN, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
+import { BASE, com_monsters_maproom_advanced_MapRoom as MapRoom, EnumYardType, GLOBAL, IoMapShare, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoWatch, KEYS, LOGGER, LOGIN, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only (18 October, the user's): attacks on the player's yards while they play, watched as they happen
@@ -26,6 +26,9 @@ export class IoLiveWatch extends ASObject {
 
     /** Attacks already told of, or watched (key, or yard and start). */
     private static _told: any = {};
+
+    /** Inferno-only (17 December night): the place held on Map Room 3 being watched (its x, y Map Room 3's), or null. */
+    public static ioMr3At: Point = null;
 
     /** A watch waiting for a save on its way to be answered. */
     private static _waiting: any = null;
@@ -135,7 +138,9 @@ export class IoLiveWatch extends ASObject {
     /** Said once: an attack on a yard the player isn't in. */
     private static tell(a: any): void {
         let outpost: boolean = String(a.type) == "outpost";
-        let text: string = outpost ? KEYS.Get("io_live_alert_outpost", { "v1": IoLiveWatch.esc(a.attacker), "v2": a.x != null ? a.x + "," + a.y : "?" }) : KEYS.Get("io_live_alert_yard", { "v1": IoLiveWatch.esc(a.attacker) });
+        // (17 December night, the Map Room 3 bug hunt: a place held on Map Room 3 (the server's mv 3): its x, y are Map
+        // Room 3's, said so)
+        let text: string = outpost ? KEYS.Get("io_live_alert_outpost", { "v1": IoLiveWatch.esc(a.attacker), "v2": a.x != null ? ((a.mv | 0) == 3 ? "MR3 " : "") + a.x + "," + a.y : "?" }) : KEYS.Get("io_live_alert_yard", { "v1": IoLiveWatch.esc(a.attacker) });
         if (!a.key) {
             GLOBAL.Message(text);
             return;
@@ -153,6 +158,8 @@ export class IoLiveWatch extends ASObject {
         if (!a || !IoLiveWatch.on) {
             return;
         }
+        // (17 December night: the map the yard watched is on, for the live bar's Map Room: openMap)
+        IoLiveWatch.ioMr3At = !spectator && (a.mv | 0) == 3 && a.x != null && a.y != null ? new Point(a.x | 0, a.y | 0) : null;
         if (!spectator) {
             IoLiveWatch._told[IoLiveWatch.idOf(a)] = true;
         }
@@ -243,6 +250,12 @@ export class IoLiveWatch extends ASObject {
 
     /** The live view's Map Room button: the only thing to do while the attack goes on (the map at the yard attacked). */
     public static openMap(): void {
+        // (17 December night, the Map Room 3 bug hunt: a place held on Map Room 3 under attack: Map Room 3 there; its x, y
+        // opened Map Room 2 somewhere else)
+        if (GLOBAL.INFERNO_ONLY && IoLiveWatch.ioMr3At) {
+            IoMapShare.Open(IoLiveWatch.ioMr3At.x | 0, IoLiveWatch.ioMr3At.y | 0, "m3");
+            return;
+        }
         let at: any = IoReplayPlayer.liveWhere;
         if (at && MapRoomManager.instance.isInMapRoom2) {
             MapRoom.ioFocus = new Point(at.x | 0, at.y | 0);

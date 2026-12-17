@@ -311,6 +311,7 @@ export class MapRoom3CellMouseover extends Sprite {
         this.SetPosition(param2, param3);
         this.visible = true;
         this.ShowButtons(param4);
+        this.ioFit();
         // (Inferno-only, 16 December, the critics': what attacking a place out of reach costs, on its card once it is
         // opened (not on every hover): the server's price, as the attack asks (UI_VISITOR.AttackMR3), kept on the cell)
         // (16 December, loop 3: asked once per place at a time, and a place the server says is in reach isn't asked
@@ -343,6 +344,7 @@ export class MapRoom3CellMouseover extends Sprite {
      */
     public ioKeep(cell: MapRoom3Cell, x: number, y: number): void {
         this.SetPosition(x, y);
+        this.ioFit();
         if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
             this.ioStatus.htmlText = this.ioStatusLine(cell);
         }
@@ -366,6 +368,35 @@ export class MapRoom3CellMouseover extends Sprite {
             this.mouseEnabled = false;
             this.mouseChildren = false;
             this.m_ButtonDisplay.mouseEnabled = false;
+        }
+    }
+
+    /**
+     * Inferno-only (17 December, the night's bug hunt): the card kept wholly on the screen, 4 px in from its edges. It was
+     * placed before its buttons were laid out (they make it taller), so a place near the top or the left edge had its card
+     * up to 19 px off the screen, its name or a button cut.
+     */
+    private ioFit(): void {
+        if (!GLOBAL.INFERNO_ONLY || !this.parent || !this.visible) {
+            return;
+        }
+        let r: Rectangle = this.getBounds(this.parent);
+        let x0: number = GLOBAL.StageX + 4;
+        let y0: number = GLOBAL.StageY + 4;
+        let x1: number = GLOBAL.StageX + GLOBAL.StageWidth - 4;
+        let y1: number = GLOBAL.StageY + GLOBAL.StageHeight - 4;
+        if (r.width <= 0 || r.height <= 0) {
+            return;
+        }
+        if (r.x < x0) {
+            this.x += x0 - r.x;
+        } else if (r.x + r.width > x1) {
+            this.x -= Math.min(r.x + r.width - x1, r.x - x0);
+        }
+        if (r.y < y0) {
+            this.y += y0 - r.y;
+        } else if (r.y + r.height > y1) {
+            this.y -= Math.min(r.y + r.height - y1, r.y - y0);
         }
     }
 
@@ -404,7 +435,7 @@ export class MapRoom3CellMouseover extends Sprite {
         }
         if (param1.isOwnedByWildMonster) {
             // (Inferno-only: the Inferno tribe's own picture, not the overworld one)
-            this.ioPortraitKey = GLOBAL.INFERNO_ONLY ? MapRoom3AssetCache.ioTribePortrait(param1.name) : "worldmap/rollover/tribe_" + param1.name.toLowerCase() + ".png";
+            this.ioPortraitKey = GLOBAL.INFERNO_ONLY ? MapRoom3AssetCache.ioTribePortrait(param1.ioRawName) : "worldmap/rollover/tribe_" + param1.name.toLowerCase() + ".png";
             ImageCache.GetImageWithCallBack(this.ioPortraitKey, as3.bind(this, this.OnWildMonsterPortraitLoaded), true, 1);
             this.m_WildMonsterPortrait.visible = true;
         } else {

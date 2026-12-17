@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Dictionary, getTimer } from "flash/utils";
-import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
+import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, PLEASEWAIT, TRIBES, URLLoaderApi } from "@game";
 
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
@@ -124,6 +124,17 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public get name(): string {
+        // (Inferno-only, 17 December night, the bug hunt: a tribe's place is named as the Inferno names the tribe
+        // everywhere else (TRIBES.DisplayName: Beelzenaut, not Dreadnaut), on the map, its card and its attack's price;
+        // its yard was "Beelzenaut's yard" already. ioRawName: the server's name, which the pictures go by)
+        if (GLOBAL.INFERNO_ONLY && this.m_CellData && this.isOwnedByWildMonster) {
+            return TRIBES.DisplayName(this.m_CellData.name);
+        }
+        return !(!this.m_CellData) ? this.m_CellData.name : "";
+    }
+
+    /** Inferno-only: the name as the server sends it (a tribe's canonical name: its pictures' names). */
+    public get ioRawName(): string {
         return !(!this.m_CellData) ? this.m_CellData.name : "";
     }
 

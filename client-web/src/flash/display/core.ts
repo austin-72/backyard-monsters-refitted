@@ -122,6 +122,10 @@ export const player = {
     noPrefix: false,
     /** a cached layer's signature taken again every drawing it isn't vouched for, as before (renderWithEffects) */
     noTouchSig: false,
+    /** (16 December night) a moved container kept as a picture walked whole all the same (visitRedraw's lazyOk): a test switch */
+    noLazy: false,
+    /** (16 December night) a zoom's pictures made again at each step, not stretched ($ioLooseScale): a test switch */
+    noLooseScale: false,
     /** (19 October) the game's frames are heavy (Player: timers, no made-up frames) past this share of a frame's time */
     heavyShare: 0.7,
     /** the game's "render" (the yard's own drawing) at every frame, drawn or not, as before (Player.frame) */
@@ -1626,6 +1630,23 @@ function childMatrix(cm: M6, k: DisplayObject): M6 {
   if (p && p[0] === a && p[1] === b && p[2] === c && p[3] === d && p[4] === tx && p[5] === ty) return p;
   return [a, b, c, d, tx, ty];
 }
+/** (16 December night) ms a $ioLooseScale picture's scale holds still before it is made again sharp (renderWithEffects). */
+const IO_SCALE_SETTLE = 150;
+/**
+ * (17 December night, the bug hunt: a block's picture stretched to a new scale stayed stretched, blurred, when nothing
+ * on it changed afterwards: a window resized (the stage's scale changed once, no zoom), the blocks never walked again.
+ * Each one drawn stretched is noted here; once the scale has held still for IO_SCALE_SETTLE ms it is marked (touch), so
+ * the next drawing repaints its box and makes its picture again, sharp.)
+ */
+const ioStretched = new Set<DisplayObject>();
+redrawHooks.push(() => {
+  if (!ioStretched.size) return;
+  const now = performance.now();
+  for (const o of ioStretched) {
+    if (!o.$parent) { ioStretched.delete(o); continue; }
+    if (now - ((o as any).$ioScaleAt || 0) >= IO_SCALE_SETTLE) { ioStretched.delete(o); touch(o); }
+  }
+});
 function shiftBox(b: Box | null, dx: number, dy: number): Box | null {
   return b && [b[0] + dx, b[1] + dy, b[2] + dx, b[3] + dy];
 }
@@ -1643,6 +1664,7 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
   // a pure move (same appearance, same scale/rotation): recorded boxes can be shifted, not recomputed
   const pm = rd?.m;
   const moved = !!rd && rd.own === own && !!pm && pm[0] === m[0] && pm[1] === m[1] && pm[2] === m[2] && pm[3] === m[3];
+  const sameOwn = !!rd && rd.own === own;
   const mdx = moved ? m[4] - pm![4] : 0, mdy = moved ? m[5] - pm![5] : 0;
   if (!record && (!rd || rd.own !== own || !sameMatrix(rd.m, m))) {
     // (why, for the damage log: taken before the visit below records the new look)
@@ -1699,6 +1721,44 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
     rd.clean = !record && !bmChanged;
     return rd.box;
   }
+  // (16 December night, Map Room 3's drag: a container kept as one picture (cacheAsBitmap), whose picture will be put on
+  // the screen as it is (built at this scale, nothing in it marked since: renderWithEffects' "untouched"), and which has
+  // only moved: its box is moved with it and what it holds isn't walked (a dragged map's 4,500 objects, every frame).
+  // Their records are left as they were (rd.lazy). The first time it must be walked again (something in it marked, its
+  // picture not to be used as it is), all of it is recorded afresh and its whole box counted changed.)
+  const fx0 = o.$fx;
+  const ct0 = o.$colorTransform;
+  // (and through a zoom's steps, while its picture is stretched (renderWithEffects, $ioLooseScale): its box scaled. A
+  // picture at another scale than now, the zoom stopped, is drawn again (damaged) until it has been made sharp)
+  const looseFx = !!fx0 && (o as any).$ioLooseScale && !player.debug.noLooseScale && fx0.b === 0 && fx0.c === 0 && m[1] === 0 && m[2] === 0 && fx0.a > 0 && fx0.d > 0 && m[0] > 0 && m[3] > 0;
+  const scaleMoving = looseFx && ((o as any).$ioLastA !== m[0] || performance.now() - ((o as any).$ioScaleAt || 0) < IO_SCALE_SETTLE);
+  if (!record && looseFx && fx0!.a !== m[0] && rd.box) pushDamage(rd.box);
+  const zoomStep = !moved && sameOwn && !!pm && scaleMoving && pm[1] === 0 && pm[2] === 0 && pm[0] > 0 && pm[3] > 0;
+  const lazyOk = (moved || zoomStep) && !(o as any).$noLazy && !!rd.box && o.$cacheAsBitmap && !o.$scale9 && !player.debug.noCache && !player.debug.noLazy && !((o as any).$cacheSkip > 0) &&
+    !!fx0 && fx0.vEp !== undefined && fx0.ep === filterSettings.epoch && (scaleMoving || (fx0.a === m[0] && fx0.b === m[1] && fx0.c === m[2] && fx0.d === m[3])) &&
+    (o.$dk | 0) <= fx0.vEp && !o.$filters.length && !(ct0 && !ct0.$isAlphaOnly) && (o.$blendMode === "normal" || o.$blendMode === "layer") && !o.$mask && !o.$scrollRect;
+  if (lazyOk) {
+    if (pendingOcc.length) reachOccluders(o);
+    if (zoomStep) {
+      const sb = (b: Box | null): Box | null => b && [(b[0] - pm![4]) * m[0] / pm![0] + m[4] - 2, (b[1] - pm![5]) * m[3] / pm![3] + m[5] - 2, (b[2] - pm![4]) * m[0] / pm![0] + m[4] + 2, (b[3] - pm![5]) * m[3] / pm![3] + m[5] + 2];
+      rd.ownBox = sb(rd.ownBox);
+      rd.box = sb(rd.box);
+    } else {
+      rd.ownBox = shiftBox(rd.ownBox, mdx, mdy);
+      rd.box = shiftBox(rd.box, mdx, mdy);
+    }
+    (rd as any).lazy = true;
+    rd.clean = !record;
+    player.debug.walk.skipped++;
+    return rd.box;
+  }
+  let lazyWas = false;
+  if ((rd as any).lazy) {
+    (rd as any).lazy = false;
+    lazyWas = !record;
+    if (lazyWas) pushDamage(rd.box);
+    record = true;
+  }
   if (record) {
     if (moved && rd.box) rd.ownBox = shiftBox(rd.ownBox, mdx, mdy);
     else {
@@ -1749,6 +1809,7 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
   damageClip = outerClip;
   if (box && clip) box = clipBox(box, clip);
   rd.box = padBox(o, box);
+  if (lazyWas) pushDamage(rd.box);
   // "clean": compared (not re-recorded) this frame and nothing inside it changed; a cached layer of it
   // is then still valid without recomputing its content signature
   rd.clean = !record && damageSeen === damageBefore;
@@ -2111,6 +2172,28 @@ function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M
     const op = BLEND_OPS[o.$blendMode];
     if (op) ctx.globalCompositeOperation = op;
     drawLayerParts(ctx, fx.canvas, Math.round(fx.px + m[4] - fx.tx), Math.round(fx.py + m[5] - fx.ty));
+    ctx.restore();
+    return;
+  }
+  // (16 December night, Map Room 3's zoom: a container marked $ioLooseScale, kept as a picture, whose scale is changing
+  // (a zoom on its way) has its picture stretched to the new scale, not made again at each step: made again, sharp, once
+  // the scale has held still for IO_SCALE_SETTLE ms (visitRedraw keeps it drawn till then). Its blocks were all drawn
+  // again every frame of a zoom, 12 frames a second. Only for scale and moves, no turn or skew)
+  if ((o as any).$ioLooseScale && (o as any).$ioLastA !== m[0]) { (o as any).$ioScaleAt = performance.now(); (o as any).$ioLastA = m[0]; }
+  if (fx && (o as any).$ioLooseScale && !player.debug.noLooseScale && fx.ep === filterSettings.epoch && fx.sig === sig && !o.$filters.length &&
+      fx.b === 0 && fx.c === 0 && m[1] === 0 && m[2] === 0 && fx.a > 0 && fx.d > 0 && m[0] > 0 && m[3] > 0 && fx.a !== m[0] &&
+      performance.now() - ((o as any).$ioScaleAt || 0) < IO_SCALE_SETTLE) {
+    if (player.debug.fxLog) player.debug.fxLog.push([damageName(o), fx.canvas.width * fx.canvas.height, "stretched"]);
+    ioStretched.add(o);
+    if (cullRects !== null) fx.vEp = visitEpoch;
+    const kx = m[0] / fx.a, ky = m[3] / fx.d;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = alpha;
+    const op = BLEND_OPS[o.$blendMode];
+    if (op) ctx.globalCompositeOperation = op;
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(fx.canvas, m[4] + (fx.px - fx.tx) * kx, m[5] + (fx.py - fx.ty) * ky, fx.canvas.width * kx, fx.canvas.height * ky);
     ctx.restore();
     return;
   }

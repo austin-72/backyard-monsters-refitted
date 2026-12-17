@@ -264,13 +264,13 @@ export class IoWelcomeBack {
         return data;
     }
 
-    /** A row of attacklogs/game's `onme` ([id, at, name, uid, type, x, y, level, damage, destroyed, ended, loot, replay, hx, hy]). */
+    /** A row of attacklogs/game's `onme` ([id, at, name, uid, type, x, y, level, damage, destroyed, ended, loot, replay, hx, hy, map]). */
     private static parseRow(row: any): any {
         let loot: any[] = [];
         for (let n of as3.values(as3.as(row[11], Array) || [])) {
             loot.push(Number(n));
         }
-        return { "id": row[0] | 0, "at": row[1] | 0, "name": String(row[2]), "uid": row[3] | 0, "type": String(row[4]), "x": row[5] | 0, "y": row[6] | 0, "damage": row[8] | 0, "ended": (row[10] | 0) == 1, "loot": loot, "replay": row.length > 12 ? String(row[12] || "") : "", "hx": row.length > 14 ? row[13] | 0 : -1, "hy": row.length > 14 ? row[14] | 0 : -1 };
+        return { "id": row[0] | 0, "at": row[1] | 0, "name": String(row[2]), "uid": row[3] | 0, "type": String(row[4]), "x": row[5] | 0, "y": row[6] | 0, "damage": row[8] | 0, "ended": (row[10] | 0) == 1, "loot": loot, "replay": row.length > 12 ? String(row[12] || "") : "", "hx": row.length > 14 ? row[13] | 0 : -1, "hy": row.length > 14 ? row[14] | 0 : -1, "mv": row.length > 15 ? row[15] | 0 : 2 };
     }
 
     /** The card is shown for an attack, damage, an injury or a duel waiting (not for a reward alone). */
@@ -305,7 +305,9 @@ export class IoWelcomeBack {
 
     /** "your main yard", "your outpost (12, 40)" */
     private static yardText(log: any): string {
-        return log.type == "outpost" ? KEYS.Get("io_away_wb_outpost", { "v1": log.x, "v2": log.y }) : KEYS.Get("io_away_wb_main");
+        // (17 December night, the Map Room 3 bug hunt: a place held on Map Room 3 (the row's map, 3): its x, y are Map
+        // Room 3's, said so: "your outpost (MR3 7, 41)")
+        return log.type == "outpost" ? KEYS.Get("io_away_wb_outpost", { "v1": ((log.mv | 0) == 3 ? "MR3 " : "") + log.x, "v2": log.y }) : KEYS.Get("io_away_wb_main");
     }
 
     /** "12k Bone, 3k Coal" or "nothing" */
@@ -656,24 +658,34 @@ export class IoWelcomeBack {
                 continue;
             }
             // (the toast's text is html: the name plain)
-            news.push({ "kind": state == "t" ? "taken" : (state == "w" ? "wrecked" : "attacked"), "name": String(l.name).replace(/[<>&]/g, ""), "x": l.x | 0, "y": l.y | 0 });
+            news.push({ "kind": state == "t" ? "taken" : (state == "w" ? "wrecked" : "attacked"), "name": String(l.name).replace(/[<>&]/g, ""), "x": l.x | 0, "y": l.y | 0, "mv": l.mv | 0 });
         }
         if (!news.length) {
             return;
         }
         for (let n of as3.values(news)) {
-            IoWelcomeBack.ioOutpostAlerts[n.x + "," + n.y] = n.kind;
+            // (17 December night: a place held on Map Room 3 isn't in the Outposts list: no badge there)
+            if ((n.mv | 0) != 3) {
+                IoWelcomeBack.ioOutpostAlerts[n.x + "," + n.y] = n.kind;
+            }
         }
         // the most serious news on the toast (taken, then wrecked, then attacked), the others in the count
         let order: any = { "taken": 0, "wrecked": 1, "attacked": 2 };
         news.sort((a: any, b: any): number => order[a.kind] - order[b.kind]);
         let top: any = news[0];
-        let text: string = KEYS.Get("io_away_op_" + top.kind, { "v1": top.name, "v2": top.x, "v3": top.y });
+        // (17 December night, the Map Room 3 bug hunt: a place held on Map Room 3: "MR3" before its x, y, which are Map
+        // Room 3's, and the toast's button opens Map Room 3 there, not the Outposts list, which hasn't it)
+        let topMr3: boolean = (top.mv | 0) == 3;
+        let text: string = KEYS.Get("io_away_op_" + top.kind, { "v1": top.name, "v2": (topMr3 ? "MR3 " : "") + top.x, "v3": top.y });
         if (news.length > 1) {
             text += "  " + KEYS.Get("io_away_op_others", { "v1": news.length - 1 });
         }
-        IoToast.Show(text, 9000, KEYS.Get("io_away_op_btn"), (): void => {
+        IoToast.Show(text, 9000, topMr3 ? KEYS.Get("lb_jump") : KEYS.Get("io_away_op_btn"), (): void => {
             IoWelcomeBack.ioClearOutpostBadge();
+            if (topMr3) {
+                IoMapShare.Open(top.x | 0, top.y | 0, "m3");
+                return;
+            }
             IoOutpostsPopup.Show();
         });
         IoSocial.ioNotify("outpost", text); // (QoL #195: as a browser notification while the tab is hidden)

@@ -158,7 +158,13 @@ export class IoMr3Find extends Sprite {
             if (enter && MapRoom3.mapRoom3Window) {
                 MapRoom3.mapRoom3Window.ioGoTo(new Point(Number(m[1]), Number(m[2])), true);
             }
-            this.show([], "");
+            // (17 December night: the place typed, with Go, until Enter: the box stood empty, as if nothing was found; a
+            // place past the map's edge is shown where it goes)
+            let p: Point = new Point(Number(m[1]), Number(m[2]));
+            if (MapRoom3.mapRoom3Window) {
+                p = MapRoom3.mapRoom3Window.ioClamp(p);
+            }
+            this.show([{ "n": "X " + p.x + "  Y " + p.y, "t": "", "c": 0xD8A84A, "x": p.x, "y": p.y, "h": 0, "ioPlace": true }], "");
             return;
         }
         if (q.length < 2) {
@@ -235,7 +241,7 @@ export class IoMr3Find extends Sprite {
             name.x = 16;
             name.y = 2;
             row.addChild(name);
-            let where: TextField = IoMapUi.label(r.x + "," + r.y + (r.h > 0 ? "  ·  " + KEYS.Get("io_mr3_find_held", { "v1": r.h }) : ""), 11, 0xD8B890, false, IoMr3Find.W - 100);
+            let where: TextField = IoMapUi.label(r.ioPlace ? "" : r.x + "," + r.y + (r.h > 0 ? "  ·  " + KEYS.Get("io_mr3_find_held", { "v1": r.h }) : ""), 11, 0xD8B890, false, IoMr3Find.W - 100);
             where.x = 16;
             where.y = 19;
             row.addChild(where);

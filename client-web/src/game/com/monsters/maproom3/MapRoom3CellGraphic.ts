@@ -96,7 +96,7 @@ export class MapRoom3CellGraphic extends Sprite {
     private static DrawProceduralRangeHexagon(param1: Graphics, param2: uint, param3: number, param4: number, param5: number, param6: number, ioEdge: boolean = false): void {
         if (ioEdge) {
             // (16 December: as thick on screen at every zoom; zoomed out, 3 was under a pixel)
-            let ioS: number = MapRoom3.mapRoom3Window ? Math.max(0.25, MapRoom3.mapRoom3Window.ioScale) : 1;
+            let ioS: number = MapRoom3.mapRoom3Window ? Math.max(0.25, MapRoom3.mapRoom3Window.ioDrawScale) : 1;
             param1.lineStyle(3 / ioS, MapRoom3CellGraphic.IO_REACH_EDGE, ioS < 0.7 ? 1 : 0.85);
         } else {
             param1.lineStyle(0, 0, 0);
@@ -273,6 +273,11 @@ export class MapRoom3CellGraphic extends Sprite {
     /** Inferno-only: the map's tick count, the stronghold lights' frame (all lit in step: MapRoom3Window.TickFast). */
     public static ioBuffTick: int = 0;
 
+    /** Inferno-only: the lights' frame now, of `n` (every other one, changed every other tick: TickFast). */
+    public static ioBuffFrame(n: int): int {
+        return n > 0 ? (((MapRoom3CellGraphic.ioBuffTick >> 1) * 2) % n) | 0 : 0;
+    }
+
     /** Inferno-only: a stronghold's light, a picture of the frames cut once (ioBuffFrames), shown in turn. */
     private ioBuff: Bitmap;
     private ioBuffFrames: any[];
@@ -281,8 +286,11 @@ export class MapRoom3CellGraphic extends Sprite {
         // (Inferno-only, 16 December night, Map Room 3's drag: a light's frame shown is one of the frames cut once, all in
         // step, not each light's own picture copied out of the sheet every tick (90 of them zoomed out, a new picture each
         // time a place came into view))
+        // (17 December night: a new frame every other tick, every other frame of the sheet: the same speed, and half the
+        // drawing. The lights lie under the places, so each new frame drew again all the map's layers over 30 lights'
+        // boxes, a third of the screen, every tick, the map standing still: most of an idle frame's drawing)
         if (this.ioBuff != null) {
-            let f: BitmapData = this.ioBuffFrames[MapRoom3CellGraphic.ioBuffTick % this.ioBuffFrames.length];
+            let f: BitmapData = this.ioBuffFrames[MapRoom3CellGraphic.ioBuffFrame(this.ioBuffFrames.length)];
             if (this.ioBuff.bitmapData != f) {
                 this.ioBuff.bitmapData = f;
             }
@@ -345,7 +353,7 @@ export class MapRoom3CellGraphic extends Sprite {
         }
         let d: any = (c as any).m_CellData;
         let left: number = c.ioProtEnds - GLOBAL.Timestamp();
-        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + (MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioScale : 1) + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null);
+        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + (MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioDrawScale : 1) + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null);
         for (let s of (c.inRangeOfStrongholds ?? [])) {
             k += "|s" + s.cellX + "," + s.cellY + "," + s.isOwnedByPlayer + "," + s.userID + "," + s.wildMonsterTribeId;
         }
@@ -632,7 +640,7 @@ export class MapRoom3CellGraphic extends Sprite {
             }
             // (16 December, loop 3, the critics': zoomed out, what is out of your reach is drawn dimmer, so the reach
             // reads as a light on what you can hit; your own and your friends' places as they are)
-            let dim: boolean = MapRoom3.mapRoom3Window.ioScale <= 0.76 && !this.m_Cell.isInAttackRange && (this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ENEMY || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL || this.m_Cell.isOwnedByWildMonster || this.m_Cell.cellType == EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_ALLY);
+            let dim: boolean = MapRoom3.mapRoom3Window.ioDrawScale <= 0.76 && !this.m_Cell.isInAttackRange && (this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ENEMY || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL || this.m_Cell.isOwnedByWildMonster || this.m_Cell.cellType == EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_ALLY);
             // (faded, not tinted: a tint draws each picture through a layer of its own every frame, seconds a frame with
             // hundreds on screen)
             this.m_IconLayer.alpha = dim ? 0.6 : 1;
@@ -641,7 +649,7 @@ export class MapRoom3CellGraphic extends Sprite {
 
     /** Inferno-only: how much bigger a place's picture is drawn at the map's zoom. */
     public static ioIconScale(type: int): number {
-        let s: number = MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioScale : 1;
+        let s: number = MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioDrawScale : 1;
         if (s > 0.5 || type == EnumYardType.FORTIFICATION) {
             return 1;
         }
@@ -801,7 +809,7 @@ export class MapRoom3CellGraphic extends Sprite {
         }
         if (GLOBAL.INFERNO_ONLY) {
             this.ioBuffFrames = MapRoom3AssetCache.instance.ioBuffFrames(_loc5_, MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_TOTAL_FRAMES);
-            this.ioBuff = new Bitmap(this.ioBuffFrames[MapRoom3CellGraphic.ioBuffTick % this.ioBuffFrames.length]);
+            this.ioBuff = new Bitmap(this.ioBuffFrames[MapRoom3CellGraphic.ioBuffFrame(this.ioBuffFrames.length)]);
             this.ioBuff.x = this.x + Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc5_.width) * 0.5);
             this.ioBuff.y = this.y + Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc5_.height) * 0.5) + MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_OFFSET_Y;
             if (!_loc2_) {
@@ -926,7 +934,7 @@ export class MapRoom3CellGraphic extends Sprite {
 
     /** Inferno-only: the plate's edge by who holds the place (you, your alliance, a rival, a player, a tribe). */
     private ioDrawLevelPip(): void {
-        let sc: number = Math.max(0.2, MapRoom3.mapRoom3Window.ioScale);
+        let sc: number = Math.max(0.2, MapRoom3.mapRoom3Window.ioDrawScale);
         let pip: Sprite = new Sprite();
         pip.mouseEnabled = pip.mouseChildren = false;
         let g: Graphics = pip.graphics;
@@ -952,7 +960,7 @@ export class MapRoom3CellGraphic extends Sprite {
     }
 
     private ioDrawHomeMark(): void {
-        let sc: number = Math.max(0.2, MapRoom3.mapRoom3Window.ioScale);
+        let sc: number = Math.max(0.2, MapRoom3.mapRoom3Window.ioDrawScale);
         let m: Sprite = new Sprite();
         m.mouseEnabled = m.mouseChildren = false;
         let g: Graphics = m.graphics;

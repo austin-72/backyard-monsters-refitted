@@ -1031,6 +1031,12 @@ export class IoAttackLogs extends ASObject {
         let x: int = log.x | 0;
         let y: int = log.y | 0;
         this.close();
+        // (17 December night, the Map Room 3 bug hunt: a Map Room 3 place's x, y are Map Room 3's (the server's mv 3):
+        // Map Room 3 there, not Map Room 2 somewhere else)
+        if ((log.mv | 0) == 3) {
+            IoMapShare.Open(x, y, "m3");
+            return;
+        }
         IoMapShare.OpenOwnWorld(x, y);
     }
 
@@ -1132,7 +1138,7 @@ export class IoAttackLogs extends ASObject {
             // (QoL #574: the game's one date and time, in the player's language: IoFormat.exact)
             when += "  \u00B7  " + IoFormat.exact(log.at | 0);
         }
-        let facts: any[] = [[KEYS.Get("al_f_when"), when], [KEYS.Get("al_f_yard"), this.yardText(log) + (log.x >= 0 ? "  (" + IoMapUi.coord(log.x | 0, log.y | 0) + ")" : "")], [KEYS.Get("al_f_result"), this.inProgress(log) ? KEYS.Get("al_in_progress") : KEYS.Get("al_damage", { "v1": log.damage }) + (log.ended ? "" : " " + KEYS.Get("al_unfinished"))], [KEYS.Get("al_f_destroyed"), GLOBAL.FormatNumber(log.destroyed | 0)], [KEYS.Get(IoAttackLogs._tab == 0 ? "al_f_loot" : "al_f_lost"), IoAttackLogs.lootLines(log)]];
+        let facts: any[] = [[KEYS.Get("al_f_when"), when], [KEYS.Get("al_f_yard"), this.yardText(log) + (log.x >= 0 ? "  (" + ((log.mv | 0) == 3 ? "MR3 " : "") + IoMapUi.coord(log.x | 0, log.y | 0) + ")" : "")], [KEYS.Get("al_f_result"), this.inProgress(log) ? KEYS.Get("al_in_progress") : KEYS.Get("al_damage", { "v1": log.damage }) + (log.ended ? "" : " " + KEYS.Get("al_unfinished"))], [KEYS.Get("al_f_destroyed"), GLOBAL.FormatNumber(log.destroyed | 0)], [KEYS.Get(IoAttackLogs._tab == 0 ? "al_f_loot" : "al_f_lost"), IoAttackLogs.lootLines(log)]];
         let y: int = (-IoAttackLogs.H / 2 + 150) | 0;
         for (let f of as3.values(facts)) {
             let label: TextField = as3.as(d.addChild(CasinoUI.label(as3.str(f[0]), 13, CasinoUI.ASH, true, 150, TextFormatAlign.LEFT)), TextField);
@@ -1293,7 +1299,7 @@ export class IoAttackLogs extends ASObject {
         for (let n of as3.values(as3.as(row[11], Array) || [])) {
             loot.push(Number(n));
         }
-        return { "id": row[0] | 0, "at": row[1] | 0, "name": String(row[2]), "uid": row[3] | 0, "type": String(row[4]), "x": row[5] | 0, "y": row[6] | 0, "level": row[7] | 0, "damage": row[8] | 0, "destroyed": row[9] | 0, "ended": (row[10] | 0) == 1, "loot": loot, "replay": row.length > 12 ? String(row[12] || "") : "", "hx": row.length > 14 ? row[13] | 0 : -1, "hy": row.length > 14 ? row[14] | 0 : -1 };
+        return { "id": row[0] | 0, "at": row[1] | 0, "name": String(row[2]), "uid": row[3] | 0, "type": String(row[4]), "x": row[5] | 0, "y": row[6] | 0, "level": row[7] | 0, "damage": row[8] | 0, "destroyed": row[9] | 0, "ended": (row[10] | 0) == 1, "loot": loot, "replay": row.length > 12 ? String(row[12] || "") : "", "hx": row.length > 14 ? row[13] | 0 : -1, "hy": row.length > 14 ? row[14] | 0 : -1 , "mv": row.length > 15 ? row[15] | 0 : 2 };
     }
 
     public close(e: MouseEvent = null): void {

@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { int, uint, Vector } from "as3";
 import { MovieClip, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
-import { TextField } from "flash/text";
+import { TextField, TextFormat } from "flash/text";
 import { EnumBaseRelationship, EnumYardType, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic } from "@game";
 
 /**
@@ -66,16 +66,27 @@ export class IoMr3Targets extends Sprite {
         this._tabs = [];
         // (loop 4, the critics': and Mine, your own places, to get back to them)
         let names: any[] = ["io_map3_targets_all", "io_map3_targets_players", "io_map3_targets_tribes", "io_mr3_targets_mine"];
+        // (17 December, the night's hunt: each tab as wide as its word, the four in the same room as before (up to the
+        // sort button): "Stammesgärten" and "Kabile bahçeleri" were cut in a 56 px tab, a size smaller still)
+        let natural: number[] = [];
+        let total: number = 0;
+        for (let i: int = 0; i < 4; i++) {
+            let probe: TextField = IoMapUi.label(KEYS.Get(names[i]), 10, 0xFFFFFF, true, 400);
+            natural.push(Math.max(40, probe.textWidth + 10));
+            total += natural[i];
+        }
+        let room: number = IoMr3Targets.W - 78 - 8 - 3 * 4;
         let x: int = 8;
         for (let i: int = 0; i < 4; i++) {
             let kind: int = i;
-            let b: MovieClip = IoMapUi.button(KEYS.Get(names[i]), 56, 22, (e: MouseEvent): void => {
+            let tw: int = Math.floor(total > room ? natural[i] * room / total : natural[i] + (room - total) / 4) | 0;
+            let b: MovieClip = IoMapUi.button(KEYS.Get(names[i]), tw, 22, (e: MouseEvent): void => {
                 IoMr3Targets.s_kind = kind;
                 this.Refresh();
             }, "dark", 10);
             b.x = x;
             b.y = 30;
-            x += 59;
+            x += tw + 3;
             this.addChild(b);
             this._tabs.push(b);
         }
@@ -133,6 +144,24 @@ export class IoMr3Targets extends Sprite {
             e.stopPropagation();
         });
         this.Refresh();
+    }
+
+    /** A row's second line made to fit its field: smaller (to 9), then its last parts cut with "…". */
+    private static fitLine(tf: TextField, bits: any[], size: int): void {
+        let max: number = tf.width - 4;
+        let fmt: TextFormat = tf.defaultTextFormat;
+        while (tf.textWidth > max && size > 9) {
+            size--;
+            fmt.size = size;
+            tf.defaultTextFormat = fmt;
+            tf.setTextFormat(fmt);
+        }
+        let text: string = tf.text;
+        for (let guard: int = 0; tf.textWidth > max && text.length > 4 && guard < 80; guard++) {
+            text = text.replace(/\u2026$/, "");
+            text = text.substr(0, text.length - 1).replace(/[\s·]+$/, "") + "\u2026";
+            tf.text = text;
+        }
     }
 
     public Close(): void {
@@ -344,6 +373,9 @@ export class IoMr3Targets extends Sprite {
                 bits.push(KEYS.Get("io_mr3_targets_protected"));
             }
             let where: TextField = IoMapUi.label(bits.join("  ·  "), 11, 0xD8B890, false, IoMr3Targets.W - 96);
+            // (17 December: a longer language's line a size smaller, then cut with "…", so it ends before Go: it ran
+            // under the button)
+            IoMr3Targets.fitLine(where, bits, 11);
             where.x = 16;
             where.y = 19;
             row.addChild(where);

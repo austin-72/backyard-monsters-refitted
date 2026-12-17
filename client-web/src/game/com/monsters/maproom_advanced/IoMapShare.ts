@@ -1,11 +1,11 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { DisplayObject, DisplayObjectContainer, Graphics, MovieClip, Shape, Sprite } from "flash/display";
-import { MouseEvent } from "flash/events";
+import { Event, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { TextField } from "flash/text";
-import { Dictionary } from "flash/utils";
-import { ALLIANCES, ArcadeWindow, BASE, BYMChat, Chat, GLOBAL, IoMapSnapshot, IoMapUi, IoPinEditorPopup, IoPlanShare, IoQuests, IoReplays, IoUnderworld, KEYS, SOUNDS, TweenLite, com_monsters_maproom_advanced_MapRoom as MapRoom , MapRoom3, MapRoomManager } from "@game";
+import { Dictionary, getTimer } from "flash/utils";
+import { ALLIANCES, ArcadeWindow, BASE, BYMChat, Chat, GLOBAL, IoMapSnapshot, IoMapUi, IoPinEditorPopup, IoPlanShare, IoQuests, IoReplays, IoUnderworld, KEYS, EnumYardType, SOUNDS, TweenLite, com_monsters_maproom_advanced_MapRoom as MapRoom , MapRoom3, MapRoomManager } from "@game";
 
 /**
  * Inferno-only: sharing a place on the map in chat.
@@ -380,8 +380,17 @@ export class IoMapShare extends ASObject {
                 GLOBAL.Message(KEYS.Get("io_t3m_ms_not_attack"));
                 return;
             }
+            // (17 December, the night's bug hunt: Map Room 2 open: it's shut first and Map Room 3 opens there; the link
+            // did nothing, and the place was kept for the next time Map Room 3 opened, which then went there unasked)
+            if (GLOBAL.isMapOpen()) {
+                IoMapShare.ioSwitchMap(3, where);
+                return;
+            }
             MapRoom3.ioFocus = where;
             GLOBAL.ShowMap(null, 3);
+            if (!GLOBAL.ioMapOpening()) {
+                MapRoom3.ioFocus = null;
+            }
             return;
         }
         if (tag && IoMapSnapshot.world && tag != IoMapSnapshot.worldTag) {
@@ -402,6 +411,12 @@ export class IoMapShare extends ASObject {
             GLOBAL.Message(KEYS.Get("io_t3m_ms_not_attack"));
             return;
         }
+        // (17 December: Map Room 3 open: it's shut first and Map Room 2 opens there, as above)
+        if (GLOBAL.INFERNO_ONLY && GLOBAL.isMapOpen() && MapRoomManager.instance.ioInMr3) {
+            IoMapShare._pendingTag = tag && !IoMapSnapshot.world ? tag : null;
+            IoMapShare.ioSwitchMap(2, where);
+            return;
+        }
         IoMapShare._pendingTag = tag && !IoMapSnapshot.world ? tag : null;
         MapRoom.ioFocus = where;
         MapRoom.ioMark = where;
@@ -412,6 +427,48 @@ export class IoMapShare extends ASObject {
             MapRoom.ioMark = null;
             IoMapShare._pendingTag = null;
         }
+    }
+
+    /**
+     * Inferno-only (17 December): the other map room open: it's shut, and once the yard is back (up to 10 s) map room
+     * `which` (2 or 3) opens at `where`, marked on Map Room 2.
+     */
+    private static ioSwitchMap(which: int, where: Point): void {
+        MapRoomManager.instance.Hide();
+        let started: number = getTimer();
+        let poll: Sprite = new Sprite();
+        let step = (e: any): void => {
+            if (GLOBAL.isMapOpen() || BASE._loading) {
+                if (getTimer() - started < 10000) {
+                    return;
+                }
+                poll.removeEventListener(Event.ENTER_FRAME, step);
+                return;
+            }
+            poll.removeEventListener(Event.ENTER_FRAME, step);
+            if (which == 3) {
+                MapRoom3.ioFocus = where;
+                GLOBAL.ShowMap(null, 3);
+                if (!GLOBAL.ioMapOpening()) {
+                    MapRoom3.ioFocus = null;
+                }
+            } else {
+                MapRoom.ioFocus = where;
+                MapRoom.ioMark = where;
+                GLOBAL.ShowMap();
+                if (!GLOBAL.ioMapOpening()) {
+                    MapRoom.ioFocus = null;
+                    MapRoom.ioMark = null;
+                    IoMapShare._pendingTag = null;
+                    // (17 December night: Map Room 3 shut leaves no yard on screen (its window took the yard away, and
+                    // is left by loading one): Map Room 2 not opening (a message said why), the main yard comes back)
+                    if (!GLOBAL.isMapOpen() && !BASE._loading) {
+                        BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+                    }
+                }
+            }
+        };
+        poll.addEventListener(Event.ENTER_FRAME, step);
     }
 
     /**

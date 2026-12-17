@@ -496,6 +496,14 @@ export class MapRoom3WindowHUD extends Sprite {
             _loc2_ = Number(GLOBAL._resources["r" + _loc1_].Get());
             _loc3_ = Number(GLOBAL._resources["r" + _loc1_ + "max"]);
             _loc4_ = Math.max(0, Math.min(1, _loc2_ / _loc3_));
+            // (Inferno-only, 17 December, the night's hunt: a number that hasn't changed isn't set again: each setting drew
+            // the glowing text over and fitted its size, 8 times a second, all four)
+            let ioKey: string = _loc2_ + "/" + _loc3_ + "/" + display.tR.width;
+            if (GLOBAL.INFERNO_ONLY && display.ioShown === ioKey) {
+                _loc1_++;
+                continue;
+            }
+            display.ioShown = ioKey;
             display.tR.htmlText = "<b>" + GLOBAL.FormatNumber(_loc2_) + "</b>";
             // (Inferno-only, 16 December: a big number a size smaller until it fits; its last digits ran out of the box)
             if (GLOBAL.INFERNO_ONLY && (display.tR.numLines > 1 || display.tR.textWidth > display.tR.width - 4)) {
@@ -672,6 +680,10 @@ export class MapRoom3WindowHUD extends Sprite {
         _loc2_.removeEventListener(Maproom3JumpPopup.k_clickedJump, as3.bind(this, this.clickedJump));
         _loc2_.Hide();
         let _loc3_: MapRoom3Cell = as3.as(_loc2_.targetCell, MapRoom3Cell);
+        // (Inferno-only, 17 December night: the map shut while the Jump window was up (a live attack's watch, a load))
+        if (GLOBAL.INFERNO_ONLY && (!MapRoom3.mapRoom3Window || !_loc3_)) {
+            return;
+        }
         MapRoom3.mapRoom3Window.NavigateToCell(_loc3_);
         this.DisplayCoordinatesOfCell(_loc3_);
     }
@@ -794,6 +806,11 @@ export class MapRoom3WindowHUD extends Sprite {
         } else {
             this.m_CoordinatesLabel.text = "";
         }
+    }
+
+    /** Inferno-only (17 December night): the coordinates box at a place of the low-detail map under the pointer. */
+    public ioShowCoords(x: int, y: int): void {
+        this.m_CoordinatesLabel.text = "X " + x + "  Y " + y;
     }
 
     public get leftMenuButtonsBar(): Sprite {

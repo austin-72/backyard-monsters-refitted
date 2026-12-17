@@ -5,11 +5,12 @@ import { MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { ColorTransform, Matrix, Point } from "flash/geom";
 import { Timer, getTimer } from "flash/utils";
-import { ArrowKeyState, GLOBAL, IoMr3Lod, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
+import { pick as pickAt } from "flash/display/core";
+import { ArrowKeyState, GLOBAL, IoMr3Lod, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { ioDragMoved: false, ioLay: null, ioBuffLayer: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioSettleId: 0, ioDragMoved: false, ioLay: null, ioBuffLayer: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
@@ -276,6 +277,8 @@ export class MapRoom3Window extends Sprite {
             c.mouseEnabled = false;
             c.mouseChildren = layer == this.m_TileLayer;
             c.cacheAsBitmap = MapRoom3Window.ioChunkCache;
+            // (its picture stretched while a zoom is on its way, made again sharp when it stops: core.ts)
+            (c as any).$ioLooseScale = true;
             (c as any).ioKey = key;
             let lo: int = 0;
             let hi: int = layer.numChildren;
@@ -389,6 +392,7 @@ export class MapRoom3Window extends Sprite {
     }
 
     private OnMouseUp(param1: MouseEvent): void {
+        let ioDragged: boolean = this.m_Dragging && this.ioDragMoved;
         this.m_KeyScrollVelocity = MapRoom3Window.KEY_SCROLL_START_VELOCITY;
         this.m_Dragging = false;
         this.ioDragMoved = false;
@@ -397,6 +401,34 @@ export class MapRoom3Window extends Sprite {
         if (this.m_StartDragPoint != null) {
             this.x = Math.round(this.x);
             this.y = Math.round(this.y);
+        }
+        // (Inferno-only, 17 December night, the bug hunt: a drag moves the place under the pointer with it, so the pointer
+        // never left it and it never lit up again (the drag put its light out): only once the pointer had gone off it and
+        // back. With a mouse (not a finger: a card after every swipe) the place under the pointer lights up at the end)
+        if (GLOBAL.INFERNO_ONLY && ioDragged && !IoPinchZoom.touched) {
+            this.ioHoverAt(param1.stageX, param1.stageY);
+        }
+    }
+
+    /**
+     * Inferno-only: the place under a stage point lit up, as the pointer coming onto it does (OnCellGraphicRollOver): the
+     * game's own pick (what the pointer would be over: not a place under the HUD, the chat or a window).
+     */
+    private ioHoverAt(stageX: number, stageY: number): void {
+        if (this.ioCleared || this.ioLod || this.m_CenterPointForLoadingLocked || !this.stage || this.m_SelectedCellGraphic != null) {
+            return;
+        }
+        let o: any = pickAt(this.stage, stageX, stageY).target;
+        while (o != null && !(o instanceof MapRoom3CellGraphic)) {
+            o = o.parent;
+        }
+        let t: MapRoom3CellGraphic = o;
+        if (t == null || t.cell == null || t == this.m_MousedoverCellGraphic || this.m_TileBuffer.indexOf(t) < 0) {
+            return;
+        }
+        this.SetMousedoverCellGraphic(t);
+        if (MapRoom3.mapRoom3WindowHUD) {
+            MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(t.cell);
         }
     }
 
@@ -590,6 +622,23 @@ export class MapRoom3Window extends Sprite {
     /** Inferno-only: the map's zoom now. */
     public get ioScale(): number {
         return this.m_ScrollingCanvas ? this.m_ScrollingCanvas.scaleX : 1;
+    }
+
+    /**
+     * Inferno-only (17 December): the zoom the places are drawn for: while a zoom is on its way, the one it's going to.
+     * The places coming into view on the way are drawn once, for where it ends, not for a step of it and then all of
+     * them again at its end (their plates' sizes, the names or level discs, the pictures' size go by the zoom).
+     */
+    public get ioDrawScale(): number {
+        return this.ioZooming && this.ioZoomTarget > 0 ? this.ioZoomTarget : this.ioScale;
+    }
+
+    /** Inferno-only (17 December night): a place made one on the map ("999,999" typed into Find is its far corner). */
+    public ioClamp(at: Point): Point {
+        if (!this.m_MapData) {
+            return at;
+        }
+        return new Point(Math.max(0, Math.min(this.m_MapData.mapWidth - 1, at.x | 0)), Math.max(0, Math.min(this.m_MapData.mapHeight - 1, at.y | 0)));
     }
 
     /** Inferno-only: the map moved to a place from the minimap (`final`: the drag is over, a place to go Back from). */
@@ -842,7 +891,12 @@ export class MapRoom3Window extends Sprite {
             // block's edge laid the same places out and drew them again every time)
             let ioN: int[] = [_loc5_, _loc6_, (_loc5_ + _loc2_) | 0, (_loc6_ + _loc3_) | 0];
             // (not across a change of zoom: zoomed in, the far view's blocks aren't kept round it)
+            // (17 December night, the bug hunt: nor after a jump (the low-detail map clicked, Jump, Find, a bookmark): a
+            // layout from somewhere else kept a block more on every side, 42 blocks laid out and drawn where 25 show)
             let ioL: int[] = this.ioLay != null && (this.ioLay as any).s == this.m_ScrollingCanvas.scaleX ? this.ioLay : null;
+            if (ioL != null && !(ioL[0] < ioN[2] && ioL[2] > ioN[0] && ioL[1] < ioN[3] && ioL[3] > ioN[1])) {
+                ioL = null;
+            }
             if (ioL != null && this.m_TileBuffer) {
                 ioN = [Math.max(Math.min(ioN[0], ioL[0]), ioN[0] - ioC) | 0, Math.max(Math.min(ioN[1], ioL[1]), ioN[1] - ioC) | 0, Math.min(Math.max(ioN[2], ioL[2]), ioN[2] + ioC) | 0, Math.min(Math.max(ioN[3], ioL[3]), ioN[3] + ioC) | 0];
             }
@@ -1087,7 +1141,7 @@ export class MapRoom3Window extends Sprite {
     public IsZoomedOut(): boolean {
         // (Inferno-only: names and the stronghold's marks still show at the first step out)
         if (GLOBAL.INFERNO_ONLY) {
-            return this.m_ScrollingCanvas.scaleX < 0.7;
+            return this.ioDrawScale < 0.7;
         }
         return this.m_ScrollingCanvas.scaleX < 1;
     }
@@ -1224,6 +1278,8 @@ export class MapRoom3Window extends Sprite {
         // (a move or a zoom under way is finished first, about its own point: a move's end unlocks the cells' loading,
         // OnNavigationComplete; a killed move never did, and the cells stopped following the view)
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
+        // (a zoom's end still waiting (ioZoomSettle) is this one's now)
+        this.ioSettleId = (this.ioSettleId + 1) | 0;
         // (the low-detail map put away: a zoom of the map itself)
         if (this.ioLod) {
             this.ioCloseLod();
@@ -1247,7 +1303,7 @@ export class MapRoom3Window extends Sprite {
         }
         this.ioZooming = true;
         if (time > 0) {
-            TweenLite.to(this.m_ScrollingCanvas, time, { "scaleX": scale, "ease": Quad.easeInOut, "onUpdate": as3.bind(this, this.OnZoomUpdate), "onComplete": as3.bind(this, this.ioZoomDone) });
+            TweenLite.to(this.m_ScrollingCanvas, time, { "scaleX": scale, "ease": Quad.easeInOut, "onUpdate": as3.bind(this, this.OnZoomUpdate), "onComplete": as3.bind(this, this.ioZoomSettle) });
         } else {
             this.m_ScrollingCanvas.scaleX = scale;
             this.OnZoomUpdate();
@@ -1255,7 +1311,25 @@ export class MapRoom3Window extends Sprite {
         }
     }
 
+    /** Inferno-only: a wheel or button zoom's end (ioZoomSettle). */
+    private ioSettleId: int;
+
+    /**
+     * Inferno-only (16 December night, the user's "Make mr3 more performant"): an animated zoom's end waits a quarter of a
+     * second for the next (a wheel's notches come one after another) before the places are drawn again for the new zoom
+     * (their plates' sizes go by it, so all of them and every block of the map: a heavy frame), once, not after each notch.
+     */
+    private ioZoomSettle(): void {
+        let id: int = (++this.ioSettleId) | 0;
+        setTimeout((): void => {
+            if (id == this.ioSettleId && !this.ioCleared && this.m_ScrollingCanvas) {
+                this.ioZoomDone();
+            }
+        }, 250);
+    }
+
     private ioZoomDone(): void {
+        this.ioSettleId = (this.ioSettleId + 1) | 0;
         if (this.ioCleared || !this.m_ScrollingCanvas) {
             return;
         }

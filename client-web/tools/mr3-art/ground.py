@@ -81,11 +81,15 @@ img = img * (1 - 0.45 * pits)
 # --- dark basalt (Map Room 2's black rock): broad soft fields, about a quarter of the ground, grey-black with a fine
 # grain and thin glowing cracks (16 December night, the user's "too uniformly red")
 bn = pnoise(3.0, 31, lo=2, hi=9) + 0.12 * pnoise(2.0, 32, lo=8, hi=24)
-bm = smooth(0.45, 0.85, bn)[..., None]
+# (16 December night, the user's "blend over a further distance rather than blending so suddenly between different
+# terrains": the edges are wide now, the rock giving way to basalt over a cell or two (it was a few pixels), the blend
+# broken up a little by a finer noise so it frays into patches rather than fading flat)
+fray = 0.22 * pnoise(1.6, 34, lo=16, hi=70)
+bm = smooth(0.05, 1.25, bn + fray)[..., None]
 bas = np.array([46, 40, 40], np.float32) * (1 + 0.22 * g[..., None] + 0.18 * g2[..., None])
 bas *= lit
 cr = np.abs(pnoise(1.6, 33, lo=6, hi=90))
-crack = (1 - smooth(0.0, 0.06, cr)) * smooth(0.6, 1.1, bn)
+crack = (1 - smooth(0.0, 0.06, cr)) * smooth(0.5, 1.4, bn)
 glow = wblur(crack, 2.2)
 bas = bas + crack[..., None] * np.array([210, 80, 20], np.float32) * 0.9 + glow[..., None] * np.array([120, 36, 8], np.float32) * 0.8
 img = img * (1 - bm) + bas * bm
@@ -93,7 +97,7 @@ img = img * (1 - bm) + bas * bm
 # --- bone gravel clearings (the original's dirt patches; Map Room 2's sand): about a fifth of the ground (it was 9%),
 # soft edges
 cl = pnoise(3.0, 21, lo=2, hi=12) + 0.15 * pnoise(1.8, 22, lo=12, hi=40)
-cm = (0.92 * smooth(0.55, 1.1, cl) * (1 - smooth(0.2, 0.6, bn)))[..., None]
+cm = (0.92 * smooth(0.2, 1.45, cl + fray) * (1 - smooth(-0.1, 0.9, bn)))[..., None]
 grit = np.full((N, N), 0, np.float32)
 can = np.zeros((N + 40, N + 40), np.float32)
 for _ in range(90000):
@@ -112,7 +116,7 @@ gravel *= np.clip(1 + 0.25 * gr_g, 0.7, 1.3)[..., None]
 gravel *= (1 + 0.1 * g2[..., None])
 img = img * (1 - cm) + gravel * cm
 # a darker, scorched band where the gravel meets the rock
-rim = (smooth(0.35, 0.75, cl) - smooth(0.75, 1.2, cl))[..., None] * 0.25
+rim = (smooth(0.0, 0.8, cl) - smooth(0.8, 1.6, cl))[..., None] * 0.16
 img = img * (1 - rim) + np.array([56, 18, 12], np.float32) * rim
 
 # --- soft relief from the mottling, as the original's meadow has
@@ -142,8 +146,10 @@ def mnoise(beta, seed, lo, hi):
     return ((n - n.mean()) / n.std()).astype(np.float32)
 mr = mnoise(2.2, 41, 2, 40)
 red = np.array([96, 34, 25], np.float32) + (np.array([140, 50, 34], np.float32) - np.array([96, 34, 25], np.float32)) * smooth(-1.5, 1.5, mr)[..., None]
-mb = smooth(0.45, 0.95, mnoise(2.6, 42, 4, 45))[..., None]
-mg = (smooth(0.55, 1.2, mnoise(2.6, 43, 4, 45)) * (1 - mb[..., 0]))[..., None]
+# (the same wide, frayed edges as the picture's)
+mf = 0.2 * mnoise(1.6, 45, 20, 120)
+mb = smooth(0.1, 1.3, mnoise(2.6, 42, 4, 45) + mf)[..., None]
+mg = (smooth(0.25, 1.5, mnoise(2.6, 43, 4, 45) + mf) * (1 - mb[..., 0]))[..., None]
 grain = 1 + 0.08 * np.random.default_rng(44).normal(0, 1, (MW, MW, 1)).astype(np.float32)
 mm = red * (1 - mb) + np.array([60, 40, 36], np.float32) * mb
 mm = mm * (1 - mg) + np.array([92, 74, 64], np.float32) * mg

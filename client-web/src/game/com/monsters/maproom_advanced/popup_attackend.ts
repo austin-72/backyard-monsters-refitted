@@ -64,8 +64,11 @@ export class popup_attackend extends popup_attackend_CLIP {
                 }
                 // Inferno-only (bug report B6): what it takes, said, as the Under Hall falling is not enough
                 if (GLOBAL.INFERNO_ONLY && (GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || BASE.isOutpost)) {
-                    // (16 December: a Map Room 3 place has no Under Hall: its own words)
-                    this.tMessage.htmlText = KEYS.Get(BASE.ioFromMr3 ? "io_attackend_needed3" : "io_attackend_needed", { "v1": BASE._percentDamaged });
+                    // (16 December: a Map Room 3 place has no Under Hall: its own words. 17 December night: a tribe's
+                    // yard on Map Room 3 isn't taken but wrecked at 90%, an Under Hall and all: the yard's words)
+                    let ioCell3: MapRoom3Cell = as3.as(GLOBAL._currentCell, MapRoom3Cell);
+                    let ioPlace3: boolean = BASE.ioFromMr3 && (ioCell3 == null || ioCell3.cellType == EnumYardType.RESOURCE || ioCell3.cellType == EnumYardType.STRONGHOLD || ioCell3.cellType == EnumYardType.FORTIFICATION);
+                    this.tMessage.htmlText = KEYS.Get(ioPlace3 ? "io_attackend_needed3" : "io_attackend_needed", { "v1": BASE._percentDamaged });
                     GLOBAL.ioFitHeight(this.tMessage);
                 }
             } else if (GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK) {

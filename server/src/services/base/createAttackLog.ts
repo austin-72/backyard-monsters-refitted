@@ -21,7 +21,17 @@ const OPEN_LOG_WINDOW_MS = 2 * 60 * 60 * 1000;
 export const tribeLogName = (save: Save) => {
   if (save.wmid === MOLOCH_WMID) return "Moloch";
   const names = infernoOnlyConfig.enabled ? INFERNO_TRIBE_NAMES : TRIBE_NAMES;
-  return names[Math.floor((save.wmid || 0) / 10)] ?? save.name ?? "Wild monsters";
+  // (Inferno-only, 17 December night, the Map Room 3 bug hunt: a Map Room 3 resource place, stronghold or defender keeps
+  // its structure's wmid (102 to 104: tribeSaveV3), which named no tribe, and its save no name: its attack log and replay
+  // said "IoTester attacked 's yard". It is the yard of the tribe the game shows it as (ioMr3's mr3TribeWmid, by its
+  // cell: (x + y) % 4), named so)
+  let wmid = Number(save.wmid) || 0;
+  // (only these wmids on Map Room 3 here (the server makes no other yards with them); its cell, when loaded, says so too)
+  if (infernoOnlyConfig.enabled && wmid >= 102 && wmid <= 104 && Number(save.cell?.map_version ?? 3) === 3) {
+    const id = String(save.baseid ?? "");
+    wmid = (((parseInt(id.slice(-6, -3)) || 0) + (parseInt(id.slice(-3)) || 0)) % 4) * 10 + 1;
+  }
+  return names[Math.floor(wmid / 10)] ?? (save.name || "Wild monsters");
 };
 
 /**
@@ -103,7 +113,9 @@ export const createAttackLog = async (attacker: User, defender: User | null, sav
     // (the buildings already down when it starts: a yard keeps an earlier attack's damage; Inferno-only, 15 December:
     // and how wrecked it was (sd, %), as the map shows it: none once its protection has run out. A Blood Oath war
     // scores a yard only when it began less wrecked than WAR_RULES.destroyed: services/alliance/war.ts)
-    attackreport: { start: destroyedCount(save), sd: startDamage(save) },
+    // (17 December night, the Map Room 3 bug hunt: mv 3, a place on Map Room 3, whose x, y above are Map Room 3's: the
+    // game's Jump opens Map Room 3 there, not Map Room 2: getGameAttackLogs)
+    attackreport: { start: destroyedCount(save), sd: startDamage(save), ...(Number(save.cell?.map_version) === 3 ? { mv: 3 } : {}) },
     attacktime: new Date(),
   });
 
