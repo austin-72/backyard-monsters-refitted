@@ -8,7 +8,7 @@ import { SharedObject, URLRequest, navigateToURL } from "flash/net";
 import { System } from "flash/system";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
-import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup } from "@game";
+import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup, MapRoom3 } from "@game";
 
 export class UI_TOP extends UI_TOP_CLIP {
     static {
@@ -2680,8 +2680,13 @@ export class UI_TOP extends UI_TOP_CLIP {
         return pic;
     }
 
-    /** One of the two counters: the Outposts counter's background, number and >> drawn again, its own picture. */
-    private ioMr3HeldBar(box: MovieClip, kind: string, picture: string): Sprite {
+    /**
+     * One of the two counters: the Outposts counter's background, number and >> drawn again, its own picture. With
+     * `inMap` (18 December, admintester's #180: the same counters on Map Room 3, under its resources), it isn't put in
+     * the yard's HUD (the caller places it) and a click on its >> opens the list, anywhere else goes to the next one
+     * (MapRoom3WindowHUD.ioHeldNext: what the old "Strongholds" and "Resource Outposts" tabs' headers did).
+     */
+    public ioMr3HeldBar(box: MovieClip, kind: string, picture: string, inMap: boolean = false): Sprite {
         let b: Sprite = new Sprite();
         b.name = kind == "s" ? "ioMr3Strongholds" : "ioMr3Resources";
         let tR: TextField = as3.as(box.tR, TextField);
@@ -2720,6 +2725,10 @@ export class UI_TOP extends UI_TOP_CLIP {
                 break;
             }
         }
+        // (on the map, a size smaller: as big as its resources' pictures)
+        if (inMap) {
+            room = new Rectangle(room.x + room.width * 0.12, room.y + room.height * 0.12, room.width * 0.76, room.height * 0.76);
+        }
         pic.mouseEnabled = false;
         b.addChild(pic);
         ImageCache.GetImageWithCallBack(picture, (key: string, bmd: BitmapData, args: any[] = null): void => {
@@ -2750,8 +2759,11 @@ export class UI_TOP extends UI_TOP_CLIP {
             pic.addChild(image);
         });
         // (>>: the list)
+        let nextAt: number = 1e9;
         if (next) {
-            b.addChild(UI_TOP.ioSnap(next));
+            let nb: Bitmap = UI_TOP.ioSnap(next);
+            nextAt = nb.x - 4;
+            b.addChild(nb);
         }
         // (the whole counter answers: its tip over it, the list on a click)
         let hit: Sprite = new Sprite();
@@ -2761,16 +2773,23 @@ export class UI_TOP extends UI_TOP_CLIP {
         hit.buttonMode = true;
         b.addChild(hit);
         hit.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
-            UI_TOP.ioTip(b, KEYS.Get(kind == "s" ? "io_mr3_held_s_tip" : "io_mr3_held_r_tip"), "right");
+            UI_TOP.ioTip(b, KEYS.Get(inMap ? (kind == "s" ? "io_mr3_hud_s_tip" : "io_mr3_hud_r_tip") : kind == "s" ? "io_mr3_held_s_tip" : "io_mr3_held_r_tip"), "right");
         });
         hit.addEventListener(MouseEvent.MOUSE_OUT, (e: MouseEvent): void => {
             UI_TOP.ioTipHide();
         });
         hit.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
             UI_TOP.ioTipHide();
+            if (inMap && e.localX < nextAt && MapRoom3.mapRoom3WindowHUD) {
+                MapRoom3.mapRoom3WindowHUD.ioHeldNext(kind);
+                return;
+            }
             IoMr3HeldPopup.Show(kind);
         });
         IoWin.longPress(hit);
+        if (inMap) {
+            return b;
+        }
         b.visible = false;
         this.mc.addChildAt(b, this.mc.getChildIndex(box) + 1);
         return b;

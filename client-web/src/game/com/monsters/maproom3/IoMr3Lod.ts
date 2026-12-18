@@ -116,6 +116,20 @@ export class IoMr3Lod extends Sprite {
         return new Point(IoMr3Wrap.x(Math.floor(this._cx)), IoMr3Wrap.y(Math.floor(this._cy)));
     }
 
+    /**
+     * The part of the map in view, in cells: [left, top, width, height] (18 December, admintester's #182: the minimap's
+     * box over it; the left and top on the map, 0 .. its size, the box may go over its sides).
+     */
+    public get ioView(): number[] {
+        let s: number = this.scale;
+        if (!(s > 0) || !(this._w > 0)) {
+            return null;
+        }
+        let cx: number = ((this._cx % this._mapW) + this._mapW) % this._mapW;
+        let cy: number = ((this._cy % this._mapH) + this._mapH) % this._mapH;
+        return [cx - this._w * 0.5 / s, cy - this._h * 0.5 / s, this._w / s, this._h / s];
+    }
+
     /** Screen pixels a cell (the whole map fits the view at 1). */
     public get scale(): number {
         return Math.min(this._w / this._mapW, this._h / this._mapH) * 0.96 * this._zoom;
@@ -326,7 +340,7 @@ export class IoMr3Lod extends Sprite {
             x += 11 + t.width + 8;
         }
         let w1: number = x;
-        let row2: any[] = [["home", KEYS.Get("io_mr3_home")], ["place", KEYS.Get("io_mr3_lod_place")], ["sh", KEYS.Get("nwm_stronghold")], ["ml", KEYS.Get("io_mr3_lod_moloch")]];
+        let row2: any[] = [["home", KEYS.Get("io_mr3_home")], ["place", KEYS.Get("io_mr3_lod_place")], ["sh", KEYS.Get("nwm_stronghold")]];
         if (IoMr3Filters.reach) {
             row2.push(["reach", KEYS.Get("io_mr3_lod_reach")]);
         }
@@ -380,12 +394,6 @@ export class IoMr3Lod extends Sprite {
                 case "sh":
                     g.lineStyle(1, 0x1A0A05, 0.8);
                     g.beginFill(0xF0B848, 1);
-                    g.drawCircle(ix + 6, iy, 3);
-                    g.endFill();
-                    break;
-                case "ml":
-                    g.lineStyle(1, 0xF0B848, 1);
-                    g.beginFill(0x8E1A14, 1);
                     g.drawCircle(ix + 6, iy, 3);
                     g.endFill();
                     break;
@@ -558,17 +566,11 @@ export class IoMr3Lod extends Sprite {
             let plR = (p: any): number => (kindAt(p) == 103 ? dotR * 1.05 : Math.max(1.8, dotR * 0.7));
             let homeR = (h: any): number => dotR * (h[2] == 10 ? 1.7 : 1.35);
             g.lineStyle(1, 0x1A0A05, 0.8);
-            // (Moloch's strongholds dark red, ringed gold below: not the hostile players' red)
-            groups(shList, (p: any): uint => (p[2] ? 0x8E1A14 : 0xF0B848), (p: any): number => shR);
+            // (18 December, the user's: Moloch's strongholds and the wild tribes' the same, a yellow dot of one size)
+            groups(shList, (p: any): uint => 0xF0B848, (p: any): number => shR);
             groups(plList, (p: any): uint => IoMr3Minimap.ioColour(p[2]), plR);
             groups(homeList, (h: any): uint => IoMr3Minimap.ioColour(h[2] == 10 ? 11 : h[2]), homeR);
             g.lineStyle();
-            g.lineStyle(1, 0xF0B848, 1);
-            for (let p of shList) {
-                if (p[2] && seen(px(p[0]), py(p[1]), shR + 2)) {
-                    g.drawCircle(px(p[0]), py(p[1]), shR + 0.5);
-                }
-            }
             // (a held stronghold ringed gold)
             g.lineStyle(1.5, 0xF0B848, 1);
             for (let p of plList) {

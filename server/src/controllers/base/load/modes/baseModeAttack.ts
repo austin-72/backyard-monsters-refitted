@@ -101,7 +101,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
     }
     if (!practice) {
       mr3Price = await mr3AttackPrice(user, userSave, at.x, at.y);
-      // (18 December, the user's: 16 cells or more past the nearest reach is out of range)
+      // (18 December, the user's: 16 cells or more past the nearest reach was out of range; the price as a share of the
+      // storage that came after it goes on past every distance, so this isn't given now)
       if (mr3Price.far) throw mr3Refusal("That yard is out of range: it's 16 cells or more outside your reach.");
       if (mr3Price.past > 0) {
         mr3PayShiny = Boolean(attackCost && Number(attackCost.shiny) > 0);

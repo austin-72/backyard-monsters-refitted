@@ -28,7 +28,7 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
         let _loc5_: number = NaN;
         let _loc6_: number = NaN;
         let _loc7_: icon_costs = null;
-        let _loc8_: int = 0;
+        let _loc8_: number = 0;
         let _loc9_: string = null;
         let _loc1_: any[] = this.m_cell.attackCost;
         // (Inferno-only, 18 December: from the map opened straight from the yard no yard has been visited, so the
@@ -61,7 +61,8 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
         _loc3_ = 1;
         while (_loc3_ < 6) {
             _loc7_ = as3.as(this.m_graphic.mcResources.getChildByName("mcR" + _loc3_), icon_costs);
-            _loc8_ = _loc1_[_loc3_ - 1] | 0;
+            // (Inferno-only, 18 December: a share of the storage, which can be past an int)
+            _loc8_ = GLOBAL.INFERNO_ONLY ? Math.floor(Number(_loc1_[_loc3_ - 1]) || 0) : _loc1_[_loc3_ - 1] | 0;
             if (_loc7_) {
                 _loc9_ = ioRes["r" + _loc3_].Get() < _loc8_ ? "FF0000" : "000000";
                 if (!_loc8_) {

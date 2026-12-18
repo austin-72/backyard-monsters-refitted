@@ -5,11 +5,11 @@ import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
 import { Point } from "flash/geom";
-import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
+import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
     static {
-        as3.fields(this, { ioFilters: null, ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
+        as3.fields(this, { ioHeldBars: null, ioHeldList: null, ioHeldIdx: null, ioHeldAt: -100000, ioHeldAsking: false, ioStacked: false, ioFilters: null, ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
     }
 
     private static readonly MENU_BUTTONS_BAR_MARGIN_WIDTH: uint = 10;
@@ -267,6 +267,25 @@ export class MapRoom3WindowHUD extends Sprite {
             // work like the filters button in MR2": IoMr3Filters, left of the zoom and full screen buttons)
             this.ioFilters = new IoMr3Filters();
             this.addChild(this.ioFilters);
+            // (18 December, admintester's #180: "Make the layout on the top left here similar to the UI in the yard where it
+            // shows the resources on top of each other and under it should be the strongholds and resource outposts. Remove
+            // the Resource outposts and stronghold tab at the top middle of the screen": the resources one under another
+            // (ioStackResources), the yard's two counters under them (UI_TOP.ioMr3HeldBar), the tabs gone. What the tabs
+            // did stays: a click on a counter goes to the next one (as a tab's header did), its >> lists them all with
+            // where they are (as a tab's list did; the yard's list, with Map and Look, from the server: all of them, not
+            // only those whose cells had loaded))
+            this.m_BookmarksBar.visible = false;
+            let top: any = UI2._top;
+            let box: any = top && top.mc ? top.mc.mcOutposts : null;
+            if (box && top.ioMr3HeldBar) {
+                this.ioHeldBars = [top.ioMr3HeldBar(box, "s", "worldmap/inferno/icons/guard_tower.png", true), top.ioMr3HeldBar(box, "r", "worldmap/inferno/icons/resource_cell.png", true)];
+                this.ioHeldBars[0].name = "ioMr3HudStrongholds";
+                this.ioHeldBars[1].name = "ioMr3HudResources";
+                for (let b of this.ioHeldBars) {
+                    this.addChild(b);
+                }
+                this.ioHeldCounts();
+            }
         }
         this.UpdateResourcesDisplay();
         this.PositionHUDElements();
@@ -428,6 +447,15 @@ export class MapRoom3WindowHUD extends Sprite {
             this.ioMinimap.Clear();
             this.ioMinimap = null;
         }
+        if (this.ioHeldBars) {
+            for (let b of this.ioHeldBars) {
+                if (b.parent) {
+                    b.parent.removeChild(b);
+                }
+            }
+            this.ioHeldBars = null;
+        }
+        this.ioHeldList = null;
         this.ioCloseFind();
         if (this.ioFindBtn) {
             this.ioFindBtn.removeEventListener(MouseEvent.CLICK, as3.bind(this, this.ioFindClicked));
@@ -524,6 +552,9 @@ export class MapRoom3WindowHUD extends Sprite {
                 }
             }
         }
+        if (GLOBAL.INFERNO_ONLY && !this.ioStacked && ioParts.length == 4) {
+            this.ioStackResources(ioParts);
+        }
         while (_loc1_ <= 4) {
             let display: any = this.m_ResourcesDisplay["resourceDisplay" + _loc1_] || ioParts[_loc1_ - 1];
             // (Inferno-only: the display's parts may not be there yet on the first call, its art still loading)
@@ -571,6 +602,113 @@ export class MapRoom3WindowHUD extends Sprite {
     private PositionResourcesDisplay(): void {
         this.m_ResourcesDisplay.x = GLOBAL._SCREEN.x;
         this.m_ResourcesDisplay.y = GLOBAL._SCREEN.y;
+        this.ioPlaceHeld();
+    }
+
+    /** Inferno-only (admintester's #180): a row's step, as the yard's (its resources and counters 37 apart). */
+    private static readonly IO_ROW: int = 37;
+
+    /** Inferno-only (admintester's #180): the four resources one under another, bone, coal, sulfur, magma, as in the yard. */
+    private ioStackResources(parts: any[]): void {
+        this.ioStacked = true;
+        for (let i: int = 0; i < parts.length; i++) {
+            parts[i].x = 10;
+            parts[i].y = 5 + MapRoom3WindowHUD.IO_ROW * i;
+        }
+        this.ioPlaceHeld();
+    }
+
+    /** Inferno-only (admintester's #180): the two counters under the resources. */
+    private ioPlaceHeld(): void {
+        if (!this.ioHeldBars) {
+            return;
+        }
+        // (their backgrounds' left edges lined up with the resources' backgrounds, as in the yard)
+        let dx: number = 0;
+        let part: any = this.m_ResourcesDisplay.numChildren ? this.m_ResourcesDisplay.getChildAt(0) : null;
+        let bar: any = this.ioHeldBars[0];
+        if (part && part.numChildren && bar.numChildren) {
+            dx = part.x + part.getChildAt(0).x - bar.getChildAt(0).x;
+        }
+        for (let i: int = 0; i < this.ioHeldBars.length; i++) {
+            this.ioHeldBars[i].x = Math.round(this.m_ResourcesDisplay.x + dx);
+            this.ioHeldBars[i].y = this.m_ResourcesDisplay.y + 5 + MapRoom3WindowHUD.IO_ROW * (4 + i);
+        }
+    }
+
+    /** Inferno-only (admintester's #180): the counters' numbers, the server's (io_mr3_held, as the yard's counters). */
+    private ioHeldCounts(): void {
+        if (!this.ioHeldBars) {
+            return;
+        }
+        let held: any = null;
+        try {
+            held = GLOBAL._flags && GLOBAL._flags.io_mr3_held ? (typeof GLOBAL._flags.io_mr3_held == "string" ? JSON.parse(GLOBAL._flags.io_mr3_held) : GLOBAL._flags.io_mr3_held) : null;
+        } catch (e) {
+            held = null;
+        }
+        for (let i: int = 0; i < this.ioHeldBars.length; i++) {
+            let t: any = (this.ioHeldBars[i] as any).ioCount;
+            let text: string = held ? String((Number(i == 0 ? held.s : held.r) || 0) | 0) : "-";
+            if (t && t.text != text) {
+                t.htmlText = text;
+            }
+        }
+    }
+
+    private ioHeldBars: Sprite[];
+    private ioHeldList: any;
+    private ioHeldIdx: any;
+    private ioHeldAt: number;
+    private ioHeldAsking: boolean;
+    private ioStacked: boolean;
+
+    /**
+     * Inferno-only (admintester's #180): a counter clicked: the map goes to the next of the player's strongholds (`s`) or
+     * resource outposts (`r`), round again after the last, as the old tabs' headers did. The list is the server's
+     * (worldmapv3/ioheld, as the yard's list), asked again after 30 seconds.
+     */
+    public ioHeldNext(kind: string): void {
+        let go = (): void => {
+            let list: any[] = this.ioHeldList ? this.ioHeldList[kind] : null;
+            if (!list || !list.length || !MapRoom3.mapRoom3Window) {
+                GLOBAL.Message(KEYS.Get(kind == "s" ? "io_mr3_hud_s_none" : "io_mr3_hud_r_none"));
+                return;
+            }
+            let i: int = ((Number(this.ioHeldIdx[kind]) | 0) + 1) % list.length;
+            if (!(this.ioHeldIdx[kind] >= 0)) {
+                i = 0;
+            }
+            this.ioHeldIdx[kind] = i;
+            MapRoom3.mapRoom3Window.ioGoTo(new Point(list[i].x | 0, list[i].y | 0), true);
+        };
+        if (!this.ioHeldList) {
+            this.ioHeldList = {};
+            this.ioHeldIdx = {};
+        }
+        if (this.ioHeldList[kind] && getTimer() - this.ioHeldAt < 30000) {
+            go();
+            return;
+        }
+        if (this.ioHeldAsking) {
+            return;
+        }
+        this.ioHeldAsking = true;
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioheld", [["kind", kind]], (r: any): void => {
+            this.ioHeldAsking = false;
+            if (!this.ioHeldList || !r || r.error) {
+                return;
+            }
+            let places: any[] = r.places instanceof Array ? r.places : [];
+            this.ioHeldList[kind] = places;
+            if (this.ioHeldIdx[kind] >= places.length) {
+                this.ioHeldIdx[kind] = -1;
+            }
+            this.ioHeldAt = getTimer();
+            go();
+        }, (e: any): void => {
+            this.ioHeldAsking = false;
+        });
     }
 
     private PositionBookmarksBar(): void {
@@ -656,6 +794,7 @@ export class MapRoom3WindowHUD extends Sprite {
     private ioTick(param1: Event): void {
         if (++this.ioFrames % 20 == 0) {
             this.UpdateResourcesDisplay();
+            this.ioHeldCounts();
         }
         // (16 December, the user's: "while in MR3 dont show the quests at all so we have more room"; the game shows the
         // dock again from several places, so it is kept hidden while the map is open, and shown on leaving: Clear)

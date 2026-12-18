@@ -889,9 +889,57 @@ export class MapRoom3Window extends Sprite {
         return new Point(IoMr3Wrap.nearX(x, c.x) | 0, IoMr3Wrap.nearY(y, c.y) | 0);
     }
 
+    /**
+     * Inferno-only (18 December, admintester's #181 and #182, "the minimap isnt showing my position as i click and drag on
+     * the big map", "only works to show my position in high lod"): the part of the map in view, in cells, [left, top,
+     * width, height], from where the map is drawn this frame: the centre cell (m_CenterPoint) isn't worked out again while
+     * the map is dragged (the night's speed-up), and zoomed out (ioLod) the map isn't the canvas at all.
+     */
+    public ioViewOnMap(): number[] {
+        if (this.ioCleared) {
+            return null;
+        }
+        if (this.ioLod) {
+            return this.ioLod.ioView;
+        }
+        if (!this.m_ScrollingCanvas) {
+            return null;
+        }
+        let s: number = this.m_ScrollingCanvas.scaleX;
+        if (!(s > 0)) {
+            return null;
+        }
+        let cw: number = GLOBAL.StageWidth / (MapRoom3CellGraphic.HEX_WIDTH * s);
+        let ch: number = GLOBAL.StageHeight / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * s);
+        let cx: number = (GLOBAL.StageX + GLOBAL.StageWidth * 0.5 - this.m_ScrollingCanvas.x) / (MapRoom3CellGraphic.HEX_WIDTH * s) - 0.5;
+        let cy: number = (GLOBAL.StageY + GLOBAL.StageHeight * 0.5 - this.m_ScrollingCanvas.y - MapRoom3CellGraphic.HEX_HEIGHT * s * 0.5) / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * s);
+        return [cx - cw * 0.5, cy - ch * 0.5, cw, ch];
+    }
+
     /** Inferno-only: the middle of the view on the map (wrapped onto it, 0 .. its size). */
     public get ioCenterOnMap(): Point {
         return this.m_CenterPoint ? new Point(IoMr3Wrap.x(this.m_CenterPoint.x), IoMr3Wrap.y(this.m_CenterPoint.y)) : null;
+    }
+
+    /** Inferno-only (18 December, admintester's #180): into a yard of the player's once its cell has loaded (10 s at most). */
+    public ioEnterWhenLoaded(at: Point): void {
+        let until: number = Date.now() + 10000;
+        let tryEnter = (): void => {
+            if (this.ioCleared || this.m_MapData == null) {
+                return;
+            }
+            let cell: MapRoom3Cell = this.m_MapData.GetMapRoom3Cell(at.x | 0, at.y | 0);
+            if (cell && cell.isDataLoaded) {
+                if (cell.isOwnedByPlayer) {
+                    cell.LoadForBuild();
+                }
+                return;
+            }
+            if (Date.now() < until) {
+                setTimeout(tryEnter, 250);
+            }
+        };
+        setTimeout(tryEnter, 250);
     }
 
     /** Inferno-only: the map moved to a place from the minimap (`final`: the drag is over, a place to go Back from). */

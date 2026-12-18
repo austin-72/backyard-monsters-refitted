@@ -350,7 +350,7 @@ export class MapRoom3CellMouseover extends Sprite {
                 }
                 // (18 December, the user's: 16 cells or more past the nearest reach is out of range; all four resources)
                 cell.ioPriceFar = Boolean(data.far);
-                let each: int = cell.ioPriceFar ? 0 : Number(data.each) | 0;
+                let each: number = cell.ioPriceFar ? 0 : Math.floor(Number(data.each) || 0); // (18 December: can be past an int)
                 if (cell.ioPriceFar) {
                     cell.ioPriceAt = getTimer();
                     if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {

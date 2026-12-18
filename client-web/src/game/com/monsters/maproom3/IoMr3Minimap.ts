@@ -569,6 +569,15 @@ export class IoMr3Minimap extends Sprite {
         if (!w || !w.centerPoint) {
             return null;
         }
+        // (18 December, admintester's #181 and #182: where the map is drawn this frame, dragged or zoomed out; wrapped onto
+        // the map, the box over a side drawn at both, drawView)
+        let v: number[] = w.ioViewOnMap ? w.ioViewOnMap() : null;
+        if (v && this._w > 0 && this._h > 0) {
+            let cx: number = v[0] + v[2] * 0.5, cy: number = v[1] + v[3] * 0.5;
+            let wx: number = ((cx % this._w) + this._w) % this._w - cx;
+            let wy: number = ((cy % this._h) + this._h) % this._h - cy;
+            return [v[0] + wx, v[1] + wy, v[2], v[3]];
+        }
         let scale: number = w.ioScale;
         let cw: number = GLOBAL.StageWidth / (MapRoom3CellGraphic.HEX_WIDTH * scale);
         let ch: number = GLOBAL.StageHeight / (MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * scale);

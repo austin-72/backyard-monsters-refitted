@@ -248,6 +248,15 @@ export class IoMr3HeldPopup {
 
     /** Map Room 3 opened on it; and with `enter`, its yard (as its card's own button does) once its cell has come. */
     private static go(p: any, enter: boolean): void {
+        // (18 December, admintester's #180: the list opened from the map's own counters: the map goes there, and Look
+        // goes in once its cell has come)
+        if (MapRoomManager.instance.ioInMr3 && MapRoomManager.instance.isOpen && MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.ioGoTo(new Point(p.x | 0, p.y | 0), true);
+            if (enter) {
+                MapRoom3.mapRoom3Window.ioEnterWhenLoaded(new Point(p.x | 0, p.y | 0));
+            }
+            return;
+        }
         MapRoom3.ioFocus = new Point(p.x | 0, p.y | 0);
         MapRoom3.ioEnterAt = enter ? new Point(p.x | 0, p.y | 0) : null;
         GLOBAL.ioShowMap3();

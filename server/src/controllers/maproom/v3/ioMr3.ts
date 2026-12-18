@@ -71,7 +71,8 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
   const price = await mr3AttackPrice(user, user.save, x, y);
   ctx.status = Status.OK;
   // (18 December: far: 16 cells or more past the nearest reach, out of range)
-  ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny, ...(price.far ? { far: 1 } : {}) };
+  // (18 December, second form: percent, the share of the storage, and the storage it was taken of)
+  ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny, ...(price.far ? { far: 1 } : {}), ...(price.percent ? { percent: price.percent, storage: price.storage } : {}) };
 };
 
 /** The world's structures, as one byte a cell (the same for every world: generateCells), made once. */

@@ -327,7 +327,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 }
                 cell.ioPriceFar = false;
                 // (18 December, the user's: all four resources)
-                let each: int = Number(data.each) | 0;
+                let each: number = Math.floor(Number(data.each) || 0); // (18 December: a share of the storage, can be past an int)
                 cell.ioPrice = [each, each, each, each];
                 // (17 December: the Shiny price is the server's own, not worked out from the resources: those cost 10
                 // times the original's out of reach, the Shiny the original's)
@@ -426,7 +426,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             }
             cell.ioPriceFar = false;
             // (18 December, the user's: all four resources)
-            let each: int = Number(data.each) | 0;
+            let each: number = Math.floor(Number(data.each) || 0); // (18 December: a share of the storage, can be past an int)
             cell.ioPrice = [each, each, each, each];
             cell.ioPriceShiny = Number(data.shiny) || 0;
             cell.ioPriceAt = getTimer();

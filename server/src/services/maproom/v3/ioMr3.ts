@@ -303,15 +303,46 @@ export const hallLevel = (buildings: unknown): number => {
 /** The game's own conversion of resources to shiny (STORE.GetShinyCostFromTotalResources). */
 export const shinyForResources = (total: number): number => Math.ceil(Math.pow(Math.sqrt(total / 2), 0.75));
 
-/** (18 December, the user's) The furthest an attack can be past the nearest reach: 16 cells or more is out of range. */
-export const MR3_MAX_PAST = 15;
-
 /**
- * (18 December, the user's) What each of the four resources costs, by cells past the nearest reach: 100,000 for 1 cell,
- * doubled for each cell more (200,000 for 2, 400,000 for 3 ... 819,200,000 for 14, 1,638,400,000 for 15); 0 past
- * MR3_MAX_PAST (out of range). The Under Hall's level no longer counts in it.
+ * (18 December, the user's, second form) The price of an attack out of reach, as a share of the attacker's storage (of
+ * each resource): in percent, by cells past the nearest reach, the user's points, joined by straight lines between them
+ * (so each point is exact); 25% from 256 cells on. With 1B of storage: 1 cell 1M each, 45 cells 50M, 256 cells 250M;
+ * with 20M: 20k, 1M, 5M. No cells are out of range any more.
  */
-export const mr3PriceEach = (past: number): number => (past >= 1 && past <= MR3_MAX_PAST ? 100_000 * 2 ** (past - 1) : 0);
+export const MR3_PRICE_POINTS: [number, number][] = [
+  [1, 0.1], [5, 0.25], [9, 0.5], [13, 1], [17, 1.5], [21, 2], [25, 2.5], [29, 3], [33, 3.5], [37, 4], [41, 4.5], [45, 5],
+  [49, 7.5], [65, 10], [97, 15], [256, 25],
+];
+
+/** The share (percent) of the storage that an attack `past` cells past the nearest reach costs (0 in reach). */
+export const mr3PricePercent = (past: number): number => {
+  if (!(past >= 1)) return 0;
+  const P = MR3_PRICE_POINTS;
+  if (past >= P[P.length - 1][0]) return P[P.length - 1][1];
+  for (let i = 1; i < P.length; i++) {
+    const [x1, y1] = P[i];
+    if (past <= x1) {
+      const [x0, y0] = P[i - 1];
+      return y0 + ((y1 - y0) * (past - x0)) / (x1 - x0);
+    }
+  }
+  return P[P.length - 1][1];
+};
+
+/** The storage the price is a share of: what the game last saved as the main yard's capacity of a resource (r1max ...;
+ * the four are the same), never more than the most any yard of the player's could store (storageCeiling), at least
+ * 10,000 (a new yard's). */
+export const mr3PriceStorage = async (user: User, save: Save): Promise<number> => {
+  const res = (save.resources ?? {}) as Record<string, unknown>;
+  let cap = 0;
+  for (const k of ["r1max", "r2max", "r3max", "r4max"]) cap = Math.max(cap, Math.floor(Number(res[k]) || 0));
+  const ceiling = await storageCeiling(user.userid);
+  if (Number.isFinite(ceiling)) cap = Math.min(cap, ceiling);
+  return Math.max(10_000, cap);
+};
+
+/** Each resource's price: the share of the storage, rounded up. */
+export const mr3PriceEach = (past: number, storage: number): number => Math.ceil((mr3PricePercent(past) / 100) * storage);
 
 export interface Mr3Price {
   /** Cells the target is past the nearest reach (0: in reach, free). */
@@ -320,16 +351,19 @@ export interface Mr3Price {
   each: number;
   /** Or this much shiny instead. */
   shiny: number;
-  /** More than MR3_MAX_PAST cells past the nearest reach: out of range, it can't be attacked. */
+  /** Out of range: it can't be attacked (not given now: the price goes on past every distance, 18 December). */
   far?: boolean;
+  /** (18 December) The share of the storage (percent) and the storage it was taken of. */
+  percent?: number;
+  storage?: number;
 }
 
 /**
  * What an attack from Map Room 3 on the cell x, y costs (the user's #24, #25): free within reach, that is within 10
  * cells of the home or within a held structure's own range (2 to 20 cells); past it, each of the four resources at
- * mr3PriceEach (18 December, the user's: 100,000 for a cell past, doubled for each cell more, out of range from 16
- * cells), or the shiny as before (the user's "keep it as it is": for each cell past, the attacker's Under Hall level's
- * price of each of bone, coal and sulfur, in the game's shiny for all of it).
+ * mr3PriceEach (18 December, the user's: a share of the attacker's storage, mr3PricePercent), or the shiny as before
+ * (the user's "keep it as it is": for each cell past, the attacker's Under Hall level's price of each of bone, coal and
+ * sulfur, in the game's shiny for all of it).
  */
 export const mr3AttackPrice = async (user: User, save: Save, x: number, y: number): Promise<Mr3Price> => {
   const home = await mr3Home(user, save);
@@ -339,12 +373,12 @@ export const mr3AttackPrice = async (user: User, save: Save, x: number, y: numbe
     past = Math.min(past, Math.max(0, getHexDistance(h.x, h.y, x, y) - range));
   }
   if (past <= 0) return { past: 0, each: 0, shiny: 0 };
-  if (past > MR3_MAX_PAST) return { past, each: 0, shiny: 0, far: true };
   const hall = Math.min(hallLevel(save.buildingdata), ATTACK_COST_BY_HALL.length - 1);
   // (the Shiny as the original's: the user's "Dont make it cost 10x shiny, only 10x resources"; 18 December: "keep it
   // as it is")
   const base = past * ATTACK_COST_BY_HALL[hall];
-  return { past, each: mr3PriceEach(past), shiny: base > 0 ? shinyForResources(base * 3) : 0 };
+  const storage = await mr3PriceStorage(user, save);
+  return { past, each: mr3PriceEach(past, storage), shiny: base > 0 ? shinyForResources(base * 3) : 0, percent: mr3PricePercent(past), storage };
 };
 
 /**
