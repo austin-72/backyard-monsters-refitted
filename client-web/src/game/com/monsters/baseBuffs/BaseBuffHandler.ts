@@ -120,6 +120,8 @@ export class BaseBuffHandler extends ASObject implements IPlayerHandler {
      * player holds, with defenders of theirs round it (the load's io_mr3_defenders: server, baseLoad), its towers do
      * that much more damage: TowerDamageBuff at that value (%), on every tower now that the yard is built. The attacker
      * is told as the attack begins. (Before, the load sent a building defense buff that was never applied.)
+     * (17 December, later: a wild one too, with its own defenders no player has taken, the user's "change the ownership
+     * of those defenders to the outpost they are around": the load's wild 1, told so.)
      */
     private ioMr3Defenders(): void {
         this.ioRemoveBuffByID(TowerDamageBuff.ID);
@@ -134,7 +136,7 @@ export class BaseBuffHandler extends ASObject implements IPlayerHandler {
         }
         buff.value = Number(d.towers);
         this.addBuff(buff);
-        IoToast.Show(KEYS.Get("io_mr3_defended", { "v1": Math.round(Number(d.count)), "v2": Math.round(Number(d.towers)) }), 6000);
+        IoToast.Show(KEYS.Get(Number(d.wild) ? "io_mr3_defended_wild" : "io_mr3_defended", { "v1": Math.round(Number(d.count)), "v2": Math.round(Number(d.towers)) }), 6000);
     }
 
     /** Inferno-only (26 October): a buff taken off (cleared) if it is on. */

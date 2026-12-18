@@ -24,6 +24,8 @@ import { WORLD_SIZE } from "../../../config/MapRoom2Config.js";
 import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, DEFENDER_TOWER_BONUS, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { getDefenderCoords, isDefensiveStructure } from "../../../services/maproom/v3/getDefenderCoords.js";
+import { mr3WildGen } from "../../../services/maproom/v3/mr3Wild.js";
+import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
 import { getHexDistance } from "../../../services/maproom/v3/getHexNeighborOffsets.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
@@ -313,6 +315,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   let totalStrongholdBonus = 0;
   let totalDefenderStrongholdBonus = 0;
   let defendersHeld = 0;
+  let defendersWild = false;
 
   if (mapversion === MapRoomVersion.V3) {
     // Sum production rate and storage capacity from all player-owned MR3 resource outposts.
@@ -421,6 +424,31 @@ const baseLoadOne: KoaController = async (ctx) => {
 
       // (three at most: the defenders round it held by its holder)
       defendersHeld = Math.min(3, defenderCells.length);
+    } else if (infernoOnlyConfig.enabled && !attackedCell?.uid && isMr3BaseId(baseSave.baseid)) {
+      // (Inferno-only, 17 December, the user's "all of the defenders that are around wild monsters outpost currently -
+      // change the ownership of those defenders to the outpost they are around": a wild resource outpost or stronghold
+      // holds its own defenders, those no player has taken: each adds the same to its towers. Its place from its base
+      // id, the map's last six digits)
+      const id = String(baseSave.baseid);
+      const x = Number(id.slice(-6, -3));
+      const y = Number(id.slice(-3));
+      const place = mr3WildGen(user.save!.worldid, x, y);
+      if (place && (place.type === EnumYardType.RESOURCE || place.type === EnumYardType.STRONGHOLD)) {
+        const ring = getDefenderCoords(x, y, place.type).filter(([dx, dy]) => mr3WildGen(user.save!.worldid, dx, dy)?.type === EnumYardType.FORTIFICATION);
+        const taken = ring.length
+          ? await postgres.em.count(WorldMapCell, {
+              $and: [
+                { $or: ring.map(([dx, dy]) => ({ x: dx, y: dy })) },
+                { base_type: EnumYardType.FORTIFICATION },
+                { uid: { $gt: 0 } },
+                { map_version: MapRoomVersion.V3 },
+                { world: user.save!.worldid },
+              ],
+            })
+          : 0;
+        defendersHeld = Math.max(0, Math.min(3, ring.length - taken));
+        defendersWild = true;
+      }
     }
   }
 
@@ -504,7 +532,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   }
 
   if (defendersHeld > 0) {
-    (response as Record<string, unknown>).io_mr3_defenders = { count: defendersHeld, towers: defendersHeld * DEFENDER_TOWER_BONUS };
+    (response as Record<string, unknown>).io_mr3_defenders = { count: defendersHeld, towers: defendersHeld * DEFENDER_TOWER_BONUS, wild: defendersWild ? 1 : 0 };
   }
 
   // Inferno-only Map Room 3: the owner's resource cells' production banked, and their storage, for the game (the user's
