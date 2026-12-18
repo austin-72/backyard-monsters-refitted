@@ -187,10 +187,26 @@ export const DEFENDER_LEVELS = {
  * half, at most 100,000 an hour, 24 hours and 5,000,000 storage.)
  * services/maproom/v3/ioMr3.ts (ioMr3Bank); the game adds the storage (BASE.CalcResources, io_mr3).
  */
+// (17 December, late, the user's "For MR3 outposts should follow the MR2 increase which I believe is 2x for
+// coal/bone/sulfur and 4x for magma (verify this is the case) of default MR3" (Map Room 2's harvesters: InfernoOnlyConfig
+// resourceMultiplier 2, magmaMultiplier 4) and "should follow the default MR3 time 2.5 (so a 4M increase becomes 10M)",
+// then "What I meant was comparing to the original MR3, not our current settings": the original Map Room 3's resource
+// cells (RESOURCE_PRODUCTION_RATES a second of each resource, RESOURCE_CAPACITIES above) are the default: bone, coal and
+// sulfur twice the original's (7,200 / 14,400 / 36,000 / 79,200 / 165,600 an hour: the spreadsheet's numbers already),
+// magma four times the original's (twice the bone, as before), storage two and a half times (4M becomes 10M).)
+const MR3_RESOURCE_TIMES = 2;
+const MR3_MAGMA_TIMES = 4;
+const MR3_STORAGE_TIMES = 2.5;
+const timesEach = (table: Record<number, number>, k: number) =>
+  Object.fromEntries(Object.entries(table).map(([level, n]) => [level, Math.round(n * k)])) as Record<number, number>;
+
 export const IO_MR3_ECONOMY = {
-  perHour: { 10: 7200, 20: 14400, 30: 36000, 40: 79200, 50: 165600 } as Record<number, number>,
-  magmaShare: 2,
-  storage: { 10: 250000, 20: 750000, 30: 1500000, 40: 4000000, 50: 8000000 } as Record<number, number>,
+  /** Each of bone, coal and sulfur an hour, by level: 7,200 / 14,400 / 36,000 / 79,200 / 165,600. */
+  perHour: timesEach(RESOURCE_PRODUCTION_RATES, 3600 * MR3_RESOURCE_TIMES),
+  /** Magma, as a share of perHour: 2 (four times the original's, over the bone's two times). */
+  magmaShare: MR3_MAGMA_TIMES / MR3_RESOURCE_TIMES,
+  /** Extra storage of each resource, by level: 437,500 / 875,000 / 1,875,000 / 5,000,000 / 10,000,000. */
+  storage: timesEach(RESOURCE_CAPACITIES, MR3_STORAGE_TIMES),
 };
 
 /** The damage (%) an attack must reach to take a Map Room 3 place over (baseSave's takeover test; told on the card). */

@@ -201,15 +201,16 @@ export class MapRoom3WindowHUD extends Sprite {
         }
         this.m_LeftMenuButtonsContainerBackground.width = _loc6_;
         _loc6_ = MapRoom3WindowHUD.MENU_BUTTONS_BAR_MARGIN_WIDTH | 0;
+        this.m_FindBaseButton.x = _loc6_;
+        this.m_FindBaseButton.y = _loc5_;
+        _loc6_ = (_loc6_ + (this.m_FindBaseButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
+        // (17 December, late, admintester's #162: "move the coordinates to be between find my yard and enter my yard")
         if (GLOBAL.INFERNO_ONLY) {
             this.m_RightMenuButtonsBar.addChild(this.m_CoordinatesPanel);
             this.m_CoordinatesPanel.x = _loc6_;
             this.m_CoordinatesPanel.y = _loc5_;
             _loc6_ = (_loc6_ + (this.m_CoordinatesPanel.width + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
         }
-        this.m_FindBaseButton.x = _loc6_;
-        this.m_FindBaseButton.y = _loc5_;
-        _loc6_ = (_loc6_ + (this.m_FindBaseButton.getButtonWidth() + MapRoom3WindowHUD.MENU_BUTTONS_BAR_BUTTON_SPACING)) | 0;
         if (this.ioMoveButton) {
             this.ioMoveButton.x = _loc6_;
             this.ioMoveButton.y = _loc5_;

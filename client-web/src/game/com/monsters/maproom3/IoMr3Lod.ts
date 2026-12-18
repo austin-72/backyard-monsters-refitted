@@ -169,7 +169,8 @@ export class IoMr3Lod extends Sprite {
                 at = new Point(IoMr3Wrap.x(at.x), IoMr3Wrap.y(at.y));
             }
             if (at.x >= 0 && at.y >= 0 && at.x < this._mapW && at.y < this._mapH) {
-                this._onPick(at);
+                // (17 December, late, admintester's #163: with where it was clicked, so the map opens with it there)
+                this._onPick(at, new Point(e.stageX, e.stageY));
             }
         }
     }

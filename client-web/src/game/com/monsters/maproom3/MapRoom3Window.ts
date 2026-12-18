@@ -836,7 +836,8 @@ export class MapRoom3Window extends Sprite {
     }
 
     /** Inferno-only: the map put straight at a place, no flight (the minimap's drag: a flight per pointer move chased it). */
-    public ioJumpTo(at: Point): void {
+    /** `where`: the stage point the cell goes under (the middle of the view without). */
+    public ioJumpTo(at: Point, where: Point = null): void {
         if (this.ioCleared || !at || !this.m_ScrollingCanvas) {
             return;
         }
@@ -851,8 +852,10 @@ export class MapRoom3Window extends Sprite {
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);
         let s: number = this.m_ScrollingCanvas.scaleX;
-        this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds((-(at.x * MapRoom3CellGraphic.HEX_WIDTH + (at.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) + MapRoom3CellGraphic.HEX_WIDTH * 0.5) * s + (GLOBAL.StageX + GLOBAL.StageWidth * 0.5)) | 0);
-        this.m_ScrollingCanvas.y = this.AdjustVerticalBounds((-(at.y * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT * 0.5) * s + (GLOBAL.StageY + GLOBAL.StageHeight * 0.5)) | 0);
+        let wx: number = where ? where.x : GLOBAL.StageX + GLOBAL.StageWidth * 0.5;
+        let wy: number = where ? where.y : GLOBAL.StageY + GLOBAL.StageHeight * 0.5;
+        this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds((-(at.x * MapRoom3CellGraphic.HEX_WIDTH + (at.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) + MapRoom3CellGraphic.HEX_WIDTH * 0.5) * s + wx) | 0);
+        this.m_ScrollingCanvas.y = this.AdjustVerticalBounds((-(at.y * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT * 0.5) * s + wy) | 0);
         this.UpdateMap();
         if (MapRoom3.mapRoom3WindowHUD) {
             MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapData.GetMapRoom3Cell(at.x, at.y));
@@ -1437,12 +1440,14 @@ export class MapRoom3Window extends Sprite {
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);
-        this.ioLod = new IoMr3Lod(GLOBAL.StageWidth, GLOBAL.StageHeight, zoom | 0, centre, (at: Point): void => {
-            // (a click goes to the map there, a step out of close, as Map Room 2's world map does)
+        this.ioLod = new IoMr3Lod(GLOBAL.StageWidth, GLOBAL.StageHeight, zoom | 0, centre, (at: Point, where: Point = null): void => {
+            // (a click goes to the map there, a step out of close, as Map Room 2's world map does; 17 December, late,
+            // admintester's #163, "when clicking on a point when it zooms in it should be under the mouse on that exact
+            // coordinate": the cell clicked stays under the pointer, not in the middle)
             this.ioRemember();
             this.ioCloseLod();
             this.ioZoomTo(MapRoom3Window.IO_ZOOMS[1], NaN, NaN, 0);
-            this.ioJumpTo(at);
+            this.ioJumpTo(at, where);
             MapRoom3Window.ioLastStep = 1;
             if (MapRoom3.mapRoom3WindowHUD) {
                 MapRoom3.mapRoom3WindowHUD.ioZoomButtons();

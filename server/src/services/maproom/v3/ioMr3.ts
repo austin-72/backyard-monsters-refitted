@@ -20,6 +20,8 @@ import { isDeadCell, getGeneratedCells, cellKey } from "./generateCells.js";
 import { getHexDistance } from "./getHexNeighborOffsets.js";
 import { mr3CellTribe } from "./mr3Tribes.js";
 import { calculateStructureLevel } from "./calculateStructureLevel.js";
+import { getDefenderCoords } from "./getDefenderCoords.js";
+import { relocated, relocateWait, relocateWaitText } from "../relocateLimit.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
@@ -173,21 +175,29 @@ export const mr3Home = async (user: User, save: Save): Promise<WorldMapCell> => 
   }
 };
 
-/** Moving the Map Room 3 home: once a day (the user's #10), not while the main yard is being attacked. */
-export const MR3_MOVE_COOLDOWN = 24 * 60 * 60;
+/**
+ * Moving the Map Room 3 home: once a minute (17 December, late, the user's "Relocation in MR2 or MR3 should be limited
+ * to 1 per minute", and asked whether its once a day should go, "yes"; it was once a day, the user's #10), not while
+ * the main yard is being attacked.
+ */
+export const MR3_MOVE_COOLDOWN = 60;
 
 /** `byAdmin`: moved from the panel, whenever (no wait, and the player's own wait isn't started). */
 export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Promise<WorldMapCell> => {
   if (!save.worldid) throw mr3Refusal("Your yard is not on the map yet.");
   if (!byAdmin && isAttackActive(save)) throw mr3Refusal("Your yard is being attacked: try again once it's over.");
+  // (17 December, late, the user's "Relocation in MR2 or MR3 should be limited to 1 per minute": admins too; the
+  // panel's moves don't count)
+  if (!byAdmin) {
+    const wait = await relocateWait("mr3", user.userid);
+    if (wait > 0) throw mr3Refusal(relocateWaitText(wait));
+  }
   const key = `mr3:moved:${user.userid}`;
   const last = Number(await redis.get(key)) || 0;
   const now = getCurrentDateTime();
   if (!byAdmin && last && now - last < MR3_MOVE_COOLDOWN) {
     const left = MR3_MOVE_COOLDOWN - (now - last);
-    const h = Math.floor(left / 3600);
-    const m = Math.ceil((left % 3600) / 60);
-    throw mr3Refusal(`You can move your Map Room 3 home again in ${h ? `${h}h ` : ""}${m}m.`);
+    throw mr3Refusal(relocateWaitText(left));
   }
   // (loop 5, the critics': one move at a time: two at once both passed the wait and both put a home down)
   const lock = `mr3:movelock:${user.userid}`;
@@ -207,6 +217,7 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Prom
     await postgres.em.flush();
     const moved = await placeHome(user, save, x, y);
     if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
+    if (!byAdmin) await relocated("mr3", user.userid);
     (moved as unknown as { ioReleased?: number }).ioReleased = released;
     return moved;
   } finally {
@@ -542,13 +553,13 @@ export const mr3RehomeFromDeadGround = async (): Promise<number> => {
  * should be about the same as the menu for the outposts": how many of each the player holds on Map Room 3, for the two
  * counters under the Outposts one (playerFlags' io_mr3_held, for those who have Map Room 3).
  */
-export const mr3HeldCounts = async (userid: number): Promise<{ s: number; d: number }> => {
+export const mr3HeldCounts = async (userid: number): Promise<{ s: number; r: number; d: number }> => {
   const rows = await postgres.em.getConnection().execute<{ base_type: number; n: string | number }[]>(
-    `SELECT base_type, count(*) AS n FROM bym.world_map_cell WHERE uid = ? AND map_version = ? AND base_type IN (?, ?) GROUP BY base_type`,
-    [userid, MapRoomVersion.V3, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION],
+    `SELECT base_type, count(*) AS n FROM bym.world_map_cell WHERE uid = ? AND map_version = ? AND base_type IN (?, ?, ?) GROUP BY base_type`,
+    [userid, MapRoomVersion.V3, EnumYardType.RESOURCE, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION],
   );
   const of = (t: number) => Number(rows.find((r) => Number(r.base_type) === t)?.n) || 0;
-  return { s: of(EnumYardType.STRONGHOLD), d: of(EnumYardType.FORTIFICATION) };
+  return { s: of(EnumYardType.STRONGHOLD), r: of(EnumYardType.RESOURCE), d: of(EnumYardType.FORTIFICATION) };
 };
 
 export interface Mr3HeldRow {
@@ -561,13 +572,21 @@ export interface Mr3HeldRow {
   tribe: string;
   /** A stronghold's reach, in cells. */
   range?: number;
+  /** A resource outpost's bone, coal and sulfur an hour (each). */
+  perHour?: number;
+  /** (admintester's #166) a place's defenders the player holds too, of its 3 (each +100% to its towers). */
+  defenders?: number;
   /** A defender's place: where, what, how high, and whether it is the player's too (then it guards it: +100%). */
   guards?: { x: number; y: number; type: number; level: number; mine: boolean } | null;
 }
 
-/** The list behind a counter: the player's strongholds (kind "s") or defenders ("d") on Map Room 3. */
-export const mr3HeldList = async (userid: number, kind: "s" | "d"): Promise<Mr3HeldRow[]> => {
-  const type = kind === "s" ? EnumYardType.STRONGHOLD : EnumYardType.FORTIFICATION;
+/**
+ * The list behind a counter: the player's strongholds ("s"), resource outposts ("r") or defenders ("d") on Map Room 3.
+ * (17 December, late, admintester's #165, "Switch out defenders for resource outposts": the counters are strongholds
+ * and resource outposts; the defenders' list stays for the server's own use.)
+ */
+export const mr3HeldList = async (userid: number, kind: "s" | "r" | "d"): Promise<Mr3HeldRow[]> => {
+  const type = kind === "s" ? EnumYardType.STRONGHOLD : kind === "r" ? EnumYardType.RESOURCE : EnumYardType.FORTIFICATION;
   const cells = await postgres.em.find(WorldMapCell, { uid: userid, map_version: MapRoomVersion.V3, base_type: type });
   if (!cells.length) return [];
   const saves = await postgres.em.find(Save, { baseid: { $in: cells.map((c) => c.baseid).filter((b) => !!b) } }, { fields: ["baseid", "level", "damage"] as never });
@@ -578,12 +597,17 @@ export const mr3HeldList = async (userid: number, kind: "s" | "d"): Promise<Mr3H
     return t.moloch ? "Moloch" : (MR3_TRIBE_NAMES[t.index] ?? "");
   };
   const gen = getGeneratedCells();
-  // (a defender's place: whose it is now)
+  // (a defender's place, whose it is now; a place's defenders, whose they are)
   const places = kind === "d" ? cells.map((c) => gen.get(cellKey(c.x, c.y))?.of).filter((k): k is number => k !== undefined) : [];
   const placeCells = places.length
     ? await postgres.em.find(WorldMapCell, { world: cells[0].world, map_version: MapRoomVersion.V3, $or: places.map((k) => ({ x: k >> 16, y: k & 0xffff })) })
     : [];
   const holderAt = new Map(placeCells.map((p) => [cellKey(p.x, p.y), p.uid]));
+  const mineDefenders = kind !== "d"
+    ? new Set(
+        (await postgres.em.find(WorldMapCell, { uid: userid, world: cells[0].world, map_version: MapRoomVersion.V3, base_type: EnumYardType.FORTIFICATION }, { fields: ["x", "y"] as never })).map((d) => cellKey(d.x, d.y)),
+      )
+    : null;
   return cells
     .map((c) => {
       const save = byId.get(String(c.baseid));
@@ -592,11 +616,13 @@ export const mr3HeldList = async (userid: number, kind: "s" | "d"): Promise<Mr3H
         x: c.x,
         y: c.y,
         baseid: String(c.baseid),
-        level: Number(save?.level) || g?.level || (kind === "s" ? calculateStructureLevel(c.x, c.y, EnumYardType.STRONGHOLD) : 0),
+        level: Number(save?.level) || g?.level || (kind !== "d" ? calculateStructureLevel(c.x, c.y, type) : 0),
         damage: Math.max(0, Math.min(100, Number(save?.damage) || 0)),
         tribe: tribeName(c.x, c.y),
       };
       if (kind === "s") row.range = STRUCTURE_RANGE[EnumYardType.STRONGHOLD]?.[row.level] ?? 0;
+      if (kind === "r") row.perHour = IO_MR3_ECONOMY.perHour[row.level] ?? 0;
+      if (mineDefenders) row.defenders = getDefenderCoords(c.x, c.y, type).filter(([dx, dy]) => mineDefenders.has(cellKey(dx, dy))).length;
       if (kind === "d") {
         const k = g?.of;
         const p = k !== undefined ? gen.get(k) : undefined;

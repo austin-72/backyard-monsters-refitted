@@ -36,12 +36,22 @@ import {
  * makes outposts and Shiny that aren't really theirs. World indexes are into `worlds`.
  */
 
-interface Board {
+interface Encoded {
   raw: Buffer;
   brotli: LazyEncoding;
   gzip: LazyEncoding;
+}
+
+interface Board extends Encoded {
   generatedAt: number;
   nextAt: number;
+  /**
+   * (17 December, late, the user's "In leaderboards rename outposts tab to MR2, then add a new tab to the right named
+   * MR3") the same board with `mr3` too: [[uid, name, world, resource outposts, strongholds, defenders]], everyone who
+   * holds a Map Room 3 place, served only to those who have Map Room 3 (getGameLeaderboards' controller) while it is
+   * staff-only.
+   */
+  mr3: Encoded;
 }
 
 type PlayerRow = [number, string, number, number, number, number, number, number];
@@ -181,13 +191,32 @@ const build = async (generatedAt: number, nextAt: number): Promise<Board> => {
     .filter((row) => !admins.has(Number(row.user_id)) && !hidden.has(Number(row.user_id)))
     .map((row) => [Number(row.user_id), row.username, row.worldid ? worldIndex.get(String(row.worldid)) ?? -1 : -1, Number(row.best_wave), Number(row.best_kills), Number(row.runs)]);
 
+  const mr3Held = await postgres.em.getConnection().execute<{ uid: number; username: string; worldid: string | null; res: string; sh: string; def: string }[]>(
+    `SELECT c.uid, u.username, s.worldid,
+            count(*) FILTER (WHERE c.base_type = 102) AS res,
+            count(*) FILTER (WHERE c.base_type = 103) AS sh,
+            count(*) FILTER (WHERE c.base_type = 104) AS def
+       FROM bym.world_map_cell c
+       JOIN bym."user" u ON u.userid = c.uid
+       LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
+      WHERE c.map_version = ${MapRoomVersion.V3} AND c.uid > 0 AND c.base_type IN (102, 103, 104)
+      GROUP BY c.uid, u.username, s.worldid`
+  ).catch((err) => {
+    logger.warn(`Leaderboards: no Map Room 3 list (${err})`);
+    return [];
+  });
+  const mr3 = mr3Held
+    .filter((row) => !admins.has(Number(row.uid)))
+    .map((row) => [Number(row.uid), row.username, row.worldid ? worldIndex.get(String(row.worldid)) ?? -1 : -1, Number(row.res), Number(row.sh), Number(row.def)]);
+
   const body =
     `{"error":0,"generatedAt":${generatedAt},"nextAt":${nextAt},` +
     `"worlds":${JSON.stringify(worlds.map((worldid) => [worldid, names.get(worldid) ?? worldid]))},` +
     `"players":${JSON.stringify(players)},"alliances":${JSON.stringify(alliances)},"gamblers":${JSON.stringify(gamblers)},"defenders":${JSON.stringify(defenders)}}`;
   const raw = Buffer.from(body);
+  const rawMr3 = Buffer.from(body.slice(0, -1) + `,"mr3":${JSON.stringify(mr3)}}`);
   logger.info(
-    `Leaderboards: ${players.length} players, ${alliances.length} alliances, ${gamblers.length} gamblers, ${defenders.length} defenders on ${worlds.length} worlds (${createHash("sha1").update(raw).digest("hex").slice(0, 8)}, ${raw.length} bytes)`
+    `Leaderboards: ${mr3.length} on Map Room 3, ${players.length} players, ${alliances.length} alliances, ${gamblers.length} gamblers, ${defenders.length} defenders on ${worlds.length} worlds (${createHash("sha1").update(raw).digest("hex").slice(0, 8)}, ${raw.length} bytes)`
   );
   return {
     raw,
@@ -195,6 +224,11 @@ const build = async (generatedAt: number, nextAt: number): Promise<Board> => {
     gzip: lazyEncoding(() => compressGzip(raw, { level: 6 })),
     generatedAt,
     nextAt,
+    mr3: {
+      raw: rawMr3,
+      brotli: lazyEncoding(() => compressBrotli(rawMr3, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } })),
+      gzip: lazyEncoding(() => compressGzip(rawMr3, { level: 6 })),
+    },
   };
 };
 

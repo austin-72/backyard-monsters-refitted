@@ -11,6 +11,7 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { permissionErr } from "../../../errors/errors.js";
 import { logger } from "../../../utils/logger.js";
 import { addToPlayerLog, keepOutpostSaves, logPlayerAction } from "../../../services/user/playerLog.js";
+import { relocated, relocateWait, relocateWaitText } from "../../../services/maproom/relocateLimit.js";
 
 /** An attack on the main yard this recent is still running (its saves are taken for 30 minutes). */
 const ATTACK_WINDOW = 30 * 60;
@@ -27,7 +28,7 @@ const refuse = (message: string) => new ClientSafeError({ message, status: Statu
  * should NOT affect your outposts and strongholds in MR3": the resources are kept, Map Room 3 is left as it was, and the
  * yard stays on its world when it has room, Map Room 3 being the world's. Map Room 3's own Relocate:
  * controllers/maproom/v3/relocate.ts)
- * No cooldown: that price is the limit. Refused while the main yard is being attacked (no running away
+ * Once a minute at most (services/maproom/relocateLimit.ts); otherwise no cooldown: that price is the limit. Refused while the main yard is being attacked (no running away
  * mid-attack), in admin test mode (its snapshot holds the old place), and twice at once.
  */
 export const relocateAnywhere: KoaController = async (ctx) => {
@@ -44,6 +45,9 @@ export const relocateAnywhere: KoaController = async (ctx) => {
   if ((await redis.set(lock, "1", "EX", "60", "NX")) !== "OK") throw refuse("Already relocating. Please wait a moment.");
 
   try {
+    // (17 December, late, the user's "Relocation in MR2 or MR3 should be limited to 1 per minute")
+    const wait = await relocateWait("mr2", user.userid);
+    if (wait > 0) throw refuse(relocateWaitText(wait));
     if (!save.worldid) throw refuse("Your yard is not on the map yet.");
     if (await isTestMode(user)) throw refuse("Switch admin test mode off before relocating.");
 
@@ -79,6 +83,7 @@ export const relocateAnywhere: KoaController = async (ctx) => {
 
     const coords = (save.homebase ?? []).map(Number);
     await addToPlayerLog(logId, { to: { world: save.worldid, home: coords } });
+    await relocated("mr2", user.userid);
     logger.info(`Relocate: '${user.username}' moved from ${from} to ${coords.join(",")}, ${outposts} outpost(s) let go`);
     ctx.status = Status.OK;
     ctx.body = { error: 0, coords, outposts };

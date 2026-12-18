@@ -2643,7 +2643,8 @@ export class UI_TOP extends UI_TOP_CLIP {
             return;
         }
         if (!this._ioMr3Bars) {
-            this._ioMr3Bars = [this.ioMr3HeldBar(box, "s", "worldmap/icons/guard_tower.png"), this.ioMr3HeldBar(box, "d", "worldmap/icons/fortification_v2.png")];
+            // (admintester's #165, "Switch out defenders for resource outposts")
+            this._ioMr3Bars = [this.ioMr3HeldBar(box, "s", "worldmap/icons/guard_tower.png"), this.ioMr3HeldBar(box, "r", "worldmap/icons/resource_cell.png")];
         }
         let held: any = null;
         try {
@@ -2656,7 +2657,7 @@ export class UI_TOP extends UI_TOP_CLIP {
             b.visible = true;
             b.x = box.x;
             b.y = box.y + 37 * (i + 1);
-            let n: number = held ? Number(i == 0 ? held.s : held.d) || 0 : 0;
+            let n: number = held ? Number(i == 0 ? held.s : held.r) || 0 : 0;
             (b as any).ioCount.htmlText = held ? String(n | 0) : "-";
         }
         this._ioMr3Rows = this._ioMr3Bars.length;
@@ -2680,7 +2681,7 @@ export class UI_TOP extends UI_TOP_CLIP {
     /** One of the two counters: the Outposts counter's background, number and >> drawn again, its own picture. */
     private ioMr3HeldBar(box: MovieClip, kind: string, picture: string): Sprite {
         let b: Sprite = new Sprite();
-        b.name = kind == "s" ? "ioMr3Strongholds" : "ioMr3Defenders";
+        b.name = kind == "s" ? "ioMr3Strongholds" : "ioMr3Resources";
         let tR: TextField = as3.as(box.tR, TextField);
         let next: MovieClip = as3.as(box.bNext, MovieClip);
         let hitClip: MovieClip = as3.as(box.mcHit, MovieClip);
@@ -2707,6 +2708,16 @@ export class UI_TOP extends UI_TOP_CLIP {
         (b as any).ioCount = count;
         // (its picture: Map Room 3's own, in the Outposts picture's place)
         let pic: Sprite = new Sprite();
+        // (admintester's #164, "icon is too small and should be roughly equal to outposts icon": the Outposts picture's
+        // own box, in the counter)
+        let room: Rectangle = new Rectangle(-6, -8, 44, 44);
+        for (let i: int = 0; i < box.numChildren; i++) {
+            let c: any = box.getChildAt(i);
+            if (c instanceof Shape && c.width <= 100 && c.width > 20) {
+                room = c.getBounds(box);
+                break;
+            }
+        }
         pic.mouseEnabled = false;
         b.addChild(pic);
         ImageCache.GetImageWithCallBack(picture, (key: string, bmd: BitmapData, args: any[] = null): void => {
@@ -2721,10 +2732,10 @@ export class UI_TOP extends UI_TOP_CLIP {
             cut.copyPixels(bmd, crop, new Point(0, 0));
             let image: Bitmap = new Bitmap(cut);
             image.smoothing = true;
-            let k: number = Math.min(38 / cut.width, 36 / cut.height);
+            let k: number = Math.min(room.width / cut.width, room.height / cut.height);
             image.scaleX = image.scaleY = k;
-            image.x = 14 - image.width * 0.5;
-            image.y = 15 - image.height * 0.5;
+            image.x = room.x + (room.width - image.width) * 0.5;
+            image.y = room.y + (room.height - image.height) * 0.5;
             pic.addChild(image);
         });
         // (>>: the list)
@@ -2739,7 +2750,7 @@ export class UI_TOP extends UI_TOP_CLIP {
         hit.buttonMode = true;
         b.addChild(hit);
         hit.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
-            UI_TOP.ioTip(b, KEYS.Get(kind == "s" ? "io_mr3_held_s_tip" : "io_mr3_held_d_tip"), "right");
+            UI_TOP.ioTip(b, KEYS.Get(kind == "s" ? "io_mr3_held_s_tip" : "io_mr3_held_r_tip"), "right");
         });
         hit.addEventListener(MouseEvent.MOUSE_OUT, (e: MouseEvent): void => {
             UI_TOP.ioTipHide();

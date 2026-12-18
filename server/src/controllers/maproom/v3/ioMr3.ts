@@ -315,9 +315,9 @@ export const ioMr3IntroCtl: KoaController = async (ctx) => {
   ctx.body = { error: 0 };
 };
 
-const HeldSchema = z.object({ kind: z.enum(["s", "d"]) });
+const HeldSchema = z.object({ kind: z.enum(["s", "r", "d"]) });
 
-/** 17 December, admintester's #161: the strongholds ("s") or defenders ("d") the player holds on Map Room 3. */
+/** 17 December, admintester's #161 and #165: the strongholds ("s"), resource outposts ("r") or defenders ("d") the player holds on Map Room 3. */
 export const ioMr3HeldCtl: KoaController = async (ctx) => {
   const { kind } = HeldSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
   const user: User = ctx.authUser;

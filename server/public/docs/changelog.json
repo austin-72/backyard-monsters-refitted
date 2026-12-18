@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-12-17",
-      "headline": "Watch Live shows where each attack is, Relocate keeps your resources, 50 monsters a slot in the Incubation Control Station, and a fix for Spurtz and Marilyn Monstroe",
+      "headline": "Watch Live shows where each attack is, Relocate keeps your resources (and works once a minute), 50 monsters a slot in the Incubation Control Station, the leaderboards' MR2 tab, and a fix for Spurtz and Marilyn Monstroe",
       "items": [
         {
           "area": "Replays",
@@ -25,6 +25,16 @@
           "area": "Monsters",
           "title": "50 monsters in each Incubation Control Station slot",
           "text": "Each queue slot in the Incubation Control Station now holds up to 50 of a monster instead of 20, so up to 350 can be queued at once."
+        },
+        {
+          "area": "Map",
+          "title": "Relocate once a minute",
+          "text": "Relocate can now be used at most once a minute. Trying again sooner says how many seconds are left."
+        },
+        {
+          "area": "Leaderboards",
+          "title": "The Outposts tab is now MR2",
+          "text": "The leaderboards' Outposts tab is now called MR2. It lists the same thing: every player, most outposts first."
         }
       ]
     },
