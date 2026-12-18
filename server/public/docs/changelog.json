@@ -1,7 +1,18 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-17",
+  "updated": "2026-12-18",
   "entries": [
+    {
+      "date": "2026-12-18",
+      "headline": "Map Room 3 opens to everyone this Sunday at noon (Chicago time)",
+      "items": [
+        {
+          "area": "Map",
+          "title": "Map Room 3 opens Sunday",
+          "text": "Map Room 3, one huge map shared by every player, opens to everyone on Sunday 20 December at noon, Chicago time. Its MR3 button is on the bar now: click it to see the map and how long is left until it opens."
+        }
+      ]
+    },
     {
       "date": "2026-12-17",
       "headline": "Watch Live shows where each attack is, Relocate keeps your resources (and works once a minute), 50 monsters a slot in the Incubation Control Station, the leaderboards' MR2 tab, and a fix for Spurtz and Marilyn Monstroe",

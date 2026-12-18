@@ -53,8 +53,11 @@ export const addPlayerFlags = async (flags: Record<string, unknown>, user: User,
   // (17 December, admintester's #151, "shouldnt say this cuz im an admin": Map Room 3's button said "Map Room 3 isn't
   // open yet." to an admin: io_mr3 was only sent with a base load, so the next updatesaved poll took it away. With
   // every reply now. Imported when needed: services/maproom/v3/ioMr3.ts imports much of the game.)
-  const { mr3Allowed, mr3HeldCounts } = await import("../maproom/v3/ioMr3.js");
+  const { mr3Allowed, mr3HeldCounts, MR3_OPENS_AT } = await import("../maproom/v3/ioMr3.js");
   flags.io_mr3 = (await mr3Allowed(user).catch(() => false)) ? 1 : 0;
+  // (18 December, night, the user's: Map Room 3's button for everyone, with a countdown to its opening for those who
+  // don't have it yet: when it opens, in seconds since 1970)
+  if (!flags.io_mr3) flags.io_mr3_opens = Math.floor(MR3_OPENS_AT / 1000);
   // (17 December, admintester's #161: the strongholds and defenders held, for their counters under the Outposts one;
   // only for those who have Map Room 3)
   if (flags.io_mr3) {

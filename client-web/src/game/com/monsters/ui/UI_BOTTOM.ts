@@ -124,7 +124,8 @@ export class UI_BOTTOM extends ASObject {
             }
         }
         if (UI_BOTTOM._mc.bMap3) {
-            UI_BOTTOM._mc.bMap3.Enabled = Boolean(GLOBAL._bMap) || !BASE.isMainYard;
+            // (18 December, night: before Map Room 3 opens, its countdown, map room or not)
+            UI_BOTTOM._mc.bMap3.Enabled = Boolean(GLOBAL._bMap) || !BASE.isMainYard || !(GLOBAL._flags && GLOBAL._flags.io_mr3);
         }
         if (UI_BOTTOM._mc.bMap1) {
             UI_BOTTOM._mc.bMap1.Enabled = Boolean(GLOBAL._bMap) || !BASE.isMainYard;

@@ -8,7 +8,7 @@ import { SharedObject, URLLoader, URLRequest, URLRequestMethod, URLVariables, na
 import { TextField, TextFormat } from "flash/text";
 import { Capabilities } from "flash/system";
 import { getTimer, setTimeout } from "flash/utils";
-import { IoShinyLock, IoWin, ABTest, ACADEMY, ArcadeWindow, ATTACK, BASE, BFOUNDATION, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING14, BUILDING16, BUILDING5, BUILDING9, Bunker, BYMConfig, CasinoWindow, CellData, ChampionBase, CHAMPIONCAGE, Chat, Console, CREATURELOCKER, CREATURES, CREEPS, Cubic, EFFECTS, EnumBaseMode, EnumYardType, ERRORMESSAGE, Fire, FIREBALLS, GAME, HATCHERY, HATCHERYCC, HOUSING, ICoreBuilding, ImageCache, IMapRoomCell, INFERNOQUAKETOWER, INFERNOYARDPROPS, InstanceManager, IoBugReport, IOBuild, IoPets, IoShop, IoPinchZoom, IoReplayPlayer, IoReplayRecorder, IoSiege, BUILDINGINFO, BUILDINGS, IoTilt, IoToast, IoMaintenance, ITickable, KEYS, LOGGER, LOGIN, MAILBOX, MAP, MAPROOM, MapRoom3AssetCache, MapRoom3TileSetManager, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, md5, MESSAGE, MONSTERBAITER, MonsterBase, MONSTERBUNKER, OUTPOST_YARD_PROPS, PATHING, Player, PLEASEWAIT, popup_bg, popup_bg2, POPUPS, POPUPSETTINGS, POWERUPS, print, PROJECTILES, PROTIP_CLIP, QUEUE, Rndm, SecNum, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SOUNDS, STORE, Timekeeper, TUTORIAL, TweenLite, UI2, UI_BOTTOM, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, YARD_PROPS, IoSynergy, IoCrucible, SOULCRUCIBLE, IoDevil } from "@game";
+import { IoShinyLock, IoWin, IoMr3Countdown, ABTest, ACADEMY, ArcadeWindow, ATTACK, BASE, BFOUNDATION, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING14, BUILDING16, BUILDING5, BUILDING9, Bunker, BYMConfig, CasinoWindow, CellData, ChampionBase, CHAMPIONCAGE, Chat, Console, CREATURELOCKER, CREATURES, CREEPS, Cubic, EFFECTS, EnumBaseMode, EnumYardType, ERRORMESSAGE, Fire, FIREBALLS, GAME, HATCHERY, HATCHERYCC, HOUSING, ICoreBuilding, ImageCache, IMapRoomCell, INFERNOQUAKETOWER, INFERNOYARDPROPS, InstanceManager, IoBugReport, IOBuild, IoPets, IoShop, IoPinchZoom, IoReplayPlayer, IoReplayRecorder, IoSiege, BUILDINGINFO, BUILDINGS, IoTilt, IoToast, IoMaintenance, ITickable, KEYS, LOGGER, LOGIN, MAILBOX, MAP, MAPROOM, MapRoom3AssetCache, MapRoom3TileSetManager, MAPROOM_DESCENT, MAPROOM_INFERNO, MapRoomManager, md5, MESSAGE, MONSTERBAITER, MonsterBase, MONSTERBUNKER, OUTPOST_YARD_PROPS, PATHING, Player, PLEASEWAIT, popup_bg, popup_bg2, POPUPS, POPUPSETTINGS, POWERUPS, print, PROJECTILES, PROTIP_CLIP, QUEUE, Rndm, SecNum, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SOUNDS, STORE, Timekeeper, TUTORIAL, TweenLite, UI2, UI_BOTTOM, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, YARD_PROPS, IoSynergy, IoCrucible, SOULCRUCIBLE, IoDevil } from "@game";
 import { CONFIG } from "@config";
 
 export class GLOBAL extends ASObject {
@@ -2779,8 +2779,21 @@ export class GLOBAL extends ASObject {
             // io_mr3): its own map window; Map Room 2 stays the game's map (MapRoomManager.ioMr3Enter))
             if (GLOBAL.INFERNO_ONLY && ioWhich == 3) {
                 if (!GLOBAL._flags || !GLOBAL._flags.io_mr3) {
-                    GLOBAL.Message(KEYS.Get("io_mr3_closed"));
-                    return;
+                    // (18 December, night, the user's: the button for everyone; before Map Room 3 opens (Sunday 20
+                    // December, noon in Chicago: flag io_mr3_opens), a picture of it and the time left: IoMr3Countdown.
+                    // From that time the server lets everyone in: the next poll brings io_mr3, and till then the
+                    // button lets them in already)
+                    if (!IoMr3Countdown.open) {
+                        if (IoMr3Countdown.opensAt > 0) {
+                            IoMr3Countdown.Show((): void => {
+                                GLOBAL.ShowMap(null, 3);
+                            });
+                        } else {
+                            GLOBAL.Message(KEYS.Get("io_mr3_closed"));
+                        }
+                        return;
+                    }
+                    GLOBAL._flags.io_mr3 = 1;
                 }
                 if (GLOBAL.isMapOpen() || WMATTACK._inProgress || Boolean(MONSTERBAITER._attacking)) {
                     return;

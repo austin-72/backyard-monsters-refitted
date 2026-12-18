@@ -31,9 +31,23 @@ export class IoMr3Relief extends ASObject {
     }
 
     /** Box blur that wraps round (the map is a torus), in place, `passes` times. */
+    // (18 December, night, the user's "work on improving MR3 performance (fps + loading times...)": the wrapped
+    // positions looked up from tables made once, not two remainders a pixel (most of the blur's time, the map opening))
     private static blur(f: Float32Array, w: int, h: int, r: int, passes: int): void {
         let tmp: Float32Array = new Float32Array(w * h);
-        let n: number = 2 * r + 1;
+        let inv: number = 1 / (2 * r + 1);
+        let addX: Int32Array = new Int32Array(w);
+        let subX: Int32Array = new Int32Array(w);
+        for (let x: int = 0; x < w; x++) {
+            addX[x] = (x + r + 1) % w;
+            subX[x] = (((x - r) % w) + w) % w;
+        }
+        let addY: Int32Array = new Int32Array(h);
+        let subY: Int32Array = new Int32Array(h);
+        for (let y: int = 0; y < h; y++) {
+            addY[y] = ((y + r + 1) % h) * w;
+            subY[y] = ((((y - r) % h) + h) % h) * w;
+        }
         for (let p: int = 0; p < passes; p++) {
             for (let y: int = 0; y < h; y++) {
                 let row: int = y * w;
@@ -42,8 +56,8 @@ export class IoMr3Relief extends ASObject {
                     s += f[row + (((k % w) + w) % w)];
                 }
                 for (let x: int = 0; x < w; x++) {
-                    tmp[row + x] = s / n;
-                    s += f[row + ((x + r + 1) % w)] - f[row + (((x - r) % w + w) % w)];
+                    tmp[row + x] = s * inv;
+                    s += f[row + addX[x]] - f[row + subX[x]];
                 }
             }
             for (let x: int = 0; x < w; x++) {
@@ -52,8 +66,8 @@ export class IoMr3Relief extends ASObject {
                     s += tmp[(((k % h) + h) % h) * w + x];
                 }
                 for (let y: int = 0; y < h; y++) {
-                    f[y * w + x] = s / n;
-                    s += tmp[((y + r + 1) % h) * w + x] - tmp[(((y - r) % h + h) % h) * w + x];
+                    f[y * w + x] = s * inv;
+                    s += tmp[addY[y] + x] - tmp[subY[y] + x];
                 }
             }
         }
@@ -119,17 +133,22 @@ export class IoMr3Relief extends ASObject {
         // (17 December, admintester's #158, "mr3 takes too long to open up": the pixels set in one go at the end, not
         // one by one: most of the second the map took to open)
         let out: Uint32Array = new Uint32Array(W * H);
-        let at = (x: int, y: int): number => f[(((y % H) + H) % H) * W + (((x % W) + W) % W)];
+        // (18 December, night: the neighbours' positions without remainders: a row's up and down, a pixel's left and right)
         for (let y: int = 0; y < H; y++) {
+            let row: int = y * W;
+            let up: int = (y == 0 ? H - 1 : y - 1) * W;
+            let dn: int = (y == H - 1 ? 0 : y + 1) * W;
             for (let x: int = 0; x < W; x++) {
-                if (lava[y * W + x]) {
+                if (lava[row + x]) {
                     // (the lava has its own light: not shaded)
                     continue;
                 }
-                let gx: number = at(x - 1, y) - at(x + 1, y);
-                let gy: number = at(x, y - 1) - at(x, y + 1);
+                let xl: int = x == 0 ? W - 1 : x - 1;
+                let xr: int = x == W - 1 ? 0 : x + 1;
+                let gx: number = f[row + xl] - f[row + xr];
+                let gy: number = f[up + x] - f[dn + x];
                 // (rows are half as tall as columns are wide on screen: the slope down the screen counts double)
-                let lit: number = (gx * 1.0 + gy * 2.0) * 5.0 + at(x, y) * 0.16;
+                let lit: number = (gx * 1.0 + gy * 2.0) * 5.0 + f[row + x] * 0.16;
                 lit = Math.max(-1, Math.min(1, lit));
                 let a: number;
                 let col: number;

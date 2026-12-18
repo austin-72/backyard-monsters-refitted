@@ -39,7 +39,9 @@ export class UI_MENU extends Sprite {
             }
             this.bMap1 = new StoneButton();
             this.bMap1.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
-            if (GLOBAL._flags && GLOBAL._flags.io_mr3) {
+            // (18 December, night, the user's: Map Room 3's button for everyone: before it opens, a countdown to it
+            // (IoMr3Countdown); the server says when (io_mr3_opens))
+            if (GLOBAL._flags && (GLOBAL._flags.io_mr3 || GLOBAL._flags.io_mr3_opens)) {
                 this.bMap3 = new StoneButton();
                 this.bMap3.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
             }

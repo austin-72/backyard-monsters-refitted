@@ -37,7 +37,8 @@ import { generateBaseId } from "../../../utils/generateBaseId.js";
  *   (mr3Home); it is not the save's cell, which stays Map Room 2's. No defender cells around it (the user's #11).
  * - What they take there (resource cells, strongholds) are their Map Room 3 holdings: cells of theirs with map_version
  *   3, never in the save's outpost list (Map Room 2's).
- * - Admins and moderators (any panel role, and the chat's moderators) have it at once; everyone else once the panel's switch is on (mr3Public).
+ * - Admins and moderators (any panel role, and the chat's moderators) have it at once; everyone else once the panel's switch is on
+ *   or at MR3_OPENS_AT (Sunday 20 December 2026, noon in Chicago) (mr3Public).
  */
 
 // ---- who has it --------------------------------------------------------------------------------------------------
@@ -45,8 +46,16 @@ import { generateBaseId } from "../../../utils/generateBaseId.js";
 const PUBLIC_KEY = "admin:mr3:public";
 let publicCache = { value: false, at: 0 };
 
-/** The panel's switch: Map Room 3 for everyone (off: admins and moderators only). */
+/**
+ * (18 December, night, the user's: "set the release timing for MR3 to be this Sunday at noon Chicago time") Map Room 3
+ * opens to everyone at this time by itself: Sunday 20 December 2026, 12:00 in Chicago (18:00 UTC). Until then its
+ * button shows those who don't have it a countdown (flag io_mr3_opens). The panel's switch can open it sooner.
+ */
+export const MR3_OPENS_AT = Date.parse("2026-12-20T18:00:00Z");
+
+/** The panel's switch, or the opening time passed: Map Room 3 for everyone (else admins and moderators only). */
 export const mr3Public = async (): Promise<boolean> => {
+  if (Date.now() >= MR3_OPENS_AT) return true;
   if (Date.now() - publicCache.at >= 5000) {
     let value = false;
     try {
@@ -518,7 +527,7 @@ export const mr3Card = async (userid: number, worldid: string | null | undefined
 export const mr3Status = async () => {
   const rows = await postgres.em.getConnection().execute<{ n: string }[]>(
     `SELECT count(*)::int AS n FROM bym.world_map_cell WHERE map_version = 3 AND base_type = ? AND uid > 0`, [EnumYardType.PLAYER]);
-  return { public: await mr3Public(), homes: Number(rows[0]?.n) || 0 };
+  return { public: await mr3Public(), opensAt: MR3_OPENS_AT, homes: Number(rows[0]?.n) || 0 };
 };
 
 /**

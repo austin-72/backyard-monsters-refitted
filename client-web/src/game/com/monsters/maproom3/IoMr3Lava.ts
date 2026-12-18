@@ -145,14 +145,24 @@ export class IoMr3Lava extends ASObject {
         let f: Float32Array = new Float32Array(gw * gh);
         let rx: int = Math.ceil((3 * SX) / G) | 0;
         let ry: int = Math.ceil((3 * SY) / G) | 0;
+        // (18 December, night: exp(-(dx^2 + dy^2)) is exp(-dx^2) times exp(-dy^2): a row's and a column's worked out once
+        // a blob, not one exp a grid point (most of tracing a pool, the map opening))
+        let ex: Float64Array = new Float64Array(2 * rx + 1);
         let add = (m: any[], wgt: number): void => {
             let cx: int = Math.round((m[0] - x0) / G) | 0;
             let cy: int = Math.round((m[1] - y0) / G) | 0;
+            let i0: int = Math.max(0, cx - rx) | 0;
+            let i1: int = Math.min(gw - 1, cx + rx) | 0;
+            for (let i: int = i0; i <= i1; i++) {
+                let dx: number = (x0 + i * G - m[0]) / SX;
+                ex[i - i0] = Math.exp(-dx * dx);
+            }
             for (let j: int = Math.max(0, cy - ry) | 0; j <= Math.min(gh - 1, cy + ry); j++) {
                 let dy: number = (y0 + j * G - m[1]) / SY;
-                for (let i: int = Math.max(0, cx - rx) | 0; i <= Math.min(gw - 1, cx + rx); i++) {
-                    let dx: number = (x0 + i * G - m[0]) / SX;
-                    f[j * gw + i] += wgt * Math.exp(-(dx * dx + dy * dy));
+                let ey: number = wgt * Math.exp(-dy * dy);
+                let row: int = j * gw;
+                for (let i: int = i0; i <= i1; i++) {
+                    f[row + i] += ey * ex[i - i0];
                 }
             }
         };
@@ -503,19 +513,26 @@ export class IoMr3Lava extends ASObject {
             let swell: number[] = smooth(r.map((p: any[]): number => 10 + 26 * IoMr3Lava.shoreNoise(p[0] * 2.6 + 900, p[1] * 2.6) + 12 * IoMr3Lava.shoreNoise(p[0] * 9 + 1300, p[1] * 9)), 3);
             high.push(swell.map((v: number): number => Math.max(6, v)));
             let out: any[] = [];
+            // (18 December, night: which way is out found for the ring as a whole, by asking at up to 24 of its points,
+            // not at every point (each ask goes round every ring: most of a pool's drawing, the map opening))
+            let votes: int = 0;
+            let step: int = Math.max(1, Math.floor(n / 24)) | 0;
+            for (let i: int = 0; i < n; i += step) {
+                let q0: any[] = r[(i - 4 + n) % n];
+                let q1: any[] = r[(i + 4) % n];
+                let dx: number = q1[0] - q0[0];
+                let dy: number = q1[1] - q0[1];
+                let len: number = Math.max(0.001, Math.hypot(dx, dy));
+                votes += inside(r[i][0] + (dy / len) * 6, r[i][1] + (-dx / len) * 6) ? 1 : -1;
+            }
+            let flip: number = votes > 0 ? -1 : 1;
             for (let i: int = 0; i < n; i++) {
                 let q0: any[] = r[(i - 4 + n) % n];
                 let q1: any[] = r[(i + 4) % n];
                 let dx: number = q1[0] - q0[0];
                 let dy: number = q1[1] - q0[1];
                 let len: number = Math.max(0.001, Math.hypot(dx, dy));
-                let nx: number = dy / len;
-                let ny: number = -dx / len;
-                if (inside(r[i][0] + nx * 6, r[i][1] + ny * 6)) {
-                    nx = -nx;
-                    ny = -ny;
-                }
-                out.push([nx, ny]);
+                out.push([(dy / len) * flip, (-dx / len) * flip]);
             }
             normals.push(out);
         }
@@ -868,7 +885,10 @@ export class IoMr3Lava extends ASObject {
         (layer as any).ioPending = false;
         // (tiles still to make once the view has some: a few a call, nearest the view first, so a drag doesn't stop
         // for a row of them at once)
-        let budget: int = tiles.size > 0 ? IoMr3Lava.TILES_A_CALL : 1000;
+        // (18 December, night, "improving MR3 performance (... loading times)": the first ones too, not all at once: the
+        // map opening stood still half a second (two on a phone) while the view's pools were drawn; now they come in
+        // over a few frames, the middle first)
+        let budget: int = IoMr3Lava.TILES_A_CALL;
         // the pools' copies near the view, with their boxes
         let near: any[] = [];
         for (let pool of IoMr3Lava.s_pools) {

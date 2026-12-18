@@ -322,7 +322,7 @@ async function loadStatus() {
   $("maintPlan").innerHTML = s.maintenancePlan ? `Planned for <b>${when(s.maintenancePlan.at)}</b>: ${esc(s.maintenancePlan.message)}` : "";
   $("annState").innerHTML = s.announcement ? `Showing now: "${esc(s.announcement.text)}"` : "No announcement is showing.";
   const m3 = s.mr3;
-  $("mr3State").innerHTML = !m3 ? "" : `${m3.public ? '<span class="good">Open to everyone</span>' : '<span class="dim">Admins and moderators only</span>'} · ${Number(m3.homes)} player(s) have a home there`;
+  $("mr3State").innerHTML = !m3 ? "" : `${m3.public ? '<span class="good">Open to everyone</span>' : `<span class="dim">Admins and moderators only</span>${m3.opensAt ? ` · opens to everyone by itself ${new Date(Number(m3.opensAt)).toLocaleString()} (${Math.max(0, Math.ceil((Number(m3.opensAt) - Date.now()) / 3600000))}h from now)` : ""}`} · ${Number(m3.homes)} player(s) have a home there`;
   const h = s.hfo;
   $("hfoState").innerHTML = !h ? "" : `${h.enabled ? '<span class="good">On</span>' : '<span class="dim">Off</span>'} · ${Number(h.started)} started · ${Number(h.waves)} on the waves · ${Number(h.done)} freed Rimegrave`;
   loadTestMode();
@@ -386,7 +386,7 @@ function backupStat(b) {
   return `<div class="stat"><span class="dim">Newest backup</span><b style="font-size:14px" class="${bad ? "bad" : "good"}">${b.newest ? `${esc(when(b.newest.at))} · ${esc(size)}` : "none"}</b>
     <span class="dim" style="font-size:12px">${num(b.count)} kept${b.failed ? ` · <span class="bad">the last one failed: ${esc(b.failed)}</span>` : age > 26 && b.newest ? ' · <span class="bad">over a day old</span>' : ""}</span></div>`;
 }
-const mr3Set = (state) => { if (confirm(state === "on" ? "Open Map Room 3 to every player? The MR3 button appears for them on their next yard load." : "Close Map Room 3 to players? Only admins and moderators keep it.")) act("mr3Public", { state }, loadStatus); };
+const mr3Set = (state) => { if (confirm(state === "on" ? "Open Map Room 3 to every player? The MR3 button appears for them on their next yard load." : "Close Map Room 3 to players? Only admins and moderators keep it, until its opening time (it opens by itself then).")) act("mr3Public", { state }, loadStatus); };
 const hfoSet = (state) => { if (confirm(state === "on" ? "Turn Hell Freezes Over on? Players start once they qualify." : "Turn Hell Freezes Over off? Nobody new starts; players who started keep going.")) act("hfo", { state }, loadStatus); };
 const hfoLine = (h) => {
   if (!h) return '<span class="dim">not started</span>';

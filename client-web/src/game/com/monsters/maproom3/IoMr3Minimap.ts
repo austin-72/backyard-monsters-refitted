@@ -18,7 +18,7 @@ import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3As
  */
 export class IoMr3Minimap extends Sprite {
     static {
-        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null });
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null });
     }
 
     /** Folded away (its header clicked), for the session. */
@@ -41,6 +41,8 @@ export class IoMr3Minimap extends Sprite {
     /** Inferno-only: what the dots were last drawn for (drawMarks draws them again only when it changed). */
     private ioMarksDrawnFor: any;
     private ioMarksKey: string;
+    /** Inferno-only: the data asked for as the map opened, worked on at the next tick (update). */
+    private ioLater: any;
     private _asking: boolean;
     private _gone: boolean;
     private _lastBox: string;
@@ -172,6 +174,11 @@ export class IoMr3Minimap extends Sprite {
         if (this._gone) {
             return;
         }
+        if (this.ioLater) {
+            let data: any = this.ioLater;
+            this.ioLater = null;
+            this.onData(data);
+        }
         if (getTimer() - this._askedAt > IoMr3Minimap.REFRESH_MS) {
             this.ask();
         }
@@ -214,12 +221,67 @@ export class IoMr3Minimap extends Sprite {
         }
     }
 
+    /**
+     * Inferno-only (18 December, night, the user's "work on improving MR3 performance (fps + loading times...)"): the
+     * minimap's data asked for as the map starts to open (MapRoomManager.ioMr3Enter), beside the map's own requests,
+     * not once the map is up: the lava pools and the ground's heights come from it, and came a whole request later than
+     * the map. The first ask() of the minimap takes it (or waits for it).
+     */
+    private static ioPre: any = null;
+    private static ioPreAt: number = -1000000;
+    private static ioPreBusy: boolean = false;
+    private static ioPreWait: IoMr3Minimap[] = [];
+
+    public static prefetch(): void {
+        if (IoMr3Minimap.ioPreBusy || !MapRoomManager.instance || !MapRoomManager.instance.mapRoom3URL) {
+            return;
+        }
+        if (IoMr3Minimap.ioPre && getTimer() - IoMr3Minimap.ioPreAt < 20000) {
+            return;
+        }
+        IoMr3Minimap.ioPreBusy = true;
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iominimap", [], (data: any): void => {
+            IoMr3Minimap.ioPreBusy = false;
+            IoMr3Minimap.ioPre = data;
+            IoMr3Minimap.ioPreAt = getTimer();
+            let waiting: IoMr3Minimap[] = IoMr3Minimap.ioPreWait;
+            IoMr3Minimap.ioPreWait = [];
+            if (waiting.length) {
+                IoMr3Minimap.ioPre = null;
+                for (let m of waiting) {
+                    m.onData(data);
+                }
+                return;
+            }
+            // (kept for the minimap's first ask: worked on then, once the map is up, not before it: the map's own cells
+            // come first)
+        }, (): void => {
+            IoMr3Minimap.ioPreBusy = false;
+            let waiting: IoMr3Minimap[] = IoMr3Minimap.ioPreWait;
+            IoMr3Minimap.ioPreWait = [];
+            for (let m of waiting) {
+                m._asking = false;
+            }
+        });
+    }
+
     private ask(): void {
         if (this._asking || this._gone || !MapRoomManager.instance.mapRoom3URL) {
             return;
         }
         this._asking = true;
         this._askedAt = getTimer();
+        // (18 December, night: the data asked for as the map opened, if it has come or is coming)
+        // (worked on at the HUD's next tick, update(), not here: here is the map's first showing, held up by it)
+        if (IoMr3Minimap.ioPre && getTimer() - IoMr3Minimap.ioPreAt < 20000) {
+            this.ioLater = IoMr3Minimap.ioPre;
+            IoMr3Minimap.ioPre = null;
+            return;
+        }
+        if (IoMr3Minimap.ioPreBusy) {
+            IoMr3Minimap.ioPreWait.push(this);
+            return;
+        }
         new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iominimap", [], as3.bind(this, this.onData), (): void => {
             // (no answer: asked again at the next refresh)
             this._asking = false;
@@ -257,6 +319,15 @@ export class IoMr3Minimap extends Sprite {
         // (17 December, admintester's #158, "mr3 takes too long to open up": the pixels set in one go, not one by one
         // (each one by one was a little picture put on the canvas: 60,000 of them, every time the cells came))
         let px32: number[] = this._bmd.getVector(new Rectangle(0, 0, this._w, this._h));
+        // (18 December, night: each code's colour found once, not 60,000 times; the tribes' four dimmed ones too)
+        let ioCol: number[] = [];
+        for (let k: int = 0; k < 20; k++) {
+            ioCol[k] = (0xFF000000 | (IoMr3Minimap.colour(k) & 0xFFFFFF)) >>> 0;
+        }
+        let ioTribe: number[] = [];
+        for (let k: int = 0; k < 4; k++) {
+            ioTribe[k] = (0xFF000000 | (IoMr3Minimap.dim(IoMr3Minimap.TRIBE_COLOUR[k]) & 0xFFFFFF)) >>> 0;
+        }
         for (i = 0; i < n; i++) {
             let code: int = raw.charCodeAt(i);
             if (code == 0) {
@@ -281,7 +352,7 @@ export class IoMr3Minimap extends Sprite {
                 marks.pl.push([x, y, code]);
             }
             // (a tribe's outpost: its tribe's colour, dimmed: there are many, and they're no landmarks)
-            px32[i] = (0xFF000000 | ((code == 4 ? IoMr3Minimap.dim(IoMr3Minimap.TRIBE_COLOUR[((x + y) % 4 + 4) % 4]) : IoMr3Minimap.colour(code)) & 0xFFFFFF)) >>> 0;
+            px32[i] = code == 4 ? ioTribe[((x + y) % 4 + 4) % 4] : code < 20 ? ioCol[code] : (0xFF000000 | (IoMr3Minimap.colour(code) & 0xFFFFFF)) >>> 0;
         }
         // homes: 3 x 3, over the rest
         for (let h of homes) {
