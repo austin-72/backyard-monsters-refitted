@@ -313,7 +313,6 @@ const baseLoadOne: KoaController = async (ctx) => {
   let totalResourceRate = 0;
   let totalResourceCapacity = 0;
   let totalStrongholdBonus = 0;
-  let totalDefenderStrongholdBonus = 0;
   let defendersHeld = 0;
   let defendersWild = false;
 
@@ -357,26 +356,17 @@ const baseLoadOne: KoaController = async (ctx) => {
       }
     }
 
-    // Strongholds boost monster damage (attacker) and tower damage (defender),
-    // but only if the target cell falls within their attack range.
+    // Strongholds boost monster damage (attacker), but only if the target cell falls within their attack range.
+    // (18 December, the user's "Remove the tower damage bonus from strongholds - defenders control this now": no
+    // longer the defender's towers: DEFENDER_TOWER_BONUS, io_mr3_defenders, below)
     if (type === BaseMode.ATTACK && baseSave.cell) {
       const targetCell: WorldMapCell = baseSave.cell;
 
-      const [attackerStrongholds, defenderStrongholds] = await Promise.all([
+      const [attackerStrongholds] = await Promise.all([
         postgres.em.find(
           Save,
           {
             saveuserid: user.userid,
-            type: BaseType.OUTPOST,
-            wmid: EnumYardType.STRONGHOLD,
-          },
-          { populate: ["cell"], fields: STRONGHOLD_FIELDS },
-        ),
-
-        postgres.em.find(
-          Save,
-          {
-            saveuserid: baseSave.saveuserid,
             type: BaseType.OUTPOST,
             wmid: EnumYardType.STRONGHOLD,
           },
@@ -399,7 +389,6 @@ const baseLoadOne: KoaController = async (ctx) => {
       // (Inferno-only: never on a player's yard, the user's #22: only Map Room 3's structures)
       const playersYard = infernoOnlyConfig.enabled && baseSave.type === BaseType.MAIN;
       totalStrongholdBonus = playersYard ? 0 : strongholdBonus(attackerStrongholds);
-      totalDefenderStrongholdBonus = playersYard ? 0 : strongholdBonus(defenderStrongholds);
     }
   }
 
@@ -557,7 +546,6 @@ const baseLoadOne: KoaController = async (ctx) => {
 
   if (type === BaseMode.ATTACK && mapversion === MapRoomVersion.V3) {
     if (totalStrongholdBonus > 0) response.attackingplayer = { buffs: { 5: totalStrongholdBonus } };
-    if (totalDefenderStrongholdBonus > 0) response.defendingplayer = { buffs: { 6: totalDefenderStrongholdBonus } };
   }
 
   // Inferno-only: the cheat detector notes what the yard attacked holds, the most its loot can be (services/anticheat/lootChecks.ts)

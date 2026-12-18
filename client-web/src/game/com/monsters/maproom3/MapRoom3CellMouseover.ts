@@ -547,6 +547,14 @@ export class MapRoom3CellMouseover extends Sprite {
                 }
                 _loc16_++;
             }
+            // (Inferno-only, 18 December, the user's: strongholds give no towers' bonus now; and your monsters' bonus only
+            // where it is had: not on your own places or your alliance's, not on a player's home (as the lights, #184))
+            if (GLOBAL.INFERNO_ONLY) {
+                _loc13_ = 0;
+                if (param1.isOwnedByPlayer || param1.cellType == EnumYardType.PLAYER || param1.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF || param1.relationship == EnumBaseRelationship.k_RELATIONSHIP_ALLY) {
+                    _loc12_ = 0;
+                }
+            }
             if (_loc12_ > 0 && _loc13_ > 0 && _loc12_ == _loc13_) {
                 this.m_InfoTextBuff1.htmlText = KEYS.Get("mr3_shbuff_towermonster", { "v1": _loc12_ });
                 this.m_TextDisplay.addChild(this.m_InfoTextBuff1);
@@ -584,7 +592,10 @@ export class MapRoom3CellMouseover extends Sprite {
             this.m_ButtonDisplay.addChild(this.m_EnterOwnedCellButton);
         } else if (GLOBAL.INFERNO_ONLY) {
             this.m_ButtonDisplay.addChild(this.ioViewButton);
-            this.m_ButtonDisplay.addChild(this.m_ScoutAttackButton);
+            // (18 December, admintester's #183: a destroyed yard has nothing to attack until it comes back)
+            if (!param1.isDestroyed) {
+                this.m_ButtonDisplay.addChild(this.m_ScoutAttackButton);
+            }
             if (param1.isOwnedByWildMonster == false) {
                 ioLater.push(this.m_SendMessageButton);
                 if (ALLIANCES._myAlliance != null && param1.allianceID != ALLIANCES._allianceID) {

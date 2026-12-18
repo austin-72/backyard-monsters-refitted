@@ -3805,7 +3805,7 @@
     "ro_taken_desc": "Du hast einen Level #v1# Ressourcen-Außenposten übernommen und dir folgende Vorteile gesichert:<br><ul><li>#v2# Ressourcen pro Minute</li><li>#v3# zusätzliche Lagerkapazität</li><li>#v4# Angriffsreichweite</li></ul>",
     "btn_enteroutpost": "Außenposten betreten",
     "sh_taken_title": "Festung gesichert!",
-    "sh_taken_desc": "Du hast eine Festung auf Level #v1# übernommen und folgende Vorteile erhalten:<br><ul><li>#v2#% mehr Monsterschaden in Reichweite</li><li>#v3#% mehr Turmschaden in Reichweite</li><li>#v4# Felder Angriffsreichweite</li></ul>",
+    "sh_taken_desc": "Du hast eine Festung auf Level #v1# übernommen und folgende Vorteile erhalten:<br><ul><li>#v2#% mehr Monsterschaden in Reichweite</li><li>#v4# Felder Angriffsreichweite</li></ul>",
     "opd_controlled_taken_title": "Verteidiger gesichert!",
     "opd_controlled_taken_desc": "Du hast einen #v1#-Verteidiger übernommen. Die Gebäude in deinem angrenzenden #v1# haben nun verbesserte Verteidigungen.",
     "nwm_resource": "Ressourcenaußenposten",

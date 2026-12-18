@@ -3806,7 +3806,7 @@
   "ro_taken_desc": "Has tomado un Puesto de Recursos nivel #v1# y recibido estos beneficios:<br><ul><li>#v2# recursos por minuto<\/li><li>#v3# de capacidad extra<\/li><li>#v4# celdas de alcance de ataque<\/li><\/ul>",
   "btn_enteroutpost": "Entrar al puesto",
   "sh_taken_title": "¡Fortaleza asegurada!",
-  "sh_taken_desc": "Has tomado una Fortaleza nivel #v1# y recibido estos beneficios:<br><ul><li>#v2#% de daño de monstruos en alcance<\/li><li>#v3#% de daño de torres en alcance<\/li><li>#v4# celdas de alcance de ataque<\/li><\/ul>",
+  "sh_taken_desc": "Has tomado una Fortaleza nivel #v1# y recibido estos beneficios:<br><ul><li>#v2#% de daño de monstruos en alcance</li><li>#v4# celdas de alcance de ataque</li></ul>",
   "opd_controlled_taken_title": "¡Fuerte asegurado!",
   "opd_controlled_taken_desc": "Has tomado el Fuerte #v1#. Los edificios de tu #v1# adyacente ahora tienen defensas mejoradas.",
   "nwm_resource": "Puesto de Recursos",

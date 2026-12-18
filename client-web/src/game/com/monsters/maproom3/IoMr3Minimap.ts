@@ -18,7 +18,7 @@ import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3As
  */
 export class IoMr3Minimap extends Sprite {
     static {
-        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null, ioTerrain: null, ioWhoMap: null, ioNames: null });
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null, ioTerrain: null, ioWhoMap: null, ioNames: null, ioShr: null });
     }
 
     /** Folded away (its header clicked), for the session. */
@@ -70,6 +70,15 @@ export class IoMr3Minimap extends Sprite {
 
     /** (18 December, 72's #179) Who holds a place: [holder, its kind (101 home, 102, 103, 104)] by y * width + x. */
     public ioWhoMap: Map<int, any[]>;
+
+    /** (18 December, the user's) Each stronghold's range by its place (the server's `shr`), for the far views' hover. */
+    private ioShr: Map<int, int>;
+
+    /** A stronghold's range in cells, by its place (0: not one, or not known yet). */
+    public ioShRange(x: int, y: int): int {
+        return this.ioShr ? this.ioShr.get((y * this._w + x) | 0) | 0 : 0;
+    }
+
 
     /** (18 December, 72's #179) The holders' [name, alliance tag], by id. */
     public ioNames: any;
@@ -416,6 +425,13 @@ export class IoMr3Minimap extends Sprite {
             }
         }
         this.ioWhoMap = who;
+        let shr: Map<int, int> = new Map();
+        for (let c of as3.values(data.shr ?? [])) {
+            if (c && c.length >= 3) {
+                shr.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, c[2] | 0);
+            }
+        }
+        this.ioShr = shr;
         this.ioNames = data.names && typeof data.names == "object" ? data.names : {};
         marks.homes = homes;
         this._markData = marks;

@@ -3805,7 +3805,7 @@
     "ro_taken_desc": "Você assumiu o controle de um posto avançado de recursos de nível #v1# e recebeu os seguintes benefícios:<br><ul><li>#v2# recursos por minuto<\/li><li>#v3# capacidade adicional de recursos<\/li><li>#v4# alcance de ataque extras no mapa <\/li><\/ul>",
     "btn_enteroutpost": "Entrar no Posto Avançado",
     "sh_taken_title": "Fortaleza protegida!",
-    "sh_taken_desc": "Você assumiu o controle de uma fortaleza de nível #v1# e recebeu os seguintes benefícios::<br><ul><li>#v2#% de aumento de dano a monstros dentro do alcance<\/li><li>#v3#% de aumento do dano da torre no alcance<\/li><li>Faixa de ataque da célula #v4#<\/li><\/ul>",
+    "sh_taken_desc": "Você assumiu o controle de uma fortaleza de nível #v1# e recebeu os seguintes benefícios:<br><ul><li>#v2#% a mais de dano dos monstros dentro do alcance</li><li>Alcance de ataque de #v4# células</li></ul>",
     "opd_controlled_taken_title": "Defensor protegido!",
     "opd_controlled_taken_desc": "Você assumiu o controle de um Defensor #v1#. Os edifícios em seu #v1# adjacente agora têm defesas aprimoradas.",
     "nwm_resource": "Posto Avançado de Recurso",

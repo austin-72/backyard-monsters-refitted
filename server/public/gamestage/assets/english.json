@@ -3805,7 +3805,7 @@
     "ro_taken_desc": "You have taken over a Level #v1# Resource Outpost and have received the following benefits:<br><ul><li>#v2# resources per minute<\/li><li>#v3# additional resource capacity<\/li><li>#v4# cell attack range<\/li><\/ul>",
     "btn_enteroutpost": "Enter Outpost",
     "sh_taken_title": "Stronghold Secured!",
-    "sh_taken_desc": "You have taken over a Level #v1# Stronghold and have received the following benefits:<br><ul><li>#v2#% increased monster damage in range<\/li><li>#v3#% increased tower damage in range<\/li><li>#v4# cell attack range<\/li><\/ul>",
+    "sh_taken_desc": "You have taken over a Level #v1# Stronghold and have received the following benefits:<br><ul><li>#v2#% increased monster damage in range</li><li>#v4# cell attack range</li></ul>",
     "opd_controlled_taken_title": "Defender Secured!",
     "opd_controlled_taken_desc": "You have taken over a #v1# Defender. The buildings in your adjacent #v1# now have improved defenses.",
     "nwm_resource": "Resource Outpost",

@@ -3805,7 +3805,7 @@
     "ro_taken_desc": "Tu as capturé un Avant-poste de ressource de niveau #v1# et reçus les avantages suivants :<br><ul><li>#v2# ressources par minute<\/li><li>#v3# de capacité supplémentaire<\/li><li>#v4# de portée de cellule<\/li><\/ul>",
     "btn_enteroutpost": "Entrer dans l'Av-poste",
     "sh_taken_title": "Forteresse sécurisée !",
-    "sh_taken_desc": "Tu as capturé une Forteresse de niveau #v1# et reçu les avantages suivants :<br><ul><li>#v2#% de dégâts supplémentaires sur les monstres à portée <\/li><li>#v3#% de dégâts supplémentaires sur les tours à portée<\/li><li>#v4# de portée de cellule<\/li><\/ul>",
+    "sh_taken_desc": "Tu as capturé une Forteresse de niveau #v1# et reçu les avantages suivants :<br><ul><li>+#v2#% de dégâts pour tes monstres à portée</li><li>#v4# cellules de portée d'attaque</li></ul>",
     "opd_controlled_taken_title": "Avant-poste défensif sécurisé !",
     "opd_controlled_taken_desc": "Tu as capturé un avant-poste défensif de niveau #v1#. Les bâtiments de ton #v1# adjacent ont désormais des défenses améliorées.",
     "nwm_resource": "Avant-poste de ressource",

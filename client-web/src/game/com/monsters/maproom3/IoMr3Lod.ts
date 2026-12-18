@@ -247,6 +247,14 @@ export class IoMr3Lod extends Sprite {
                 let what: string = IoMr3Lod.kindName(kind == "home" ? 101 : who ? who[1] | 0 : 0);
                 text = "<b>" + IoMapUi.escape(String(name ? name[0] : "?")) + "</b>" + (name && name[1] ? " [" + IoMapUi.escape(String(name[1])) + "]" : "") + "<br>" + KEYS.Get("io_fmt_map_at", { "v1": what, "v2": where }) + "<br><font color=\"#" + (IoMr3Minimap.ioColour(code == 10 ? 11 : code) & 0xFFFFFF).toString(16) + "\">" + IoMr3Lod.stanceName(code) + "</font>";
             }
+            // (18 December, the user's "When in low LOD in MR3 and hovering over a stronghold you do not own, show its
+            // range": a wild one, or one another player holds: its cells in range, outlined gold, and how far in the tip)
+            let shOther: boolean = kind == "sh" || (kind == "pl" && who && (who[1] | 0) == 103 && (near[3] | 0) != 11);
+            let range: int = shOther && mm ? mm.ioShRange(x, y) : 0;
+            if (range > 0) {
+                this.drawRange(hg, x, y, range, near[4], near[5]);
+                text += "<br>" + KEYS.Get("io_mr3_held_col_reach") + ": " + KEYS.Get("io_mr3_held_cells", { "v1": range });
+            }
             hg.lineStyle(2, 0xFFFFFF, 1);
             hg.drawCircle(near[4], near[5], near[6] + 3);
             hg.lineStyle();
@@ -264,6 +272,65 @@ export class IoMr3Lod extends Sprite {
         this._tip.x = Math.min(this._w - this._tipText.width - 16, lx + 14);
         this._tip.y = Math.min(this._h - this._tipText.height - 8, Math.max(0, ly + 14));
         this._tip.visible = true;
+    }
+
+    /**
+     * (18 December, the user's) A stronghold's range: the cells within `r` of (cx, cy) (as the map counts it, the hex
+     * distance), filled faintly and outlined gold; (px, py) the place's cell's middle on the view, a cell `scale` across.
+     */
+    private drawRange(g: Graphics, cx: int, cy: int, r: int, px: number, py: number): void {
+        let s: number = this.scale;
+        let left = (x: number): number => px + (x - cx - 0.5) * s;
+        let top = (y: number): number => py + (y - cy - 0.5) * s;
+        // each row's cells in range, [first, last + 1]
+        let rows: any[] = [];
+        for (let y: int = (cy - r) | 0; y <= cy + r; y++) {
+            let x0: int = 1 << 30, x1: int = -(1 << 30);
+            for (let x: int = (cx - r - 1) | 0; x <= cx + r + 1; x++) {
+                if (IoMr3Wrap.flat(cx, cy, x, y) <= r) {
+                    x0 = Math.min(x0, x) | 0;
+                    x1 = Math.max(x1, x + 1) | 0;
+                }
+            }
+            rows.push(x1 > x0 ? [y, x0, x1] : null);
+        }
+        g.lineStyle();
+        g.beginFill(0xF0B848, 0.12);
+        for (let row of rows) {
+            if (row) {
+                g.drawRect(left(row[1]), top(row[0]), (row[2] - row[1]) * s, s);
+            }
+        }
+        g.endFill();
+        g.lineStyle(1.5, 0xF0B848, 0.95);
+        for (let i: int = 0; i <= rows.length; i++) {
+            let a: any[] = i > 0 ? rows[i - 1] : null;
+            let b: any[] = i < rows.length ? rows[i] : null;
+            let y: number = top(cy - r + i);
+            // (between two rows: where one goes past the other)
+            if (a && b) {
+                if (a[1] != b[1]) {
+                    g.moveTo(left(Math.min(a[1], b[1])), y);
+                    g.lineTo(left(Math.max(a[1], b[1])), y);
+                }
+                if (a[2] != b[2]) {
+                    g.moveTo(left(Math.min(a[2], b[2])), y);
+                    g.lineTo(left(Math.max(a[2], b[2])), y);
+                }
+            } else if (a || b) {
+                let e: any[] = a || b;
+                g.moveTo(left(e[1]), y);
+                g.lineTo(left(e[2]), y);
+            }
+            // (the row's own sides)
+            if (b) {
+                g.moveTo(left(b[1]), y);
+                g.lineTo(left(b[1]), y + s);
+                g.moveTo(left(b[2]), y);
+                g.lineTo(left(b[2]), y + s);
+            }
+        }
+        g.lineStyle();
     }
 
     /** (72's #179) What a place is, by its kind (101 a home, 102 a resource outpost, 103 a stronghold, 104 a defender). */

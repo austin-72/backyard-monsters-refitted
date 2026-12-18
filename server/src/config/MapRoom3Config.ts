@@ -96,8 +96,9 @@ export const MIN_PLAYER_DISTANCE = 7;
 export const STRUCTURE_RANGE: Record<number, Record<number, number>> = {
   // (Inferno-only, 17 December, the user's "Increase the range of everything by 1-2 cells": the original's were
   // strongholds 10, 15, 20 and resource cells 2, 3, 4, 5, 6)
-  [EnumYardType.STRONGHOLD]: { 30: 12, 40: 17, 50: 22 },
-  [EnumYardType.RESOURCE]: { 10: 3, 20: 4, 30: 6, 40: 7, 50: 8 },
+  // (18 December, the user's: strongholds 15, 20, 25 (were 12, 17, 22); resource outposts 4, 5, 6, 7, 8 (were 3, 4, 6, 7, 8))
+  [EnumYardType.STRONGHOLD]: { 30: 15, 40: 20, 50: 25 },
+  [EnumYardType.RESOURCE]: { 10: 4, 20: 5, 30: 6, 40: 7, 50: 8 },
 };
 
 /** Resource production rate in units per second per level (client displays as ×60/min). */
@@ -118,7 +119,11 @@ export const RESOURCE_CAPACITIES: Record<number, number> = {
   50: 4000000,
 };
 
-/** Monster and tower damage bonus (%) granted by a STRONGHOLD per level. */
+/**
+ * Monster damage bonus (%) granted by a STRONGHOLD per level, to its holder's attacks in its range. (18 December, the
+ * user's "Remove the tower damage bonus from strongholds - defenders control this now": no longer to the towers of its
+ * holder's places attacked in its range; DEFENDER_TOWER_BONUS does that.)
+ */
 export const STRONGHOLD_BONUSES: Record<number, number> = {
   30: 10,
   40: 20,

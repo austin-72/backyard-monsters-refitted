@@ -45,6 +45,12 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             let ioMr3: boolean = MapRoomManager.instance.ioMr3Like;
             // (17 December: not on a place of one's own looked at from Map Room 3 (its card has Repair there))
             let ioMine: boolean = ioMr3 && GLOBAL._currentCell != null && Boolean((GLOBAL._currentCell as any).isOwnedByPlayer);
+            // (18 December, admintester's #183, "the take over button should not exist for a destroyed tribe yard": Map
+            // Room 3 has no Take Over (a resource outpost or stronghold is the attacker's at 90% damage, by the attack);
+            // a destroyed yard there has nothing to attack until it comes back: no button)
+            if (ioMr3 && GLOBAL._currentCell != null && GLOBAL._currentCell.isDestroyed) {
+                ioMine = true;
+            }
             if (!ioMine && (GLOBAL.mode != GLOBAL.e_BASE_MODE.HELP || ioMr3) && (ioMr3 || !MapRoomManager.instance.viewOnly) && GLOBAL._currentCell && (ioMr3 || MapRoomManager.instance.flingerInRange || GLOBAL.ioTestMode())) {
                 if (GLOBAL._currentCell.isDestroyed && GLOBAL._currentCell.baseType != 2) {
                     this.mc.bAttack.SetupKey("newmap_take_btn");

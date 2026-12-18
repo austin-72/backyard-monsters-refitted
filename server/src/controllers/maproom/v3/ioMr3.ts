@@ -12,7 +12,7 @@ import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
 import { getGeneratedCells } from "../../../services/maproom/v3/generateCells.js";
 import { mr3CellTribe } from "../../../services/maproom/v3/mr3Tribes.js";
-import { IO_MR3_ECONOMY, MR3_TAKEOVER_DAMAGE } from "../../../config/MapRoom3Config.js";
+import { IO_MR3_ECONOMY, MR3_TAKEOVER_DAMAGE, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { isMr3StructureWmid, mr3AllianceTags, mr3TribeWmid } from "../../../services/maproom/v3/ioMr3.js";
 import { Save } from "../../../database/models/save.model.js";
@@ -20,6 +20,7 @@ import { tribeSaveV3 } from "../../../services/maproom/v3/tribeSaveV3.js";
 import { mr3Repair } from "../../../services/maproom/v3/mr3Repair.js";
 import { onDesignsChanged } from "../../../services/admin/designStore.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
+import { calculateStructureLevel } from "../../../services/maproom/v3/calculateStructureLevel.js";
 import { mr3HeldList, mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
 
 /**
@@ -77,6 +78,8 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
 
 /** The world's structures, as one byte a cell (the same for every world: generateCells), made once. */
 let ioMinimapBase: Uint8Array | null = null;
+/** (18 December, the user's: every stronghold's place and range, [x, y, range], for the far views' hover) */
+let ioMinimapShr: number[][] | null = null;
 
 const MINIMAP_CODE: Record<number, number> = {
   [EnumYardType.RESOURCE]: 1,
@@ -107,6 +110,16 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
       if (code && c.x >= 0 && c.x < W && c.y >= 0 && c.y < H) base[c.y * W + c.x] = code;
     }
     ioMinimapBase = base;
+  }
+  // (18 December, the user's "When in low LOD in MR3 and hovering over a stronghold you do not own, show its range":
+  // `shr`, each stronghold's place and range (its level's, STRUCTURE_RANGE): a stronghold keeps its level when held)
+  if (!ioMinimapShr) {
+    const shr: number[][] = [];
+    for (const c of getGeneratedCells().values()) {
+      if (c.type !== EnumYardType.STRONGHOLD || c.x < 0 || c.x >= W || c.y < 0 || c.y >= H) continue;
+      shr.push([c.x, c.y, STRUCTURE_RANGE[EnumYardType.STRONGHOLD]?.[calculateStructureLevel(c.x, c.y, EnumYardType.STRONGHOLD)] ?? 0]);
+    }
+    ioMinimapShr = shr;
   }
   const map = Uint8Array.from(ioMinimapBase);
   // (17 December: the tribe yards that moved on this world (mr3Wild): where they stand, and the spots they left)
@@ -143,7 +156,7 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   for (const o of owners) names[o.userid] = [o.username, tags.get(Number(o.alliance_id) || 0) ?? ""];
   const who = held.filter((c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H).map((c) => [c.x, c.y, c.uid, c.base_type]);
   ctx.status = Status.OK;
-  ctx.body = { error: 0, width: W, height: H, map: Buffer.from(map).toString("base64"), who, names };
+  ctx.body = { error: 0, width: W, height: H, map: Buffer.from(map).toString("base64"), who, names, shr: ioMinimapShr };
 };
 
 const FindSchema = z.object({ q: z.string().max(40).optional().default(""), alliance: z.coerce.number().int().optional().default(0) });

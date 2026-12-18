@@ -3805,7 +3805,7 @@
     "ro_taken_desc": "Bu Seviye #v1# Kaynak Karakolunu ele geçirdin ve asagidaki avantajlari elde ettin:<br><ul><li>#v2# kaynak/dakika</li><li>#v3# ek kaynak kapasitesi</li><li>#v4# hücre saldiri menzili</li></ul>",
     "btn_enteroutpost": "Istasyona Gir",
     "sh_taken_title": "Kale Güvence Altinda!",
-    "sh_taken_desc": "#v1#. Seviye bir Kaleyi ele geçirdiniz ve su avantajlari elde ettiniz:<br><ul><li>Etki alaninda %#v2# artirilmis canavar hasari<</li><li>Etki alaninda %#v3# artirilmis kule hasari</li><li>#v4# hücrelik saldiri menzili</li></ul>",
+    "sh_taken_desc": "#v1#. seviye bir Kaleyi ele geçirdin ve su avantajlari aldin:<br><ul><li>Menzil içinde canavarlarin hasari %#v2# artti</li><li>#v4# hücrelik saldiri menzili</li></ul>",
     "opd_controlled_taken_title": "Savunucu Güvence Altinda!",
     "opd_controlled_taken_desc": "Bir #v1# Savunucusu'nu ele geçirdiniz. Bitisiginizdeki #v1# bulunan binalar artik gelistirilmis savunmalara sahip.",
     "nwm_resource": "Kaynak Istasyonu",

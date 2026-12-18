@@ -164,7 +164,8 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
       return {
         level,
         monsterBonus: STRONGHOLD_BONUSES[level],
-        towerBonus: STRONGHOLD_BONUSES[level],
+        // (18 December, the user's: no tower damage from strongholds now)
+        towerBonus: 0,
         range: STRUCTURE_RANGE[EnumYardType.STRONGHOLD][level],
       };
 

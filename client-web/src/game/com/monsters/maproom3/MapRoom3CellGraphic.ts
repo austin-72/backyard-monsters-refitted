@@ -1115,6 +1115,18 @@ export class MapRoom3CellGraphic extends Sprite {
             }
             _loc4_++;
         }
+        // (Inferno-only, 18 December, the user's "Remove the tower damage bonus from strongholds - defenders control this
+        // now", and admintester's #184 and #185 ("the blue highlight is wrong", "explain why some highlights are blue vs
+        // red vs purple"): the lights said blue, a stronghold of yours in range (your monsters' damage bonus attacking
+        // it); red, one of its holder's in range (its towers' bonus); purple, both. No towers' bonus now: no red or
+        // purple. And blue only where the bonus is had: not on your own places or your alliance's, not on a player's
+        // home (the server gives none there, baseLoad))
+        if (GLOBAL.INFERNO_ONLY) {
+            _loc1_ = false;
+            if (this.m_Cell.isOwnedByPlayer || this.m_Cell.cellType == EnumYardType.PLAYER || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ALLY) {
+                _loc2_ = false;
+            }
+        }
         let _loc5_: SpriteData = null;
         if (_loc2_ && _loc1_) {
             _loc5_ = MapRoom3AssetCache.instance.GetStrongholdBuffEffectMixed();
