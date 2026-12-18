@@ -1141,8 +1141,14 @@ export class MapRoom3CellGraphic extends Sprite {
         if (GLOBAL.INFERNO_ONLY) {
             this.ioBuffFrames = MapRoom3AssetCache.instance.ioBuffFrames(_loc5_, MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_TOTAL_FRAMES);
             this.ioBuff = new Bitmap(this.ioBuffFrames[MapRoom3CellGraphic.ioBuffFrame(this.ioBuffFrames.length)]);
-            this.ioBuff.x = this.x + Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc5_.width) * 0.5);
-            this.ioBuff.y = this.y + Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc5_.height) * 0.5) + MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_OFFSET_Y;
+            // (18 December, admintester's #188, "many of the blue highlights are in the wrong location": under the place's
+            // picture as it is drawn, moved and sized as it is (a defender turned round its place, #177; a place drawn
+            // bigger zoomed out, ioIconScale), not at the middle of its cell)
+            let ioK: number = MapRoom3CellGraphic.ioIconScale(this.m_Cell.cellType);
+            let ioShift: number[] = this.ioDefenderShift();
+            this.ioBuff.scaleX = this.ioBuff.scaleY = ioK;
+            this.ioBuff.x = this.x + MapRoom3CellGraphic.HEX_WIDTH * (1 - ioK) * 0.5 + (ioShift ? ioShift[0] : 0) + Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc5_.width) * 0.5) * ioK;
+            this.ioBuff.y = this.y + MapRoom3CellGraphic.HEX_HEIGHT * (1 - ioK) * 0.5 + (ioShift ? ioShift[1] : 0) + (Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc5_.height) * 0.5) + MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_OFFSET_Y) * ioK;
             if (!_loc2_) {
                 this.ioBuff.alpha = 0.45;
             }

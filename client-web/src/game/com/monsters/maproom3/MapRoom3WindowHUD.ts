@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, Sprite, StageDisplayState } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
-import { Point } from "flash/geom";
+import { Point, Rectangle } from "flash/geom";
 import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
@@ -633,6 +633,55 @@ export class MapRoom3WindowHUD extends Sprite {
         for (let i: int = 0; i < this.ioHeldBars.length; i++) {
             this.ioHeldBars[i].x = Math.round(this.m_ResourcesDisplay.x + dx);
             this.ioHeldBars[i].y = this.m_ResourcesDisplay.y + 5 + MapRoom3WindowHUD.IO_ROW * (4 + i);
+        }
+        // (admintester's #186, "shorten these two to match the width of the resource bars": once the resources are there)
+        if (part && part.numChildren && this.ioStacked) {
+            let w: number = part.getChildAt(0).width;
+            for (let b of this.ioHeldBars) {
+                this.ioNarrow(b, w);
+            }
+        }
+    }
+
+    /**
+     * Inferno-only (admintester's #186): a counter's background `w` wide, as the resources' (the yard's is wider): the
+     * picture of it cut and joined again, its ends kept whole (not stretched), its >> and the part that answers moved in.
+     */
+    private ioNarrow(b: Sprite, w: number): void {
+        let bar: any = b;
+        let bg: Bitmap = b.numChildren ? as3.as(b.getChildAt(0), Bitmap) : null;
+        if (!bg || !bg.bitmapData || bar.ioNarrowed || !(w > 40)) {
+            return;
+        }
+        let src: BitmapData = bg.bitmapData;
+        let k: number = bg.scaleX || 1;
+        let to: int = Math.round(w / k) | 0;
+        let cut: int = (src.width - to) | 0;
+        if (cut <= 0) {
+            return;
+        }
+        bar.ioNarrowed = true;
+        // (the right end, 40 pixels of the picture, kept whole; the rest from the left)
+        let end: int = Math.min(40, (to / 2) | 0) | 0;
+        let out: BitmapData = new BitmapData(to, src.height, true, 0);
+        out.copyPixels(src, new Rectangle(0, 0, to - end, src.height), new Point(0, 0));
+        out.copyPixels(src, new Rectangle(src.width - end, 0, end, src.height), new Point(to - end, 0));
+        bg.bitmapData = out;
+        let shift: number = cut * k;
+        if (bar.ioNext) {
+            bar.ioNext.x -= shift;
+        }
+        bar.ioNextAt -= shift;
+        if (bar.ioCount) {
+            bar.ioCount.width = Math.max(20, bar.ioCount.width - shift);
+        }
+        if (bar.ioHit) {
+            let h: Sprite = bar.ioHit;
+            let hw: number = h.width - shift, hh: number = h.height;
+            h.graphics.clear();
+            h.graphics.beginFill(0xFFFFFF, 0);
+            h.graphics.drawRect(0, 0, hw, hh);
+            h.graphics.endFill();
         }
     }
 

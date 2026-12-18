@@ -718,6 +718,7 @@ registerClasses({
     "com.monsters.baseBuffs.buffs::TowerDamageBuff": G.TowerDamageBuff,
     "com.monsters.baseBuffs.buffs.monsterDamageBuffs::MonsterDamageBuff": G.MonsterDamageBuff,
     "com.monsters.baseBuffs.buffs.monsterDamageBuffs::MonsterAttackDamageBuff": G.MonsterAttackDamageBuff,
+    "com.monsters.baseBuffs.buffs::MonsterSpeedBuff": G.MonsterSpeedBuff,
     "com.monsters.baseBuffs.buffs.monsterDamageBuffs::MonsterDefenseDamageBuff": G.MonsterDefenseDamageBuff,
     "com.monsters.baseplanner::BasePlanner": G.BasePlanner,
     "com.monsters.baseplanner::BasePlannerService": G.BasePlannerService,

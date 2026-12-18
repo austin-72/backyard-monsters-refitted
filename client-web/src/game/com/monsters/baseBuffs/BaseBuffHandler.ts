@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
-import { BASE, BaseBuff, BaseBuffLibrary, GLOBAL, IoToast, IPlayerHandler, KEYS, Player, POWERUPS, TowerDamageBuff, print } from "@game";
+import { BASE, BaseBuff, BaseBuffLibrary, GLOBAL, IoToast, IPlayerHandler, KEYS, Player, POWERUPS, TowerDamageBuff, MonsterSpeedBuff, MonsterDamageBuff, print } from "@game";
 
 export class BaseBuffHandler extends ASObject implements IPlayerHandler {
     static {
@@ -111,6 +111,7 @@ export class BaseBuffHandler extends ASObject implements IPlayerHandler {
         if (GLOBAL.INFERNO_ONLY) {
             POWERUPS.ioRebuff();
             this.ioMr3Defenders();
+            this.ioMr3AttackBuffs();
         }
     }
 
@@ -137,6 +138,46 @@ export class BaseBuffHandler extends ASObject implements IPlayerHandler {
         buff.value = Number(d.towers);
         this.addBuff(buff);
         IoToast.Show(KEYS.Get(Number(d.wild) ? "io_mr3_defended_wild" : "io_mr3_defended", { "v1": Math.round(Number(d.count)), "v2": Math.round(Number(d.towers)) }), 6000);
+    }
+
+    /**
+     * Inferno-only (18 December): the attacker's Map Room 3 bonuses (the load's attackingplayer.buffs: server, baseLoad):
+     * its strongholds in range speed its monsters (12: MonsterSpeedBuff, the user's "monster speed bonus 10/20/30%"), its
+     * defenders round the place attacked add to their damage (5: MonsterAttackDamageBuff, "+10% / +20% / +30%"). Put on
+     * here, once the yard is up, as the defenders' towers' bonus: the original's way (importData, as the load comes) came
+     * before the list of buffs was made, and the yard's set-up cleared it after, so it was never had.
+     */
+    private ioMr3AttackBuffs(): void {
+        this.ioRemoveBuffByID(MonsterSpeedBuff.ID);
+        this.ioRemoveBuffByID(MonsterDamageBuff.ID);
+        let ap: any = BASE.loadObject ? BASE.loadObject.attackingplayer : null;
+        let buffs: any = ap ? ap.buffs : null;
+        let attacking: boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK;
+        if (!buffs || !attacking) {
+            return;
+        }
+        let speed: number = Number(buffs[MonsterSpeedBuff.ID]) || 0;
+        let damage: number = Number(buffs[MonsterDamageBuff.ID]) || 0;
+        for (let pair of [[MonsterSpeedBuff.ID, speed], [MonsterDamageBuff.ID, damage]]) {
+            if (!(pair[1] > 0)) {
+                continue;
+            }
+            let buff: BaseBuff = BaseBuffLibrary.getBuffByID(pair[0] >>> 0, BaseBuffLibrary.k_ATTACKING);
+            if (buff) {
+                buff.value = pair[1];
+                this.addBuff(buff);
+            }
+        }
+        if (speed > 0 || damage > 0) {
+            let bits: string[] = [];
+            if (speed > 0) {
+                bits.push(KEYS.Get("io_mr3_shbuff_speed", { "v1": Math.round(speed) }));
+            }
+            if (damage > 0) {
+                bits.push(KEYS.Get("io_mr3_attack_dmg", { "v1": Math.round(damage) }));
+            }
+            IoToast.Show(KEYS.Get("io_mr3_attack_bonus", { "v1": bits.join(", ") }), 6000);
+        }
     }
 
     /** Inferno-only (26 October): a buff taken off (cleared) if it is on. */

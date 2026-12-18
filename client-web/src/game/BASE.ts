@@ -1037,6 +1037,15 @@ export class BASE extends ASObject {
                     return;
                 }
                 BASE.loadObject = serverData;
+                // (Inferno-only, 18 December, the user's "Make it so if you are attacking outside of range you cannot use
+                // catapults": a Map Room 3 attack past the attacker's reach (the server's io_mr3_far, baseLoad) has none)
+                if (GLOBAL.INFERNO_ONLY && serverData.io_mr3_far) {
+                    GLOBAL._attackersCatapult = 0;
+                    if (GLOBAL._attackersResources && GLOBAL._attackersResources.catapult) {
+                        GLOBAL._attackersResources.catapult.Set(0);
+                    }
+                    IoToast.Show(KEYS.Get("io_mr3_far_nocat"), 6000);
+                }
                 // Inferno-only: the player's own yard is the kind the server says it is (its save's type).
                 // A load that gave no kind, or the wrong one, kept the last yard's: the main yard opened
                 // after a run of outposts came up as an outpost and stopped on "outpost w TH" (bug #53).

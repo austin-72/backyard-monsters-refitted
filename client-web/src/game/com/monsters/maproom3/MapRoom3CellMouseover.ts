@@ -264,6 +264,11 @@ export class MapRoom3CellMouseover extends Sprite {
                 bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_defense", { "v1": guards * 100, "v2": guards }) + "</font>");
             }
         }
+        // (18 December, the user's: the defenders round it the player holds: +10% to the player's monsters' damage each)
+        let mine: int = c.ioDefendersMine();
+        if (mine > 0) {
+            bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_mydef", { "v1": mine * 10, "v2": mine }) + "</font>");
+        }
         // (loop 5: a defender says what it's for; and is taken at 90% too: baseSave's isMR3Structure)
         if (c.cellType == EnumYardType.FORTIFICATION) {
             bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_guards") + "</font>");
@@ -538,7 +543,8 @@ export class MapRoom3CellMouseover extends Sprite {
                 _loc17_ = as3.vget(param1.inRangeOfStrongholds, _loc16_);
                 _loc18_ = this.GetPercentageBuffFromStrongholdLevel(_loc17_.baseLevel >>> 0);
                 if (_loc17_.isOwnedByPlayer) {
-                    _loc12_ += _loc18_;
+                    // (Inferno-only, 18 December, the user's: the best of the player's strongholds in range, not their sum)
+                    _loc12_ = GLOBAL.INFERNO_ONLY ? Math.max(_loc12_, _loc18_) : _loc12_ + _loc18_;
                     if (param1.isOwnedByPlayer) {
                         _loc13_ += _loc18_;
                     }
@@ -559,7 +565,8 @@ export class MapRoom3CellMouseover extends Sprite {
                 this.m_InfoTextBuff1.htmlText = KEYS.Get("mr3_shbuff_towermonster", { "v1": _loc12_ });
                 this.m_TextDisplay.addChild(this.m_InfoTextBuff1);
             } else if (_loc12_ > 0) {
-                this.m_InfoTextBuff1.htmlText = KEYS.Get("mr3_shbuff_monster", { "v1": _loc12_ });
+                // (Inferno-only, 18 December, the user's: the strongholds' bonus is the monsters' speed)
+                this.m_InfoTextBuff1.htmlText = KEYS.Get(GLOBAL.INFERNO_ONLY ? "io_mr3_shbuff_speed" : "mr3_shbuff_monster", { "v1": _loc12_ });
                 this.m_TextDisplay.addChild(this.m_InfoTextBuff1);
             } else if (_loc13_ > 0) {
                 this.m_InfoTextBuff1.htmlText = KEYS.Get("mr3_shbuff_tower", { "v1": _loc13_ });

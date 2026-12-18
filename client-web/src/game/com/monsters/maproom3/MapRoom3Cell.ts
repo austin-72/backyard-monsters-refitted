@@ -567,6 +567,29 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         return n;
     }
 
+    /**
+     * Inferno-only (18 December, the user's "if you take the defenders around a stronghold or resource outpost you gain
+     * additional damage bonus to that stronghold or resource outpost"): how many of the defenders round this place the
+     * player holds (each +10% to the player's monsters' damage attacking it: the server's DEFENDER_ATTACK_BONUS).
+     */
+    public ioDefendersMine(): int {
+        if (this.isOwnedByPlayer || !(this.cellType == EnumYardType.RESOURCE || this.cellType == EnumYardType.STRONGHOLD)) {
+            return 0;
+        }
+        let x: int = this.cellX;
+        let y: int = this.cellY;
+        let odd: boolean = Math.abs(y % 2) == 1;
+        let spots: any[] = [[x + 1, y], [odd ? x : x - 1, y - 1], [odd ? x : x - 1, y + 1]];
+        let n: int = 0;
+        for (let sp of spots) {
+            let d: MapRoom3Cell = as3.as(MapRoomManager.instance.FindCell(sp[0], sp[1]), MapRoom3Cell);
+            if (d != null && d.isDataLoaded && d.cellType == EnumYardType.FORTIFICATION && d.isOwnedByPlayer) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     public DoesFortify(param1: MapRoom3Cell): boolean {
         if (param1 == null) {
             return false;

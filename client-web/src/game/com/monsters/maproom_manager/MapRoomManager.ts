@@ -105,6 +105,8 @@ export class MapRoomManager extends ASObject {
             this.ioMr3Leave();
         }
         this.ioMr3 = null;
+        // (#187: the kept copy of the last opening is of the old home)
+        MapRoom3Data.ioCacheDrop();
         GLOBAL._currentCell = null;
         BASE.ioFromMr3 = false;
         this.ioOpenMr3WhenHome = true;

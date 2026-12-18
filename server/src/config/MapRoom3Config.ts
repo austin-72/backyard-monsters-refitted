@@ -120,9 +120,11 @@ export const RESOURCE_CAPACITIES: Record<number, number> = {
 };
 
 /**
- * Monster damage bonus (%) granted by a STRONGHOLD per level, to its holder's attacks in its range. (18 December, the
- * user's "Remove the tower damage bonus from strongholds - defenders control this now": no longer to the towers of its
- * holder's places attacked in its range; DEFENDER_TOWER_BONUS does that.)
+ * Monster speed bonus (%) granted by a STRONGHOLD per level, to its holder's attacks in its range (the attacker's
+ * buff 12, the game's MonsterSpeedBuff). (18 December, the user's "Remove the tower damage bonus from strongholds -
+ * defenders control this now": no longer to the towers of its holder's places attacked in its range;
+ * DEFENDER_TOWER_BONUS does that. Then "Change stronghold monster damage bonus to now be monster speed bonus
+ * 10/20/30%": speed, not damage.)
  */
 export const STRONGHOLD_BONUSES: Record<number, number> = {
   30: 10,
@@ -156,6 +158,14 @@ export const TRIBE_REGEN_TIME = 3 * 24 * 60 * 60 * 1000;
  * yard's buildings, 7% to 75% for one to six defenders, that the game never applied.)
  */
 export const DEFENDER_TOWER_BONUS = 100;
+
+/**
+ * Inferno-only (18 December, the user's "if you take the defenders around a stronghold or resource outpost you gain
+ * additional damage bonus to that stronghold or resource outpost: 1 defender: +10%, 2: +20%, 3: +30%"): each defender
+ * round an attacked resource outpost or stronghold that the attacker holds adds this much (%) to the attacker's
+ * monsters' damage on that attack (the attacker's buff 5, the game's MonsterAttackDamageBuff).
+ */
+export const DEFENDER_ATTACK_BONUS = 10;
 
 /**
  * Defender levels per parent structure type and level: one to each defender (three since 17 December, every other of

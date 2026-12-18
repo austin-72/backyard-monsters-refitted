@@ -82,6 +82,47 @@ export class BookmarksManager extends ASObject {
         }
     }
 
+    /**
+     * Inferno-only (admintester's #187): the saved bookmarks put in place of those the map opened with (from the kept
+     * copy of the last opening, which another device may have changed since): the places the player holds left as they
+     * are, nothing saved.
+     */
+    public ioReload(data: any, mapData: MapRoom3Data): void {
+        let cells: MapRoom3Cell[] = [];
+        for (let t of [BookmarksManager.TYPE_CUSTOM, BookmarksManager.TYPE_ENEMIES, BookmarksManager.TYPE_FRIENDS]) {
+            for (let b of as3.values(this.GetBookmarksOfType(t) || [])) {
+                if (b && b.mapCell) {
+                    cells.push(as3.as(b.mapCell, MapRoom3Cell));
+                }
+            }
+            this.ClearBookmarks(t, false);
+        }
+        if (data && data[BookmarksManager.BOOKMARKS_VERSION_SAVE_DATA_FIELD] == BookmarksManager.BOOKMARKS_VERSION_SAVE_DATA_VALUE) {
+            if (data.hasOwnProperty(BookmarksManager.BOOKMARKS_CUSTOM_SAVE_DATA_FIELD)) {
+                this.LoadBookmarksOfType(as3.cast(data[BookmarksManager.BOOKMARKS_CUSTOM_SAVE_DATA_FIELD], Array), mapData, BookmarksManager.TYPE_CUSTOM);
+            }
+            if (data.hasOwnProperty(BookmarksManager.BOOKMARKS_ENEMIES_SAVE_DATA_FIELD)) {
+                this.LoadBookmarksOfType(as3.cast(data[BookmarksManager.BOOKMARKS_ENEMIES_SAVE_DATA_FIELD], Array), mapData, BookmarksManager.TYPE_ENEMIES);
+            }
+            if (data.hasOwnProperty(BookmarksManager.BOOKMARKS_FRIENDS_SAVE_DATA_FIELD)) {
+                this.LoadBookmarksOfType(as3.cast(data[BookmarksManager.BOOKMARKS_FRIENDS_SAVE_DATA_FIELD], Array), mapData, BookmarksManager.TYPE_FRIENDS);
+            }
+        }
+        for (let t of [BookmarksManager.TYPE_CUSTOM, BookmarksManager.TYPE_ENEMIES, BookmarksManager.TYPE_FRIENDS]) {
+            for (let b of as3.values(this.GetBookmarksOfType(t) || [])) {
+                if (b && b.mapCell) {
+                    cells.push(as3.as(b.mapCell, MapRoom3Cell));
+                }
+            }
+        }
+        mapData.LoadBookmarkedCells(this.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM));
+        for (let c of cells) {
+            if (c && c.cellGraphic != null) {
+                c.cellGraphic.redrawTile();
+            }
+        }
+    }
+
     public SaveBookmarks(): void {
         let _loc1_: any = null;
         _loc1_ = {};
@@ -90,6 +131,10 @@ export class BookmarksManager extends ASObject {
         _loc1_[BookmarksManager.BOOKMARKS_ENEMIES_SAVE_DATA_FIELD] = this.SaveBookmarksOfType(BookmarksManager.TYPE_ENEMIES);
         _loc1_[BookmarksManager.BOOKMARKS_FRIENDS_SAVE_DATA_FIELD] = this.SaveBookmarksOfType(BookmarksManager.TYPE_FRIENDS);
         MapRoomManager.instance.bookmarkData = _loc1_;
+        // (Inferno-only, admintester's #187: the kept copy of the last opening has them as they are now)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3Data.ioCacheBookmarks(_loc1_);
+        }
         // (Inferno-only: Map Room 3's bookmarks are kept apart from Map Room 2's: services/maproom/v3/ioMr3.ts)
         let _loc2_: any = GLOBAL.INFERNO_ONLY ? MapRoomManager.instance.mapRoom3URL + "iobookmarks" : GLOBAL._apiURL + "player/savebookmarks";
         let _loc3_: any[] = [["bookmarks", JSON.stringify(_loc1_)]];

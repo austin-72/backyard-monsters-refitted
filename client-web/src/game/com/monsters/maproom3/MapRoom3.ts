@@ -9,7 +9,7 @@ import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, L
 export class MapRoom3 extends ASObject implements IMapRoom {
     static {
         as3.implement(this, [IMapRoom]);
-        as3.fields(this, { m_HeightMapLoader: null, m_MapRoom3Data: null, m_CurrentBookmarkData: null, m_LastCenterPoint: null, m_WorldID: 0, m_Open: false });
+        as3.fields(this, { ioCachedOpen: false, m_HeightMapLoader: null, m_MapRoom3Data: null, m_CurrentBookmarkData: null, m_LastCenterPoint: null, m_WorldID: 0, m_Open: false });
     }
 
     private static m_MapRoom3Window: MapRoom3Window = null;
@@ -36,7 +36,65 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             this.m_HeightMapLoader.addEventListener(IOErrorEvent.IO_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
             this.m_HeightMapLoader.addEventListener(IOErrorEvent.NETWORK_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
             this.m_HeightMapLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
+            // (Inferno-only, admintester's #187: with a kept copy of the last opening, the map is made from it now, not
+            // once the header has come; the header, when it comes, brings it up to date, OnHeightMapLoaded)
+            if (GLOBAL.INFERNO_ONLY) {
+                let kept: any = MapRoom3Data.ioCacheLoad();
+                if (kept) {
+                    this.ioOpenFromCache(kept);
+                }
+            }
         }
+    }
+
+    /** Inferno-only (#187): made from the kept copy; the header asked for still. */
+    private ioCachedOpen: boolean;
+
+    private ioHeaderFrom(serverData: any): void {
+        this.m_CurrentBookmarkData = serverData.io_bookmarks || {};
+        MapRoom3.ioWorld = String(serverData.world || "");
+        MapRoom3.ioRules = serverData.io_rules || null;
+    }
+
+    private ioOpenFromCache(kept: any): void {
+        let header: any = {};
+        for (let k in kept.header) {
+            header[k] = kept.header[k];
+        }
+        this.ioCachedOpen = true;
+        this.ioHeaderFrom(header);
+        this.m_MapRoom3Data = new MapRoom3Data(header);
+        this.m_MapRoom3Data.LoadInitialCellData(this.m_LastCenterPoint);
+    }
+
+    /**
+     * Inferno-only (#187): the header come behind a map made from the kept copy. The same map (its size, the world, the
+     * home): its rules taken, its bookmarks put in place of the kept ones if they differ (another device may have
+     * changed them: a save here would otherwise put the old ones back), kept for the next time. Not the same (the home
+     * moved elsewhere): the copy thrown away, and the map made from the server if it isn't up yet.
+     */
+    private ioHeaderBehindCache(serverData: any): boolean {
+        let was: any = this.m_MapRoom3Data ? (this.m_MapRoom3Data as any).ioHeader : null;
+        let same: boolean = was != null && (serverData.width | 0) == (was.width | 0) && (serverData.height | 0) == (was.height | 0) && String(serverData.world || "") == String(was.world || "") && JSON.stringify(serverData.home || null) == JSON.stringify(was.home || null);
+        if (!same) {
+            MapRoom3Data.ioCacheDrop();
+            if (!this.m_Open) {
+                this.ioCachedOpen = false;
+                return false;
+            }
+        }
+        let fresh: any = serverData.io_bookmarks || {};
+        let changed: boolean = JSON.stringify(fresh) != JSON.stringify(this.m_CurrentBookmarkData || {});
+        MapRoom3.ioWorld = String(serverData.world || "");
+        MapRoom3.ioRules = serverData.io_rules || null;
+        this.m_CurrentBookmarkData = fresh;
+        if (changed && this.m_Open && this.m_MapRoom3Data) {
+            BookmarksManager.instance.ioReload(fresh, this.m_MapRoom3Data);
+        }
+        if (same && this.m_MapRoom3Data) {
+            this.m_MapRoom3Data.ioFreshHeader(serverData);
+        }
+        return true;
     }
 
     public static get mapRoom3Window(): MapRoom3Window {
@@ -117,6 +175,10 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             if (serverData.error && serverData.error !== 0) {
                 GLOBAL.Message(as3.str(serverData.error));
             }
+            // (#187: a map made from the kept copy already)
+            if (this.ioCachedOpen && !(serverData.error && serverData.error !== 0) && this.ioHeaderBehindCache(serverData)) {
+                return;
+            }
             this.m_CurrentBookmarkData = serverData.io_bookmarks || {};
             MapRoom3.ioWorld = String(serverData.world || "");
             MapRoom3.ioRules = serverData.io_rules || null;
@@ -126,6 +188,10 @@ export class MapRoom3 extends ASObject implements IMapRoom {
     }
 
     public OnHeightMapLoadFailed(param1: Event): void {
+        // (#187: a map made from the kept copy already: it stays as it is)
+        if (GLOBAL.INFERNO_ONLY && this.ioCachedOpen && this.m_MapRoom3Data) {
+            return;
+        }
         this.m_MapRoom3Data = new MapRoom3Data(null);
         this.m_MapRoom3Data.LoadInitialCellData(this.m_LastCenterPoint);
     }
@@ -190,6 +256,10 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             setTimeout(tryEnter, 250);
         }
         MapRoom3.m_MapRoom3Window.Init(this.m_LastCenterPoint);
+        // (Inferno-only, admintester's #187: opened from the kept copy: its answers asked for again now, behind it)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_MapRoom3Data.ioRefresh();
+        }
         // (Inferno-only, 16 December: the map opens at the zoom it was left at this session, as Map Room 2's)
         if (GLOBAL.INFERNO_ONLY) {
             if (MapRoom3Window.ioLastStep != 0) {

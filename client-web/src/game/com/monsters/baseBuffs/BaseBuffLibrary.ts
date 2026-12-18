@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, int, uint } from "as3";
-import { AllianceArmamentBuff, AllianceBloodOathBuff, AllianceBuildersGuildBuff, AllianceIntelNetworkBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, AutoBankBaseBuff, BaseBuff, BuildingDefenseBuff, Console, MonsterAttackDamageBuff, MonsterDamageBuff, MonsterDefenseDamageBuff, ResourceCapacityBaseBuff, TowerDamageBuff } from "@game";
+import { AllianceArmamentBuff, AllianceBloodOathBuff, AllianceBuildersGuildBuff, AllianceIntelNetworkBuff, AllianceConquestBuff, AllianceDeclareWarBuff, AllianceHarvestMoonBuff, AutoBankBaseBuff, BaseBuff, BuildingDefenseBuff, Console, MonsterAttackDamageBuff, MonsterSpeedBuff, MonsterDamageBuff, MonsterDefenseDamageBuff, ResourceCapacityBaseBuff, TowerDamageBuff } from "@game";
 
 export class BaseBuffLibrary extends ASObject {
     public static readonly k_ATTACKING: string = "attacking";
@@ -28,6 +28,8 @@ export class BaseBuffLibrary extends ASObject {
         // (Inferno-only, 15 December: the war power-ups' lines under the top bar's icons)
         BaseBuffLibrary.addBaseBuff(AllianceBloodOathBuff.ID, new BuffData(AllianceBloodOathBuff));
         BaseBuffLibrary.addBaseBuff(AllianceIntelNetworkBuff.ID, new BuffData(AllianceIntelNetworkBuff));
+        // (Inferno-only, 18 December: Map Room 3's strongholds speed the attacker's monsters)
+        BaseBuffLibrary.addBaseBuff(MonsterSpeedBuff.ID, new BuffData(MonsterSpeedBuff, BaseBuffLibrary.k_ATTACKING));
     }
 
     private static addBaseBuff(param1: uint, ...rest: any[]): void {

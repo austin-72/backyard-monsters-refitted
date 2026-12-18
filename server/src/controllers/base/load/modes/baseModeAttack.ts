@@ -55,6 +55,25 @@ interface BaseModeAttack {
  * @param {BaseModeAttack} options - Attack options
  * @returns Result of range validation check
  */
+/**
+ * Inferno-only (18 December, the user's "Make it so if you are attacking outside of range you cannot use catapults"):
+ * the Map Room 3 attacks of this request that are past the attacker's reach (paid for), by "userid:baseid", read once by
+ * baseLoad (mr3FarAttack), which tells the game (io_mr3_far): no catapult on such an attack.
+ */
+export const mr3FarAttacks = new Map<string, number>();
+
+export const mr3FarAttack = (userid: number, baseid: string): boolean => {
+  const key = `${userid}:${baseid}`;
+  const at = mr3FarAttacks.get(key);
+  mr3FarAttacks.delete(key);
+  // (and none left behind by a load that failed after it)
+  if (mr3FarAttacks.size > 1000) {
+    const old = Date.now() - 60000;
+    for (const [k, t] of mr3FarAttacks) if (t < old) mr3FarAttacks.delete(k);
+  }
+  return at !== undefined && Date.now() - at < 60000;
+};
+
 export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: BaseModeAttack) => {
   const userSave = user.save!;
   // (18 October, SUSPECTED-BUGS.md) an attack with no map version was recorded, and then failed with a 500
@@ -105,6 +124,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
       // storage that came after it goes on past every distance, so this isn't given now)
       if (mr3Price.far) throw mr3Refusal("That yard is out of range: it's 16 cells or more outside your reach.");
       if (mr3Price.past > 0) {
+        // (18 December, the user's "if you are attacking outside of range you cannot use catapults": told to the load)
+        mr3FarAttacks.set(`${user.userid}:${baseid}`, Date.now());
         mr3PayShiny = Boolean(attackCost && Number(attackCost.shiny) > 0);
         const paying = attackCost && (mr3PayShiny || Array.isArray(attackCost.resources));
         if (!paying) throw mr3Refusal("That yard is out of reach: open it again on Map Room 3 to see what attacking it costs.");

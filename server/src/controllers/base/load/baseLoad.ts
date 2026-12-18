@@ -21,7 +21,7 @@ import { ATTACK_MODES, BaseMode, BaseType } from "../../../enums/Base.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { WORLD_SIZE } from "../../../config/MapRoom2Config.js";
-import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, DEFENDER_TOWER_BONUS, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
+import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, DEFENDER_TOWER_BONUS, DEFENDER_ATTACK_BONUS, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { getDefenderCoords, isDefensiveStructure } from "../../../services/maproom/v3/getDefenderCoords.js";
 import { mr3WildGen } from "../../../services/maproom/v3/mr3Wild.js";
@@ -31,7 +31,7 @@ import { Status } from "../../../enums/StatusCodes.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { baseModeView } from "./modes/baseModeView.js";
 import { baseModeBuild } from "./modes/baseModeBuild.js";
-import { baseModeAttack } from "./modes/baseModeAttack.js";
+import { baseModeAttack, mr3FarAttack } from "./modes/baseModeAttack.js";
 import { infernoModeDescent } from "./modes/infernoModeDescent.js";
 import { infernoModeView } from "./modes/infernoModeView.js";
 import { infernoModeAttack } from "./modes/infernoModeAttack.js";
@@ -315,6 +315,8 @@ const baseLoadOne: KoaController = async (ctx) => {
   let totalStrongholdBonus = 0;
   let defendersHeld = 0;
   let defendersWild = false;
+  // (18 December, the user's: the defenders round the attacked place that the attacker holds)
+  let attackerDefenders = 0;
 
   if (mapversion === MapRoomVersion.V3) {
     // Sum production rate and storage capacity from all player-owned MR3 resource outposts.
@@ -356,11 +358,18 @@ const baseLoadOne: KoaController = async (ctx) => {
       }
     }
 
-    // Strongholds boost monster damage (attacker), but only if the target cell falls within their attack range.
+    // Strongholds boost the attacker's monsters (their speed since 18 December, the user's "Change stronghold monster
+    // damage bonus to now be monster speed bonus 10/20/30%"; their damage before), but only if the target cell falls
+    // within their attack range.
     // (18 December, the user's "Remove the tower damage bonus from strongholds - defenders control this now": no
     // longer the defender's towers: DEFENDER_TOWER_BONUS, io_mr3_defenders, below)
     if (type === BaseMode.ATTACK && baseSave.cell) {
-      const targetCell: WorldMapCell = baseSave.cell;
+      // (18 December: a yard saved before has its cell as a bare reference, its place not loaded: the bonus was had only
+      // on a place's first attack. Looked up by its yard, as the defenders below)
+      const targetCell: WorldMapCell =
+        typeof baseSave.cell.x === "number" && typeof baseSave.cell.y === "number"
+          ? baseSave.cell
+          : ((await postgres.em.findOne(WorldMapCell, { baseid: baseSave.baseid, map_version: MapRoomVersion.V3 })) ?? baseSave.cell);
 
       const [attackerStrongholds] = await Promise.all([
         postgres.em.find(
@@ -380,8 +389,10 @@ const baseLoadOne: KoaController = async (ctx) => {
         for (const { level, cell } of strongholds) {
           const distance = cell && getHexDistance(cell.x, cell.y, targetCell.x, targetCell.y);
             
+          // (Inferno-only, 18 December, the user's "the stronghold speed bonus does not stack and if there are
+          // conflicting numbers it simply uses the higher of the two": the best one in range, not their sum)
           if (distance && distance <= STRUCTURE_RANGE[EnumYardType.STRONGHOLD][level])
-            bonus += STRONGHOLD_BONUSES[level];
+            bonus = infernoOnlyConfig.enabled ? Math.max(bonus, STRONGHOLD_BONUSES[level] ?? 0) : bonus + STRONGHOLD_BONUSES[level];
         }
         return bonus;
       };
@@ -413,6 +424,19 @@ const baseLoadOne: KoaController = async (ctx) => {
 
       // (three at most: the defenders round it held by its holder)
       defendersHeld = Math.min(3, defenderCells.length);
+      // (18 December, the user's: those round it the attacker holds: +10% to the attacker's monsters' damage each)
+      attackerDefenders = Math.min(
+        3,
+        await postgres.em.count(WorldMapCell, {
+          $and: [
+            { $or: defenderCoords.map(([x, y]) => ({ x, y })) },
+            { base_type: EnumYardType.FORTIFICATION },
+            { uid: user.userid },
+            { map_version: MapRoomVersion.V3 },
+            { world: user.save!.worldid },
+          ],
+        }),
+      );
     } else if (infernoOnlyConfig.enabled && !attackedCell?.uid && isMr3BaseId(baseSave.baseid)) {
       // (Inferno-only, 17 December, the user's "all of the defenders that are around wild monsters outpost currently -
       // change the ownership of those defenders to the outpost they are around": a wild resource outpost or stronghold
@@ -437,6 +461,21 @@ const baseLoadOne: KoaController = async (ctx) => {
           : 0;
         defendersHeld = Math.max(0, Math.min(3, ring.length - taken));
         defendersWild = true;
+        // (18 December, the user's: those of its taken by the attacker: +10% to the attacker's monsters' damage each)
+        attackerDefenders = ring.length
+          ? Math.min(
+              3,
+              await postgres.em.count(WorldMapCell, {
+                $and: [
+                  { $or: ring.map(([dx, dy]) => ({ x: dx, y: dy })) },
+                  { base_type: EnumYardType.FORTIFICATION },
+                  { uid: user.userid },
+                  { map_version: MapRoomVersion.V3 },
+                  { world: user.save!.worldid },
+                ],
+              }),
+            )
+          : 0;
       }
     }
   }
@@ -520,6 +559,11 @@ const baseLoadOne: KoaController = async (ctx) => {
     response.player = { buffs: { 2: totalResourceRate, 10: totalResourceCapacity } };
   }
 
+  // (18 December, the user's: no catapult attacking past reach on Map Room 3: the game takes the catapult away)
+  if (infernoOnlyConfig.enabled && type === BaseMode.ATTACK && mapversion === MapRoomVersion.V3 && mr3FarAttack(user.userid, String(baseid))) {
+    (response as Record<string, unknown>).io_mr3_far = 1;
+  }
+
   if (defendersHeld > 0) {
     (response as Record<string, unknown>).io_mr3_defenders = { count: defendersHeld, towers: defendersHeld * DEFENDER_TOWER_BONUS, wild: defendersWild ? 1 : 0 };
   }
@@ -545,7 +589,12 @@ const baseLoadOne: KoaController = async (ctx) => {
   }
 
   if (type === BaseMode.ATTACK && mapversion === MapRoomVersion.V3) {
-    if (totalStrongholdBonus > 0) response.attackingplayer = { buffs: { 5: totalStrongholdBonus } };
+    // (18 December, the user's: the strongholds' bonus is the monsters' speed (12); the defenders round the place
+    // attacked that the attacker holds add to their damage (5))
+    const buffs: Record<number, number> = {};
+    if (totalStrongholdBonus > 0) buffs[12] = totalStrongholdBonus;
+    if (attackerDefenders > 0) buffs[5] = attackerDefenders * DEFENDER_ATTACK_BONUS;
+    if (Object.keys(buffs).length) response.attackingplayer = { buffs };
   }
 
   // Inferno-only: the cheat detector notes what the yard attacked holds, the most its loot can be (services/anticheat/lootChecks.ts)

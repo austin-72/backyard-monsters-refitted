@@ -6,7 +6,7 @@ import { Bookmark, EnumYardType, IMapRoomCell, KEYS, LOGIN, PLEASEWAIT, MapRoom3
 
 export class MapRoom3Data extends ASObject {
     static {
-        as3.fields(this, { m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0 });
+        as3.fields(this, { ioFromCache: false, ioHeader: null, m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0 });
     }
 
     private static readonly CELL_LOAD_BUFFER_X: int = 30;
@@ -48,6 +48,10 @@ export class MapRoom3Data extends ASObject {
             // (18 December, night: no list of 160,000 empty cells' data made to be read once: each cell with none is
             // made empty, UpdateCellCreation)
             serverData.data = [];
+        }
+        // (Inferno-only, admintester's #187: the header kept with the opening's cells, MapRoom3Data.ioCacheSave)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioHeader = serverData;
         }
         this.m_Width = serverData.width | 0;
         this.m_Height = serverData.height | 0;
@@ -173,6 +177,14 @@ export class MapRoom3Data extends ASObject {
             as3.vsetLength(this.m_PlayerOwnedCells, 0);
         }
         this.m_InitialCentrePoint = param1;
+        // (Inferno-only, admintester's #187: from the kept copy, if there is one: asked for again once the map is up)
+        if (GLOBAL.INFERNO_ONLY && !MapRoom3Data.DEBUG_WORLD_ID) {
+            let kept: any = MapRoom3Data.ioCacheLoad();
+            if (kept) {
+                this.ioUseCache(kept);
+                return;
+            }
+        }
         let _loc2_: any[] = [];
         if (MapRoom3Data.DEBUG_WORLD_ID) {
             _loc2_.push(["worldid", MapRoom3Data.DEBUG_WORLD_ID]);
@@ -323,6 +335,168 @@ export class MapRoom3Data extends ASObject {
         }
         this.ioInitTries = 0;
         this.m_InitialCellData = serverData;
+        // (Inferno-only, admintester's #187: the next opening's copy)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3Data.ioCacheSave(this.ioHeader, this.m_InitialPlayerCellData, serverData);
+        }
+    }
+
+    // ---- Inferno-only (18 December, admintester's #187, "the maps loads in too slowly, mr2 loads in instantly showing a
+    // cached version before everything updates. I would like to do a similar thing with MR3 and in the same way to keep it
+    // light and fast"): the last opening's three answers (the header, the player's own places, the cells round where it
+    // opened) kept, in memory and in the browser (localStorage, per account), and the map opened from them at once; the
+    // three asked for again behind it and taken as any later answer is (ParseCellData), then kept for the next time. As
+    // Map Room 2's snapshot (IoMapSnapshot): what shows first may be a few minutes old, and is brought up to date at once.
+
+    /** The header this map was made from (kept with the cells). */
+    private ioHeader: any;
+
+    /** Made from the kept copy: its answers asked for again once the map is up (ioRefresh). */
+    public ioFromCache: boolean;
+
+    private static readonly IO_CACHE_VERSION: int = 1;
+
+    /** Kept in the browser only up to this (characters): past it, in memory alone. */
+    private static readonly IO_CACHE_MAX: int = 2500000;
+
+    private static ioCacheMem: any = null;
+
+    private static ioCacheKey(): string {
+        return "io_mr3_open_" + LOGIN._playerID;
+    }
+
+    /** The kept copy for this account, or null. */
+    public static ioCacheLoad(): any {
+        let key: string = MapRoom3Data.ioCacheKey();
+        let c: any = MapRoom3Data.ioCacheMem;
+        if (!c || c.key !== key) {
+            c = null;
+            try {
+                let raw: string = window.localStorage.getItem(key);
+                c = raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                c = null;
+            }
+            if (c) {
+                c.key = key;
+                MapRoom3Data.ioCacheMem = c;
+            }
+        }
+        if (!c || c.v !== MapRoom3Data.IO_CACHE_VERSION || !c.header || !c.player || !c.cells || MapRoom3Data.ioNoCells(c.player) || MapRoom3Data.ioNoCells(c.cells)) {
+            return null;
+        }
+        return c;
+    }
+
+    public static ioCacheSave(header: any, player: any, cells: any): void {
+        if (!header || MapRoom3Data.ioNoCells(player) || MapRoom3Data.ioNoCells(cells) || MapRoom3Data.DEBUG_WORLD_ID) {
+            return;
+        }
+        let key: string = MapRoom3Data.ioCacheKey();
+        let h: any = {};
+        for (let k in header) {
+            if (k != "data") {
+                h[k] = header[k];
+            }
+        }
+        let c: any = { "v": MapRoom3Data.IO_CACHE_VERSION, "header": h, "player": player, "cells": cells, "at": Date.now() };
+        MapRoom3Data.ioCacheMem = c;
+        try {
+            let raw: string = JSON.stringify(c);
+            if (raw.length <= MapRoom3Data.IO_CACHE_MAX) {
+                window.localStorage.setItem(key, raw);
+            } else {
+                window.localStorage.removeItem(key);
+            }
+        } catch (e) {
+        }
+        c.key = key;
+    }
+
+    /** The kept copy's bookmarks (BookmarksManager.SaveBookmarks), so the next opening shows them as they are now. */
+    public static ioCacheBookmarks(bookmarks: any): void {
+        let c: any = MapRoom3Data.ioCacheLoad();
+        if (!c) {
+            return;
+        }
+        c.header.io_bookmarks = bookmarks;
+        MapRoom3Data.ioCacheSave(c.header, c.player, c.cells);
+    }
+
+    /** Thrown away: the home moved (MapRoomManager.ioMr3Moved), or the copy disagrees with the server's header. */
+    public static ioCacheDrop(): void {
+        MapRoom3Data.ioCacheMem = null;
+        try {
+            window.localStorage.removeItem(MapRoom3Data.ioCacheKey());
+        } catch (e) {
+        }
+    }
+
+    /** The opening's two answers from the kept copy (MapRoom3.ioOpenFromCache): the map can show at once. */
+    public ioUseCache(c: any): void {
+        this.ioFromCache = true;
+        this.m_InitialPlayerCellData = c.player;
+        this.m_InitialCellData = c.cells;
+        if (this.m_InitialCentrePoint == null) {
+            let first: any = c.player.celldata[0];
+            this.m_InitialCentrePoint = first ? new Point(first.x | 0, first.y | 0) : null;
+        }
+    }
+
+    /**
+     * Once the map is up from the kept copy: its two answers asked for again (the player's places taken from the one
+     * asked for as the map started to open, ioPrefetchInit, if it came), taken as any later answer (ParseCellData), and
+     * kept for the next time.
+     */
+    public ioRefresh(): void {
+        if (!this.ioFromCache) {
+            return;
+        }
+        this.ioFromCache = false;
+        let gotPlayer = (player: any): void => {
+            if (MapRoom3Data.ioNoCells(player) || player.celldata.length == 0) {
+                return;
+            }
+            this.ParseCellData(player);
+            let at: any = player.celldata[0];
+            let ids: any[] = [];
+            for (let x: int = (at.x - MapRoom3Data.CELL_LOAD_BUFFER_X) | 0; x <= at.x + MapRoom3Data.CELL_LOAD_BUFFER_X; x++) {
+                for (let y: int = (at.y - MapRoom3Data.CELL_LOAD_BUFFER_Y) | 0; y <= at.y + MapRoom3Data.CELL_LOAD_BUFFER_Y; y++) {
+                    if (x >= 0 && y >= 0 && x < this.m_Width && y < this.m_Height) {
+                        ids.push(MapRoomManager.instance.CalculateCellId(x, y));
+                    }
+                }
+            }
+            new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), [["cellids", JSON.stringify(ids)], ["token", LOGIN.token]], (cells: any): void => {
+                if (MapRoom3Data.ioNoCells(cells)) {
+                    return;
+                }
+                this.ParseCellData(cells);
+                MapRoom3Data.ioCacheSave(this.ioHeader, player, cells);
+            }, (e: any = null): void => {});
+        };
+        let pre: any = MapRoom3Data.ioPre;
+        if (pre && pre.data && getTimer() - pre.at < 10000) {
+            MapRoom3Data.ioPre = null;
+            gotPlayer(pre.data);
+            return;
+        }
+        if (pre && pre.busy) {
+            // (still coming: taken when it does)
+            let wait: any = { "OnInitialPlayerCellDataLoaded": gotPlayer, "ioInitFailed": (e: any = null): void => {} };
+            pre.waiting = wait;
+            return;
+        }
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "initworldmap", [["token", LOGIN.token]], gotPlayer, (e: any = null): void => {});
+    }
+
+    /** The header asked for behind a map opened from the kept copy: kept with the cells for the next time. */
+    public ioFreshHeader(header: any): void {
+        this.ioHeader = header;
+        let c: any = MapRoom3Data.ioCacheLoad();
+        if (c) {
+            MapRoom3Data.ioCacheSave(header, c.player, c.cells);
+        }
     }
 
     public ParseInitialCellData(): void {

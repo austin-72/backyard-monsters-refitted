@@ -798,6 +798,7 @@ export { ResourceCapacityBaseBuff } from "./com/monsters/baseBuffs/buffs/Resourc
 export { TowerDamageBuff } from "./com/monsters/baseBuffs/buffs/TowerDamageBuff";
 export { MonsterDamageBuff } from "./com/monsters/baseBuffs/buffs/monsterDamageBuffs/MonsterDamageBuff";
 export { MonsterAttackDamageBuff } from "./com/monsters/baseBuffs/buffs/monsterDamageBuffs/MonsterAttackDamageBuff";
+export { MonsterSpeedBuff } from "./com/monsters/baseBuffs/buffs/MonsterSpeedBuff";
 export { MonsterDefenseDamageBuff } from "./com/monsters/baseBuffs/buffs/monsterDamageBuffs/MonsterDefenseDamageBuff";
 export { BasePlanner } from "./com/monsters/baseplanner/BasePlanner";
 export { BasePlannerService } from "./com/monsters/baseplanner/BasePlannerService";

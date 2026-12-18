@@ -2759,18 +2759,22 @@ export class UI_TOP extends UI_TOP_CLIP {
             pic.addChild(image);
         });
         // (>>: the list)
-        let nextAt: number = 1e9;
+        // (where >> begins, kept on the counter: the map's own narrows it, admintester's #186)
+        (b as any).ioNextAt = 1e9;
         if (next) {
             let nb: Bitmap = UI_TOP.ioSnap(next);
-            nextAt = nb.x - 4;
+            (b as any).ioNextAt = nb.x - 4;
+            (b as any).ioNext = nb;
             b.addChild(nb);
         }
+        (b as any).ioHit = null;
         // (the whole counter answers: its tip over it, the list on a click)
         let hit: Sprite = new Sprite();
         hit.graphics.beginFill(0xFFFFFF, 0);
         hit.graphics.drawRect(0, 0, hitClip ? hitClip.width : 136, hitClip ? hitClip.height : 33);
         hit.graphics.endFill();
         hit.buttonMode = true;
+        (b as any).ioHit = hit;
         b.addChild(hit);
         hit.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
             UI_TOP.ioTip(b, KEYS.Get(inMap ? (kind == "s" ? "io_mr3_hud_s_tip" : "io_mr3_hud_r_tip") : kind == "s" ? "io_mr3_held_s_tip" : "io_mr3_held_r_tip"), "right");
@@ -2780,7 +2784,7 @@ export class UI_TOP extends UI_TOP_CLIP {
         });
         hit.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
             UI_TOP.ioTipHide();
-            if (inMap && e.localX < nextAt && MapRoom3.mapRoom3WindowHUD) {
+            if (inMap && e.localX < (b as any).ioNextAt && MapRoom3.mapRoom3WindowHUD) {
                 MapRoom3.mapRoom3WindowHUD.ioHeldNext(kind);
                 return;
             }
