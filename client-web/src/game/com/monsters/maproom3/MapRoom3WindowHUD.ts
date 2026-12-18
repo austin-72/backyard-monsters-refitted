@@ -659,10 +659,12 @@ export class MapRoom3WindowHUD extends Sprite {
         if (part && part.numChildren && this.ioStacked) {
             let bg: any = bar.numChildren ? bar.getChildAt(0) : null;
             let w: number = bg ? bg.width - 2 : 135;
+            let n: int = 0;
             for (let i: int = 0; i < this.m_ResourcesDisplay.numChildren; i++) {
                 let p: any = this.m_ResourcesDisplay.getChildAt(i);
                 if (p && p.tR && p.mcBar) {
-                    this.ioWiden(p, w);
+                    n++;
+                    this.ioWiden(p, w, n);
                 }
             }
         }
@@ -673,7 +675,7 @@ export class MapRoom3WindowHUD extends Sprite {
      * part and its right end (40 pixels) kept whole, a column from its middle repeated between; its bar and number as much
      * longer.
      */
-    private ioWiden(p: any, w: number): void {
+    private ioWiden(p: any, w: number, n: int = 0): void {
         if (p.ioWidened) {
             return;
         }
@@ -702,10 +704,60 @@ export class MapRoom3WindowHUD extends Sprite {
         let at: int = p.getChildIndex(bg);
         p.removeChild(bg);
         p.addChildAt(pic, at);
+        // (admintester's #199, "add the green + buttons that are there in the main yard ui": the yard's own +, where the
+        // yard has it (its bar and number as long as the yard's then), buying that resource as the yard's does
+        // (UI_TOP.Topup: the store's resource packs))
+        let plus: Sprite = n >= 1 && n <= 4 ? this.ioPlus(n) : null;
+        if (plus) {
+            plus.x = pic.x + to - 26;
+            plus.y = 5;
+            p.addChild(plus);
+            this.m_ResourcesDisplay.mouseChildren = true;
+            p.ioShown = null;
+            return;
+        }
         let more: number = to - sw;
         p.ioBarW = MapRoom3WindowHUD.REOURCE_BAR_WIDTH + more;
         p.tR.width += more;
         p.ioShown = null;
+    }
+
+    /** Inferno-only (#199): the yard's green + of resource `n` (its picture, from the yard's top bar or its art), a button. */
+    private ioPlus(n: int): Sprite {
+        let top: any = UI2._top;
+        let src: any = top && top.mc && top.mc["mcR" + n] ? top.mc["mcR" + n].bAdd : null;
+        if (!src) {
+            try {
+                if (!MapRoom3WindowHUD.ioTopArt) {
+                    MapRoom3WindowHUD.ioTopArt = new UI_TOP_CLIP();
+                    MapRoom3WindowHUD.ioTopArt.gotoAndStop("build");
+                }
+                let art: any = MapRoom3WindowHUD.ioTopArt;
+                let mc: any = art.mc ? art.mc : art;
+                src = mc["mcR" + n] ? mc["mcR" + n].bAdd : null;
+            } catch (e) {
+                src = null;
+            }
+        }
+        if (!src) {
+            return null;
+        }
+        let r: Rectangle = src.getBounds(src);
+        let bd: BitmapData = new BitmapData(Math.max(1, Math.ceil(r.width) + 2), Math.max(1, Math.ceil(r.height) + 2), true, 0);
+        bd.draw(src, new Matrix(1, 0, 0, 1, -r.x + 1, -r.y + 1), null, null, null, true);
+        let b: Sprite = new Sprite();
+        let pic: Bitmap = new Bitmap(bd);
+        pic.smoothing = true;
+        b.addChild(pic);
+        b.name = "ioMr3Plus" + n;
+        b.buttonMode = true;
+        b.mouseChildren = false;
+        b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+            e.stopPropagation();
+            let f: Function = UI_TOP.prototype.Topup.call(top || {}, n);
+            f(e);
+        });
+        return b;
     }
 
     /**
