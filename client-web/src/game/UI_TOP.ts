@@ -2644,7 +2644,9 @@ export class UI_TOP extends UI_TOP_CLIP {
         }
         if (!this._ioMr3Bars) {
             // (admintester's #165, "Switch out defenders for resource outposts")
-            this._ioMr3Bars = [this.ioMr3HeldBar(box, "s", "worldmap/icons/guard_tower.png"), this.ioMr3HeldBar(box, "r", "worldmap/icons/resource_cell.png")];
+            // (admintester's #167: "stronghold and resource outpost logos need to be the inferno colored variants": Map Room 3's
+            // own Inferno pictures, MapRoom3AssetCache's worldmap/inferno/)
+            this._ioMr3Bars = [this.ioMr3HeldBar(box, "s", "worldmap/inferno/icons/guard_tower.png"), this.ioMr3HeldBar(box, "r", "worldmap/inferno/icons/resource_cell.png")];
         }
         let held: any = null;
         try {
@@ -2724,10 +2726,19 @@ export class UI_TOP extends UI_TOP_CLIP {
             if (!bmd) {
                 return;
             }
-            let crop: Rectangle = bmd.getColorBoundsRect(0xFF000000, 0, false);
-            if (crop.width < 2 || crop.height < 2) {
-                crop = new Rectangle(0, 0, bmd.width, bmd.height);
+            // (#167, "stronghold icon is too small": cut to the picture itself, not its faint glow round it)
+            let x0: int = bmd.width, y0: int = bmd.height, x1: int = -1, y1: int = -1;
+            for (let py: int = 0; py < bmd.height; py++) {
+                for (let px: int = 0; px < bmd.width; px++) {
+                    if ((bmd.getPixel32(px, py) >>> 24) > 0x50) {
+                        if (px < x0) x0 = px;
+                        if (px > x1) x1 = px;
+                        if (py < y0) y0 = py;
+                        if (py > y1) y1 = py;
+                    }
+                }
             }
+            let crop: Rectangle = x1 >= x0 && y1 >= y0 ? new Rectangle(x0, y0, x1 - x0 + 1, y1 - y0 + 1) : new Rectangle(0, 0, bmd.width, bmd.height);
             let cut: BitmapData = new BitmapData(crop.width | 0, crop.height | 0, true, 0);
             cut.copyPixels(bmd, crop, new Point(0, 0));
             let image: Bitmap = new Bitmap(cut);

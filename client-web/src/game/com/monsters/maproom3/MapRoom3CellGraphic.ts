@@ -8,7 +8,7 @@ import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapR
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
-        as3.fields(this, { m_Cell: null, m_TileBitmap: null, m_BackgroundLayer: null, m_CellOverlayLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_HighlightLayer: null, m_IconLayer: null, m_LineLayer: null, m_InfoLayer: null, m_Hitbox: null, m_BuffEffect: null, m_CellIndex: 0, m_Selected: false, m_Mousedover: false, ioBuff: null, ioBuffFrames: null, ioDrawnKey: null, ioMainIcon: null, ioFire: null, ioFireFrames: null, ioFirePhase: 0 });
+        as3.fields(this, { m_Cell: null, m_TileBitmap: null, m_BackgroundLayer: null, m_CellOverlayLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_HighlightLayer: null, m_IconLayer: null, m_LineLayer: null, m_InfoLayer: null, m_Hitbox: null, m_BuffEffect: null, m_CellIndex: 0, m_Selected: false, m_Mousedover: false, ioBuff: null, ioBuffFrames: null, ioDrawnKey: null, ioMainIcon: null, ioFire: null, ioFireFrames: null, ioFirePhase: 0, ioShield: null });
     }
 
     public static readonly HEX_WIDTH: number = 104;
@@ -755,6 +755,7 @@ export class MapRoom3CellGraphic extends Sprite {
     }
 
     private DrawIconLayer(): void {
+        this.ioShield = null;
         let _loc3_: Bitmap = null;
         let _loc4_: Bitmap = null;
         let _loc1_: Bitmap = null;
@@ -799,10 +800,24 @@ export class MapRoom3CellGraphic extends Sprite {
         if (_loc1_ != null) {
             _loc1_.x = Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc1_.width) * 0.5);
             _loc1_.y = Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc1_.height) * 0.5);
+            // (Inferno-only, 17 December, late, admintester's #174/#175: "resource outpost (stronghold) should be moved up
+            // to be centered in the hexagon art around it": inside the full barrier, its foot on the ring's middle)
+            if (GLOBAL.INFERNO_ONLY && _loc2_) {
+                _loc1_.y -= MapRoom3CellGraphic.IO_IN_BARRIER_UP;
+            }
             this.m_IconLayer.addChildAt(_loc1_, 0);
         }
         // (Inferno-only, 17 December: the place's own picture, for the ring round its foot: DrawHighlightLayer)
         this.ioMainIcon = _loc1_;
+        // (Inferno-only, 17 December, late, admintester's #173: "damage bubble isnt sitting correctly": the bubble round
+        // the place's picture, its floor on the picture's foot, not on the middle of the cell)
+        if (GLOBAL.INFERNO_ONLY && this.ioShield && _loc1_ != null && _loc1_.bitmapData != null) {
+            let sf: any = this.ioMainFoot();
+            if (sf) {
+                this.ioShield.x = Math.round(_loc1_.x + sf.cx - this.ioShield.width * 0.5);
+                this.ioShield.y = Math.round(_loc1_.y + sf.by - MapRoom3CellGraphic.IO_SHIELD_FLOOR);
+            }
+        }
         // (17 December: a wrecked place burning, over its picture, its foot on the picture's)
         if (GLOBAL.INFERNO_ONLY && this.m_Cell.isDestroyed && _loc1_ != null && _loc1_.bitmapData != null) {
             let ft: any = MapRoom3CellGraphic.ioFoot(_loc1_.bitmapData);
@@ -975,11 +990,21 @@ export class MapRoom3CellGraphic extends Sprite {
         }
     }
 
+    /** Inferno-only: the damage protection's bubble drawn on this place (placed on its picture's foot, DrawIconLayer). */
+    private ioShield: Bitmap;
+
+    /** Inferno-only: how far up a place's picture goes inside its full barrier (#174/#175). */
+    private static readonly IO_IN_BARRIER_UP: number = 16;
+
+    /** Inferno-only: the bubble's floor, from its picture's top (damage_protection.png: the rim's middle). */
+    private static readonly IO_SHIELD_FLOOR: number = 70;
+
     private DrawDamageProtectionIcon(): void {
         let _loc1_: Bitmap = new Bitmap(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_ICON_DAMAGE_PROTECTION));
         _loc1_.x = Math.round((MapRoom3CellGraphic.HEX_WIDTH - _loc1_.width) * 0.5);
         _loc1_.y = Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc1_.height) * 0.5);
         this.m_IconLayer.addChild(_loc1_);
+        this.ioShield = _loc1_;
     }
 
     private DrawBuffedEffect(): void {

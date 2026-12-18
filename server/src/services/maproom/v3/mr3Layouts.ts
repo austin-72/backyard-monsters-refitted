@@ -125,13 +125,42 @@ export const mr3Design = (key: string): { buildingdata: BuildingData; defenders:
   return d ? { buildingdata: structuredClone(d.buildingdata), defenders: d.defenders ? structuredClone(d.defenders) : null } : null;
 };
 
+/** The hearts of Map Room 3's structures: the Stronghold (138), the Resource Outpost (139), the Defender (140). */
+const MR3_HEARTS = [138, 139, 140];
+
+/**
+ * (17 December, late, admintester's #159 and #168-#172: "this is the incorrect resource outpost building", "...
+ * stronghold building": an Under Hall, or an Outpost's hall, where the Resource Outpost or the Stronghold should be.) The
+ * Designer saved Map Room 3's layouts with the game's Under Hall in the heart's place (a yard in the Designer is a main
+ * yard to the game, which gives it one): a structure's heart comes back from the stock layout, where the admin put it.
+ */
+export const mr3KeepHeart = (stock: BuildingData, design: BuildingData): BuildingData => {
+  const heart = Object.entries(stock).find(([, b]) => MR3_HEARTS.includes(Number(b.t)));
+  if (!heart) return design;
+  const [, h] = heart;
+  if (Object.values(design).some((b) => Number(b.t) === Number(h.t))) return design;
+  const out = { ...design };
+  // (in the hall's place: the Under Hall or Outpost hall the Designer put there; else where the stock heart stands)
+  const at = Object.entries(out).find(([, b]) => Number(b.t) === 14 || Number(b.t) === 112);
+  if (at) out[at[0]] = { ...at[1], t: h.t, l: h.l };
+  else {
+    // (the game takes building "0" for the yard's heart: what stood there moves to a new number)
+    if (out["0"]) {
+      const free = Math.max(0, ...Object.keys(out).map(Number).filter((n) => Number.isFinite(n))) + 1;
+      out[String(free)] = { ...out["0"], id: free };
+    }
+    out["0"] = { ...h, id: 0 };
+  }
+  return out;
+};
+
 /** The yard a place of this layout is made as: the stock one with the admin's layout and monsters on it. */
 export const mr3Yard = (key: string): (SaveData & { buildingdata: BuildingData }) | null => {
   const stock = mr3StockYard(key);
   if (!stock) return null;
   const design = mr3Design(key);
   if (!design) return stock;
-  let out = { ...stock, buildingdata: design.buildingdata, buildinghealthdata: {} } as SaveData & { buildingdata: BuildingData };
+  let out = { ...stock, buildingdata: mr3KeepHeart(stock.buildingdata, design.buildingdata), buildinghealthdata: {} } as SaveData & { buildingdata: BuildingData };
   if (design.defenders) out = { ...out, monsters: design.defenders.monsters, academy: design.defenders.academy } as typeof out;
   return out;
 };

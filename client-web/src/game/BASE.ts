@@ -1832,7 +1832,10 @@ export class BASE extends ASObject {
             BASE._buildingData["0"].t = 14;
         }
 
-        if (BASE.isOutpostMapRoom2Only && BASE._buildingData.hasOwnProperty("0") && BASE._buildingData["0"].t !== 112) {
+        // (Inferno-only, 17 December, late, admintester's #159, #170, #172: "this is the incorrect resource outpost (stronghold)
+        // building": one's own Map Room 3 place is an outpost to the game, which gave it an Outpost's hall in place of its
+        // Resource Outpost or Stronghold)
+        if (BASE.isOutpostMapRoom2Only && BASE._buildingData.hasOwnProperty("0") && BASE._buildingData["0"].t !== 112 && !(GLOBAL.INFERNO_ONLY && BASE.ioMr3HeartType(BASE._buildingData["0"].t))) {
             BASE._buildingData["0"].t = 112;
         }
 
@@ -5981,13 +5984,22 @@ export class BASE extends ASObject {
         return !GLOBAL.INFERNO_ONLY && (BASE.m_yardType == EnumYardType.INFERNO_OUTPOST || BASE.m_yardType == EnumYardType.INFERNO_YARD);
     }
 
-    /** Inferno-only: a Map Room 3 structure's heart (the Stronghold, the Resource Outpost, the Defender) on a wild yard. */
-    public static ioMr3Heart(param1: any): boolean {
+    /** Inferno-only: a Map Room 3 structure's heart's type (the Stronghold, the Resource Outpost, the Defender). */
+    public static ioMr3HeartType(param1: any): boolean {
         let t: int = Number(param1) | 0;
-        if (!GLOBAL.INFERNO_ONLY || (t !== GuardTower.k_TYPE && t !== ResourceOutpost.k_TYPE && t !== OutpostDefender.k_TYPE)) {
+        return GLOBAL.INFERNO_ONLY && (t === GuardTower.k_TYPE || t === ResourceOutpost.k_TYPE || t === OutpostDefender.k_TYPE);
+    }
+
+    /**
+     * Inferno-only: a Map Room 3 structure's heart (the Stronghold, the Resource Outpost, the Defender) on a wild yard;
+     * (17 December, late) and in the Designer, so a Map Room 3 layout shows (and is saved with) its own heart, not an
+     * Under Hall (admintester's #168-#172).
+     */
+    public static ioMr3Heart(param1: any): boolean {
+        if (!BASE.ioMr3HeartType(param1)) {
             return false;
         }
-        return GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.IWMVIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.IWMATTACK;
+        return GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.IWMVIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.IWMATTACK || GLOBAL.ioDesignMode();
     }
 
     public static get isMainYard(): boolean {

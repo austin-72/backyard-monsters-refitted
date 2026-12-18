@@ -11,7 +11,7 @@ import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { getDefaultBaseData } from "../../game-data/getDefaultBaseData.js";
 import { descentTemplate, molochStock } from "../../game-data/tribes/devil/molochStrongholds.js";
 import { tribeTemplate } from "../maproom/v2/tribeSaveV2.js";
-import { isMr3BaseId, mr3Layout, mr3Layouts, mr3StockYard } from "../maproom/v3/mr3Layouts.js";
+import { isMr3BaseId, mr3KeepHeart, mr3Layout, mr3Layouts, mr3StockYard } from "../maproom/v3/mr3Layouts.js";
 import { MOLOCH_WMID } from "../maproom/v2/tribeForCell.js";
 import { OUTPOST_BUILDINGS } from "../maproom/v2/playerKits.js";
 import { renderKitPictures, type KitBuilding } from "../kits/kitPreview.js";
@@ -378,6 +378,8 @@ const stockLayout = (kind: Kind, key: string): BuildingData => {
 const currentLayout = (kind: Kind, key: string): BuildingData => {
   if (kind === "kit") return kitToYard(readKits().kits[Number(key) - 1]);
   const design = getDesign(kind, key);
+  // (17 December, late: a Map Room 3 structure's heart, the Stronghold, Resource Outpost or Defender, kept: mr3KeepHeart)
+  if (design && kind === "mr3") return mr3KeepHeart(stockLayout(kind, key), structuredClone(design.buildingdata));
   return design ? structuredClone(design.buildingdata) : stockLayout(kind, key);
 };
 
@@ -630,7 +632,7 @@ const draftOf = async (admin: User, baseid: string) => {
  */
 export const publishDesign = async (admin: User, baseid: string, force = false) => {
   const { kind, key, draft } = await draftOf(admin, baseid);
-  const buildingdata = cleanBuildings((draft.buildingdata ?? {}) as BuildingData);
+  let buildingdata = cleanBuildings((draft.buildingdata ?? {}) as BuildingData);
   const buildings = count(buildingdata);
   if (buildings === 0) throw new DesignError("The layout is empty.");
 
@@ -665,6 +667,8 @@ export const publishDesign = async (admin: User, baseid: string, force = false) 
   if (before && !same({ b: before.buildingdata, m: before.defenders }, { b: buildingdata, m: defenders })) {
     await addHistory(kind, key, before.buildingdata, before.defenders, before.updatedBy, before.updatedAt);
   }
+  // (17 December, late: a Map Room 3 layout saved with its structure's heart, not the Under Hall the game gave the draft)
+  if (kind === "mr3") buildingdata = mr3KeepHeart(stockLayout(kind, key), buildingdata);
   await saveDesign(kind, key, buildingdata, admin.username, defenders);
   await setDraftBase(baseid, inUse(kind, key).fp);
   const housed = Object.values(defenders.monsters).reduce((a, b) => a + b, 0);
