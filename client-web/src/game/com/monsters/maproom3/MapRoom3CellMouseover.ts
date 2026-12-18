@@ -230,6 +230,155 @@ export class MapRoom3CellMouseover extends Sprite {
 
     private ioPanel: Shape;
 
+    /**
+     * Inferno-only (18 December, admintester's #197, "Change to: Kozumodeus (10) / Resource Outpost - 7.2k/hour / In reach
+     * / +300% tower damage (3/3 defenders) / +20% damage and +10% speed. Make the profile picture thing reach all the way
+     * to the bottom but it still has to be a perfect square"; the user's configurator's settings): how the place's card is
+     * laid out. `order`: the lines under the name, each shown only where it says something: kind (the place's kind, with
+     * its production on resource outposts when `rateOnKind`), rate (the production on a line of its own), alliance,
+     * status (in reach, its price, damaged, protected), tower (its towers' bonus from its defenders), bonus (your monsters'
+     * damage from your defenders round it and speed from your strongholds, on one line), guards (what a defender does).
+     */
+    public static IO_CARD: any = {
+        "minWidth": 200, "textWidth": 190, "minHeight": 56, "pad": 5, "gap": 7, "radius": 6, "border": 2,
+        "nameSize": 11, "lineSize": 10, "leading": 1,
+        "portrait": "full", "portraitSize": 50,
+        "rateOnKind": true, "rateShort": true,
+        "order": ["kind", "alliance", "status", "tower", "bonus", "guards"],
+        "colors": { "panel": "#1A0C06", "edge": "#8A4A26", "name": "#FFFFFF", "kind": "#FFFFFF", "rate": "#FFD27A", "alliance": "#E8C8A0", "tower": "#9FE0FF", "bonus": "#6EC8FF", "guards": "#FFD27A" },
+        "panelAlpha": 0.95
+    };
+
+    /** Inferno-only: the card's lines under the name (IO_CARD). */
+    private ioBody: TextField;
+    /** Inferno-only: the strongholds' speed bonus where the selected place is (the best of yours), for the bonus line. */
+    private ioSpeedPct: int;
+    /** Inferno-only: the portrait's side, as the card lays it out (its pictures come later). */
+    private ioPortraitSize: number;
+
+    /** 7,200 as 7.2k, 1,650,000 as 1.65M. */
+    private static ioShortNum(n: number): string {
+        let f = (v: number, u: string): string => String(Math.round(v * 100) / 100) + u;
+        return n >= 1e6 ? f(n / 1e6, "M") : n >= 1e3 ? f(n / 1e3, "k") : String(n | 0);
+    }
+
+    /** Inferno-only (#197): the card's lines and its size, its portrait a square from its top to its bottom. */
+    private ioLayoutCard(): void {
+        let C: any = MapRoom3CellMouseover.IO_CARD;
+        let c: MapRoom3Cell = this.m_SelectedCell;
+        if (!c || !this.ioPanel) {
+            return;
+        }
+        let rules: any = MapRoom3.ioRules;
+        let esc = (t: string): string => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+        let col = (key: string, t: string): string => "<font color=\"" + (C.colors[key] || "#FFFFFF") + "\">" + t + "</font>";
+        let rate: number = c.cellType == EnumYardType.RESOURCE && !c.isDestroyed && rules && rules.perHour ? Number(rules.perHour[c.baseLevel]) || 0 : 0;
+        let rateText: string = C.rateShort ? MapRoom3CellMouseover.ioShortNum(rate) : GLOBAL.FormatNumber(rate);
+        let lines: any[] = [];
+        for (let key of C.order) {
+            if (key == "kind") {
+                let k: string = esc(this.m_InfoTextCellType.text);
+                lines.push(col("kind", C.rateOnKind && rate > 0 ? KEYS.Get("io_mr3_card_kind_rate", { "v1": k, "v2": rateText }) : k));
+            } else if (key == "rate") {
+                if (rate > 0 && !C.rateOnKind) {
+                    lines.push(col("rate", KEYS.Get("io_mr3_card_gives", { "v1": rateText })));
+                }
+            } else if (key == "alliance") {
+                if (this.m_InfoTextAlliance.parent && this.m_InfoTextAlliance.text) {
+                    lines.push(col("alliance", esc(this.m_InfoTextAlliance.text)));
+                }
+            } else if (key == "status") {
+                let st: string = this.ioStatusLine(c);
+                if (st) {
+                    lines.push(st);
+                }
+            } else if (key == "tower") {
+                if (!c.isDestroyed && (c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.PLAYER)) {
+                    let guards: int = c.ioDefendersGuarding();
+                    if (guards > 0) {
+                        lines.push(col("tower", KEYS.Get("io_mr3_card_defense", { "v1": guards * 100, "v2": guards })));
+                    }
+                }
+            } else if (key == "bonus") {
+                let dmg: int = c.isDestroyed ? 0 : c.ioDefendersMine() * 10;
+                let sp: int = this.ioSpeedPct | 0;
+                if (dmg > 0 && sp > 0) {
+                    lines.push(col("bonus", KEYS.Get("io_mr3_card_bonus_both", { "v1": dmg, "v2": sp })));
+                } else if (dmg > 0) {
+                    lines.push(col("bonus", KEYS.Get("io_mr3_card_bonus_dmg", { "v1": dmg })));
+                } else if (sp > 0) {
+                    lines.push(col("bonus", KEYS.Get("io_mr3_card_bonus_speed", { "v1": sp })));
+                }
+            } else if (key == "guards") {
+                if (c.cellType == EnumYardType.FORTIFICATION && !c.isDestroyed) {
+                    lines.push(col("guards", KEYS.Get("io_mr3_card_guards")));
+                }
+            }
+        }
+        if (!this.ioBody) {
+            let f: TextFormat = new TextFormat();
+            f.font = "Verdana";
+            f.color = 0xFFFFFF;
+            this.ioBody = new TextField();
+            this.ioBody.defaultTextFormat = f;
+            this.ioBody.multiline = true;
+            this.ioBody.wordWrap = true;
+            this.ioBody.selectable = false;
+            this.ioBody.mouseEnabled = false;
+            this.ioBody.filters = [new DropShadowFilter()];
+        }
+        let bf: TextFormat = this.ioBody.defaultTextFormat;
+        bf.size = C.lineSize;
+        bf.leading = C.leading;
+        this.ioBody.defaultTextFormat = bf;
+        let nf: TextFormat = this.m_InfoTextCellName.getTextFormat();
+        nf.size = C.nameSize;
+        this.m_InfoTextCellName.setTextFormat(nf);
+        while (this.m_TextDisplay.numChildren > 0) {
+            this.m_TextDisplay.removeChildAt(0);
+        }
+        this.m_TextDisplay.addChild(this.m_InfoTextCellName);
+        this.ioBody.width = C.textWidth;
+        this.ioBody.htmlText = lines.join("<br>");
+        this.ioBody.height = lines.length ? this.ioBody.textHeight + 6 : 0;
+        if (lines.length) {
+            this.m_TextDisplay.addChild(this.ioBody);
+        }
+        let pad: number = C.pad;
+        let nameH: number = this.m_InfoTextCellName.textHeight + 2;
+        let bodyH: number = lines.length ? this.ioBody.textHeight + 2 : 0;
+        let h: number = Math.ceil(Math.max(C.minHeight, pad + nameH + bodyH + pad));
+        let side: number = C.portrait == "full" ? h - pad * 2 : C.portraitSize;
+        this.ioPortraitSize = side;
+        let tx: number = pad + side + C.gap;
+        this.m_InfoTextCellName.x = tx - 2;
+        this.m_InfoTextCellName.y = pad - 3;
+        this.m_InfoTextCellName.height = nameH + 4;
+        this.ioBody.x = tx - 2;
+        this.ioBody.y = this.m_InfoTextCellName.y + nameH;
+        let tw: number = Math.max(this.m_InfoTextCellName.textWidth + 4, lines.length ? this.ioBody.textWidth + 6 : 0);
+        let w: number = Math.ceil(Math.max(C.minWidth, tx + tw + pad));
+        this.ioBody.width = w - tx;
+        this.ioPanel.graphics.clear();
+        IoMapUi.roundBox(this.ioPanel.graphics, 0, 0, w, h, parseInt(String(C.colors.panel).replace("#", ""), 16), C.panelAlpha, parseInt(String(C.colors.edge).replace("#", ""), 16), C.radius, C.border);
+        this.m_Portrait.x = pad;
+        this.m_Portrait.y = C.portrait == "full" ? pad : Math.round((h - side) * 0.5);
+        if (this.m_WildMonsterPortrait.bitmapData) {
+            this.m_WildMonsterPortrait.width = this.m_WildMonsterPortrait.height = side;
+        }
+        if (this.m_ProfilePicture.content) {
+            this.m_ProfilePicture.width = this.m_ProfilePicture.height = side;
+        }
+        this.m_DamageBarIcon.x = Math.round((side - this.m_DamageBarIcon.width) * 0.5);
+        this.m_DamageBarIcon.y = Math.round(side - this.m_DamageBarIcon.height - 2);
+        if (this.m_AllianceIcon.bitmapData) {
+            this.m_AllianceIcon.x = side - this.m_AllianceIcon.width;
+            this.m_AllianceIcon.y = side - this.m_AllianceIcon.height;
+        }
+        this.m_InfoDisplay.x = -(w * 0.5);
+        this.m_InfoDisplay.y = MapRoom3CellMouseover.INFO_DISPLAY_OFFSET_Y - h;
+    }
+
     private ioExtraLines: int = 0;
 
     /** Inferno-only: the card's panel as tall as its lines and wide enough for them, its pieces placed to match. */
@@ -471,6 +620,10 @@ export class MapRoom3CellMouseover extends Sprite {
         let _loc18_: int = 0;
         this.ClearInfo();
         this.m_SelectedCell = param1;
+        this.ioSpeedPct = 0;
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_InfoTextCellName.width = MapRoom3CellMouseover.IO_CARD.textWidth;
+        }
         if (this.m_SelectedCell == null) {
             return;
         }
@@ -561,6 +714,9 @@ export class MapRoom3CellMouseover extends Sprite {
                 if (param1.isOwnedByPlayer || param1.cellType == EnumYardType.PLAYER || param1.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF || param1.relationship == EnumBaseRelationship.k_RELATIONSHIP_ALLY) {
                     _loc12_ = 0;
                 }
+            }
+            if (GLOBAL.INFERNO_ONLY) {
+                this.ioSpeedPct = _loc12_;
             }
             if (_loc12_ > 0 && _loc13_ > 0 && _loc12_ == _loc13_) {
                 this.m_InfoTextBuff1.htmlText = KEYS.Get("mr3_shbuff_towermonster", { "v1": _loc12_ });
@@ -672,7 +828,7 @@ export class MapRoom3CellMouseover extends Sprite {
             _loc8_++;
         }
         if (GLOBAL.INFERNO_ONLY && this.ioPanel) {
-            this.ioSizeCard(_loc9_ + this.ioExtraLines);
+            this.ioLayoutCard();
         }
     }
 
@@ -696,8 +852,8 @@ export class MapRoom3CellMouseover extends Sprite {
         if (GLOBAL.INFERNO_ONLY && !this.m_ProfilePicture) {
             return;
         }
-        this.m_ProfilePicture.width = MapRoom3CellMouseover.PORTRAIT_WIDTH;
-        this.m_ProfilePicture.height = MapRoom3CellMouseover.PORTRAIT_HEIGHT;
+        this.m_ProfilePicture.width = GLOBAL.INFERNO_ONLY && this.ioPortraitSize > 0 ? this.ioPortraitSize : MapRoom3CellMouseover.PORTRAIT_WIDTH;
+        this.m_ProfilePicture.height = GLOBAL.INFERNO_ONLY && this.ioPortraitSize > 0 ? this.ioPortraitSize : MapRoom3CellMouseover.PORTRAIT_HEIGHT;
     }
 
     private ClearInfo(): void {
@@ -735,8 +891,11 @@ export class MapRoom3CellMouseover extends Sprite {
             return;
         }
         this.m_WildMonsterPortrait.bitmapData = param2;
-        this.m_WildMonsterPortrait.width = MapRoom3CellMouseover.PORTRAIT_WIDTH;
-        this.m_WildMonsterPortrait.height = MapRoom3CellMouseover.PORTRAIT_HEIGHT;
+        this.m_WildMonsterPortrait.width = GLOBAL.INFERNO_ONLY && this.ioPortraitSize > 0 ? this.ioPortraitSize : MapRoom3CellMouseover.PORTRAIT_WIDTH;
+        this.m_WildMonsterPortrait.height = GLOBAL.INFERNO_ONLY && this.ioPortraitSize > 0 ? this.ioPortraitSize : MapRoom3CellMouseover.PORTRAIT_HEIGHT;
+        if (GLOBAL.INFERNO_ONLY) {
+            this.m_WildMonsterPortrait.smoothing = true;
+        }
     }
 
     private OnAllianceIconLoaded(param1: string, param2: BitmapData): void {
@@ -744,8 +903,9 @@ export class MapRoom3CellMouseover extends Sprite {
             return;
         }
         this.m_AllianceIcon.bitmapData = param2;
-        this.m_AllianceIcon.x = MapRoom3CellMouseover.PORTRAIT_WIDTH - this.m_AllianceIcon.width + MapRoom3CellMouseover.ALLIANCE_ICON_OFFSET_X;
-        this.m_AllianceIcon.y = MapRoom3CellMouseover.PORTRAIT_HEIGHT - this.m_AllianceIcon.height + MapRoom3CellMouseover.ALLIANCE_ICON_OFFSET_Y;
+        let ioS: number = GLOBAL.INFERNO_ONLY && this.ioPortraitSize > 0 ? this.ioPortraitSize : MapRoom3CellMouseover.PORTRAIT_WIDTH;
+        this.m_AllianceIcon.x = ioS - this.m_AllianceIcon.width + MapRoom3CellMouseover.ALLIANCE_ICON_OFFSET_X;
+        this.m_AllianceIcon.y = ioS - this.m_AllianceIcon.height + MapRoom3CellMouseover.ALLIANCE_ICON_OFFSET_Y;
     }
 
     private OnScoutAttackClicked(param1: MouseEvent): void {

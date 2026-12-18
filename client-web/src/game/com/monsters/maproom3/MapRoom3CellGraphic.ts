@@ -1130,11 +1130,13 @@ export class MapRoom3CellGraphic extends Sprite {
             }
         }
         let _loc5_: SpriteData = null;
-        // (#191: purple, full, for a defender not yours beside a place of yours: it helps someone else hold your place
-        // (or, wild, still stands against you))
+        // (#191, all of it: "highlight defenders around your own strongholds or your own resource outposts in RED ...
+        // Highlight in purple instead if they also to be highlighted in blue. Once you own them turn off the highlight
+        // entirely": red for a defender not yours beside a place of yours, purple where your stronghold's blue is on it too;
+        // none once it's yours (ioHurtsMine: not the player's))
         let ioHurt: boolean = GLOBAL.INFERNO_ONLY && this.m_Cell.ioHurtsMine();
         if (ioHurt) {
-            _loc5_ = MapRoom3AssetCache.instance.GetStrongholdBuffEffectMixed();
+            _loc5_ = _loc2_ ? MapRoom3AssetCache.instance.GetStrongholdBuffEffectMixed() : MapRoom3AssetCache.instance.GetStrongholdBuffEffectEnemy();
             _loc2_ = true;
         } else if (_loc2_ && _loc1_) {
             _loc5_ = MapRoom3AssetCache.instance.GetStrongholdBuffEffectMixed();

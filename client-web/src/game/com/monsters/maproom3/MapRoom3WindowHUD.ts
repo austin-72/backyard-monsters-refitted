@@ -1,10 +1,10 @@
 import * as as3 from "as3";
 import { Vector, int, uint } from "as3";
-import { Bitmap, BitmapData, Sprite, StageDisplayState } from "flash/display";
+import { Bitmap, BitmapData, DisplayObject, Shape, Sprite, StageDisplayState } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
-import { Point, Rectangle } from "flash/geom";
+import { Matrix, Point, Rectangle } from "flash/geom";
 import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, UI_TOP, UI_TOP_CLIP, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
@@ -604,7 +604,7 @@ export class MapRoom3WindowHUD extends Sprite {
                     display.tR.htmlText = "<font size='" + size + "'><b>" + ioNum + "</b></font>";
                 }
             }
-            display.mcBar.width = MapRoom3WindowHUD.REOURCE_BAR_WIDTH * _loc4_;
+            display.mcBar.width = (GLOBAL.INFERNO_ONLY && display.ioBarW ? display.ioBarW : MapRoom3WindowHUD.REOURCE_BAR_WIDTH) * _loc4_;
             _loc1_++;
         }
     }
@@ -653,13 +653,59 @@ export class MapRoom3WindowHUD extends Sprite {
             this.ioHeldBars[i].x = Math.round(this.m_ResourcesDisplay.x + dx);
             this.ioHeldBars[i].y = this.m_ResourcesDisplay.y + 5 + MapRoom3WindowHUD.IO_ROW * (4 + i);
         }
-        // (admintester's #186, "shorten these two to match the width of the resource bars": once the resources are there)
+        // (admintester's #186, "shorten these two to match the width of the resource bars", then #196, "make the
+        // resources and outpost bars in MR3 as long as in the main yard": the counters as the yard's, and the resources
+        // made as long as them (ioWiden))
         if (part && part.numChildren && this.ioStacked) {
-            let w: number = part.getChildAt(0).width;
-            for (let b of this.ioHeldBars) {
-                this.ioNarrow(b, w);
+            let bg: any = bar.numChildren ? bar.getChildAt(0) : null;
+            let w: number = bg ? bg.width - 2 : 135;
+            for (let i: int = 0; i < this.m_ResourcesDisplay.numChildren; i++) {
+                let p: any = this.m_ResourcesDisplay.getChildAt(i);
+                if (p && p.tR && p.mcBar) {
+                    this.ioWiden(p, w);
+                }
             }
         }
+    }
+
+    /**
+     * Inferno-only (admintester's #196): a resource row's background `w` wide, as the yard's: the picture of it, its left
+     * part and its right end (40 pixels) kept whole, a column from its middle repeated between; its bar and number as much
+     * longer.
+     */
+    private ioWiden(p: any, w: number): void {
+        if (p.ioWidened) {
+            return;
+        }
+        let bg: DisplayObject = p.numChildren ? p.getChildAt(0) : null;
+        if (!bg || !(bg instanceof Shape) || !(w > bg.width + 2)) {
+            return;
+        }
+        p.ioWidened = true;
+        let r: Rectangle = bg.getBounds(bg);
+        let sw: int = Math.ceil(r.width) | 0, sh: int = Math.ceil(r.height) | 0;
+        let src: BitmapData = new BitmapData(Math.max(1, sw), Math.max(1, sh), true, 0);
+        src.draw(bg, new Matrix(1, 0, 0, 1, -r.x, -r.y), null, null, null, true);
+        let to: int = Math.round(w) | 0;
+        let end: int = 40;
+        let mid: int = (sw - end - 2) | 0;
+        let out: BitmapData = new BitmapData(to, sh, true, 0);
+        out.copyPixels(src, new Rectangle(0, 0, sw - end, sh), new Point(0, 0));
+        for (let x: int = sw - end; x < to - end; x++) {
+            out.copyPixels(src, new Rectangle(mid, 0, 1, sh), new Point(x, 0));
+        }
+        out.copyPixels(src, new Rectangle(sw - end, 0, end, sh), new Point(to - end, 0));
+        let pic: Bitmap = new Bitmap(out);
+        pic.smoothing = true;
+        pic.x = bg.x + r.x;
+        pic.y = bg.y + r.y;
+        let at: int = p.getChildIndex(bg);
+        p.removeChild(bg);
+        p.addChildAt(pic, at);
+        let more: number = to - sw;
+        p.ioBarW = MapRoom3WindowHUD.REOURCE_BAR_WIDTH + more;
+        p.tR.width += more;
+        p.ioShown = null;
     }
 
     /**
