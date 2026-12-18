@@ -1114,6 +1114,7 @@ export { IoMr3Wrap } from "./com/monsters/maproom3/IoMr3Wrap";
 export { IoMr3Lava } from "./com/monsters/maproom3/IoMr3Lava";
 export { IoMr3Filters } from "./com/monsters/maproom3/IoMr3Filters";
 export { IoMr3Relief } from "./com/monsters/maproom3/IoMr3Relief";
+export { IoMr3HeldPopup } from "./com/monsters/maproom3/IoMr3HeldPopup";
 export { Bookmark } from "./com/monsters/maproom3/bookmarks/Bookmark";
 export { BookmarkDisplay } from "./com/monsters/maproom3/bookmarks/BookmarkDisplay";
 export { BookmarksDisplayList } from "./com/monsters/maproom3/bookmarks/BookmarksDisplayList";

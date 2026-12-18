@@ -255,6 +255,13 @@ export class MapRoom3CellMouseover extends Sprite {
         if (c.cellType == EnumYardType.RESOURCE && rules.perHour && rules.perHour[c.baseLevel]) {
             bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_gives", { "v1": GLOBAL.FormatNumber(rules.perHour[c.baseLevel]) }) + "</font>");
         }
+        // (17 December, admintester's #155, "in the popup say +300% defense": a place says what its defenders add now)
+        if (c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.PLAYER) {
+            let guards: int = c.ioDefendersGuarding();
+            if (guards > 0) {
+                bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_defense", { "v1": guards * 100, "v2": guards }) + "</font>");
+            }
+        }
         // (loop 5: a defender says what it's for; and is taken at 90% too: baseSave's isMR3Structure)
         if (c.cellType == EnumYardType.FORTIFICATION) {
             bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_guards") + "</font>");
@@ -553,7 +560,8 @@ export class MapRoom3CellMouseover extends Sprite {
             this.ioExtraLines = 0;
             if (yl) {
                 this.m_InfoTextBuff2.multiline = true;
-                this.m_InfoTextBuff2.height = 32;
+                // (as tall as its lines: a place's yield, defense and "Yours at" are 3)
+                this.m_InfoTextBuff2.height = Math.max(32, 14 * yl.split("<br>").length + 4);
                 this.m_InfoTextBuff2.htmlText = yl;
                 this.m_TextDisplay.addChild(this.m_InfoTextBuff2);
                 this.ioExtraLines = yl.split("<br>").length - 1;

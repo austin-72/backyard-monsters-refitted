@@ -540,6 +540,26 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         return 1;
     }
 
+    /**
+     * Inferno-only, 17 December: how many of this place's 3 defenders (east, north-west, south-west of it: the server's
+     * getDefenderCoords) guard it now (DoesFortify: its holder's, or its tribe's while it's wild); each one is +100% to
+     * its towers' damage (the server's DEFENDER_TOWER_BONUS). A defender not loaded yet counts as not guarding.
+     */
+    public ioDefendersGuarding(): int {
+        let x: int = this.cellX;
+        let y: int = this.cellY;
+        let odd: boolean = Math.abs(y % 2) == 1;
+        let spots: any[] = [[x + 1, y], [odd ? x : x - 1, y - 1], [odd ? x : x - 1, y + 1]];
+        let n: int = 0;
+        for (let sp of spots) {
+            let d: MapRoom3Cell = as3.as(MapRoomManager.instance.FindCell(sp[0], sp[1]), MapRoom3Cell);
+            if (d != null && d.DoesFortify(this)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     public DoesFortify(param1: MapRoom3Cell): boolean {
         if (param1 == null) {
             return false;

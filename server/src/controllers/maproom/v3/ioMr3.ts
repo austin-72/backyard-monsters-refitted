@@ -20,7 +20,7 @@ import { tribeSaveV3 } from "../../../services/maproom/v3/tribeSaveV3.js";
 import { mr3Repair } from "../../../services/maproom/v3/mr3Repair.js";
 import { onDesignsChanged } from "../../../services/admin/designStore.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
-import { mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
+import { mr3HeldList, mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
 
 /**
  * Inferno-only Map Room 3 (services/maproom/v3/ioMr3.ts): what the game needs before it draws the map, in place of the
@@ -293,4 +293,34 @@ export const ioMr3RepairCtl: KoaController = async (ctx) => {
   const state = await mr3Repair(user, x, y, how);
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...state, now: Math.floor(Date.now() / 1000), credits: Number(user.save?.credits) || 0 };
+};
+
+/**
+ * 17 December, admintester's #157: "this message should only ever show on your first time opening mr3 (unless it was
+ * never dismissed)": the game asks this when its welcome is closed. It was kept as one of the game's stats
+ * (io_mr3_intro) with the next save of the yard, but there is none while the map is open, and the yard loaded again
+ * when the map is left gave the stats back without it: it showed again every time the game started. Kept here now.
+ */
+export const ioMr3IntroCtl: KoaController = async (ctx) => {
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  const save = user.save;
+  if (save) {
+    const stats = (save.stats ?? {}) as Record<string, unknown>;
+    const other = { ...((stats.other as Record<string, unknown>) ?? {}), io_mr3_intro: 1 };
+    save.stats = { ...stats, other } as typeof save.stats;
+    await postgres.em.flush();
+  }
+  ctx.status = Status.OK;
+  ctx.body = { error: 0 };
+};
+
+const HeldSchema = z.object({ kind: z.enum(["s", "d"]) });
+
+/** 17 December, admintester's #161: the strongholds ("s") or defenders ("d") the player holds on Map Room 3. */
+export const ioMr3HeldCtl: KoaController = async (ctx) => {
+  const { kind } = HeldSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
+  const user: User = ctx.authUser;
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, kind, places: await mr3HeldList(user.userid, kind) };
 };

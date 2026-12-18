@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-12-17",
-      "headline": "Watch Live shows where each attack is, Relocate keeps your resources, and a fix for Spurtz and Marilyn Monstroe",
+      "headline": "Watch Live shows where each attack is, Relocate keeps your resources, 50 monsters a slot in the Incubation Control Station, and a fix for Spurtz and Marilyn Monstroe",
       "items": [
         {
           "area": "Replays",
@@ -20,6 +20,11 @@
           "area": "Battles",
           "title": "Spurtz and Marilyn Monstroe",
           "text": "The Spurtz a Spurtz Cannon makes could get stuck around Marilyn Monstroe: those killed there stayed standing, and the rest stood about doing nothing once she was gone. Now they die when they're killed, and go back to defending when she's gone."
+        },
+        {
+          "area": "Monsters",
+          "title": "50 monsters in each Incubation Control Station slot",
+          "text": "Each queue slot in the Incubation Control Station now holds up to 50 of a monster instead of 20, so up to 350 can be queued at once."
         }
       ]
     },

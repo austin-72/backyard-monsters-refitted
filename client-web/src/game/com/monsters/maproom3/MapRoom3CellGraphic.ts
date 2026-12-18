@@ -31,6 +31,22 @@ export class MapRoom3CellGraphic extends Sprite {
      * A picture's foot: the middle of its opaque bottom rows ({ cx, by: the last opaque row, w: their width }), in the
      * picture's pixels; null when it has none. Once a picture.
      */
+    /**
+     * The place's own picture's foot (ioFoot). 17 December, admintester's #152/#153, "the wrong thing gets the hover
+     * circle": a defender's picture has its barrier (bones) beside it on the side towards its place, below the tower,
+     * so its foot was the barrier's: the plain defender's picture (the same frame, the tower alone) gives the tower's.
+     */
+    private ioMainFoot(): any {
+        let bmd: BitmapData = this.ioMainIcon.bitmapData;
+        if (this.m_Cell && this.m_Cell.cellType == EnumYardType.FORTIFICATION) {
+            let plain: BitmapData = MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_ICON_FORTIFICATION);
+            if (plain && plain.width == bmd.width && plain.height == bmd.height) {
+                bmd = plain;
+            }
+        }
+        return MapRoom3CellGraphic.ioFoot(bmd);
+    }
+
     private static ioFoot(bmd: BitmapData): any {
         if (MapRoom3CellGraphic.IO_FEET.has(bmd)) {
             return MapRoom3CellGraphic.IO_FEET.get(bmd);
@@ -888,6 +904,12 @@ export class MapRoom3CellGraphic extends Sprite {
         let _loc5_: int = 0;
         let _loc1_: int = this.m_Cell.cellX;
         let _loc2_: int = this.m_Cell.cellY;
+        // (Inferno-only, 17 December, admintester's #160: "when all three defenders are taken, show all 6 sides with the
+        // barrier things instead of just 3": a place has 3 defenders now (east, north-west, south-west: the server's
+        // getDefenderCoords), never 6; all 3 its holder's (or all 3 its tribe's, wild) is the full barrier)
+        if (GLOBAL.INFERNO_ONLY) {
+            return this.m_Cell.ioDefendersGuarding() == 3;
+        }
         _loc4_ = (_loc1_ + 1) | 0;
         _loc5_ = _loc2_;
         _loc3_ = as3.as(MapRoomManager.instance.FindCell(_loc4_, _loc5_), MapRoom3Cell);
@@ -1271,7 +1293,7 @@ export class MapRoom3CellGraphic extends Sprite {
         plate.y = Math.round(this.y + MapRoom3CellGraphic.HEX_HEIGHT - ph - 1);
         // (17 December, admintester's #132: "The name labels feel like they are floating over the bases, I want them to
         // sit just under instead": its top at the place's picture's foot (ioFoot), as the ring round it is)
-        let foot: any = this.ioMainIcon && this.ioMainIcon.bitmapData && this.m_IconLayer ? MapRoom3CellGraphic.ioFoot(this.ioMainIcon.bitmapData) : null;
+        let foot: any = this.ioMainIcon && this.ioMainIcon.bitmapData && this.m_IconLayer ? this.ioMainFoot() : null;
         if (foot) {
             let k: number = this.m_IconLayer.scaleX || 1;
             plate.y = Math.round(this.y + this.m_IconLayer.y + (this.ioMainIcon.y + foot.by) * k - 2);
@@ -1333,7 +1355,7 @@ export class MapRoom3CellGraphic extends Sprite {
             let rw: number = MapRoom3CellGraphic.IO_RING_W;
             let cx: number = MapRoom3CellGraphic.HEX_WIDTH * 0.5;
             let footY: number = MapRoom3CellGraphic.IO_RING_Y + MapRoom3CellGraphic.IO_RING_H * 0.3;
-            let foot: any = this.ioMainIcon && this.ioMainIcon.bitmapData && this.m_IconLayer ? MapRoom3CellGraphic.ioFoot(this.ioMainIcon.bitmapData) : null;
+            let foot: any = this.ioMainIcon && this.ioMainIcon.bitmapData && this.m_IconLayer ? this.ioMainFoot() : null;
             if (foot) {
                 let k: number = this.m_IconLayer.scaleX || 1;
                 cx = this.m_IconLayer.x + (this.ioMainIcon.x + foot.cx) * k;

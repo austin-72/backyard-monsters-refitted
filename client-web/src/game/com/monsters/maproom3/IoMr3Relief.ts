@@ -1,6 +1,6 @@
 import { ASObject, int } from "as3";
 import { BitmapData, Graphics } from "flash/display";
-import { Matrix } from "flash/geom";
+import { Matrix, Rectangle } from "flash/geom";
 
 /**
  * Inferno-only (17 December, the user's: "Add depth for the different terrains like in MR2, but smooth depth"): Map
@@ -116,7 +116,9 @@ export class IoMr3Relief extends ASObject {
         IoMr3Relief.s_h = H;
         // shading: the slope towards the light (from the upper left: -x, -y), the height itself a little
         let bmd: BitmapData = new BitmapData(W, H, true, 0);
-        bmd.lock();
+        // (17 December, admintester's #158, "mr3 takes too long to open up": the pixels set in one go at the end, not
+        // one by one: most of the second the map took to open)
+        let out: Uint32Array = new Uint32Array(W * H);
         let at = (x: int, y: int): number => f[(((y % H) + H) % H) * W + (((x % W) + W) % W)];
         for (let y: int = 0; y < H; y++) {
             for (let x: int = 0; x < W; x++) {
@@ -140,11 +142,11 @@ export class IoMr3Relief extends ASObject {
                 }
                 let A: int = Math.round(a * 255) | 0;
                 if (A > 0) {
-                    bmd.setPixel32(x, y, ((A << 24) | col) >>> 0);
+                    out[y * W + x] = ((A << 24) | col) >>> 0;
                 }
             }
         }
-        bmd.unlock();
+        bmd.setVector(new Rectangle(0, 0, W, H), out);
         if (IoMr3Relief.bmd) {
             IoMr3Relief.bmd.dispose();
         }

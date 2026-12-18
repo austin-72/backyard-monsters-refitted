@@ -19,6 +19,7 @@ import { tagOf } from "../../alliance/allianceTag.js";
 import { isDeadCell, getGeneratedCells, cellKey } from "./generateCells.js";
 import { getHexDistance } from "./getHexNeighborOffsets.js";
 import { mr3CellTribe } from "./mr3Tribes.js";
+import { calculateStructureLevel } from "./calculateStructureLevel.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
@@ -532,4 +533,78 @@ export const mr3RehomeFromDeadGround = async (): Promise<number> => {
     }
     return moved;
   });
+};
+
+// ---- the strongholds and defenders a player holds (17 December, admintester's #161) ------------------------------
+
+/**
+ * admintester's #161: "add two more bars under this to show the strongholds and outpost defenders, the menu for those
+ * should be about the same as the menu for the outposts": how many of each the player holds on Map Room 3, for the two
+ * counters under the Outposts one (playerFlags' io_mr3_held, for those who have Map Room 3).
+ */
+export const mr3HeldCounts = async (userid: number): Promise<{ s: number; d: number }> => {
+  const rows = await postgres.em.getConnection().execute<{ base_type: number; n: string | number }[]>(
+    `SELECT base_type, count(*) AS n FROM bym.world_map_cell WHERE uid = ? AND map_version = ? AND base_type IN (?, ?) GROUP BY base_type`,
+    [userid, MapRoomVersion.V3, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION],
+  );
+  const of = (t: number) => Number(rows.find((r) => Number(r.base_type) === t)?.n) || 0;
+  return { s: of(EnumYardType.STRONGHOLD), d: of(EnumYardType.FORTIFICATION) };
+};
+
+export interface Mr3HeldRow {
+  x: number;
+  y: number;
+  baseid: string;
+  level: number;
+  damage: number;
+  /** The tribe whose place it was (or whose place it guards): Hellionnaire ... Beelzenaut, or Moloch. */
+  tribe: string;
+  /** A stronghold's reach, in cells. */
+  range?: number;
+  /** A defender's place: where, what, how high, and whether it is the player's too (then it guards it: +100%). */
+  guards?: { x: number; y: number; type: number; level: number; mine: boolean } | null;
+}
+
+/** The list behind a counter: the player's strongholds (kind "s") or defenders ("d") on Map Room 3. */
+export const mr3HeldList = async (userid: number, kind: "s" | "d"): Promise<Mr3HeldRow[]> => {
+  const type = kind === "s" ? EnumYardType.STRONGHOLD : EnumYardType.FORTIFICATION;
+  const cells = await postgres.em.find(WorldMapCell, { uid: userid, map_version: MapRoomVersion.V3, base_type: type });
+  if (!cells.length) return [];
+  const saves = await postgres.em.find(Save, { baseid: { $in: cells.map((c) => c.baseid).filter((b) => !!b) } }, { fields: ["baseid", "level", "damage"] as never });
+  const byId = new Map(saves.map((s) => [String(s.baseid), s]));
+  const { MR3_TRIBE_NAMES } = await import("./mr3Layouts.js");
+  const tribeName = (x: number, y: number) => {
+    const t = mr3CellTribe(x, y);
+    return t.moloch ? "Moloch" : (MR3_TRIBE_NAMES[t.index] ?? "");
+  };
+  const gen = getGeneratedCells();
+  // (a defender's place: whose it is now)
+  const places = kind === "d" ? cells.map((c) => gen.get(cellKey(c.x, c.y))?.of).filter((k): k is number => k !== undefined) : [];
+  const placeCells = places.length
+    ? await postgres.em.find(WorldMapCell, { world: cells[0].world, map_version: MapRoomVersion.V3, $or: places.map((k) => ({ x: k >> 16, y: k & 0xffff })) })
+    : [];
+  const holderAt = new Map(placeCells.map((p) => [cellKey(p.x, p.y), p.uid]));
+  return cells
+    .map((c) => {
+      const save = byId.get(String(c.baseid));
+      const g = gen.get(cellKey(c.x, c.y));
+      const row: Mr3HeldRow = {
+        x: c.x,
+        y: c.y,
+        baseid: String(c.baseid),
+        level: Number(save?.level) || g?.level || (kind === "s" ? calculateStructureLevel(c.x, c.y, EnumYardType.STRONGHOLD) : 0),
+        damage: Math.max(0, Math.min(100, Number(save?.damage) || 0)),
+        tribe: tribeName(c.x, c.y),
+      };
+      if (kind === "s") row.range = STRUCTURE_RANGE[EnumYardType.STRONGHOLD]?.[row.level] ?? 0;
+      if (kind === "d") {
+        const k = g?.of;
+        const p = k !== undefined ? gen.get(k) : undefined;
+        row.guards = k !== undefined && p
+          ? { x: k >> 16, y: k & 0xffff, type: Number(p.type) || 0, level: Number(p.level) || calculateStructureLevel(k >> 16, k & 0xffff, Number(p.type) as EnumYardType), mine: holderAt.get(k) === userid }
+          : null;
+      }
+      return row;
+    })
+    .sort((a, b) => a.y - b.y || a.x - b.x);
 };

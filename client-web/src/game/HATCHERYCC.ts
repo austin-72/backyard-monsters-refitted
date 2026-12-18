@@ -8,7 +8,29 @@ export class HATCHERYCC extends ASObject {
 
     public static readonly DEFAULT_QUEUE_LIMIT: uint = 20;
 
-    public static queueLimit: uint = HATCHERYCC.DEFAULT_QUEUE_LIMIT;
+    private static s_queueLimit: uint = HATCHERYCC.DEFAULT_QUEUE_LIMIT;
+
+    /**
+     * How many of one monster a queue slot holds (20; 30 with the original's subscription). Inferno-only, 17 December,
+     * admintester's #156: "change it to allow 50 queued in one slot".
+     */
+    public static get queueLimit(): uint {
+        return GLOBAL.INFERNO_ONLY ? Math.max(50, HATCHERYCC.s_queueLimit) : HATCHERYCC.s_queueLimit;
+    }
+
+    public static set queueLimit(v: uint) {
+        HATCHERYCC.s_queueLimit = v;
+    }
+
+    /** A held + or - waits this many frames before it repeats (the original's: the slot's size, 20 or 30). */
+    public static get ioHoldFrames(): uint {
+        return HATCHERYCC.s_queueLimit;
+    }
+
+    /** The original's subscription's bigger slots (their own look): not Inferno's 50 for everyone. */
+    public static get ioSubscribedSlots(): boolean {
+        return HATCHERYCC.s_queueLimit > HATCHERYCC.DEFAULT_QUEUE_LIMIT;
+    }
 
     public static doesShowInfernoCreeps: boolean = false;
 

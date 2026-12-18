@@ -4,7 +4,7 @@ import { Event, IOErrorEvent, SecurityErrorEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { URLLoader, URLRequest, URLRequestHeader, URLRequestMethod, URLVariables } from "flash/net";
 import { Dictionary } from "flash/utils";
-import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, MapRoomManager, UI2 , KEYS } from "@game";
+import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, MapRoomManager, UI2 , KEYS, MESSAGE, URLLoaderApi } from "@game";
 
 export class MapRoom3 extends ASObject implements IMapRoom {
     static {
@@ -78,6 +78,12 @@ export class MapRoom3 extends ASObject implements IMapRoom {
 
     /** Inferno-only: where the map opens next (a place shared in chat: IoMapShare.Open), once. */
     public static ioFocus: Point = null;
+
+    /**
+     * Inferno-only, 17 December (admintester's #161): a place of the player's to go into once the map has opened on it
+     * (IoMr3HeldPopup's Look): its yard loaded as its card's own button does, when its cell has come (10 s at most).
+     */
+    public static ioEnterAt: Point = null;
 
     /** Inferno-only: the world Map Room 3 is on (its header), for places shared in chat (IoMapShare.Token3). */
     public static ioWorld: string = "";
@@ -162,6 +168,27 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             this.m_LastCenterPoint = MapRoom3.ioFocus;
             MapRoom3.ioFocus = null;
         }
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.ioEnterAt) {
+            let at: Point = MapRoom3.ioEnterAt;
+            MapRoom3.ioEnterAt = null;
+            let until: number = Date.now() + 10000;
+            let tryEnter = (): void => {
+                if (!this.m_Open || this.m_MapRoom3Data == null) {
+                    return;
+                }
+                let cell: MapRoom3Cell = this.m_MapRoom3Data.GetMapRoom3Cell(at.x | 0, at.y | 0);
+                if (cell && cell.isDataLoaded) {
+                    if (cell.isOwnedByPlayer) {
+                        cell.LoadForBuild();
+                    }
+                    return;
+                }
+                if (Date.now() < until) {
+                    setTimeout(tryEnter, 250);
+                }
+            };
+            setTimeout(tryEnter, 250);
+        }
         MapRoom3.m_MapRoom3Window.Init(this.m_LastCenterPoint);
         // (Inferno-only, 16 December: the map opens at the zoom it was left at this session, as Map Room 2's)
         if (GLOBAL.INFERNO_ONLY) {
@@ -180,8 +207,15 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         // so only on the player's own yard, and once a session whatever)
         if (GLOBAL.INFERNO_ONLY && !MapRoom3.ioIntroShown && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && BASE.isMainYard && GLOBAL.StatGet("io_mr3_intro") < 1) {
             MapRoom3.ioIntroShown = true;
-            GLOBAL.StatSet("io_mr3_intro", 1);
-            GLOBAL.Message(KEYS.Get("io_mr3_intro"));
+            // (17 December, admintester's #157: "this message should only ever show on your first time opening mr3
+            // (unless it was never dismissed)": it showed every time the game started, its "seen" kept with the yard's
+            // next save, but none is sent while the map is open and the yard loaded after it hadn't it: now kept by
+            // the server when it is closed (worldmapv3/iointro), and never kept if it isn't)
+            let msg: MESSAGE = GLOBAL.Message(KEYS.Get("io_mr3_intro"));
+            msg.ioOnHide = (): void => {
+                GLOBAL.StatSet("io_mr3_intro", 1, false);
+                new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iointro", [], (): void => {}, (): void => {});
+            };
         }
     }
 

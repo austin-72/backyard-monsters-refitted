@@ -103,7 +103,19 @@ export class MESSAGE extends MESSAGE_CLIP {
         }
     }
 
+    /** Inferno-only, 17 December (admintester's #157): called once when the message is closed (MapRoom3's welcome). */
+    public ioOnHide: Function;
+
     public Hide(param1: MouseEvent = null): void {
+        if (this.ioOnHide) {
+            let f: Function = this.ioOnHide;
+            this.ioOnHide = null;
+            try {
+                f();
+            } catch (e) {
+                Console.warning(e + " MESSAGE.ioOnHide", true);
+            }
+        }
         if (this.ioQueued) {
             // (QoL #463: the queue goes on to its next popup; one not shown yet just leaves the queue)
             if (this._mc) {

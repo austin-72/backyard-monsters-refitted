@@ -72,7 +72,7 @@ import {
 import { Status } from "./enums/StatusCodes.js";
 import { alliancesEnabled, infernoOnlyConfig, mapRoom3Enabled } from "./config/InfernoOnlyConfig.js";
 import { requireMr3 } from "./services/maproom/v3/ioMr3.js";
-import { ioMr3ArmyCtl, ioMr3ArtCtl, ioMr3RepairCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl } from "./controllers/maproom/v3/ioMr3.js";
+import { ioMr3ArmyCtl, ioMr3ArtCtl, ioMr3HeldCtl, ioMr3IntroCtl, ioMr3RepairCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl } from "./controllers/maproom/v3/ioMr3.js";
 import { permissionErr } from "./errors/errors.js";
 
 import { init } from "./controllers/init.js";
@@ -485,6 +485,12 @@ router.post("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requir
 router.post("/worldmapv3/ioart", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArtCtl);
 // (17 December: one's own Map Room 3 place repaired: services/maproom/v3/mr3Repair.ts)
 router.post("/worldmapv3/iorepair", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3RepairCtl);
+// (17 December, admintester's #157: Map Room 3's welcome closed, so it isn't shown again)
+router.post("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3IntroCtl);
+router.get("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3IntroCtl);
+// (17 December, admintester's #161: the strongholds and defenders held, for their lists by the Outposts counter)
+router.get("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3HeldCtl);
+router.post("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3HeldCtl);
 router.get("/worldmapv3/getfriendinfo", verifyUserAuth, verifyAccountStatus, requireMr3, getFriendInfo);
 router.get("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
 router.post("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);

@@ -8,11 +8,11 @@ import { SharedObject, URLRequest, navigateToURL } from "flash/net";
 import { System } from "flash/system";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
-import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot } from "@game";
+import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup } from "@game";
 
 export class UI_TOP extends UI_TOP_CLIP {
     static {
-        as3.fields(this, { _popupWarning: null, _popupBuff: null, _creatureButtons: null, _creatureButtonsMC: null, _bubbleDo: null, _catapult: null, _siegeweapon: null, _buttonIcons: null, _descentDebuff: null, extraResourceRows: 0, _dealspot: null, _resourceUI: null, _resourceR1: 0, _resourceR2: 0, _resourceR3: 0, _resourceR4: 0, _kothIcon: null, _daveClub: null, _RESOURCEBAR_HEIGHT: 37, m_creatureContainer: null, m_scrollBar: null, _ioTexts: null, _ioSwitch: null, _ioGauntlet: null, _ioTd: null, _ioHfo: null, _ioFmi: null, _ioTot: null, _ioLeaderboards: null, _ioAttackLogs: null, _ioWatch: null, _ioChangelog: null, _ioAlliances: null, _ioBars: null, _ioBarsCompact: -1, _ioAdmin: null, _ioDesigner: null, _ioTilt: null, _ioDesignBar: null, _ioDesignBarFor: null, _ioTest: null, _ioTestShown: -1, _ioTools: null, _ioTestBanner: null, _ioGear: null });
+        as3.fields(this, { _popupWarning: null, _popupBuff: null, _creatureButtons: null, _creatureButtonsMC: null, _bubbleDo: null, _catapult: null, _siegeweapon: null, _buttonIcons: null, _descentDebuff: null, extraResourceRows: 0, _dealspot: null, _resourceUI: null, _resourceR1: 0, _resourceR2: 0, _resourceR3: 0, _resourceR4: 0, _kothIcon: null, _daveClub: null, _RESOURCEBAR_HEIGHT: 37, m_creatureContainer: null, m_scrollBar: null, _ioTexts: null, _ioSwitch: null, _ioGauntlet: null, _ioTd: null, _ioHfo: null, _ioFmi: null, _ioTot: null, _ioLeaderboards: null, _ioAttackLogs: null, _ioWatch: null, _ioChangelog: null, _ioAlliances: null, _ioBars: null, _ioBarsCompact: -1, _ioAdmin: null, _ioDesigner: null, _ioTilt: null, _ioDesignBar: null, _ioDesignBarFor: null, _ioTest: null, _ioTestShown: -1, _ioTools: null, _ioTestBanner: null, _ioGear: null, _ioMr3Bars: null, _ioMr3Rows: 0 });
     }
 
     public static readonly CREATUREBUTTONOVER: string = "creatureButtonOver";
@@ -34,6 +34,9 @@ export class UI_TOP extends UI_TOP_CLIP {
     public _buttonIcons: any[];
     public _descentDebuff: DescentDebuffPopup;
     public extraResourceRows: int;
+    /** Inferno-only, 17 December (admintester's #161): the strongholds' and defenders' counters under the Outposts one. */
+    private _ioMr3Bars: any[];
+    private _ioMr3Rows: int;
     public _dealspot: DealSpot;
     public _resourceUI: any;
     public _resourceR1: int;
@@ -2305,6 +2308,9 @@ export class UI_TOP extends UI_TOP_CLIP {
         } else {
             this.mc.mcOutposts.visible = false;
         }
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioMr3HeldBars();
+        }
         if (TUTORIAL._stage < 200) {
             this.mc.bInvite.visible = false;
             this.mc.bGift.visible = false;
@@ -2353,7 +2359,7 @@ export class UI_TOP extends UI_TOP_CLIP {
             if (this.mc.bInvite.visible && !(GLOBAL.INFERNO_ONLY && GLOBAL._flags.io_invite)) {
                 this.mc.bInvite.visible = BYMConfig.instance.INVITE_BUTTON;
             }
-            _loc8_ = (this.extraResourceRows * this._RESOURCEBAR_HEIGHT) | 0;
+            _loc8_ = ((this.extraResourceRows + (this._ioMr3Rows | 0)) * this._RESOURCEBAR_HEIGHT) | 0;
             this.ioGauntletButton();
             this.SortButtonIcons(2, 4, _loc8_);
             if (GLOBAL.INFERNO_ONLY) {
@@ -2417,7 +2423,7 @@ export class UI_TOP extends UI_TOP_CLIP {
                     _loc12_ = as3.cast(this.mc.mcR4, MovieClip);
                 }
                 this._daveClub.x = -4;
-                this._daveClub.y = _loc12_.y + 37;
+                this._daveClub.y = _loc12_.y + 37 + (_loc12_ === this.mc.mcOutposts ? (this._ioMr3Rows | 0) * 37 : 0);
             }
         }
     }
@@ -2615,6 +2621,137 @@ export class UI_TOP extends UI_TOP_CLIP {
             this.mc.bDealSpot.mouseChildren = false;
             this._dealspot = null;
         }
+    }
+
+    /**
+     * Inferno-only, 17 December, admintester's #161: "add two more bars under this to show the strongholds and outpost
+     * defenders, the menu for those should be about the same as the menu for the outposts". Two counters under the
+     * Outposts one, as it looks (its own drawing copied), with Map Room 3's stronghold and defender pictures: how many
+     * the player holds (the server's io_mr3_held flag), and >> for their list (IoMr3HeldPopup). Only for those who have
+     * Map Room 3 (io_mr3), and only where the Outposts counter is (the player's yards, not the map).
+     */
+    private ioMr3HeldBars(): void {
+        let box: MovieClip = as3.as(this.mc.mcOutposts, MovieClip);
+        let on: boolean = Boolean(box && box.visible && GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1 && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && TUTORIAL._stage >= 200 && !GLOBAL.ioDesignMode());
+        if (!on) {
+            if (this._ioMr3Bars) {
+                for (let b of this._ioMr3Bars) {
+                    b.visible = false;
+                }
+            }
+            this._ioMr3Rows = 0;
+            return;
+        }
+        if (!this._ioMr3Bars) {
+            this._ioMr3Bars = [this.ioMr3HeldBar(box, "s", "worldmap/icons/guard_tower.png"), this.ioMr3HeldBar(box, "d", "worldmap/icons/fortification_v2.png")];
+        }
+        let held: any = null;
+        try {
+            held = GLOBAL._flags.io_mr3_held ? (typeof GLOBAL._flags.io_mr3_held == "string" ? JSON.parse(GLOBAL._flags.io_mr3_held) : GLOBAL._flags.io_mr3_held) : null;
+        } catch (e) {
+            held = null;
+        }
+        for (let i: int = 0; i < this._ioMr3Bars.length; i++) {
+            let b: Sprite = this._ioMr3Bars[i];
+            b.visible = true;
+            b.x = box.x;
+            b.y = box.y + 37 * (i + 1);
+            let n: number = held ? Number(i == 0 ? held.s : held.d) || 0 : 0;
+            (b as any).ioCount.htmlText = held ? String(n | 0) : "-";
+        }
+        this._ioMr3Rows = this._ioMr3Bars.length;
+    }
+
+    /** A picture of a piece of the HUD's art, where it is in its parent (the stock art's drawings can't be copied). */
+    private static ioSnap(d: DisplayObject): Bitmap {
+        let r: Rectangle = d.getBounds(d);
+        let w: int = Math.max(1, Math.ceil(r.width * Math.abs(d.scaleX)) + 2) | 0;
+        let h: int = Math.max(1, Math.ceil(r.height * Math.abs(d.scaleY)) + 2) | 0;
+        let bd: BitmapData = new BitmapData(w, h, true, 0);
+        let m: Matrix = new Matrix(d.scaleX, 0, 0, d.scaleY, -r.x * d.scaleX + 1, -r.y * d.scaleY + 1);
+        bd.draw(d, m, null, null, null, true);
+        let pic: Bitmap = new Bitmap(bd);
+        pic.smoothing = true;
+        pic.x = d.x + r.x * d.scaleX - 1;
+        pic.y = d.y + r.y * d.scaleY - 1;
+        return pic;
+    }
+
+    /** One of the two counters: the Outposts counter's background, number and >> drawn again, its own picture. */
+    private ioMr3HeldBar(box: MovieClip, kind: string, picture: string): Sprite {
+        let b: Sprite = new Sprite();
+        b.name = kind == "s" ? "ioMr3Strongholds" : "ioMr3Defenders";
+        let tR: TextField = as3.as(box.tR, TextField);
+        let next: MovieClip = as3.as(box.bNext, MovieClip);
+        let hitClip: MovieClip = as3.as(box.mcHit, MovieClip);
+        // (its background: the first drawing in the Outposts counter, a picture of it)
+        for (let i: int = 0; i < box.numChildren; i++) {
+            let c: any = box.getChildAt(i);
+            if (c instanceof Shape && c.width > 100) {
+                b.addChild(UI_TOP.ioSnap(c));
+                break;
+            }
+        }
+        let count: TextField = new TextField();
+        count.selectable = false;
+        count.mouseEnabled = false;
+        count.embedFonts = tR.embedFonts;
+        count.antiAliasType = tR.antiAliasType;
+        count.defaultTextFormat = tR.getTextFormat();
+        count.x = tR.x;
+        count.y = tR.y;
+        count.width = tR.width;
+        count.height = tR.height;
+        count.filters = tR.filters;
+        b.addChild(count);
+        (b as any).ioCount = count;
+        // (its picture: Map Room 3's own, in the Outposts picture's place)
+        let pic: Sprite = new Sprite();
+        pic.mouseEnabled = false;
+        b.addChild(pic);
+        ImageCache.GetImageWithCallBack(picture, (key: string, bmd: BitmapData, args: any[] = null): void => {
+            if (!bmd) {
+                return;
+            }
+            let crop: Rectangle = bmd.getColorBoundsRect(0xFF000000, 0, false);
+            if (crop.width < 2 || crop.height < 2) {
+                crop = new Rectangle(0, 0, bmd.width, bmd.height);
+            }
+            let cut: BitmapData = new BitmapData(crop.width | 0, crop.height | 0, true, 0);
+            cut.copyPixels(bmd, crop, new Point(0, 0));
+            let image: Bitmap = new Bitmap(cut);
+            image.smoothing = true;
+            let k: number = Math.min(38 / cut.width, 36 / cut.height);
+            image.scaleX = image.scaleY = k;
+            image.x = 14 - image.width * 0.5;
+            image.y = 15 - image.height * 0.5;
+            pic.addChild(image);
+        });
+        // (>>: the list)
+        if (next) {
+            b.addChild(UI_TOP.ioSnap(next));
+        }
+        // (the whole counter answers: its tip over it, the list on a click)
+        let hit: Sprite = new Sprite();
+        hit.graphics.beginFill(0xFFFFFF, 0);
+        hit.graphics.drawRect(0, 0, hitClip ? hitClip.width : 136, hitClip ? hitClip.height : 33);
+        hit.graphics.endFill();
+        hit.buttonMode = true;
+        b.addChild(hit);
+        hit.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
+            UI_TOP.ioTip(b, KEYS.Get(kind == "s" ? "io_mr3_held_s_tip" : "io_mr3_held_d_tip"), "right");
+        });
+        hit.addEventListener(MouseEvent.MOUSE_OUT, (e: MouseEvent): void => {
+            UI_TOP.ioTipHide();
+        });
+        hit.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+            UI_TOP.ioTipHide();
+            IoMr3HeldPopup.Show(kind);
+        });
+        IoWin.longPress(hit);
+        b.visible = false;
+        this.mc.addChildAt(b, this.mc.getChildIndex(box) + 1);
+        return b;
     }
 
     /**

@@ -39,7 +39,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
         let _loc11_: MovieClip = null;
         let _loc12_: MovieClip = null;
         super.$ctor();
-        this.setupSubscriptions(HATCHERYCC.queueLimit > HATCHERYCC.DEFAULT_QUEUE_LIMIT);
+        this.setupSubscriptions(HATCHERYCC.ioSubscribedSlots);
         this.bSpeedup.tName.htmlText = "<b>" + KEYS.Get("btn_speedup") + "</b>";
         this.bSpeedup.mouseChildren = false;
         if (!BASE.isInfernoMainYardOrOutpost) {
@@ -386,7 +386,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
     private QueueAddTick(param1: Event = null): void {
         let _loc4_: any[] = null;
         this._tick += 1;
-        if (this._tick < HATCHERYCC.queueLimit && this._tick != 1) {
+        if (this._tick < HATCHERYCC.ioHoldFrames && this._tick != 1) {
             return;
         }
         let _loc2_: string = this._monsterID;
@@ -514,7 +514,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
 
     private QueueRemoveTick(param1: Event = null): void {
         this._tick += 1;
-        if (this._tick < HATCHERYCC.queueLimit && this._tick != 1) {
+        if (this._tick < HATCHERYCC.ioHoldFrames && this._tick != 1) {
             return;
         }
         let _loc2_: any[] = GLOBAL._bHatcheryCC._monsterQueue;
@@ -774,7 +774,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
             this["slot" + _loc2_].addEventListener(MouseEvent.MOUSE_OVER, this.ShowRemove(as3.cast(this["mcRemove" + _loc2_], MovieClip)));
             this["slot" + _loc2_].addEventListener(MouseEvent.MOUSE_OUT, this.HideRemove(as3.cast(this["mcRemove" + _loc2_], MovieClip)));
             this["slot" + _loc2_].buttonMode = true;
-            if (HATCHERYCC.queueLimit > HATCHERYCC.DEFAULT_QUEUE_LIMIT) {
+            if (HATCHERYCC.ioSubscribedSlots) {
                 this["slot" + _loc2_].gotoAndStop(2);
             } else {
                 this["slot" + _loc2_].gotoAndStop(1);

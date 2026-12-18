@@ -248,7 +248,9 @@ export class IoMr3Minimap extends Sprite {
         let marks: any = { "sh": [], "op": [], "pl": [], "ml": [] };
         let i: int = 0;
         let n: int = Math.min(raw.length, this._w * this._h);
-        this._bmd.lock();
+        // (17 December, admintester's #158, "mr3 takes too long to open up": the pixels set in one go, not one by one
+        // (each one by one was a little picture put on the canvas: 60,000 of them, every time the cells came))
+        let px32: number[] = this._bmd.getVector(new Rectangle(0, 0, this._w, this._h));
         for (i = 0; i < n; i++) {
             let code: int = raw.charCodeAt(i);
             if (code == 0) {
@@ -273,7 +275,7 @@ export class IoMr3Minimap extends Sprite {
                 marks.pl.push([x, y, code]);
             }
             // (a tribe's outpost: its tribe's colour, dimmed: there are many, and they're no landmarks)
-            this._bmd.setPixel(x, y, code == 4 ? IoMr3Minimap.dim(IoMr3Minimap.TRIBE_COLOUR[((x + y) % 4 + 4) % 4]) : IoMr3Minimap.colour(code));
+            px32[i] = (0xFF000000 | ((code == 4 ? IoMr3Minimap.dim(IoMr3Minimap.TRIBE_COLOUR[((x + y) % 4 + 4) % 4]) : IoMr3Minimap.colour(code)) & 0xFFFFFF)) >>> 0;
         }
         // homes: 3 x 3, over the rest
         for (let h of homes) {
@@ -283,12 +285,12 @@ export class IoMr3Minimap extends Sprite {
                     let px: int = (h[0] + dx) | 0;
                     let py: int = (h[1] + dy) | 0;
                     if (px >= 0 && py >= 0 && px < this._w && py < this._h) {
-                        this._bmd.setPixel(px, py, c);
+                        px32[py * this._w + px] = (0xFF000000 | (c & 0xFFFFFF)) >>> 0;
                     }
                 }
             }
         }
-        this._bmd.unlock();
+        this._bmd.setVector(new Rectangle(0, 0, this._w, this._h), px32);
         marks.homes = homes;
         this._markData = marks;
         this.drawMarks();
