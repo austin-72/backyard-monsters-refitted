@@ -200,6 +200,13 @@ export class UI_TOP extends UI_TOP_CLIP {
         this.mc.mcOutposts.bNext.buttonMode = true;
         this.mc.mcOutposts.bNext.mouseEnabled = true;
         this.mc.mcOutposts.bNext.mouseChildren = false;
+        // (Inferno-only, 18 December, admintester's #198, "align mr2 outposts number with the two below": its number as far
+        // right as the Map Room 3 counters' (#192: 8 px clear of the picture), once)
+        if (GLOBAL.INFERNO_ONLY && this.mc.mcOutposts.tR && !(this.mc.mcOutposts.tR as any).ioShifted) {
+            (this.mc.mcOutposts.tR as any).ioShifted = true;
+            this.mc.mcOutposts.tR.x += 8;
+            this.mc.mcOutposts.tR.width -= 8;
+        }
         this.mc.bInvite.buttonMode = true;
         this.mc.bInvite.mouseChildren = false;
         this.mc.bInvite.addEventListener(MouseEvent.CLICK, this.ButtonClick("invite"));
@@ -2710,9 +2717,11 @@ export class UI_TOP extends UI_TOP_CLIP {
         count.defaultTextFormat = tR.getTextFormat();
         // (18 December, admintester's #192, "move the number to the right a little so it does not collide": 8 px
         // clear of the picture)
-        count.x = tR.x + 8;
+        // (#198: the Outposts counter's own number moved as much already: not twice)
+        let ioShift: number = (tR as any).ioShifted ? 0 : 8;
+        count.x = tR.x + ioShift;
         count.y = tR.y;
-        count.width = tR.width - 8;
+        count.width = tR.width - ioShift;
         count.height = tR.height;
         count.filters = tR.filters;
         b.addChild(count);
