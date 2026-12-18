@@ -5,9 +5,12 @@ import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
 import { Point, Rectangle } from "flash/geom";
-import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
+import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, UI_TOP, UI_TOP_CLIP, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
+    /** Inferno-only (#195): the top bar's art, for the counters when there is no yard's top bar to copy. */
+    private static ioTopArt: any = null;
+
     static {
         as3.fields(this, { ioHeldBars: null, ioHeldList: null, ioHeldIdx: null, ioHeldAt: -100000, ioHeldAsking: false, ioStacked: false, ioFilters: null, ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
     }
@@ -277,8 +280,24 @@ export class MapRoom3WindowHUD extends Sprite {
             this.m_BookmarksBar.visible = false;
             let top: any = UI2._top;
             let box: any = top && top.mc ? top.mc.mcOutposts : null;
-            if (box && top.ioMr3HeldBar) {
-                this.ioHeldBars = [top.ioMr3HeldBar(box, "s", "worldmap/inferno/icons/guard_tower.png", true), top.ioMr3HeldBar(box, "r", "worldmap/inferno/icons/resource_cell.png", true)];
+            // (18 December, 72's #195, "after opening from an outpost I can no longer see the stronghold and resource
+            // outpost bars": opened while looking at a yard (a Map Room 3 place, VIEW) there is no yard's top bar to copy the
+            // counter from: the top bar's own art, a copy kept for it)
+            if (!box) {
+                try {
+                    if (!MapRoom3WindowHUD.ioTopArt) {
+                        MapRoom3WindowHUD.ioTopArt = new UI_TOP_CLIP();
+                        MapRoom3WindowHUD.ioTopArt.gotoAndStop("build");
+                    }
+                    let art: any = MapRoom3WindowHUD.ioTopArt;
+                    box = art.mc ? art.mc.mcOutposts : art.mcOutposts;
+                } catch (e) {
+                    box = null;
+                }
+            }
+            if (box) {
+                let make = (kind: string, pic: string): Sprite => UI_TOP.prototype.ioMr3HeldBar.call(top || {}, box, kind, pic, true);
+                this.ioHeldBars = [make("s", "worldmap/inferno/icons/guard_tower.png"), make("r", "worldmap/inferno/icons/resource_cell.png")];
                 this.ioHeldBars[0].name = "ioMr3HudStrongholds";
                 this.ioHeldBars[1].name = "ioMr3HudResources";
                 for (let b of this.ioHeldBars) {
