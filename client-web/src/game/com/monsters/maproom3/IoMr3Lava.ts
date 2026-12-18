@@ -1,7 +1,8 @@
 import { ASObject, int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Matrix, Rectangle } from "flash/geom";
-import { IoMr3Wrap, MapRoom3AssetCache, MapRoom3TileSetManager } from "@game";
+import { player as flashPlayer } from "flash/display/core";
+import { GLOBAL, IoMr3Wrap, MapRoom3AssetCache, MapRoom3TileSetManager } from "@game";
 
 /**
  * Inferno-only (17 December, the user's: "make larger pools of lava ... There should be some small section of map that
@@ -788,71 +789,233 @@ export class IoMr3Lava extends ASObject {
         return sp;
     }
 
+    /** The lava's tiles (update): their size in the map's own pixels. */
+    private static readonly TILE: int = 512;
+
+    /** Tiles made in one call once some are there (the rest the next calls: UpdateMap, TickFast). */
+    private static readonly TILES_A_CALL: int = 2;
+
+    /** Tiles kept (out of the view too): on a phone, elsewhere (a tile is a megabyte, or two and a quarter). */
+    private static readonly KEEP_PHONE: int = 32;
+    private static readonly KEEP: int = 48;
+
+    /** Pools' drawings kept for tiles still to come (the last used). */
+    private static readonly KEEP_POOLS: int = 8;
+
+    /** How far past a pool's cells its drawing reaches (its shore's bands, its rim). */
+    private static readonly PAD: int = 90;
+
+    /**
+     * The tiles' pixels to a map pixel: 1 on a phone (memory: a tile is a megabyte), else the game's drawing density
+     * (1.5 at most), so the lava stays sharp with the page's sharp setting.
+     */
+    private static tileRes(): number {
+        if (GLOBAL.ioOnPhone) {
+            return 1;
+        }
+        // (the game's own drawing density: one canvas pixel to a screen point unless the page's sharp setting is on)
+        return Math.max(1, Math.min(1.5, Number(flashPlayer.dpr) || 1));
+    }
+
     /**
      * The pools near the view drawn into `layer` (the map's own pixels at zoom 1; `view` the part of them in sight), at
-     * each copy of the map there: those come and go as the view moves.
+     * each copy of the map there.
+     *
+     * (17 December, late, the user's "Dragging around in mr3 on mobile lags, improve dragging performance": each pool was
+     * a picture of its own, drawn anew every frame while the map moved: its lava and ground filled through its shore's
+     * outline, 6 ms a pool a frame on a slow phone, most of a frame. Pools are thousands of pixels across, too big to keep
+     * whole as pictures, so they're kept as tiles now: squares of TILE map pixels, each pool's parts in it drawn into it
+     * once (BitmapData.draw) when it comes near the view; moving the map only moves the tiles. A pool's drawing is made
+     * once for every tile it reaches, and let go when none of the tiles near the view need it.)
      */
+    /** Tiles waiting to be made (a later update makes them). */
+    public static pending(layer: Sprite): boolean {
+        return Boolean(layer && (layer as any).ioPending);
+    }
+
     public static update(layer: Sprite, view: Rectangle): void {
         if (!layer || !view) {
             return;
         }
-        let have: Map<string, Sprite> = (layer as any).ioPools;
-        if (have == null) {
-            have = (layer as any).ioPools = new Map();
+        let tiles: Map<string, Bitmap> = (layer as any).ioTiles;
+        if (tiles == null) {
+            tiles = (layer as any).ioTiles = new Map();
         }
+        let drawn: Map<string, Sprite> = (layer as any).ioPools;
+        if (drawn == null) {
+            drawn = (layer as any).ioPools = new Map();
+        }
+        let T: int = IoMr3Lava.TILE;
+        let P: int = IoMr3Lava.PAD;
         let PW: number = IoMr3Wrap.W * IoMr3Lava.CW;
         let PH: number = IoMr3Wrap.H * IoMr3Lava.RH;
-        let want: Set<string> = new Set();
         let vx0: number = view.x - 300;
         let vy0: number = view.y - 300;
         let vx1: number = view.x + view.width + 300;
         let vy1: number = view.y + view.height + 300;
+        let tx0: int = Math.floor(vx0 / T) | 0;
+        let ty0: int = Math.floor(vy0 / T) | 0;
+        let tx1: int = Math.floor(vx1 / T) | 0;
+        let ty1: int = Math.floor(vy1 / T) | 0;
+        // (the same tiles as last time, all made: nothing to do; most of a drag's moves are so)
+        let g: string = MapRoom3TileSetManager.instance.currentBackground ? ":g" : "";
+        let R: number = IoMr3Lava.tileRes();
+        let span: string = tx0 + "," + ty0 + "," + tx1 + "," + ty1 + g + ":" + R + ":" + IoMr3Lava.s_pools.length;
+        if ((layer as any).ioSpan === span && !(layer as any).ioPending) {
+            return;
+        }
+        (layer as any).ioSpan = span;
+        (layer as any).ioPending = false;
+        // (tiles still to make once the view has some: a few a call, nearest the view first, so a drag doesn't stop
+        // for a row of them at once)
+        let budget: int = tiles.size > 0 ? IoMr3Lava.TILES_A_CALL : 1000;
+        // the pools' copies near the view, with their boxes
+        let near: any[] = [];
         for (let pool of IoMr3Lava.s_pools) {
             let b: any[] = pool.b;
-            let kx0: int = Math.floor((vx0 - b[2]) / PW) | 0;
-            let kx1: int = Math.ceil((vx1 - b[0]) / PW) | 0;
-            let ky0: int = Math.floor((vy0 - b[3]) / PH) | 0;
-            let ky1: int = Math.ceil((vy1 - b[1]) / PH) | 0;
+            let kx0: int = Math.floor((vx0 - b[2] - P) / PW) | 0;
+            let kx1: int = Math.ceil((vx1 - b[0] + P) / PW) | 0;
+            let ky0: int = Math.floor((vy0 - b[3] - P) / PH) | 0;
+            let ky1: int = Math.ceil((vy1 - b[1] + P) / PH) | 0;
             for (let ky: int = ky0; ky <= ky1; ky++) {
                 for (let kx: int = kx0; kx <= kx1; kx++) {
                     let ox: number = kx * PW;
                     let oy: number = ky * PH;
-                    if (b[2] + ox < vx0 || b[0] + ox > vx1 || b[3] + oy < vy0 || b[1] + oy > vy1) {
+                    if (b[2] + ox + P < vx0 || b[0] + ox - P > vx1 || b[3] + oy + P < vy0 || b[1] + oy - P > vy1) {
                         continue;
                     }
-                    // (drawn again once the ground's picture has come: the cliffs are cut in it)
-                    let key: string = pool.id + ":" + kx + ":" + ky + (MapRoom3TileSetManager.instance.currentBackground ? ":g" : "");
-                    want.add(key);
-                    if (!have.has(key)) {
-                        let sp: Sprite = IoMr3Lava.draw(pool);
-                        sp.x = ox;
-                        sp.y = oy;
-                        layer.addChild(sp);
-                        have.set(key, sp);
-                    }
+                    near.push({ "pool": pool, "key": pool.id + ":" + kx + ":" + ky, "ox": ox, "oy": oy, "x0": b[0] + ox - P, "y0": b[1] + oy - P, "x1": b[2] + ox + P, "y1": b[3] + oy + P });
                 }
             }
         }
-        for (let [key, sp] of [...have]) {
-            if (!want.has(key)) {
-                if (sp.parent) {
-                    sp.parent.removeChild(sp);
-                }
-                have.delete(key);
+        // (drawn again once the ground's picture has come: the cliffs are cut in it)
+        let want: Set<string> = new Set();
+        let used: Set<string> = new Set();
+        // (nearest the view's middle first)
+        let mx: number = (view.x + view.width * 0.5) / T;
+        let my: number = (view.y + view.height * 0.5) / T;
+        let order: any[] = [];
+        for (let ty: int = ty0; ty <= ty1; ty++) {
+            for (let tx: int = tx0; tx <= tx1; tx++) {
+                order.push([tx, ty, (tx + 0.5 - mx) * (tx + 0.5 - mx) + (ty + 0.5 - my) * (ty + 0.5 - my)]);
             }
+        }
+        order.sort((a: any[], b: any[]): number => a[2] - b[2]);
+        for (let o of order) {
+            {
+                let tx: int = o[0];
+                let ty: int = o[1];
+                let x0: number = tx * T;
+                let y0: number = ty * T;
+                let inTile: any[] = near.filter((c: any): boolean => c.x1 > x0 && c.x0 < x0 + T && c.y1 > y0 && c.y0 < y0 + T);
+                if (!inTile.length) {
+                    continue;
+                }
+                let key: string = tx + ":" + ty + g + ":" + R;
+                want.add(key);
+                for (let c of inTile) {
+                    used.add(c.key);
+                }
+                if (tiles.has(key)) {
+                    continue;
+                }
+                if (budget <= 0) {
+                    (layer as any).ioPending = true;
+                    continue;
+                }
+                budget--;
+                let bmd: BitmapData = new BitmapData(Math.ceil(T * R), Math.ceil(T * R), true, 0);
+                for (let c of inTile) {
+                    let sp: Sprite = drawn.get(c.key);
+                    if (sp == null) {
+                        sp = IoMr3Lava.draw(c.pool);
+                        drawn.set(c.key, sp);
+                    }
+                    bmd.draw(sp, new Matrix(R, 0, 0, R, (c.ox - x0) * R, (c.oy - y0) * R), null, null, null, true);
+                }
+                let bm: Bitmap = new Bitmap(bmd);
+                bm.smoothing = true;
+                bm.x = x0;
+                bm.y = y0;
+                bm.scaleX = bm.scaleY = 1 / R;
+                layer.addChild(bm);
+                tiles.set(key, bm);
+            }
+        }
+        // (tiles out of the view are kept, up to a number, farthest let go first: a drag back and forth over a tile's
+        // edge made the same tiles again and again, the dearest part of a drag; off the screen they cost nothing to draw)
+        let keep: int = GLOBAL.ioOnPhone ? IoMr3Lava.KEEP_PHONE : IoMr3Lava.KEEP;
+        // (tiles drawn before the ground's picture came, or at another sharpness, go at once: they'd lie under the new)
+        let suffix: string = g + ":" + R;
+        for (let [key, bm] of [...tiles]) {
+            if (!want.has(key) && key.slice(-suffix.length) !== suffix || key.split(":").length !== (g ? 4 : 3)) {
+                if (bm.parent) {
+                    bm.parent.removeChild(bm);
+                }
+                if (bm.bitmapData) {
+                    bm.bitmapData.dispose();
+                }
+                tiles.delete(key);
+            }
+        }
+        if (tiles.size > keep) {
+            let out: any[] = [];
+            for (let [key, bm] of tiles) {
+                if (!want.has(key)) {
+                    let dx: number = (bm.x + T * 0.5) / T - mx;
+                    let dy: number = (bm.y + T * 0.5) / T - my;
+                    out.push([key, dx * dx + dy * dy]);
+                }
+            }
+            out.sort((a: any[], b: any[]): number => b[1] - a[1]);
+            for (let i: int = 0; i < out.length && tiles.size > keep; i++) {
+                let bm: Bitmap = tiles.get(out[i][0]);
+                if (bm.parent) {
+                    bm.parent.removeChild(bm);
+                }
+                if (bm.bitmapData) {
+                    bm.bitmapData.dispose();
+                }
+                tiles.delete(out[i][0]);
+            }
+        }
+        // (pools' drawings: those the tiles near the view need, and a few more, the last used kept)
+        for (let key of used) {
+            let sp: Sprite = drawn.get(key);
+            if (sp) {
+                drawn.delete(key);
+                drawn.set(key, sp);
+            }
+        }
+        while (drawn.size > Math.max(used.size, IoMr3Lava.KEEP_POOLS)) {
+            let first: string = drawn.keys().next().value;
+            if (used.has(first)) {
+                break;
+            }
+            drawn.delete(first);
         }
     }
 
     /** Everything drawn taken away (the art came: drawn again with it). */
     public static clear(layer: Sprite): void {
-        let have: Map<string, Sprite> = layer ? (layer as any).ioPools : null;
-        if (have) {
-            for (let sp of have.values()) {
-                if (sp.parent) {
-                    sp.parent.removeChild(sp);
+        let tiles: Map<string, Bitmap> = layer ? (layer as any).ioTiles : null;
+        if (tiles) {
+            for (let bm of tiles.values()) {
+                if (bm.parent) {
+                    bm.parent.removeChild(bm);
+                }
+                if (bm.bitmapData) {
+                    bm.bitmapData.dispose();
                 }
             }
-            have.clear();
+            tiles.clear();
+        }
+        let drawn: Map<string, Sprite> = layer ? (layer as any).ioPools : null;
+        if (drawn) {
+            drawn.clear();
+        }
+        if (layer) {
+            (layer as any).ioSpan = null;
         }
     }
 }

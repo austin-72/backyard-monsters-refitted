@@ -400,18 +400,31 @@ export class MapRoom3CellGraphic extends Sprite {
      * `layer`'s coordinates, at scale k.
      */
     private ioAddFire(kind: int, layer: Sprite, fx: number, fy: number, k: number = 1): void {
-        let frames: any[] = MapRoom3AssetCache.instance.ioFireFrames(kind);
-        if (!frames || !layer) {
+        // (17 December, near midnight, the user's "Make several variations of the fire in size and shape": one of its
+        // kind's sheets (a low patch, a tall column, a spread...), at its own size (80-120%, a wrecked place's 90-110%:
+        // it stays on its wreck) and burning to the left or the right, all fixed by the cell)
+        let h: int = this.ioFireHash();
+        let vs: any[] = MapRoom3AssetCache.IO_FIRES[kind];
+        if (!vs || !layer) {
             return;
         }
-        let f: any[] = MapRoom3AssetCache.IO_FIRES[kind];
+        let v: int = (h >>> 5) % vs.length;
+        let frames: any[] = MapRoom3AssetCache.instance.ioFireFrames(kind, v);
+        if (!frames) {
+            return;
+        }
+        let f: any[] = vs[v];
+        k *= kind == 2 ? 0.9 + ((h >>> 9) % 5) * 0.05 : 0.8 + ((h >>> 9) % 9) * 0.05;
+        let flip: boolean = ((h >>> 14) & 1) == 1;
         this.ioFireFrames = frames;
-        this.ioFirePhase = this.ioFireHash() % frames.length;
+        this.ioFirePhase = h % frames.length;
         this.ioFire = new Bitmap(frames[this.ioFirePhase]);
-        this.ioFire.scaleX = this.ioFire.scaleY = k;
+        this.ioFire.scaleX = flip ? -k : k;
+        this.ioFire.scaleY = k;
         // (each sheet's foot: the ground fires' at 86% of the frame, a prop's at 95%: fire.py)
         let foot: number = kind == 1 ? 0.95 : 0.86;
-        this.ioFire.x = Math.round(fx - (f[1] as number) * k * 0.5);
+        let w: number = (f[1] as number) * k;
+        this.ioFire.x = Math.round(fx - w * 0.5 + (flip ? w : 0));
         this.ioFire.y = Math.round(fy - (f[2] as number) * k * foot);
         this.ioFire.visible = MapRoom3.mapRoom3Window == null || MapRoom3.mapRoom3Window.ioDrawScale >= MapRoom3CellGraphic.IO_FIRE_MIN_SCALE;
         layer.addChild(this.ioFire);

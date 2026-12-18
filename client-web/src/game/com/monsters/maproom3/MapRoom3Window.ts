@@ -478,12 +478,21 @@ export class MapRoom3Window extends Sprite {
         if (GLOBAL.INFERNO_ONLY) {
             IoMr3Art.tick();
             this.ioDrawReach();
+            // (17 December, late: the lava's tiles still to make, a few a frame: IoMr3Lava.update)
+            if (IoMr3Lava.pending(this.ioLavaLayer) && !this.ioLod) {
+                this.ioDrawLava();
+            }
         }
         MapRoom3CellGraphic.ioBuffTick = (MapRoom3CellGraphic.ioBuffTick + 1) | 0;
         let _loc1_: uint = this.m_TileBuffer.length >>> 0;
         let _loc2_: uint = 0;
+        // (Inferno-only, 17 December, late, "find any other mr3 performance gains": only the places with something moving
+        // (a fire, a light, a stronghold's glow), not all 600 cells round the view every frame)
         while (_loc2_ < _loc1_) {
-            as3.vget(this.m_TileBuffer, _loc2_).TickFast();
+            let ioC: MapRoom3CellGraphic = as3.vget(this.m_TileBuffer, _loc2_);
+            if (!GLOBAL.INFERNO_ONLY || (ioC as any).ioFire != null || (ioC as any).ioBuff != null || (ioC as any).m_BuffEffect != null) {
+                ioC.TickFast();
+            }
             _loc2_++;
         }
         this.KeyScroll();

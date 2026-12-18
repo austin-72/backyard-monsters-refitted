@@ -9,6 +9,7 @@ field, wrapping in every direction), so the last frame runs into the first with 
   fire_ground.png   a fire on open ground (a scorched spot, embers round it)          46 x 54 a frame
   fire_prop.png     flames to sit on a burning prop (bones, a boulder): no ground      44 x 52
   fire_big.png      a wrecked place burning: wider, two or three tongues, smoke        70 x 74
+  and the variations of each (FIRES below): fire_ground_low/_tall/_spread, fire_prop_tall/_low, fire_big_tall/_wide
 
    python3 fire.py [OUT]     (OUT: worldmap/inferno layout, default $MR3_ART_OUT or /tmp/mr3-art; writes OUT/fx/)
 Needs numpy, Pillow, opencv-python."""
@@ -140,8 +141,27 @@ def make(name, W, H, seed, tongues, height, width, ground, smoke, sparks):
     return frames
 
 
+# (17 December, near midnight, the user's "Make several variations of the fire in size and shape": each kind has a few
+# sheets of its own shape, the first the original; MapRoom3AssetCache.IO_FIRES lists them with their frame sizes, and the
+# game picks one for each fire by its cell, at a size and a side of its own)
+#   name, W, H, seed, tongues [(across, height, width)], height, width, ground, smoke, sparks
+FIRES = [
+    # 0: a fire on open ground
+    ("fire_ground", 46, 54, 11, [(0.0, 1.0, 0.55), (-0.38, 0.66, 0.36), (0.36, 0.58, 0.34), (0.15, 0.8, 0.3)], 0.8, 0.6, True, 0.5, 6),
+    ("fire_ground_low", 54, 40, 41, [(-0.1, 0.8, 0.42), (-0.5, 0.55, 0.3), (0.42, 0.7, 0.32), (0.18, 1.0, 0.3), (0.7, 0.45, 0.22), (0.0, 0.38, 0.95)], 0.66, 0.82, True, 0.3, 4),
+    ("fire_ground_tall", 40, 66, 53, [(0.0, 1.0, 0.66), (-0.34, 0.62, 0.4), (0.3, 0.74, 0.38)], 0.86, 0.6, True, 0.75, 7),
+    ("fire_ground_spread", 66, 46, 67, [(-0.62, 0.7, 0.26), (-0.2, 1.0, 0.32), (0.26, 0.82, 0.3), (0.64, 0.58, 0.24), (0.02, 0.5, 0.24), (0.0, 0.34, 1.0)], 0.74, 0.9, True, 0.45, 7),
+    # 1: flames on a burning prop
+    ("fire_prop", 44, 52, 23, [(0.0, 1.0, 0.5), (-0.42, 0.7, 0.34), (0.34, 0.78, 0.36), (-0.15, 0.55, 0.3)], 0.86, 0.66, False, 0.6, 5),
+    ("fire_prop_tall", 40, 64, 79, [(0.05, 1.0, 0.64), (-0.36, 0.7, 0.4), (0.32, 0.6, 0.36)], 0.9, 0.66, False, 0.7, 6),
+    ("fire_prop_low", 52, 40, 83, [(-0.35, 0.85, 0.34), (0.1, 1.0, 0.36), (0.5, 0.66, 0.3), (-0.65, 0.5, 0.22), (0.0, 0.4, 0.95)], 0.8, 0.82, False, 0.35, 4),
+    # 2: a wrecked place burning
+    ("fire_big", 70, 74, 37, [(0.0, 1.0, 0.45), (-0.45, 0.8, 0.36), (0.48, 0.72, 0.34), (0.2, 0.62, 0.3), (-0.22, 0.9, 0.3)], 0.84, 0.8, True, 0.9, 9),
+    ("fire_big_tall", 62, 92, 97, [(0.0, 1.0, 0.55), (-0.38, 0.7, 0.36), (0.36, 0.78, 0.34), (-0.12, 0.55, 0.3)], 0.86, 0.66, True, 1.0, 10),
+    ("fire_big_wide", 92, 66, 101, [(-0.62, 0.72, 0.28), (-0.25, 1.0, 0.34), (0.15, 0.86, 0.32), (0.55, 0.95, 0.3), (0.82, 0.5, 0.18), (-0.85, 0.45, 0.16), (0.0, 0.36, 1.0)], 0.8, 0.9, True, 0.8, 11),
+]
+
 if __name__ == "__main__":
-    make("fire_ground", 46, 54, 11, [(0.0, 1.0, 0.55), (-0.38, 0.66, 0.36), (0.36, 0.58, 0.34), (0.15, 0.8, 0.3)], 0.8, 0.6, True, 0.5, 6)
-    make("fire_prop", 44, 52, 23, [(0.0, 1.0, 0.5), (-0.42, 0.7, 0.34), (0.34, 0.78, 0.36), (-0.15, 0.55, 0.3)], 0.86, 0.66, False, 0.6, 5)
-    make("fire_big", 70, 74, 37, [(0.0, 1.0, 0.45), (-0.45, 0.8, 0.36), (0.48, 0.72, 0.34), (0.2, 0.62, 0.3), (-0.22, 0.9, 0.3)], 0.84, 0.8, True, 0.9, 9)
+    for spec in FIRES:
+        make(*spec)
     print("ok")

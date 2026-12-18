@@ -18,7 +18,7 @@ import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3As
  */
 export class IoMr3Minimap extends Sprite {
     static {
-        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null });
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null });
     }
 
     /** Folded away (its header clicked), for the session. */
@@ -38,6 +38,9 @@ export class IoMr3Minimap extends Sprite {
     private _head: Sprite;
     private _dragging: boolean;
     private _askedAt: number;
+    /** Inferno-only: what the dots were last drawn for (drawMarks draws them again only when it changed). */
+    private ioMarksDrawnFor: any;
+    private ioMarksKey: string;
     private _asking: boolean;
     private _gone: boolean;
     private _lastBox: string;
@@ -99,6 +102,9 @@ export class IoMr3Minimap extends Sprite {
         this._cells = new Bitmap();
         this._body.addChild(this._cells);
         this._marks = new Shape();
+        // (17 December, late, the user's "Dragging around in mr3 on mobile lags": its hundreds of dots were drawn anew
+        // every frame the map moved, 4 ms a frame on a slow phone; kept as one picture, made again when they change)
+        this._marks.cacheAsBitmap = true;
         this._body.addChild(this._marks);
         this._view = new Shape();
         this._body.addChild(this._view);
@@ -323,6 +329,17 @@ export class IoMr3Minimap extends Sprite {
     private drawMarks(): void {
         let m: any = this._markData;
         let g: Graphics = this._marks.graphics;
+        // (17 December, late, "find any other mr3 performance gains": drawn again every few seconds whether or not
+        // anything changed, hundreds of dots, and its kept picture made again each time: only when something did)
+        let ioW: any = MapRoom3.mapRoom3Window;
+        let ioOwned: any = ioW && ioW.m_MapData ? ioW.m_MapData.playerOwnedCells : null;
+        let ioBms: any = BookmarksManager.instance && IoMr3Filters.bookmarks ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
+        let ioKey: string = [this._size, this._w, this._h, IoMr3Filters.reach, IoMr3Filters.bookmarks, IoFormat.colourBlind, ioOwned ? ioOwned.length : -1, ioOwned && ioOwned.length ? ioOwned[0].cellX + "," + ioOwned[0].cellY : "", ioBms ? Array.from(as3.values(ioBms) as Iterable<any>).map((b: any): string => b.cellX + "," + b.cellY).join(";") : ""].join("|");
+        if (m && m === this.ioMarksDrawnFor && ioKey === this.ioMarksKey) {
+            return;
+        }
+        this.ioMarksDrawnFor = m;
+        this.ioMarksKey = ioKey;
         g.clear();
         if (!m) {
             return;

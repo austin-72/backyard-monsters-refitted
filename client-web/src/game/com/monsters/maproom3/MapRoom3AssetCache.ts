@@ -186,19 +186,25 @@ export class MapRoom3AssetCache extends ASObject {
      * mr3, animated and realistic"): the fires' sheets (tools/mr3-art/fire.py: IO_FIRE_FRAMES frames side by side, each
      * the given size): a fire on open ground, flames on a burning prop, a wrecked place burning.
      */
-    public static readonly IO_FIRES: any[] = [["worldmap/inferno/fx/fire_ground.png", 46, 54], ["worldmap/inferno/fx/fire_prop.png", 44, 52], ["worldmap/inferno/fx/fire_big.png", 70, 74]];
+    // (17 December, near midnight, the user's "Make several variations of the fire in size and shape": each kind a few
+    // sheets, the first the original (fire.py's FIRES); MapRoom3CellGraphic.ioAddFire picks one for each fire by its cell)
+    public static readonly IO_FIRES: any[] = [
+        [["worldmap/inferno/fx/fire_ground.png", 46, 54], ["worldmap/inferno/fx/fire_ground_low.png", 54, 40], ["worldmap/inferno/fx/fire_ground_tall.png", 40, 66], ["worldmap/inferno/fx/fire_ground_spread.png", 66, 46]],
+        [["worldmap/inferno/fx/fire_prop.png", 44, 52], ["worldmap/inferno/fx/fire_prop_tall.png", 40, 64], ["worldmap/inferno/fx/fire_prop_low.png", 52, 40]],
+        [["worldmap/inferno/fx/fire_big.png", 70, 74], ["worldmap/inferno/fx/fire_big_tall.png", 62, 92], ["worldmap/inferno/fx/fire_big_wide.png", 92, 66]],
+    ];
 
     public static readonly IO_FIRE_FRAMES: int = 16;
 
     private m_IoFireFrames: any = {};
 
-    /** A fire's frames (IO_FIRES' kind 0-2), cut from its sheet once; null before the sheet has come. */
-    public ioFireFrames(kind: int): any[] {
-        let f: any[] = MapRoom3AssetCache.IO_FIRES[kind];
+    /** A fire's frames (IO_FIRES' kind 0-2, its sheet `variant`), cut from its sheet once; null before the sheet has come. */
+    public ioFireFrames(kind: int, variant: int = 0): any[] {
+        let f: any[] = MapRoom3AssetCache.IO_FIRES[kind] ? MapRoom3AssetCache.IO_FIRES[kind][variant] : null;
         if (!f) {
             return null;
         }
-        let frames: any[] = this.m_IoFireFrames[kind];
+        let frames: any[] = this.m_IoFireFrames[kind + "_" + variant];
         if (frames) {
             return frames;
         }
@@ -214,7 +220,7 @@ export class MapRoom3AssetCache extends ASObject {
             bd.copyPixels(sheet, new Rectangle(i * w, 0, w, h), new Point(0, 0));
             frames.push(bd);
         }
-        this.m_IoFireFrames[kind] = frames;
+        this.m_IoFireFrames[kind + "_" + variant] = frames;
         return frames;
     }
 
@@ -255,8 +261,10 @@ export class MapRoom3AssetCache extends ASObject {
             // (17 December: the large lava pools' lava and the bone of their beaches: IoMr3Lava)
             list.push(IoMr3Lava.TEX);
             list.push(IoMr3Lava.SHORE_TEX);
-            for (let f of MapRoom3AssetCache.IO_FIRES) {
-                list.push(f[0]);
+            for (let vs of MapRoom3AssetCache.IO_FIRES) {
+                for (let f of vs) {
+                    list.push(f[0]);
+                }
             }
         }
         ImageCache.GetImageGroupWithCallBack("map_room_3_assets", list, as3.bind(this, this.OnAssetsLoaded));
