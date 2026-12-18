@@ -143,25 +143,34 @@ export const OUTPOST_SAVES: Record<number, Record<number, SaveData>> = {
 /** Time in milliseconds before a destroyed tribe outpost regenerates. (3 days) */
 export const TRIBE_REGEN_TIME = 3 * 24 * 60 * 60 * 1000;
 
-/** Damage reduction (%) granted per number of owned FORTIFICATION defenders surrounding a structure. Index = defender count. */
-export const DEFENDER_DAMAGE_REDUCTION = [0, 7, 13, 23, 35, 50, 75];
+/**
+ * Inferno-only (17 December, the user's "each one adds +100% defense to the outpost (towers do +100% more damage,
+ * stacking up to +300%)"): each defender a player holds round a resource outpost or stronghold they hold adds this
+ * much (%) to its towers' damage when it is attacked (three defenders: +300%). Sent with the attack's load
+ * (io_mr3_defenders) and applied by the game (BaseBuffHandler: TowerDamageBuff). (It was a damage reduction for the
+ * yard's buildings, 7% to 75% for one to six defenders, that the game never applied.)
+ */
+export const DEFENDER_TOWER_BONUS = 100;
 
-/** Defender levels per parent structure type and level. */
+/**
+ * Defender levels per parent structure type and level: one to each defender (three since 17 December, every other of
+ * the six there were).
+ */
 export const DEFENDER_LEVELS = {
-  [EnumYardType.PLAYER]: { 0: [5, 5, 10, 10, 15, 20] },
+  [EnumYardType.PLAYER]: { 0: [5, 10, 15] },
 
   [EnumYardType.RESOURCE]: {
-    10: [5, 5, 10, 10, 15, 20],
-    20: [10, 10, 15, 15, 20, 25],
-    30: [20, 20, 25, 25, 30, 35],
-    40: [30, 30, 35, 35, 40, 45],
-    50: [40, 40, 45, 45, 50, 50],
+    10: [5, 10, 15],
+    20: [10, 15, 20],
+    30: [20, 25, 30],
+    40: [30, 35, 40],
+    50: [40, 45, 50],
   },
 
   [EnumYardType.STRONGHOLD]: {
-    30: [20, 20, 25, 25, 30, 35],
-    40: [30, 30, 35, 35, 40, 45],
-    50: [40, 40, 45, 45, 50, 50],
+    30: [20, 25, 30],
+    40: [30, 35, 40],
+    50: [40, 45, 50],
   },
 };
 

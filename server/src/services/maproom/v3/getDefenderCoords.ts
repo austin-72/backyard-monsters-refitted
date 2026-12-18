@@ -11,7 +11,17 @@ export const isDefensiveStructure = (type?: number): boolean =>
   type === EnumYardType.PLAYER;
 
 /**
- * Returns the 6 surrounding defender coordinates for a cell.
+ * Inferno-only (17 December, the user's "make it so that there are only ever 3 around the building"): the defenders
+ * stand at every other neighbour, east, north-west and south-west (indices into getHexNeighborOffsets), a triangle.
+ * The other three neighbours stay clear (getRingCoords: the map keeps them empty, generateCells).
+ */
+const DEFENDER_SLOTS = [0, 3, 5];
+
+/** All six neighbours of a cell (wrapping round the map), defenders or not. */
+export const getRingCoords = (x: number, y: number): Coord[] => getHexNeighborOffsets(y).map(([dx, dy]): Coord => [wrapX(x + dx), wrapY(y + dy)]);
+
+/**
+ * Returns the surrounding defender coordinates for a cell (three: DEFENDER_SLOTS).
  *
  * @param {number} x - Cell x coordinate
  * @param {number} y - Cell y coordinate
@@ -27,7 +37,7 @@ export const getDefenderCoords = (x: number, y: number, cellType = EnumYardType.
 
   const offsets = getHexNeighborOffsets(y);
   // (Inferno-only, 17 December: the map wraps round: a place at an edge has its neighbours across it)
-  const coords: Coord[] = offsets.map(([dx, dy]): Coord => [wrapX(x + dx), wrapY(y + dy)]);
+  const coords: Coord[] = DEFENDER_SLOTS.map((i): Coord => [wrapX(x + offsets[i][0]), wrapY(y + offsets[i][1])]);
 
   coordsCache.set(cacheKey, coords);
   return coords;

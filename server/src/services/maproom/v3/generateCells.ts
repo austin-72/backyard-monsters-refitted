@@ -3,7 +3,7 @@ import alea from "alea";
 import { createNoise4D } from "simplex-noise";
 import { MapRoom3 } from "../../../enums/MapRoom.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
-import { getDefenderCoords } from "./getDefenderCoords.js";
+import { getDefenderCoords, getRingCoords } from "./getDefenderCoords.js";
 import { getDefenderLevels } from "./getDefenderLevels.js";
 import { calculateStructureLevel } from "./calculateStructureLevel.js";
 import { isValidPosition } from "./utils/isValidPosition.js";
@@ -113,13 +113,6 @@ const torusNoiseXY = (seed: string, sx: number, sy: number) => {
     const b = (2 * Math.PI * py) / PH;
     return n4(r1 * Math.cos(a), r1 * Math.sin(a), r2 * Math.cos(b), r2 * Math.sin(b));
   };
-};
-
-/** Two octaves. */
-const torusFbm = (seed: string, scale: number) => {
-  const a = torusNoise(seed + "-a", scale);
-  const b = torusNoise(seed + "-b", scale / 2.3);
-  return (px: number, py: number) => a(px, py) * 0.72 + b(px, py) * 0.28;
 };
 
 const neighbours = (x: number, y: number): [number, number][] =>
@@ -264,8 +257,13 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
     cells.push({ x: k >> 16, y: k & 0xffff, altitude: WALL_ALT, wall: true });
     occupiedCells.add(k);
   }
+  // (17 December: three defenders round a place now, but all six neighbours still have to be clear for it, and are kept
+  // clear: the places stand where they did, with open ground between their defenders)
   const freeAll = (x: number, y: number, withDefenders: boolean) =>
-    !occupiedCells.has(cellKey(x, y)) && (!withDefenders || getDefenderCoords(x, y).every(([dx, dy]) => !occupiedCells.has(cellKey(dx, dy))));
+    !occupiedCells.has(cellKey(x, y)) && (!withDefenders || getRingCoords(x, y).every(([dx, dy]) => !occupiedCells.has(cellKey(dx, dy))));
+  const keepRingClear = (x: number, y: number) => {
+    for (const [rx, ry] of getRingCoords(x, y)) occupiedCells.add(cellKey(rx, ry));
+  };
 
   // ============================================================================
   // PHASE 1: Strongholds, one to each square of a grid (about STRONGHOLD_GRID_SIZE), jittered; one off the dead ground
@@ -296,6 +294,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
       const strongholdLevel = calculateStructureLevel(x, y, EnumYardType.STRONGHOLD);
       const defenderLevels = getDefenderLevels(EnumYardType.STRONGHOLD, strongholdLevel);
       const defenders = getDefenderCoords(x, y);
+      keepRingClear(x, y);
       if (!defenderLevels) continue;
       for (let i = 0; i < defenders.length; i++) {
         const [fortX, fortY] = defenders[i];
@@ -322,6 +321,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
 
     const resourceLevel = calculateStructureLevel(x, y, EnumYardType.RESOURCE);
     const defenderLevels = getDefenderLevels(EnumYardType.RESOURCE, resourceLevel);
+    keepRingClear(x, y);
     if (!defenderLevels) continue;
     const defenders = getDefenderCoords(x, y);
     for (let i = 0; i < defenders.length; i++) {

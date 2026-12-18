@@ -21,7 +21,7 @@ import { ATTACK_MODES, BaseMode, BaseType } from "../../../enums/Base.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { WORLD_SIZE } from "../../../config/MapRoom2Config.js";
-import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, DEFENDER_DAMAGE_REDUCTION, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
+import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, DEFENDER_TOWER_BONUS, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { getDefenderCoords, isDefensiveStructure } from "../../../services/maproom/v3/getDefenderCoords.js";
 import { getHexDistance } from "../../../services/maproom/v3/getHexNeighborOffsets.js";
@@ -312,7 +312,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   let totalResourceCapacity = 0;
   let totalStrongholdBonus = 0;
   let totalDefenderStrongholdBonus = 0;
-  let defenderReduction = 0;
+  let defendersHeld = 0;
 
   if (mapversion === MapRoomVersion.V3) {
     // Sum production rate and storage capacity from all player-owned MR3 resource outposts.
@@ -400,9 +400,11 @@ const baseLoadOne: KoaController = async (ctx) => {
     }
   }
 
-  // Set damage reduction buff for attacking bases with defenders
+  // (17 December, the user's: each defender its holder holds round an attacked resource outpost or stronghold adds
+  // DEFENDER_TOWER_BONUS to its towers' damage: io_mr3_defenders, below)
   if (mapversion === MapRoomVersion.V3 && !isOwner && type === BaseMode.ATTACK) {
-    const attackedCell = baseSave.cell;
+    // (17 December: looked up by its yard: the save's cell isn't always loaded with it)
+    const attackedCell = await postgres.em.findOne(WorldMapCell, { baseid: baseSave.baseid, map_version: MapRoomVersion.V3 });
 
     if (attackedCell?.uid && isDefensiveStructure(attackedCell.base_type)) {
       const defenderCoords = getDefenderCoords(attackedCell.x, attackedCell.y, attackedCell.base_type);
@@ -417,7 +419,8 @@ const baseLoadOne: KoaController = async (ctx) => {
         ],
       });
 
-      defenderReduction = DEFENDER_DAMAGE_REDUCTION[defenderCells.length];
+      // (three at most: the defenders round it held by its holder)
+      defendersHeld = Math.min(3, defenderCells.length);
     }
   }
 
@@ -500,8 +503,8 @@ const baseLoadOne: KoaController = async (ctx) => {
     response.player = { buffs: { 2: totalResourceRate, 10: totalResourceCapacity } };
   }
 
-  if (defenderReduction > 0) {
-    response.player = { buffs: { 1: defenderReduction } };
+  if (defendersHeld > 0) {
+    (response as Record<string, unknown>).io_mr3_defenders = { count: defendersHeld, towers: defendersHeld * DEFENDER_TOWER_BONUS };
   }
 
   // Inferno-only Map Room 3: the owner's resource cells' production banked, and their storage, for the game (the user's

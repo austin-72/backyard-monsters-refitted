@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
-import { BaseBuff, BaseBuffLibrary, GLOBAL, IPlayerHandler, Player, POWERUPS, print } from "@game";
+import { BASE, BaseBuff, BaseBuffLibrary, GLOBAL, IoToast, IPlayerHandler, KEYS, Player, POWERUPS, TowerDamageBuff, print } from "@game";
 
 export class BaseBuffHandler extends ASObject implements IPlayerHandler {
     static {
@@ -110,7 +110,31 @@ export class BaseBuffHandler extends ASObject implements IPlayerHandler {
         // (Inferno-only, 26 October: the alliance's power-ups' buffs, now that the yard is built: POWERUPS.ioRebuff)
         if (GLOBAL.INFERNO_ONLY) {
             POWERUPS.ioRebuff();
+            this.ioMr3Defenders();
         }
+    }
+
+    /**
+     * Inferno-only (17 December, the user's "each one adds +100% defense to the outpost (towers do +100% more damage,
+     * stacking up to +300%). Wire it up so it works."): attacking a Map Room 3 resource outpost or stronghold that a
+     * player holds, with defenders of theirs round it (the load's io_mr3_defenders: server, baseLoad), its towers do
+     * that much more damage: TowerDamageBuff at that value (%), on every tower now that the yard is built. The attacker
+     * is told as the attack begins. (Before, the load sent a building defense buff that was never applied.)
+     */
+    private ioMr3Defenders(): void {
+        this.ioRemoveBuffByID(TowerDamageBuff.ID);
+        let d: any = BASE.loadObject ? BASE.loadObject.io_mr3_defenders : null;
+        let attacking: boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.ATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK;
+        if (!d || !attacking || !(Number(d.towers) > 0)) {
+            return;
+        }
+        let buff: BaseBuff = BaseBuffLibrary.getBuffByID(TowerDamageBuff.ID);
+        if (!buff) {
+            return;
+        }
+        buff.value = Number(d.towers);
+        this.addBuff(buff);
+        IoToast.Show(KEYS.Get("io_mr3_defended", { "v1": Math.round(Number(d.count)), "v2": Math.round(Number(d.towers)) }), 6000);
     }
 
     /** Inferno-only (26 October): a buff taken off (cleared) if it is on. */
