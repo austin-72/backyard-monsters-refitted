@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { BitmapData } from "flash/display";
 import { Dictionary } from "flash/utils";
-import { ImageCache, MapRoom3Cell, MapRoom3TileSet, SingletonLock } from "@game";
+import { GLOBAL, ImageCache, MapRoom3Cell, MapRoom3TileSet, SingletonLock } from "@game";
 
 export class MapRoom3TileSetManager extends ASObject {
     static {
@@ -60,7 +60,8 @@ export class MapRoom3TileSetManager extends ASObject {
         } else {
             this.m_CurrentTileSet = as3.as(this.m_TileSetsInUse.get(tileSet), MapRoom3TileSet);
         }
-        ImageCache.GetImageWithCallBack(mapBg, as3.bind(this, this.OnBackgroundImageLoaded), true, 1);
+        // (Inferno-only, 18 December, night: at the back as the game starts, as MapRoom3AssetCache.Load's)
+        ImageCache.GetImageWithCallBack(mapBg, as3.bind(this, this.OnBackgroundImageLoaded), true, GLOBAL.INFERNO_ONLY ? 8 : 1);
     }
 
     private OnBackgroundImageLoaded(param1: string, param2: BitmapData): void {

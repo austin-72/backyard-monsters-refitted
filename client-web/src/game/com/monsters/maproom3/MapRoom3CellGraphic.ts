@@ -518,7 +518,7 @@ export class MapRoom3CellGraphic extends Sprite {
         }
         let d: any = (c as any).m_CellData;
         let left: number = c.ioProtEnds - GLOBAL.Timestamp();
-        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + (MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioDrawScale : 1) + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null) + ",f" + IoMr3Filters.version;
+        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + MapRoom3CellGraphic.ioScaleKey() + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null) + ",f" + IoMr3Filters.version;
         for (let s of (c.inRangeOfStrongholds ?? [])) {
             k += "|s" + s.cellX + "," + s.cellY + "," + s.isOwnedByPlayer + "," + s.userID + "," + s.wildMonsterTribeId;
         }
@@ -860,13 +860,46 @@ export class MapRoom3CellGraphic extends Sprite {
                 this.m_IconLayer.scaleX = this.m_IconLayer.scaleY = 1;
                 this.m_IconLayer.x = this.m_IconLayer.y = 0;
             }
+            // (18 December, admintester's #177: half the places' defenders turned a little round their place)
+            let ioTurn: number[] = this.ioDefenderShift();
+            if (ioTurn) {
+                this.m_IconLayer.x += ioTurn[0];
+                this.m_IconLayer.y += ioTurn[1];
+            }
             // (16 December, loop 3, the critics': zoomed out, what is out of your reach is drawn dimmer, so the reach
             // reads as a light on what you can hit; your own and your friends' places as they are)
-            let dim: boolean = MapRoom3.mapRoom3Window.ioDrawScale <= 0.76 && !this.m_Cell.isInAttackRange && (this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ENEMY || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL || this.m_Cell.isOwnedByWildMonster || this.m_Cell.cellType == EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_ALLY);
-            // (faded, not tinted: a tint draws each picture through a layer of its own every frame, seconds a frame with
-            // hundreds on screen)
-            this.m_IconLayer.alpha = dim ? 0.6 : 1;
+            this.ioApplyDim();
         }
+    }
+
+    /**
+     * Inferno-only: zoomed out, what is out of your reach drawn dimmer (below). (18 December, night: by itself, so a zoom
+     * between the two steps only sets it again, not each place drawn again: ioScaleKey)
+     */
+    public ioApplyDim(): void {
+        if (!this.m_Cell || !this.m_IconLayer || !MapRoom3.mapRoom3Window) {
+            return;
+        }
+        // (16 December, loop 3, the critics': zoomed out, what is out of your reach is drawn dimmer, so the reach
+        // reads as a light on what you can hit; your own and your friends' places as they are)
+        let dim: boolean = MapRoom3.mapRoom3Window.ioDrawScale <= 0.76 && !this.m_Cell.isInAttackRange && (this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ENEMY || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL || this.m_Cell.isOwnedByWildMonster || this.m_Cell.cellType == EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_ALLY);
+        // (faded, not tinted: a tint draws each picture through a layer of its own every frame, seconds a frame with
+        // hundreds on screen)
+        let a: number = dim ? 0.6 : 1;
+        if (this.m_IconLayer.alpha != a) {
+            this.m_IconLayer.alpha = a;
+        }
+    }
+
+    /**
+     * Inferno-only (18 December, night, "improving MR3 performance"): the zoom as far as a place's drawing goes: from
+     * 0.7 in (the two near steps) it is drawn the same (names, no level discs, pictures their own size; the dimming is
+     * ioApplyDim's); further out, the zoom itself (the discs and the home's ring are kept the same size on screen, the
+     * pictures grow). Every place was drawn again at each zoom between the near steps.
+     */
+    public static ioScaleKey(): string {
+        let s: number = MapRoom3.mapRoom3Window ? MapRoom3.mapRoom3Window.ioDrawScale : 1;
+        return s >= 0.7 ? "near" : String(Math.round(s * 1000));
     }
 
     /** Inferno-only: how much bigger a place's picture is drawn at the map's zoom. */
@@ -879,6 +912,52 @@ export class MapRoom3CellGraphic extends Sprite {
         // (16 December, loop 3: grows smoothly with the zoom, and less at the farthest: at 2 the eggs ran into a mass)
         let t: number = Math.max(0, Math.min(1, (0.55 - s) / 0.3));
         return 1 + t * (big ? 0.75 : 0.5);
+    }
+
+    /**
+     * Inferno-only (18 December, admintester's #177: "50% of the 3 defenders around the outposts should be in this
+     * orientation and the other 50% should be slightly rotated"): a defender of a resource place or stronghold whose
+     * place is one of the half picked by its cell (ioTurned), its picture moved as if its place's three defenders were
+     * turned 16 degrees round it (clockwise): [dx, dy] in the map's pixels; null for the rest. Only the pictures move;
+     * the cells (and where to click) stay.
+     */
+    private ioDefenderShift(): number[] {
+        if (!GLOBAL.INFERNO_ONLY || !this.m_Cell || this.m_Cell.cellType != EnumYardType.FORTIFICATION) {
+            return null;
+        }
+        let x: int = this.m_Cell.cellX;
+        let y: int = this.m_Cell.cellY;
+        let odd: boolean = (y & 1) == 1;
+        // (a defender stands east, north-west or south-west of its place (the server's getDefenderCoords): its place is
+        // west, south-east or north-east of it)
+        let ways: any[] = [[-1, 0], [odd ? 1 : 0, 1], [odd ? 1 : 0, -1]];
+        for (let w of ways) {
+            let c: MapRoom3Cell = as3.as(MapRoomManager.instance.FindCell(x + w[0], y + w[1]), MapRoom3Cell);
+            if (c == null || (c.cellType != EnumYardType.RESOURCE && c.cellType != EnumYardType.STRONGHOLD)) {
+                continue;
+            }
+            if (!MapRoom3CellGraphic.ioTurned(c.cellX, c.cellY)) {
+                return null;
+            }
+            // from the place to this defender, in the map's pixels; rows squashed (a row is 50 high, a true hex's 90)
+            let px: number = (x + w[0]) * MapRoom3CellGraphic.HEX_WIDTH + (((y + w[1]) & 1) == 1 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0);
+            let dx: number = x * MapRoom3CellGraphic.HEX_WIDTH + (odd ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) - px;
+            let dy: number = -w[1] * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP;
+            const SQ: number = 1.8;
+            const A: number = (16 * Math.PI) / 180;
+            let uy: number = dy * SQ;
+            let rx: number = dx * Math.cos(A) - uy * Math.sin(A);
+            let ry: number = dx * Math.sin(A) + uy * Math.cos(A);
+            return [Math.round(rx - dx), Math.round(ry / SQ - dy)];
+        }
+        return null;
+    }
+
+    /** Inferno-only (#177): whether this place's defenders are the turned half (by its cell, fixed). */
+    public static ioTurned(x: int, y: int): boolean {
+        let h: int = (Math.imul(x + 31, 0x9E3779B1) ^ Math.imul(y + 7, 0x85EBCA6B)) | 0;
+        h = Math.imul(h ^ (h >>> 16), 0x7FEB352D) | 0;
+        return ((h >>> 11) & 1) == 1;
     }
 
     private GetFortificationIconToDisplay(): Bitmap {

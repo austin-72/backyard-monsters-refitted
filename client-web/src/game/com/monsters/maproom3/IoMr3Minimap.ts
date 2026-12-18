@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
-import { Point, Rectangle } from "flash/geom";
+import { Matrix, Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
 import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi , IoMr3Reach, IoMr3Lava, IoMr3Filters, IoMr3Relief } from "@game";
 
@@ -18,7 +18,7 @@ import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3As
  */
 export class IoMr3Minimap extends Sprite {
     static {
-        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null });
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null });
     }
 
     /** Folded away (its header clicked), for the session. */
@@ -41,6 +41,8 @@ export class IoMr3Minimap extends Sprite {
     /** Inferno-only: what the dots were last drawn for (drawMarks draws them again only when it changed). */
     private ioMarksDrawnFor: any;
     private ioMarksKey: string;
+    /** Inferno-only: the cells' picture at the minimap's own size (onData). */
+    private ioShown: BitmapData;
     /** Inferno-only: the data asked for as the map opened, worked on at the next tick (update). */
     private ioLater: any;
     private _asking: boolean;
@@ -163,6 +165,10 @@ export class IoMr3Minimap extends Sprite {
         if (this._bmd) {
             this._bmd.dispose();
             this._bmd = null;
+        }
+        if (this.ioShown) {
+            this.ioShown.dispose();
+            this.ioShown = null;
         }
         if (this.parent) {
             this.parent.removeChild(this);
@@ -297,11 +303,15 @@ export class IoMr3Minimap extends Sprite {
         this._h = Math.max(1, data.height | 0);
         let raw: string = atob(String(data.map));
         // (17 December: the large lava pools are drawn on the map from these: IoMr3Lava)
-        IoMr3Lava.setCodes(raw, this._w, this._h);
+        let ioPoolsChanged: boolean = IoMr3Lava.setCodes(raw, this._w, this._h);
         // (and the ground's heights: IoMr3Relief)
         IoMr3Relief.setCodes(raw, this._w, this._h);
-        if (MapRoom3.mapRoom3Window) {
+        // (18 December, night: the pools drawn again only if they changed: every refresh, and every opening, threw away
+        // the lava's pictures and drew them all again)
+        if (MapRoom3.mapRoom3Window && ioPoolsChanged) {
             MapRoom3.mapRoom3Window.ioLavaChanged();
+        } else if (MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.ioLavaMaybe();
         }
         if (this._bmd) {
             this._bmd.dispose();
@@ -371,10 +381,20 @@ export class IoMr3Minimap extends Sprite {
         marks.homes = homes;
         this._markData = marks;
         this.drawMarks();
-        this._cells.bitmapData = this._bmd;
+        // (18 December, night, the redraw check (tools/test/mr3-redraw-test.mjs): the 400 x 400 cells shown at 180 x 180
+        // without smoothing picked other cells wherever the screen was drawn in parts (a column every 9 pixels changed),
+        // and left most cells out anyway: the picture made at its own size once, smoothed, and shown as it is)
+        let ioS: int = Math.max(1, Math.round(this._size)) | 0;
+        let shown: BitmapData = new BitmapData(ioS, ioS, false, IoMr3Minimap.GROUND);
+        shown.draw(this._bmd, new Matrix(ioS / this._w, 0, 0, ioS / this._h, 0, 0), null, null, null, true);
+        if (this.ioShown) {
+            this.ioShown.dispose();
+        }
+        this.ioShown = shown;
+        this._cells.bitmapData = shown;
         this._cells.smoothing = false;
-        this._cells.scaleX = this._size / this._w;
-        this._cells.scaleY = this._size / this._h;
+        this._cells.scaleX = this._size / ioS;
+        this._cells.scaleY = this._size / ioS;
         this._lastBox = null;
         this.drawView();
     }

@@ -2461,6 +2461,13 @@ export class GLOBAL extends ASObject {
         let _loc15_: BFOUNDATION = null;
         // (Inferno-only, 4 December: the freeze recorder's steps, IoFreezeWatch.phase)
         let ioPh: any = GLOBAL.INFERNO_ONLY ? (globalThis as any).__ioFreezePhase : null;
+        // (Inferno-only, 18 December, night, "improving MR3 performance (... loading times)": Map Room 3 shown as soon as
+        // it is ready, not at the next second's Tick (half a second's wait on average, the map ready all along))
+        if (GLOBAL.INFERNO_ONLY && GLOBAL._showMapWaiting && !GLOBAL._toggleYardWaiting && !GLOBAL._nextOutpostWaiting && !GLOBAL.isHalted && MapRoomManager.instance.ioInMr3 && !MapRoomManager.instance.isOpen && BASE._saveCounterA == BASE._saveCounterB && !BASE._saving && !BASE._loading && MapRoomManager.instance.ReadyToShow()) {
+            GLOBAL._showMapWaiting = 0;
+            PLEASEWAIT.Hide();
+            MapRoomManager.instance.ShowDelayed();
+        }
         if (!GLOBAL.isHalted) {
             _loc2_ = getTimer();
             if (ioPh) ioPh("TickFast: sounds, map room");

@@ -167,7 +167,7 @@ export class IoReplayPlayer extends ASObject {
     private static _towerCarry: number = 0;
 
     /** (19 October) Towers whose step failed in a replay: left alone after that. */
-    private static _towerBroken: Dictionary = new Dictionary(true);
+    private static _towerBroken: WeakMap<any, any> = new WeakMap(); // (weak, so an old replay's towers can go)
 
     /** (19 October) Replay time a fight lasts after the hurt it is made up from (1.5 seconds). */
     private static readonly FIGHT_FOR: number = 1.5;

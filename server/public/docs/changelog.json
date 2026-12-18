@@ -4,12 +4,22 @@
   "entries": [
     {
       "date": "2026-12-18",
-      "headline": "Map Room 3 opens to everyone this Sunday at noon (Chicago time)",
+      "headline": "Map Room 3 opens to everyone this Sunday at noon (Chicago time), quicker yard loads and a lighter game over a long session",
       "items": [
         {
           "area": "Map",
           "title": "Map Room 3 opens Sunday",
           "text": "Map Room 3, one huge map shared by every player, opens to everyone on Sunday 20 December at noon, Chicago time. Its MR3 button is on the bar now: click it to see the map and how long is left until it opens."
+        },
+        {
+          "area": "Yard",
+          "title": "Quicker yard loads",
+          "text": "Coming back to your yard, from a map, an attack or a visit, is quicker: its ground is no longer made again from scratch each time."
+        },
+        {
+          "area": "Fixes",
+          "title": "A long session stays light",
+          "text": "The game no longer keeps every yard you have loaded in memory, so a long session of attacks, visits and map trips stays as smooth as at the start."
         }
       ]
     },

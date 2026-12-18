@@ -542,13 +542,16 @@ export class MapRoom3WindowHUD extends Sprite {
                 continue;
             }
             display.ioShown = ioKey;
-            display.tR.htmlText = "<b>" + GLOBAL.FormatNumber(_loc2_) + "</b>";
+            // (18 December, admintester's #176: "When in the billions abbreviate the numbers like how we do in the yard":
+            // from a billion, short (UI_TOP's: GLOBAL.ioShort))
+            let ioNum: string = GLOBAL.INFERNO_ONLY && _loc2_ >= 1e9 ? GLOBAL.ioShort(_loc2_) : GLOBAL.FormatNumber(_loc2_);
+            display.tR.htmlText = "<b>" + ioNum + "</b>";
             // (Inferno-only, 16 December: a big number a size smaller until it fits; its last digits ran out of the box)
             if (GLOBAL.INFERNO_ONLY && (display.tR.numLines > 1 || display.tR.textWidth > display.tR.width - 4)) {
                 let size: int = Number(display.tR.getTextFormat().size) || 14;
                 while (size > 8 && (display.tR.numLines > 1 || display.tR.textWidth > display.tR.width - 4)) {
                     size--;
-                    display.tR.htmlText = "<font size='" + size + "'><b>" + GLOBAL.FormatNumber(_loc2_) + "</b></font>";
+                    display.tR.htmlText = "<font size='" + size + "'><b>" + ioNum + "</b></font>";
                 }
             }
             display.mcBar.width = MapRoom3WindowHUD.REOURCE_BAR_WIDTH * _loc4_;

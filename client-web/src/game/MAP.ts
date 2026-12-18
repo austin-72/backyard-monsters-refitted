@@ -50,6 +50,9 @@ export class MAP extends ASObject {
 
     public static _EFFECTSBMP: BitmapData;
 
+    /** The last yard's effects bitmap, kept for the next yard's (MAP.Clear). */
+    private static s_ioSpareFx: BitmapData;
+
     public static _GROUND: Sprite;
 
     public static _EDGE: MovieClip;
@@ -128,7 +131,7 @@ export class MAP extends ASObject {
     public static _autoScrollUntil: int;
 
     static {
-        as3.lazyStatics(this, { _inited: false, _dragX: NaN, _dragY: NaN, tx: NaN, ty: NaN, targX: NaN, targY: NaN, d: NaN, _startX: NaN, _startY: NaN, _autoScroll: false, stage: null, _dragging: false, _dragged: false, _dragDistance: NaN, _dragHitArea: null, _EFFECTSBMP: null, _GROUND: null, _EDGE: null, _UNDERLAY: null, _RESOURCES: null, _BUILDINGBASES: null, _WORKERS: null, _WALLS: null, _EFFECTS: null, _CREEPSMC: null, _BUILDINGFOOTPRINTS: null, _BUILDINGINFO: null, _PROJECTILES: null, _FIREBALLS: null, _EFFECTSTOP: null, _BGTILES: null, _BUILDINGTOPS: null, _damageGrid: null, _following: false, _sortTo: 0, _canScroll: false, MAP_TYPE_GRASS: 0, MAP_TYPE_ROCK: 0, MAP_TYPE_SAND: 0, MAP_TYPE_CRATER: 0, MAP_TYPE_LAVA: 0, DEPTH_SHADOW: 0, _bmdTile: null, s_texture: null, _instance: null, _canvas: null, _canvasContainer: null, MAP_WIDTH: 0, MAP_HEIGHT: 0, _viewRect: null, _effectsRasterData: null, vol: NaN, _ioButtonDown: false, _autoScrollUntil: 0 }, () => {
+        as3.lazyStatics(this, { _inited: false, _dragX: NaN, _dragY: NaN, tx: NaN, ty: NaN, targX: NaN, targY: NaN, d: NaN, _startX: NaN, _startY: NaN, _autoScroll: false, stage: null, _dragging: false, _dragged: false, _dragDistance: NaN, _dragHitArea: null, _EFFECTSBMP: null, _GROUND: null, _EDGE: null, _UNDERLAY: null, _RESOURCES: null, _BUILDINGBASES: null, _WORKERS: null, _WALLS: null, _EFFECTS: null, _CREEPSMC: null, _BUILDINGFOOTPRINTS: null, _BUILDINGINFO: null, _PROJECTILES: null, _FIREBALLS: null, _EFFECTSTOP: null, _BGTILES: null, _BUILDINGTOPS: null, _damageGrid: null, _following: false, _sortTo: 0, _canScroll: false, MAP_TYPE_GRASS: 0, MAP_TYPE_ROCK: 0, MAP_TYPE_SAND: 0, MAP_TYPE_CRATER: 0, MAP_TYPE_LAVA: 0, DEPTH_SHADOW: 0, _bmdTile: null, s_texture: null, _instance: null, _canvas: null, _canvasContainer: null, MAP_WIDTH: 0, MAP_HEIGHT: 0, _viewRect: null, _effectsRasterData: null, s_ioSpareFx: null, vol: NaN, _ioButtonDown: false, _autoScrollUntil: 0 }, () => {
             MAP._inited = false;
             MAP.stage = GLOBAL._ROOT.stage;
             MAP._sortTo = 0;
@@ -182,10 +185,18 @@ export class MAP extends ASObject {
                 MAP._BGTILES = as3.as(MAP._GROUND.addChild(new MovieClip()), MovieClip);
             }
             if (BYMConfig.instance.RENDERER_ON) {
-                MAP._canvas = new BitmapData(MAP.MAP_WIDTH, MAP.MAP_HEIGHT, false, 0);
+                // (18 December: as tall as IoTilt.apply will want it, so it isn't made twice on every base load)
+                let ioH: int = MAP.MAP_HEIGHT;
+                try {
+                    ioH = IoTilt.canvasHeight();
+                } catch (e) {
+                    ioH = MAP.MAP_HEIGHT;
+                }
+                MAP._canvas = new BitmapData(MAP.MAP_WIDTH, ioH, false, 0);
                 MAP._canvasContainer = new Bitmap(MAP._canvas);
-                MAP._canvasContainer.x -= MAP._canvasContainer.width / 2;
-                MAP._canvasContainer.y -= MAP._canvasContainer.height / 2;
+                // (placed as the yard's own size, as before IoTilt made it taller)
+                MAP._canvasContainer.x -= MAP.MAP_WIDTH / 2;
+                MAP._canvasContainer.y -= MAP.MAP_HEIGHT / 2;
                 MAP._GROUND.addChild(MAP._canvasContainer);
             }
         } catch (e) {
@@ -196,8 +207,12 @@ export class MAP extends ASObject {
             MAP._GROUND.y = MAP.ty;
             MAP._UNDERLAY = as3.as(MAP._GROUND.addChild(new MovieClip()), MovieClip);
             if (BYMConfig.instance.RENDERER_ON) {
-                MAP._EFFECTSBMP = new BitmapData(MAP._canvas.width, MAP._canvas.height, false, 0);
-                MAP._effectsRasterData = new RasterData(as3.cast(MAP._EFFECTSBMP, IBitmapDrawable), new Point((MAP._canvas.width - MAP._EFFECTSBMP.width) * 0.5, (MAP._canvas.height - MAP._EFFECTSBMP.height) * 0.5), 0, null, true);
+                // the last yard's, when there is one: swapBG covers it all with the ground
+                let spare: BitmapData = MAP.s_ioSpareFx;
+                MAP.s_ioSpareFx = null;
+                // (the yard's own size, MAP_WIDTH x MAP_HEIGHT: the canvas can be taller now, see above)
+                MAP._EFFECTSBMP = spare && !(spare as any).$disposed && spare.width == MAP.MAP_WIDTH && spare.height == MAP.MAP_HEIGHT ? spare : new BitmapData(MAP.MAP_WIDTH, MAP.MAP_HEIGHT, false, 0);
+                MAP._effectsRasterData = new RasterData(as3.cast(MAP._EFFECTSBMP, IBitmapDrawable), new Point((MAP.MAP_WIDTH - MAP._EFFECTSBMP.width) * 0.5, (MAP.MAP_HEIGHT - MAP._EFFECTSBMP.height) * 0.5), 0, null, true);
             } else {
                 MAP._EFFECTSBMP = new BitmapData(3200, 1800, true, 0);
                 efxbmp = as3.as(MAP._GROUND.addChild(new Bitmap(MAP._EFFECTSBMP)), Bitmap);
@@ -331,6 +346,11 @@ export class MAP extends ASObject {
         let _loc2_: any[] = [];
         let _loc6_: Point = new Point();
         if (BYMConfig.instance.RENDERER_ON) {
+            // (18 December: the effects bitmap can be the last yard's now (MAP.Clear): a ground sheet smaller than
+            // 1000 x 500 wouldn't cover it all, so it starts black as a new one did)
+            if (!MAP._bmdTile || MAP._bmdTile.width < 1000 || MAP._bmdTile.height < 500) {
+                MAP._EFFECTSBMP.fillRect(MAP._EFFECTSBMP.rect, 0);
+            }
             _loc4_ = 0;
             while (_loc4_ < 4) {
                 _loc5_ = 0;
@@ -432,7 +452,14 @@ export class MAP extends ASObject {
             MAP._canvas.dispose();
         }
         if (MAP._EFFECTSBMP) {
-            MAP._EFFECTSBMP.dispose();
+            // (18 December: kept for the next yard instead: its ground is drawn over all of it (swapBG), so a new one's
+            // 8-megapixel black fill on every base load was wasted)
+            // (not on a phone: 32 MB held through a map's visit is more than the time it saves there)
+            if (BYMConfig.instance.RENDERER_ON && !GLOBAL.ioOnPhone && MAP._EFFECTSBMP.width == MAP.MAP_WIDTH && MAP._EFFECTSBMP.height == MAP.MAP_HEIGHT) {
+                MAP.s_ioSpareFx = MAP._EFFECTSBMP;
+            } else {
+                MAP._EFFECTSBMP.dispose();
+            }
         }
         MAP._effectsRasterData = null;
         MAP._bmdTile = null;

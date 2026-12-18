@@ -15,7 +15,9 @@ export class buttonSaving extends MovieClip {
         super.$ctor();
         this.addEventListener(MouseEvent.MOUSE_OVER, as3.bind(this, this.Over));
         this.addEventListener(MouseEvent.MOUSE_OUT, as3.bind(this, this.Out));
-        this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.Tick));
+        // IO: the every-frame Tick only matters while the bubble shows, so it runs from Over to Out.
+        // It used to run always, and the top bar is made again on every base load: each old save
+        // button kept ticking and kept its old top bar in memory.
         this.buttonMode = true;
     }
 
@@ -35,6 +37,7 @@ export class buttonSaving extends MovieClip {
         this._bubble.mcBG.x = this._bubble.mcText.x - 5;
         this._bubble.mcBG.width = this._bubble.mcText.width + 10;
         this.addChild(this._bubble);
+        this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.Tick));
     }
 
     private Tick(param1: Event): void {
@@ -48,6 +51,7 @@ export class buttonSaving extends MovieClip {
     }
 
     private Out(param1: MouseEvent = null): void {
+        this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.Tick));
         if (Boolean(this._bubble) && Boolean(this._bubble.parent)) {
             this._bubble.parent.removeChild(this._bubble);
         }

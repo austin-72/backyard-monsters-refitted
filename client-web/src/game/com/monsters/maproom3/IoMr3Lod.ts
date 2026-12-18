@@ -245,11 +245,14 @@ export class IoMr3Lod extends Sprite {
         this._bmp.y = oy;
         this._bmp.scaleX = this._bmp.scaleY = s;
         this.scrollRect = null;
+        let M: number = 0;
+        this._marks.x = 0;
+        this._marks.y = 0;
         let g: Graphics = this._marks.graphics;
         g.clear();
         // (17 December: the ground's heights, shaded: IoMr3Relief)
         if (wrapView) {
-            IoMr3Relief.fill(g, 0, 0, this._w, this._h, s / 104, s / 50, ox, oy);
+            IoMr3Relief.fill(g, -M, -M, this._w + 2 * M, this._h + 2 * M, s / 104, s / 50, ox, oy);
         } else {
             IoMr3Relief.fill(g, ox, oy, this._mapW * s, this._mapH * s, s / 104, s / 50, ox, oy);
         }
@@ -263,8 +266,8 @@ export class IoMr3Lod extends Sprite {
         let copies: any[] = [[0, 0]];
         if (wrapView) {
             copies = [];
-            for (let ky: int = Math.floor(-oy / (this._mapH * s)) | 0; ky <= Math.floor((this._h - oy) / (this._mapH * s)); ky++) {
-                for (let kx: int = Math.floor(-ox / (this._mapW * s)) | 0; kx <= Math.floor((this._w - ox) / (this._mapW * s)); kx++) {
+            for (let ky: int = Math.floor((-M - oy) / (this._mapH * s)) | 0; ky <= Math.floor((this._h + M - oy) / (this._mapH * s)); ky++) {
+                for (let kx: int = Math.floor((-M - ox) / (this._mapW * s)) | 0; kx <= Math.floor((this._w + M - ox) / (this._mapW * s)); kx++) {
                     copies.push([kx, ky]);
                 }
             }
@@ -287,25 +290,43 @@ export class IoMr3Lod extends Sprite {
             IoMr3Reach.draw(g, data.playerOwnedCells, this._mapW | 0, this._mapH | 0, ox, oy, s, s, 2);
         }
         if (m) {
+            // (18 December, night, "improving MR3 performance": only the dots on the screen, and those of a colour in
+            // one fill (each dot was a fill of its own, the whole map's on every copy: 20 ms a frame on a slow phone
+            // dragging the middle step))
+            let vw: number = this._w;
+            let vh: number = this._h;
+            let seen = (x: number, y: number, r: number): boolean => x > -r - 2 && y > -r - 2 && x < vw + r + 2 && y < vh + r + 2;
+            let groups = (list: any[], colour: (p: any) => uint, rad: (p: any) => number): void => {
+                let byColour: Map<uint, any[]> = new Map();
+                for (let p of list) {
+                    let x: number = px(p[0]);
+                    let y: number = py(p[1]);
+                    let r: number = rad(p);
+                    if (!seen(x, y, r)) {
+                        continue;
+                    }
+                    let c: uint = colour(p);
+                    let l: any[] = byColour.get(c);
+                    if (!l) {
+                        byColour.set(c, (l = []));
+                    }
+                    l.push(x, y, r);
+                }
+                for (let [c, l] of byColour) {
+                    g.beginFill(c, 1);
+                    for (let i: int = 0; i < l.length; i += 3) {
+                        g.drawCircle(l[i], l[i + 1], l[i + 2]);
+                    }
+                    g.endFill();
+                }
+            };
             g.lineStyle(1, 0x1A0A05, 0.8);
-            for (let p of m.sh) {
-                g.beginFill(0xF0B848, 1);
-                g.drawCircle(px(p[0]), py(p[1]), dotR * 0.85);
-                g.endFill();
-            }
-            for (let p of m.pl) {
-                g.beginFill(IoMr3Minimap.ioColour(p[2]), 1);
-                g.drawCircle(px(p[0]), py(p[1]), dotR);
-                g.endFill();
-            }
-            for (let h of m.homes) {
-                g.beginFill(IoMr3Minimap.ioColour(h[2] == 10 ? 11 : h[2]), 1);
-                g.drawCircle(px(h[0]), py(h[1]), dotR * (h[2] == 10 ? 1.7 : 1.35));
-                g.endFill();
-            }
+            groups(m.sh, (p: any): uint => 0xF0B848, (p: any): number => dotR * 0.85);
+            groups(m.pl, (p: any): uint => IoMr3Minimap.ioColour(p[2]), (p: any): number => dotR);
+            groups(m.homes, (h: any): uint => IoMr3Minimap.ioColour(h[2] == 10 ? 11 : h[2]), (h: any): number => dotR * (h[2] == 10 ? 1.7 : 1.35));
             g.lineStyle();
             for (let h of m.homes) {
-                if (h[2] == 10) {
+                if (h[2] == 10 && seen(px(h[0]), py(h[1]), dotR * 1.7 + 6)) {
                     g.lineStyle(2, 0xFFFFFF, 0.95);
                     g.drawCircle(px(h[0]), py(h[1]), dotR * 1.7 + 4);
                     g.lineStyle();
@@ -329,6 +350,19 @@ export class IoMr3Lod extends Sprite {
             g.lineStyle();
         }
         }
+        this.ioClip();
+    }
+
+    /** The pictures clipped to the view. */
+    private ioClip(): void {
+        // (18 December, night: drawn again only when the view's size changed: a mask drawn anew made the marks' kept
+        // picture be made again every move of a drag)
+        let key: string = this._w + "x" + this._h;
+        if ((this as any).ioClipKey === key && this.getChildByName("ioLodMask") && this.getChildByName("ioLodMask2")) {
+            this.setChildIndex(this._tip, this.numChildren - 1);
+            return;
+        }
+        (this as any).ioClipKey = key;
         // clipped to the view
         let mask: Shape = this.getChildByName("ioLodMask") as Shape;
         if (!mask) {

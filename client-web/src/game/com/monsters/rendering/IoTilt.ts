@@ -97,15 +97,19 @@ export class IoTilt extends ASObject {
      * a nod's dip too, when nods play), its scale and the ground's, the standing layers, the camera kept on the same
      * spot. A nod going on stops (the yard at its tilt).
      */
+    /** (18 December) The yard canvas's height for the tilt now (and a nod's room): MAP makes it this tall to start with. */
+    public static canvasHeight(): int {
+        let room: number = IoTilt.nodAllowed ? IoTilt.NOD_ROOM : 0;
+        return Math.max(2, Math.ceil(MAP.MAP_HEIGHT * IoTilt.kOf(IoTilt.deg + room))) | 0;
+    }
+
     public static apply(): void {
         let map: any = MAP.instance;
         if (!MAP._GROUND || !map || !MAP._canvas || !MAP._canvasContainer) {
             return;
         }
         IoTilt.nodStop(false);
-        let H: int = MAP.MAP_HEIGHT;
-        let room: number = IoTilt.nodAllowed ? IoTilt.NOD_ROOM : 0;
-        let h: int = Math.max(2, Math.ceil(H * IoTilt.kOf(IoTilt.deg + room))) | 0;
+        let h: int = IoTilt.canvasHeight();
         if (MAP._canvas.height != h) {
             let old: BitmapData = MAP._canvas;
             MAP._canvas = new BitmapData(MAP._canvas.width, h, false, 0);

@@ -45,7 +45,9 @@ export class MapRoom3Data extends ASObject {
             serverData = MapRoom3Data.GenerateDefaultMapData();
         } else if (GLOBAL.INFERNO_ONLY && !serverData.data) {
             // (Inferno-only: the header (worldmapv3/ioheader) carries no height map: the cells bring their heights)
-            serverData.data = MapRoom3Data.GenerateDefaultMapData().data;
+            // (18 December, night: no list of 160,000 empty cells' data made to be read once: each cell with none is
+            // made empty, UpdateCellCreation)
+            serverData.data = [];
         }
         this.m_Width = serverData.width | 0;
         this.m_Height = serverData.height | 0;
@@ -116,10 +118,20 @@ export class MapRoom3Data extends ASObject {
         return this.m_InitialCellData != null && this.m_InitialPlayerCellData != null;
     }
 
+    /** Inferno-only: a cell's data when the header gives none (an empty cell). */
+    private static readonly IO_EMPTY: any = { "h": 0, "t": EnumYardType.EMPTY };
+
     public UpdateCellCreation(): void {
         let index: int = 0;
         let cellData: any = null;
         if (this.areAllCellsCreated == true) {
+            return;
+        }
+        // (Inferno-only, 18 December, night, "improving MR3 performance (... loading times)": with no data of its own for
+        // them (the header brings none), the 160,000 cells are made when first asked for (GetMapRoom3Cell), not all at
+        // the first opening; and an opening's ClearData goes through those made only)
+        if (GLOBAL.INFERNO_ONLY && this.m_CreatingMapData && this.m_CreatingMapData.data && this.m_CreatingMapData.data.length == 0) {
+            this.m_CreatingMapData = null;
             return;
         }
         // Timeout disabled - we have a loading screen that blocks interaction anyway
@@ -130,7 +142,7 @@ export class MapRoom3Data extends ASObject {
             this.m_CellCreationIndexY;
             while (this.m_CellCreationIndexY < this.m_Height) {
                 index = this.GetCellIndex(this.m_CellCreationIndexX, this.m_CellCreationIndexY);
-                cellData = this.m_CreatingMapData.data[index] || { "h": 0, "t": EnumYardType.EMPTY };
+                cellData = this.m_CreatingMapData.data[index] || MapRoom3Data.IO_EMPTY;
                 as3.vset(this.m_MapRoom3Cells, index, new MapRoom3Cell(this.m_CellCreationIndexX, this.m_CellCreationIndexY, cellData.h | 0, cellData.t | 0));
                 // Timeout check disabled for faster loading
                 // if(getTimer() - timer > CELL_CREATION_LOOP_TIMEOUT)
@@ -152,7 +164,10 @@ export class MapRoom3Data extends ASObject {
             _loc3_ = this.m_MapRoom3Cells.length >>> 0;
             _loc4_ = 0;
             while (_loc4_ < _loc3_) {
-                as3.vget(this.m_MapRoom3Cells, _loc4_).ClearData();
+                let ioC: MapRoom3Cell = as3.vget(this.m_MapRoom3Cells, _loc4_);
+                if (ioC != null) {
+                    ioC.ClearData();
+                }
                 _loc4_++;
             }
             as3.vsetLength(this.m_PlayerOwnedCells, 0);
@@ -164,7 +179,66 @@ export class MapRoom3Data extends ASObject {
         }
         _loc2_.push(["token", LOGIN.token]);
         this.ioInitPairs = _loc2_;
+        // (Inferno-only, 18 December, night: the answer asked for as the map started to open (ioPrefetchInit), if it has
+        // come or is coming)
+        if (GLOBAL.INFERNO_ONLY && !MapRoom3Data.DEBUG_WORLD_ID) {
+            let pre: any = MapRoom3Data.ioPre;
+            if (pre && pre.data && getTimer() - pre.at < 10000) {
+                MapRoom3Data.ioPre = null;
+                let data: any = pre.data;
+                setTimeout((): void => {
+                    this.OnInitialPlayerCellDataLoaded(data);
+                }, 0);
+                return;
+            }
+            if (pre && pre.busy) {
+                pre.waiting = this;
+                return;
+            }
+        }
         new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "initworldmap", _loc2_, as3.bind(this, this.OnInitialPlayerCellDataLoaded), as3.bind(this, this.ioInitFailed));
+    }
+
+    /**
+     * Inferno-only (18 December, night, "improving MR3 performance (... loading times)"): the first cells (initworldmap)
+     * asked for as the map starts to open (MapRoomManager.ioMr3Enter), beside the map's header, not once the header has
+     * come: a whole request less before the map shows. It asks for nothing that needs the header (the token alone), and
+     * the server makes the home once if both come at once (mr3Home's lock). LoadInitialCellData takes it, or waits for it.
+     */
+    private static ioPre: any = null;
+
+    public static ioPrefetchInit(): void {
+        if (!GLOBAL.INFERNO_ONLY || MapRoom3Data.DEBUG_WORLD_ID || !MapRoomManager.instance || !MapRoomManager.instance.mapRoom3URL) {
+            return;
+        }
+        if (MapRoom3Data.ioPre && (MapRoom3Data.ioPre.busy || getTimer() - MapRoom3Data.ioPre.at < 10000)) {
+            return;
+        }
+        let pre: any = { "busy": true, "data": null, "at": 0, "waiting": null };
+        MapRoom3Data.ioPre = pre;
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "initworldmap", [["token", LOGIN.token]], (data: any): void => {
+            pre.busy = false;
+            pre.data = data;
+            pre.at = getTimer();
+            if (pre.waiting) {
+                let w: MapRoom3Data = pre.waiting;
+                pre.waiting = null;
+                if (MapRoom3Data.ioPre === pre) {
+                    MapRoom3Data.ioPre = null;
+                }
+                w.OnInitialPlayerCellDataLoaded(data);
+            }
+        }, (e: any = null): void => {
+            pre.busy = false;
+            if (MapRoom3Data.ioPre === pre) {
+                MapRoom3Data.ioPre = null;
+            }
+            if (pre.waiting) {
+                let w: MapRoom3Data = pre.waiting;
+                pre.waiting = null;
+                w.ioInitFailed(e);
+            }
+        });
     }
 
     // ---- Inferno-only, 16 December: opening Map Room 3 when the server doesn't answer. The original had no answer for a
@@ -271,7 +345,13 @@ export class MapRoom3Data extends ASObject {
     public GetMapRoom3Cell(param1: int, param2: int): MapRoom3Cell {
         let _loc3_: int = this.GetCellIndex(param1, param2);
         if (_loc3_ != -1 && this.m_MapRoom3Cells.length > _loc3_) {
-            return as3.vget(this.m_MapRoom3Cells, _loc3_);
+            let ioC: MapRoom3Cell = as3.vget(this.m_MapRoom3Cells, _loc3_);
+            // (Inferno-only, 18 December, night: made the first time it is asked for: UpdateCellCreation)
+            if (ioC == null && GLOBAL.INFERNO_ONLY && this.m_Width > 0) {
+                ioC = new MapRoom3Cell((_loc3_ % this.m_Width) | 0, (_loc3_ / this.m_Width) | 0, MapRoom3Data.IO_EMPTY.h | 0, MapRoom3Data.IO_EMPTY.t | 0);
+                as3.vset(this.m_MapRoom3Cells, _loc3_, ioC);
+            }
+            return ioC;
         }
         return this.m_BorderCell;
     }

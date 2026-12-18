@@ -6,6 +6,9 @@ import { getTimer } from "flash/utils";
 import { perlinArgs, perlinForget, perlinHave, perlinPrefetch, perlinStats, perlinWorkersAvailable } from "flash/_perlin";
 import { BASE, IoForge, LOGGER, io_ashfall_big, io_obsidian_big, io_soulfire_big, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, hell_land1_1, hell_land1_2, hell_land1_3, hell_land1_4, hell_land2_1, hell_land2_2, hell_land2_3, hell_land2_4, hell_land3_1, hell_land3_2, hell_land3_3, hell_land3_4, hell_land4_1, hell_land4_2, hell_land4_3, hell_land4_4, hell_land5_1, hell_land5_2, hell_land5_3, hell_land5_4, hell_land6_1, hell_land6_2, hell_land6_3, hell_land6_4, hell_sand1_big, hell_sand2_big, hfo_frozen1, hfo_frozen2, hfo_frozen3, hfo_frozen4, inferno_lava1, inferno_lava2, inferno_lava3, inferno_lava4, isocrater1, isograss1, isograss2, isograss3, isograss4, isograss5, isograss6, isograss7, isorock1, isorock2, isorock3, isosand1, isosand2, isosand3, isosand4 } from "@game";
 
+/** (18 December) The last blended grounds (MakeTile), by ground and yard seed, newest last. */
+const ioTileCache: Map<string, BitmapData> = new Map();
+
 export class MAPBG extends ASObject {
     public $ctor(): void {
         super.$ctor();
@@ -141,6 +144,15 @@ export class MAPBG extends ASObject {
                 }
                 return new io_hellforge_big(0, 0);
             }
+            // (18 December: a blended ground is the same for the same yard (its seed), so the last few are kept: back
+            // from a map or an attack the yard's ground took 25 ms on a fast PC to blend again)
+            let ioKey: string = texture + "|" + BASE._baseSeed;
+            let ioHad: BitmapData = ioTileCache.get(ioKey);
+            if (ioHad && !(ioHad as any).$disposed) {
+                ioTileCache.delete(ioKey);
+                ioTileCache.set(ioKey, ioHad);
+                return ioHad.clone();
+            }
             if (texture == "hfo_frozen") {
                 // Hell Freezes Over: the lava ground frozen over (the same four tiles, iced)
                 g = { "g1": new hfo_frozen1(0, 0), "g2": new hfo_frozen2(0, 0), "g3": new hfo_frozen3(0, 0), "g4": new hfo_frozen4(0, 0) };
@@ -208,6 +220,12 @@ export class MAPBG extends ASObject {
                 g["g" + i].dispose();
                 t["t" + i].dispose();
                 i++;
+            }
+            ioTileCache.set(ioKey, groundCompiled.clone());
+            while (ioTileCache.size > 3) {
+                let oldest: string = ioTileCache.keys().next().value;
+                ioTileCache.get(oldest).dispose();
+                ioTileCache.delete(oldest);
             }
         } catch (e) {
             LOGGER.Log("err", "MAPBG.MakeTile: " + e.message + " | " + e.getStackTrace());

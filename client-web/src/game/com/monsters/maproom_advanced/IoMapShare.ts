@@ -27,7 +27,7 @@ export class IoMapShare extends ASObject {
     private static _chooser: Sprite = null;
 
     /** Chat lines with places: line -> { text, links, pills, width } (to draw the pills again on a resize). */
-    private static _decorated: Dictionary = new Dictionary(true);
+    private static _decorated: WeakMap<any, any> = new WeakMap(); // (weak, so old chat lines can go)
 
     /** The world a place opened from chat was shared on, until the map knows which world it shows. */
     private static _pendingTag: string = null;

@@ -111,6 +111,25 @@ export class ImageCache extends ASObject {
         ImageCache.getInstance().cache = {};
     }
 
+    /**
+     * Inferno-only (18 December, night, "improving MR3 performance (... loading times)"): the pictures still waiting
+     * whose names start with `prefix` moved up to `priority` (Map Room 3's own, asked for at the back as the game
+     * starts, wanted now: MapRoomManager.ioMr3Enter).
+     */
+    public static ioHurry(prefix: string, priority: int): void {
+        let q: any[] = ImageCache.getInstance().queue;
+        let moved: boolean = false;
+        for (let l of q) {
+            if (l && l.key && String(l.key).indexOf(prefix) == 0 && l.priority > priority) {
+                l.priority = priority;
+                moved = true;
+            }
+        }
+        if (moved) {
+            as3.sortOn(q, "priority", Array.NUMERIC);
+        }
+    }
+
     public static GetImageWithCallBack(param1: string, param2: Function = null, param3: boolean = true, param4: int = 4, param5: string = "", param6: any[] = null): void {
         let _loc9_: Loadable = null;
         let _loc10_: Loadable = null;

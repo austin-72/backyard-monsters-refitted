@@ -10,7 +10,7 @@ import { ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoMr3Wrap, IoMr3
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { ioSettleId: 0, ioDragMoved: false, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioLavaRedo: false, ioSettleId: 0, ioDragMoved: false, ioAnim: null, ioAnimDirty: true, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
@@ -267,6 +267,9 @@ export class MapRoom3Window extends Sprite {
 
     /** Inferno-only: the map moved by the drag under way (OnCellGraphicRollOver). */
     private ioDragMoved: boolean;
+    /** Inferno-only: the places with something moving (TickFast), and whether to list them again. */
+    private ioAnim: MapRoom3CellGraphic[];
+    private ioAnimDirty: boolean;
 
     /** Inferno-only: the cells laid out, left, top, right, bottom (UpdateMap). */
     private ioLay: int[];
@@ -317,13 +320,24 @@ export class MapRoom3Window extends Sprite {
         }
     }
 
-    /** The pools' cells came (or changed): drawn anew. */
-    public ioLavaChanged(): void {
-        if (this.ioLavaLayer) {
-            IoMr3Lava.clear(this.ioLavaLayer);
+    /** Inferno-only: the minimap's data came with the pools as they were: drawn if none are yet (the first opening). */
+    public ioLavaMaybe(): void {
+        if (this.ioLavaLayer && !((this.ioLavaLayer as any).ioTiles && (this.ioLavaLayer as any).ioTiles.size)) {
+            (this.ioLavaLayer as any).ioSpan = null;
             this.ioDrawLava();
         }
     }
+
+    /** The pools' cells came (or changed): drawn anew. */
+    public ioLavaChanged(): void {
+        if (this.ioLavaLayer) {
+            // (18 December, night: drawn at the next frame (TickFast), not in the same one as the pools' data was read:
+            // the two together stopped the map for half a second on a slowed machine, just after it opened)
+            this.ioLavaRedo = true;
+        }
+    }
+
+    private ioLavaRedo: boolean;
 
     /** Inferno-only (17 December): one's own places' reach, its hexes filled and one outline round them (IoMr3Reach.drawHex). */
     private ioReachFill: Shape = null;
@@ -415,6 +429,14 @@ export class MapRoom3Window extends Sprite {
             // (its picture stretched while a zoom is on its way, made again sharp when it stops: core.ts)
             (c as any).$ioLooseScale = true;
             (c as any).ioKey = key;
+            // (18 December, night, "improving MR3 performance": the box its places' hexes lie in (its own coordinates,
+            // a little round), so the pointer's search skips a block it isn't over (core.ts pickLocal): each move of
+            // the pointer went through every place on the screen)
+            if (layer == this.m_TileLayer) {
+                let bw: number = MapRoom3CellGraphic.HEX_WIDTH * MapRoom3Window.IO_CHUNK;
+                let bh: number = MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * MapRoom3Window.IO_CHUNK;
+                (c as any).$ioPickBox = [cx * bw - 8, cy * bh - 8, (cx + 1) * bw + MapRoom3CellGraphic.HEX_WIDTH + 8, (cy + 1) * bh + MapRoom3CellGraphic.HEX_HEIGHT + 8];
+            }
             let lo: int = 0;
             let hi: int = layer.numChildren;
             while (lo < hi) {
@@ -477,22 +499,53 @@ export class MapRoom3Window extends Sprite {
     public TickFast(): void {
         if (GLOBAL.INFERNO_ONLY) {
             IoMr3Art.tick();
+            if (this.ioLavaRedo && this.ioLavaLayer) {
+                this.ioLavaRedo = false;
+                IoMr3Lava.clear(this.ioLavaLayer);
+                this.ioDrawLava();
+            }
             this.ioDrawReach();
             // (17 December, late: the lava's tiles still to make, a few a frame: IoMr3Lava.update)
             if (IoMr3Lava.pending(this.ioLavaLayer) && !this.ioLod) {
                 this.ioDrawLava();
+            } else if (this.ioLavaLayer && !this.ioLod && !this.m_Dragging && !this.ioZooming && (MapRoom3CellGraphic.ioBuffTick & 7) == 0 && this.m_ScrollingCanvas && this.ioLavaArt) {
+                // (18 December, night: the map standing still, the lava's tiles a little further out made beforehand,
+                // one every 8 frames, so a drag finds them made: IoMr3Lava.update's `ahead`)
+                let s: number = this.m_ScrollingCanvas.scaleX;
+                IoMr3Lava.update(this.ioLavaLayer, new Rectangle((GLOBAL.StageX - this.m_ScrollingCanvas.x) / s, (GLOBAL.StageY - this.m_ScrollingCanvas.y) / s, GLOBAL.StageWidth / s, GLOBAL.StageHeight / s), GLOBAL.ioOnPhone ? 300 : 450);
             }
         }
         MapRoom3CellGraphic.ioBuffTick = (MapRoom3CellGraphic.ioBuffTick + 1) | 0;
+        // (18 December, night: the places take the pointer again if a drag ended where the map didn't hear it: OnMouseUp)
+        if (GLOBAL.INFERNO_ONLY && !this.m_Dragging && this.m_TileLayer && !this.m_TileLayer.mouseChildren) {
+            this.m_TileLayer.mouseChildren = true;
+        }
         let _loc1_: uint = this.m_TileBuffer.length >>> 0;
         let _loc2_: uint = 0;
         // (Inferno-only, 17 December, late, "find any other mr3 performance gains": only the places with something moving
         // (a fire, a light, a stronghold's glow), not all 600 cells round the view every frame)
-        while (_loc2_ < _loc1_) {
-            let ioC: MapRoom3CellGraphic = as3.vget(this.m_TileBuffer, _loc2_);
-            if (!GLOBAL.INFERNO_ONLY || (ioC as any).ioFire != null || (ioC as any).ioBuff != null || (ioC as any).m_BuffEffect != null) {
-                ioC.TickFast();
+        // (18 December, night: the moving ones listed when the places change (UpdateMap, or every 40 frames), not looked
+        // for among all of them every frame)
+        if (GLOBAL.INFERNO_ONLY) {
+            if (this.ioAnim == null || this.ioAnimDirty || (MapRoom3CellGraphic.ioBuffTick % 40) == 0) {
+                this.ioAnimDirty = false;
+                this.ioAnim = [];
+                for (let ioC of this.m_TileBuffer) {
+                    if ((ioC as any).ioFire != null || (ioC as any).ioBuff != null || (ioC as any).m_BuffEffect != null) {
+                        this.ioAnim.push(ioC);
+                    }
+                }
             }
+            // (the low-detail map over it all: nothing of the places shows)
+            if (!this.ioLod) {
+                for (let ioC of this.ioAnim) {
+                    ioC.TickFast();
+                }
+            }
+            _loc2_ = _loc1_;
+        }
+        while (_loc2_ < _loc1_) {
+            as3.vget(this.m_TileBuffer, _loc2_).TickFast();
             _loc2_++;
         }
         this.KeyScroll();
@@ -553,6 +606,9 @@ export class MapRoom3Window extends Sprite {
         this.m_KeyScrollVelocity = MapRoom3Window.KEY_SCROLL_START_VELOCITY;
         this.m_Dragging = false;
         this.ioDragMoved = false;
+        if (this.m_TileLayer && !this.m_TileLayer.mouseChildren) {
+            this.m_TileLayer.mouseChildren = true;
+        }
         this.m_DragTimer.stop();
         this.m_StopDragPoint = new Point(param1.stageX, param1.stageY);
         if (this.m_StartDragPoint != null) {
@@ -623,6 +679,11 @@ export class MapRoom3Window extends Sprite {
         }
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);
+        // (18 December, night, "improving MR3 performance": while the map is dragged, the pointer isn't looked for among
+        // the places (each move went down through hundreds of them for a place it never lights up); back at its end)
+        if (GLOBAL.INFERNO_ONLY && !this.ioDragMoved && this.m_TileLayer) {
+            this.m_TileLayer.mouseChildren = false;
+        }
         this.ioDragMoved = true;
         this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds((this.m_ScrollingCanvas.x + _loc2_) | 0);
         this.m_ScrollingCanvas.y = this.AdjustVerticalBounds((this.m_ScrollingCanvas.y + _loc3_) | 0);
@@ -706,7 +767,12 @@ export class MapRoom3Window extends Sprite {
         }
         this.ioFireLayer = null;
         if (this.ioLavaLayer) {
-            IoMr3Lava.clear(this.ioLavaLayer);
+            // (18 December, night: its tiles kept for the next opening, if drawn with the lava's picture)
+            if (this.ioLavaArt) {
+                IoMr3Lava.park(this.ioLavaLayer);
+            } else {
+                IoMr3Lava.clear(this.ioLavaLayer);
+            }
             this.ioLavaLayer = null;
         }
         this.ioFireTopLayer = null;
@@ -994,7 +1060,10 @@ export class MapRoom3Window extends Sprite {
             if (this.ioCleared) {
                 return;
             }
-            if (getTimer() - this.ioLastRefresh < 250) {
+            // (18 December, night, "improving MR3 performance": while the map is dragged, at most every second: each one
+            // goes through every place laid out, a hitch in the drag each time a batch of cells came)
+            let ioGap: int = this.m_Dragging ? 1000 : 250;
+            if (getTimer() - this.ioLastRefresh < ioGap) {
                 if (!this.ioRefreshPending) {
                     this.ioRefreshPending = true;
                     setTimeout((): void => {
@@ -1002,7 +1071,7 @@ export class MapRoom3Window extends Sprite {
                         if (!this.ioCleared) {
                             this.Refresh();
                         }
-                    }, 260);
+                    }, ioGap + 10 - (getTimer() - this.ioLastRefresh));
                 }
                 return;
             }
@@ -1090,6 +1159,18 @@ export class MapRoom3Window extends Sprite {
             if (ioL != null && !(ioL[0] < ioN[2] && ioL[2] > ioN[0] && ioL[1] < ioN[3] && ioL[3] > ioN[1])) {
                 ioL = null;
             }
+            // (18 December, night, "improving MR3 performance": the zoom changed but the view is still inside the places
+            // laid out before (zooming in, or out again before it grows past them): they are kept (a drag then trims
+            // them to a block round the view), up to 2.6 times the view's blocks: zooming in and out laid out and drew a
+            // thousand places anew each time)
+            let ioOld: int[] = this.ioLay;
+            if (ioL == null && ioOld != null && this.m_TileBuffer && ioOld[0] <= ioN[0] && ioOld[1] <= ioN[1] && ioOld[2] >= ioN[2] && ioOld[3] >= ioN[3] && (ioOld[2] - ioOld[0]) * (ioOld[3] - ioOld[1]) <= 2.6 * (ioN[2] - ioN[0]) * (ioN[3] - ioN[1])) {
+                let kept: any = [ioOld[0], ioOld[1], ioOld[2], ioOld[3]];
+                kept.s = this.m_ScrollingCanvas.scaleX;
+                this.ioLay = kept;
+                ioN = kept;
+                ioL = null;
+            }
             if (ioL != null && this.m_TileBuffer) {
                 ioN = [Math.max(Math.min(ioN[0], ioL[0]), ioN[0] - ioC) | 0, Math.max(Math.min(ioN[1], ioL[1]), ioN[1] - ioC) | 0, Math.min(Math.max(ioN[2], ioL[2]), ioN[2] + ioC) | 0, Math.min(Math.max(ioN[3], ioL[3]), ioN[3] + ioC) | 0];
             }
@@ -1108,6 +1189,7 @@ export class MapRoom3Window extends Sprite {
             return;
         }
         this.ioLastBuffer = ioKey;
+        this.ioAnimDirty = true;
         let _loc17_: Vector<MapRoom3CellGraphic> = new Vector<MapRoom3CellGraphic>(0, false, MapRoom3CellGraphic);
         let _loc18_: Vector<MapRoom3CellGraphic> = new Vector<MapRoom3CellGraphic>(0, false, MapRoom3CellGraphic);
         for (_loc15_ of (this.m_TileBuffer ?? [])) {
@@ -1179,6 +1261,8 @@ export class MapRoom3Window extends Sprite {
                     _loc15_ = this.m_TileLookup[_loc12_];
                     if (_loc15_.cell != _loc14_ || _loc15_.ioLook() != _loc15_.ioDrawnKey) {
                         _loc15_.setMapCell(_loc14_);
+                    } else {
+                        _loc15_.ioApplyDim();
                     }
                 }
                 _loc14_ = null;

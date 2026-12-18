@@ -267,7 +267,10 @@ export class MapRoom3AssetCache extends ASObject {
                 }
             }
         }
-        ImageCache.GetImageGroupWithCallBack("map_room_3_assets", list, as3.bind(this, this.OnAssetsLoaded));
+        // (Inferno-only, 18 December, night, "improving MR3 performance (... loading times)": at the back, after the yard's
+        // own pictures (3 MB, every game's start, before anyone opens the map); moved up when the map is opened:
+        // ImageCache.ioHurry from MapRoomManager.ioMr3Enter)
+        ImageCache.GetImageGroupWithCallBack("map_room_3_assets", list, as3.bind(this, this.OnAssetsLoaded), true, GLOBAL.INFERNO_ONLY ? 8 : 4);
     }
 
     private OnAssetsLoaded(param1: any[], param2: string): void {

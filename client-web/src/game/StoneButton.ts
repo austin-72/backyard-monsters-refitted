@@ -9,6 +9,9 @@ export class StoneButton extends Sprite {
         as3.fields(this, { _enabled: true, _bmd: null, _bm: null, label: null, size: 0, _alert: "", _multiline: false, spinnerInset: 7, alertMC: null, _tgtWidth: 0, margin: 12, ioHeight: 36 });
     }
 
+    /** (18 December, night) Buttons' finished pictures by background, words, size, state and width (Setup), oldest first. */
+    private static ioPics: Map<string, BitmapData> = new Map();
+
     public static _bgKeys: any[] = [{ "key": "ui/stone1.png", "width": 54, "height": 36 }, { "key": "ui/stone2.png", "width": 59, "height": 36 }, { "key": "ui/stone3.png", "width": 79, "height": 36 }];
 
     public static _bgKeysInferno: any[] = [{ "key": "ui/lava1.png", "width": 81, "height": 37 }, { "key": "ui/lava2.png", "width": 61, "height": 37 }, { "key": "ui/lava3.png", "width": 53, "height": 37 }];
@@ -120,6 +123,16 @@ export class StoneButton extends Sprite {
         let str: string = param1;
         let sz: int = param2;
         cbf = (param1: string, param2: BitmapData): void => {
+            // (18 December, night: a button's picture is the same for the same words, size and back: kept, so Map Room 3's
+            // bar of buttons, made again at every opening, isn't drawn again (ioPics))
+            let ioKey: string = param1 + "|" + str + "|" + sz + "|" + this._enabled + "|" + this._tgtWidth + "|" + this.ioHeight + "|" + this.margin;
+            let ioHad: BitmapData = StoneButton.ioPics.get(ioKey);
+            if (ioHad && !(ioHad as any).$disposed) {
+                this._bmd = ioHad.clone();
+                this._bm = new Bitmap(this._bmd);
+                this.addChild(this._bm);
+                return;
+            }
             let _loc3_: BitmapData = new BitmapData(param2.width, param2.height, true, 0);
             _loc3_.copyPixels(param2, new Rectangle(0, 0, param2.width, param2.height), new Point(0, 0));
             let _loc4_: number = this._tgtWidth / _loc3_.width;
@@ -133,6 +146,12 @@ export class StoneButton extends Sprite {
             this._bmd.draw(as3.cast(tx, IBitmapDrawable), _loc6_);
             this._bm = new Bitmap(this._bmd);
             this.addChild(this._bm);
+            StoneButton.ioPics.set(ioKey, this._bmd.clone());
+            if (StoneButton.ioPics.size > 60) {
+                let first: string = StoneButton.ioPics.keys().next().value;
+                StoneButton.ioPics.get(first).dispose();
+                StoneButton.ioPics.delete(first);
+            }
         };
         this.Clear();
         this.label = str;

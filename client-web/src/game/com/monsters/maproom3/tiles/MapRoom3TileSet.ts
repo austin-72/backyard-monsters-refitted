@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
-import { ImageCache, MapRoom3Cell, MapRoom3TileSetRange } from "@game";
+import { GLOBAL, ImageCache, MapRoom3Cell, MapRoom3TileSetRange } from "@game";
 
 export class MapRoom3TileSet extends ASObject {
     static {
@@ -50,7 +50,8 @@ export class MapRoom3TileSet extends ASObject {
             tileIndex++;
         }
         as3.sort(heightCutoffs, Array.NUMERIC);
-        ImageCache.GetImageGroupWithCallBack("map_tiles", tileImageSources, as3.bind(this, this.OnImagesLoaded));
+        // (Inferno-only, 18 December, night: at the back as the game starts, as MapRoom3AssetCache.Load's)
+        ImageCache.GetImageGroupWithCallBack("map_tiles", tileImageSources, as3.bind(this, this.OnImagesLoaded), true, GLOBAL.INFERNO_ONLY ? 8 : 4);
         tileIndex = 0;
         while (tileIndex < heightCutoffs.length - 1) {
             currentRange = new MapRoom3TileSetRange(heightCutoffs[tileIndex] | 0, heightCutoffs[tileIndex + 1] | 0);

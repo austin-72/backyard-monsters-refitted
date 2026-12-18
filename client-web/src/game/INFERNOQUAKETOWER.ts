@@ -361,7 +361,7 @@ class QuakeGraphic extends ASObject {
     }
 
     /** Towers (their clips) that currently show a ring. */
-    private static s_busy: Dictionary = new Dictionary(true);
+    private static s_busy: WeakMap<any, any> = new WeakMap(); // (weak, so an old yard's tower clip can go)
     public graphic: Shape;
     private _owner: any;
     /** While the bitmap renderer draws the ring (#304): what it draws, and where. */

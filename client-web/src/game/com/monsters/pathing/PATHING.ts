@@ -1050,9 +1050,14 @@ export class PATHING extends ASObject {
     }
 
     public static Cleanup(): void {
-        let gridSpace: any = undefined;
-        for (gridSpace of as3.values(PATHING._costs)) {
-            delete PATHING._costs[gridSpace];
+        // (Inferno-only, 18 December, night, "improving MR3 performance (... loading times)": the grid is let go whole
+        // (a new one below); the original went through all its tens of thousands of cells first, deleting by their
+        // values (so nothing at all), at every yard's cleanup: Map Room 3's opening among them)
+        if (!GLOBAL.INFERNO_ONLY) {
+            let gridSpace: any = undefined;
+            for (gridSpace of as3.values(PATHING._costs)) {
+                delete PATHING._costs[gridSpace];
+            }
         }
         PATHING._costs = {};
         PATHING._floods = {};

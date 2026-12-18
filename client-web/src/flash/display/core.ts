@@ -122,6 +122,8 @@ export const player = {
     noPrefix: false,
     /** a cached layer's signature taken again every drawing it isn't vouched for, as before (renderWithEffects) */
     noTouchSig: false,
+    /** (18 December) Map Room 3's blocks' pointer boxes ($ioPickBox) not used: a test tool. */
+    noPickBox: false,
     /** (16 December night) a moved container kept as a picture walked whole all the same (visitRedraw's lazyOk): a test switch */
     noLazy: false,
     /** (16 December night) a zoom's pictures made again at each step, not stretched ($ioLooseScale): a test switch */
@@ -204,10 +206,13 @@ function onStageOrButton(o: any): boolean {
 function noteShown(bd: any, b: DisplayObject): void {
   let set: Set<DisplayObject> | null = bd.$shown;
   if (!set) set = bd.$shown = new Set<DisplayObject>();
-  else if (set.size >= (bd.$shownMax || 16) && !set.has(b)) {
+  else if (set.size >= (bd.$shownMax || 4) && !set.has(b)) {
     // (gone from the screen, or showing another bitmap: dropped, so a shared picture keeps no old objects alive)
+    // (18 December, night, Map Room 3's memory: from 4, not 16: a shared picture (the HUD's buttons' backs, in the
+    // image cache for good) kept every closed Map Room 3's HUD alive, with its minimap and all, till 16 had gathered:
+    // a megabyte and a half each opening)
     for (const x of set) if ((x as any).$bitmapData !== bd || !onStageOrButton(x)) set.delete(x);
-    bd.$shownMax = Math.max(16, set.size * 2);
+    bd.$shownMax = Math.max(4, set.size * 2);
   }
   set.add(b);
 }
@@ -2415,12 +2420,19 @@ function pickLocal(c: DisplayObjectContainer, gx: number, gy: number, px: number
   for (let i = c.$children.length - 1; i >= 0; i--) {
     const ch = c.$children[i];
     if (!ch.$visible || ch.$maskOwner || ch.$clipDepth > 0) continue;
+    // (18 December, night, Map Room 3's drag: a container that takes no pointer itself nor lets its children take it can
+    // never be the target, and its hit never stops the search: not walked (the map's hundreds of places, every move))
+    if (ch instanceof DisplayObjectContainer && !ch.$mouseChildren && !ch.$mouseEnabled) continue;
     if (ch.$depth !== undefined) {
       const layer = maskLayerOf(c, i);
       if (layer && !layer.$hitTree(gx, gy)) continue;
     }
     if (ch.$mask && !ch.$mask.$hitTree(gx, gy)) continue;
     const [lx, ly] = toLocal(ch.$matrix(), px, py);
+    // (18 December, night: a container that says where all it takes the pointer lies ($ioPickBox, its own coordinates:
+    // Map Room 3's blocks of places) is skipped when the point is outside it)
+    const pb: number[] | undefined = (ch as any).$ioPickBox;
+    if (pb && !player.debug.noPickBox && (lx < pb[0] || ly < pb[1] || lx > pb[2] || ly > pb[3])) continue;
     if (ch.$scrollRect) {
       if (lx < 0 || ly < 0 || lx >= ch.$scrollRect.width || ly >= ch.$scrollRect.height) continue;
     }

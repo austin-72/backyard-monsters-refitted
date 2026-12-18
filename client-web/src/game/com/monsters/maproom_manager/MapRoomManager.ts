@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, Vector, int } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { Dictionary } from "flash/utils";
-import { ALLIANCES, BASE, EnumYardType, BUILDINGS, CModifiableProperty, com_monsters_maproom_advanced_MapRoom as MapRoom, GLOBAL, IMapRoom, IMapRoomCell, INFERNO_DESCENT_POPUPS, IoMr3Minimap, KEYS, LOGGER, MapRoom3, MapRoom3Cell, MONSTERBAITER, PLEASEWAIT, SingletonLock, URLLoaderApi, WMATTACK } from "@game";
+import { ALLIANCES, BASE, EnumYardType, BUILDINGS, CModifiableProperty, com_monsters_maproom_advanced_MapRoom as MapRoom, GLOBAL, IMapRoom, IMapRoomCell, INFERNO_DESCENT_POPUPS, IoMr3Minimap, ImageCache, KEYS, MapRoom3Data, LOGGER, MapRoom3, MapRoom3Cell, MONSTERBAITER, PLEASEWAIT, SingletonLock, URLLoaderApi, WMATTACK } from "@game";
 
 export class MapRoomManager extends ASObject {
     static {
@@ -58,6 +58,10 @@ export class MapRoomManager extends ASObject {
         // (Inferno-only, 18 December, night, "improving MR3 performance (... loading times)": the minimap's data (the
         // lava pools, the ground's heights) asked for now, beside the map's own requests, not once the map is up)
         IoMr3Minimap.prefetch();
+        // (and its first cells, beside its header: MapRoom3Data.ioPrefetchInit)
+        MapRoom3Data.ioPrefetchInit();
+        // (its pictures, asked for at the back as the game started, moved to the front if still waiting)
+        ImageCache.ioHurry("worldmap/", 1);
         if (!this.ioMr3) {
             this.ioMr3 = new MapRoom3(this.m_MapRoom3URL + "ioheader");
         }

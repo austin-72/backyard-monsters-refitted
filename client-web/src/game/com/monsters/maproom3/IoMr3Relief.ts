@@ -16,7 +16,7 @@ import { Matrix, Rectangle } from "flash/geom";
  */
 export class IoMr3Relief extends ASObject {
     /** Pixels of the shading picture a cell, across and down. */
-    public static readonly PX: int = 2;
+    public static readonly PX: int = 1;
 
     /** The shading picture (null until the minimap's cells have come). */
     public static bmd: BitmapData = null;

@@ -116,6 +116,7 @@ export class TUTORIAL extends ASObject {
         TUTORIAL._doBob = null;
         TUTORIAL._doArrow = null;
         TUTORIAL._mcBob = new TUTORIALPOPUPMC();
+        if (TUTORIAL._mcArrow && (TUTORIAL._mcArrow as any).ioDispose) (TUTORIAL._mcArrow as any).ioDispose();
         TUTORIAL._mcArrow = new TUTORIALARROWMC();
         TUTORIAL._currentStage = 0;
         TUTORIAL._isSmallSizeOffset = GAME._isSmallSize ? -80 : 0;

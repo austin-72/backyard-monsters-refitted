@@ -49,7 +49,8 @@ export class BFOUNDATION extends GameObject {
     private static readonly IO_HIT_CELL: int = 3;
 
     /** Hit clip -> its building, so the clips can be kept in drawing order (MAP.SortDepth). */
-    private static s_ioHitOwner: Dictionary = new Dictionary(true);
+    // (a WeakMap: this file's Dictionary keeps its keys, so every old yard's buildings stayed in memory, about 300 display objects a yard load)
+    private static s_ioHitOwner: WeakMap<any, any> = new WeakMap();
 
     /** Inferno-only (QoL #19): the "inactive while upgrading" caution was given this session. */
     public static _ioWarnedInactive: boolean = false;

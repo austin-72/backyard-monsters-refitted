@@ -7,7 +7,7 @@ import { Bounce, Expo, GLOBAL, MAP, TUTORIALARROWMC_CLIP, TweenLite } from "@gam
 
 export class TUTORIALARROWMC extends TUTORIALARROWMC_CLIP {
     static {
-        as3.fields(this, { offsetX: NaN, offsetY: NaN, dragging: false, wobbleCountdown: 0, posX: NaN, posY: NaN, Resize: null, ResizeParams: null });
+        as3.fields(this, { offsetX: NaN, offsetY: NaN, dragging: false, wobbleCountdown: 0, posX: NaN, posY: NaN, Resize: null, ResizeParams: null, ioStage: null });
     }
 
     private offsetX: number;
@@ -16,6 +16,8 @@ export class TUTORIALARROWMC extends TUTORIALARROWMC_CLIP {
     private wobbleCountdown: int;
     public posX: number;
     public posY: number;
+    /** IO: the stage that got the drag listener, so ioDispose can take it off again. */
+    private ioStage: any;
     public Resize: Function;
     public ResizeParams: any[];
 
@@ -27,7 +29,8 @@ export class TUTORIALARROWMC extends TUTORIALARROWMC_CLIP {
         this.posY = posy;
         if (GLOBAL._local) {
             this.addEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.DragStart));
-            MAP.stage.addEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.DragStop));
+            this.ioStage = MAP.stage;
+            this.ioStage.addEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.DragStop));
         } else {
             this.mouseEnabled = false;
             this.mouseChildren = false;
@@ -79,6 +82,23 @@ export class TUTORIALARROWMC extends TUTORIALARROWMC_CLIP {
         this.offsetX = GLOBAL._ROOT.mouseX - this.x;
         this.offsetY = GLOBAL._ROOT.mouseY - this.y;
         this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.Move));
+    }
+
+    /**
+     * IO: TUTORIAL.Setup makes a new arrow on every base load. The old one kept its stage
+     * listener and its every-frame wobble (a tween every 80 frames), so a long session piled
+     * them up. TUTORIAL.Setup calls this on the old arrow.
+     */
+    public ioDispose(): void {
+        this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.Wobble));
+        this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.Move));
+        this.removeEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.DragStart));
+        if (this.ioStage) {
+            this.ioStage.removeEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.DragStop));
+            this.ioStage = null;
+        }
+        if (this.mcArrow && this.mcArrow.mcArrow) TweenLite.killTweensOf(this.mcArrow.mcArrow);
+        if (this.parent) this.parent.removeChild(this);
     }
 
     public DragStop(param1: MouseEvent): void {

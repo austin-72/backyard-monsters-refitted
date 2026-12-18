@@ -23,7 +23,7 @@ export class IoLockIcon extends ASObject {
     public static readonly GREY: ColorMatrixFilter = new ColorMatrixFilter([0.247, 0.488, 0.065, 0, 0, 0.247, 0.488, 0.065, 0, 0, 0.247, 0.488, 0.065, 0, 0, 0, 0, 0, 1, 0]);
 
     /** tile -> its padlock */
-    private static _locks: Dictionary = new Dictionary(true);
+    private static _locks: WeakMap<any, any> = new WeakMap(); // (weak, so old tiles can go)
 
     /**
      * Shows (locked) or takes away the padlock on a monster's tile.

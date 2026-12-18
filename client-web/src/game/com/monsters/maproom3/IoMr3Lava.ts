@@ -36,7 +36,8 @@ export class IoMr3Lava extends ASObject {
     }
 
     /** The map's cells' codes (the minimap's: a byte a cell, row by row): the pools found again when they changed. */
-    public static setCodes(raw: string, w: int, h: int): void {
+    /** The pools found anew from the minimap's codes; false if they are the same as before (nothing done). */
+    public static setCodes(raw: string, w: int, h: int): boolean {
         let cells: int[] = [];
         let n: int = Math.min(raw.length, w * h) | 0;
         for (let i: int = 0; i < n; i++) {
@@ -46,17 +47,26 @@ export class IoMr3Lava extends ASObject {
         }
         let key: string = w + "x" + h + ":" + cells.length + ":" + (cells.length ? cells[0] + "," + cells[cells.length - 1] + "," + cells[cells.length >> 1] : "");
         if (key == IoMr3Lava.s_key) {
-            return;
+            return false;
         }
         IoMr3Lava.s_key = key;
-        let set: Set<int> = new Set(cells);
-        let seen: Set<int> = new Set();
+        // (the pictures kept from the last opening are of the old pools)
+        IoMr3Lava.dropParked();
+        // (18 December, night: flags in typed arrays, not Sets of 40,000 numbers: a fifth of the map opening's lava work)
+        let set: Uint8Array = new Uint8Array(w * h);
+        for (let c of cells) {
+            set[c] = 1;
+        }
+        let seen: Uint8Array = new Uint8Array(w * h);
+        let aseen: Int32Array = new Int32Array(w * h);
+        let NS_ODD: any[] = [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]];
+        let NS_EVEN: any[] = [[1, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1]];
         let pools: any[] = [];
         for (let start of cells) {
-            if (seen.has(start)) {
+            if (seen[start]) {
                 continue;
             }
-            seen.add(start);
+            seen[start] = 1;
             let sx: int = (start % w) | 0;
             let sy: int = (start / w) | 0;
             let list: any[] = [[sx, sy]];
@@ -67,13 +77,13 @@ export class IoMr3Lava extends ASObject {
                 let uy: int = p[1];
                 let odd: boolean = (uy & 1) == 1;
                 // (odd rows shifted right: the server's getHexNeighborOffsets)
-                let ns: any[] = odd ? [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]] : [[1, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1]];
+                let ns: any[] = odd ? NS_ODD : NS_EVEN;
                 for (let d of ns) {
                     let nx: int = (ux + d[0]) | 0;
                     let ny: int = (uy + d[1]) | 0;
                     let k: int = ((((ny % h) + h) % h) * w + (((nx % w) + w) % w)) | 0;
-                    if (set.has(k) && !seen.has(k)) {
-                        seen.add(k);
+                    if (set[k] && !seen[k]) {
+                        seen[k] = 1;
                         list.push([nx, ny]);
                         stack.push([nx, ny]);
                     }
@@ -82,16 +92,16 @@ export class IoMr3Lava extends ASObject {
             // (the cells round it that are not the pool's: the outline kept off them, 17 December, the user's "floating"
             // and "sticking out over lava" reports: the scenery and the places on them stood on the pool's cliff)
             let around: any[] = [];
-            let aseen: Set<int> = new Set();
+            let stamp: int = (pools.length + 1) | 0;
             for (let c of list) {
                 let odd: boolean = (c[1] & 1) == 1;
-                let ns: any[] = odd ? [[1, 0], [-1, 0], [1, -1], [0, -1], [1, 1], [0, 1]] : [[1, 0], [-1, 0], [0, -1], [-1, -1], [0, 1], [-1, 1]];
+                let ns: any[] = odd ? NS_ODD : NS_EVEN;
                 for (let d of ns) {
                     let nx: int = (c[0] + d[0]) | 0;
                     let ny: int = (c[1] + d[1]) | 0;
                     let k: int = ((((ny % h) + h) % h) * w + (((nx % w) + w) % w)) | 0;
-                    if (!set.has(k) && !aseen.has(k)) {
-                        aseen.add(k);
+                    if (!set[k] && aseen[k] != stamp) {
+                        aseen[k] = stamp;
                         around.push([nx, ny]);
                     }
                 }
@@ -110,6 +120,7 @@ export class IoMr3Lava extends ASObject {
             pools.push({ "c": list, "a": around, "b": [x0 - 200, y0 - 200, x1 + 200, y1 + 200], "r": null, "s": null, "id": pools.length });
         }
         IoMr3Lava.s_pools = pools;
+        return true;
     }
 
     /** A cell's middle in the map's pixels at zoom 1. */
@@ -469,14 +480,19 @@ export class IoMr3Lava extends ASObject {
      * - every band is one shape along its stretch of shore (no pieces laid side by side to show seams), nothing stands
      *   on the shore.
      */
-    private static draw(pool: any): Sprite {
-        let sp: Sprite = new Sprite();
-        sp.mouseEnabled = false;
-        sp.mouseChildren = false;
+    /** A pool's outline, worked out once (draw; and on its own beforehand, update's `ahead`). */
+    private static rings(pool: any): void {
         if (pool.r == null) {
             // (the outline kept off the cells round the pool: what stands on them stands on its shore, not on its cliff)
             pool.r = IoMr3Lava.trace(pool, 70, 42, 0.9, [1.0])[0].map((r: any[]): any[] => IoMr3Lava.roughen(r));
         }
+    }
+
+    private static draw(pool: any): Sprite {
+        let sp: Sprite = new Sprite();
+        sp.mouseEnabled = false;
+        sp.mouseChildren = false;
+        IoMr3Lava.rings(pool);
         let rings: any[] = pool.r;
         let inside = (x: number, y: number): boolean => {
             let n: int = 0;
@@ -813,7 +829,7 @@ export class IoMr3Lava extends ASObject {
     private static readonly TILES_A_CALL: int = 2;
 
     /** Tiles kept (out of the view too): on a phone, elsewhere (a tile is a megabyte, or two and a quarter). */
-    private static readonly KEEP_PHONE: int = 32;
+    private static readonly KEEP_PHONE: int = 24;
     private static readonly KEEP: int = 48;
 
     /** Pools' drawings kept for tiles still to come (the last used). */
@@ -850,7 +866,7 @@ export class IoMr3Lava extends ASObject {
         return Boolean(layer && (layer as any).ioPending);
     }
 
-    public static update(layer: Sprite, view: Rectangle): void {
+    public static update(layer: Sprite, view: Rectangle, ahead: int = 0): void {
         if (!layer || !view) {
             return;
         }
@@ -862,14 +878,26 @@ export class IoMr3Lava extends ASObject {
         if (drawn == null) {
             drawn = (layer as any).ioPools = new Map();
         }
+        // (18 December, night: the tiles kept from the map's last opening (park), put back: the map opens with its lava
+        // already there, not drawn again a few a frame)
+        if (tiles.size == 0 && IoMr3Lava.s_parked) {
+            for (let [key, bm] of IoMr3Lava.s_parked) {
+                layer.addChild(bm);
+                tiles.set(key, bm);
+            }
+            IoMr3Lava.s_parked = null;
+        }
         let T: int = IoMr3Lava.TILE;
         let P: int = IoMr3Lava.PAD;
         let PW: number = IoMr3Wrap.W * IoMr3Lava.CW;
         let PH: number = IoMr3Wrap.H * IoMr3Lava.RH;
-        let vx0: number = view.x - 300;
-        let vy0: number = view.y - 300;
-        let vx1: number = view.x + view.width + 300;
-        let vy1: number = view.y + view.height + 300;
+        // (18 December, night: `ahead`, the map standing still: tiles further out made beforehand, one a call (MapRoom3Window
+        // .TickFast), so a drag finds them made: a pool drawn for a new tile stopped a drag for a tenth of a second)
+        let M: number = 300 + ahead;
+        let vx0: number = view.x - M;
+        let vy0: number = view.y - M;
+        let vx1: number = view.x + view.width + M;
+        let vy1: number = view.y + view.height + M;
         let tx0: int = Math.floor(vx0 / T) | 0;
         let ty0: int = Math.floor(vy0 / T) | 0;
         let tx1: int = Math.floor(vx1 / T) | 0;
@@ -878,17 +906,26 @@ export class IoMr3Lava extends ASObject {
         let g: string = MapRoom3TileSetManager.instance.currentBackground ? ":g" : "";
         let R: number = IoMr3Lava.tileRes();
         let span: string = tx0 + "," + ty0 + "," + tx1 + "," + ty1 + g + ":" + R + ":" + IoMr3Lava.s_pools.length;
-        if ((layer as any).ioSpan === span && !(layer as any).ioPending) {
+        if (ahead > 0) {
+            // (made ahead: nothing to do once all round are made; the view's own work (below, ioSpan) left as it was)
+            if ((layer as any).ioAheadSpan === span || (layer as any).ioPending) {
+                return;
+            }
+        } else if ((layer as any).ioSpan === span && !(layer as any).ioPending) {
             return;
         }
-        (layer as any).ioSpan = span;
-        (layer as any).ioPending = false;
+        if (ahead <= 0) {
+            (layer as any).ioSpan = span;
+            (layer as any).ioPending = false;
+            (layer as any).ioAheadSpan = null;
+        }
         // (tiles still to make once the view has some: a few a call, nearest the view first, so a drag doesn't stop
         // for a row of them at once)
         // (18 December, night, "improving MR3 performance (... loading times)": the first ones too, not all at once: the
         // map opening stood still half a second (two on a phone) while the view's pools were drawn; now they come in
         // over a few frames, the middle first)
-        let budget: int = IoMr3Lava.TILES_A_CALL;
+        let budget: int = ahead > 0 ? 1 : IoMr3Lava.TILES_A_CALL;
+        let aheadDone: boolean = true;
         // the pools' copies near the view, with their boxes
         let near: any[] = [];
         for (let pool of IoMr3Lava.s_pools) {
@@ -914,6 +951,7 @@ export class IoMr3Lava extends ASObject {
         // (nearest the view's middle first)
         let mx: number = (view.x + view.width * 0.5) / T;
         let my: number = (view.y + view.height * 0.5) / T;
+        (layer as any).ioMid = [mx, my];
         let order: any[] = [];
         for (let ty: int = ty0; ty <= ty1; ty++) {
             for (let tx: int = tx0; tx <= tx1; tx++) {
@@ -940,8 +978,33 @@ export class IoMr3Lava extends ASObject {
                     continue;
                 }
                 if (budget <= 0) {
-                    (layer as any).ioPending = true;
+                    if (ahead > 0) {
+                        aheadDone = false;
+                    } else {
+                        (layer as any).ioPending = true;
+                    }
                     continue;
+                }
+                // (18 December, night: made ahead, a new pool's drawing came with its tile in one go, half a second on a
+                // slowed machine: now its outline, its drawing and the tile each in a call of their own)
+                if (ahead > 0) {
+                    let missing: any = null;
+                    for (let c of inTile) {
+                        if (!drawn.has(c.key)) {
+                            missing = c;
+                            break;
+                        }
+                    }
+                    if (missing) {
+                        if (missing.pool.r == null) {
+                            IoMr3Lava.rings(missing.pool);
+                        } else {
+                            drawn.set(missing.key, IoMr3Lava.draw(missing.pool));
+                        }
+                        budget = 0;
+                        aheadDone = false;
+                        continue;
+                    }
                 }
                 budget--;
                 let bmd: BitmapData = new BitmapData(Math.ceil(T * R), Math.ceil(T * R), true, 0);
@@ -950,6 +1013,9 @@ export class IoMr3Lava extends ASObject {
                     if (sp == null) {
                         sp = IoMr3Lava.draw(c.pool);
                         drawn.set(c.key, sp);
+                        // (a pool drawn in this call: the rest wait for the next frame, so one call holds at most
+                        // one new pool's drawing and isn't a long stop)
+                        budget = 0;
                     }
                     bmd.draw(sp, new Matrix(R, 0, 0, R, (c.ox - x0) * R, (c.oy - y0) * R), null, null, null, true);
                 }
@@ -961,6 +1027,9 @@ export class IoMr3Lava extends ASObject {
                 layer.addChild(bm);
                 tiles.set(key, bm);
             }
+        }
+        if (ahead > 0 && aheadDone) {
+            (layer as any).ioAheadSpan = span;
         }
         // (tiles out of the view are kept, up to a number, farthest let go first: a drag back and forth over a tile's
         // edge made the same tiles again and again, the dearest part of a drag; off the screen they cost nothing to draw)
@@ -1017,6 +1086,62 @@ export class IoMr3Lava extends ASObject {
     }
 
     /** Everything drawn taken away (the art came: drawn again with it). */
+    /** The tiles kept while the map is closed (park), and how many: a phone's fewer (a tile is a megabyte or two). */
+    private static s_parked: Map<string, Bitmap> = null;
+    private static readonly PARK: int = 16;
+    private static readonly PARK_PHONE: int = 9;
+
+    /**
+     * The map closes (MapRoom3Window's Cleanup): the tiles nearest the view kept for its next opening (update puts them
+     * back), the rest let go. Only tiles drawn with the lava's picture (the window says).
+     */
+    public static park(layer: Sprite): void {
+        IoMr3Lava.dropParked();
+        let tiles: Map<string, Bitmap> = layer ? (layer as any).ioTiles : null;
+        if (!tiles || !tiles.size) {
+            IoMr3Lava.clear(layer);
+            return;
+        }
+        let mid: any[] = (layer as any).ioMid || [0, 0];
+        let T: int = IoMr3Lava.TILE;
+        let all: any[] = [];
+        for (let [key, bm] of tiles) {
+            let dx: number = (bm.x + T * 0.5) / T - mid[0];
+            let dy: number = (bm.y + T * 0.5) / T - mid[1];
+            all.push([key, bm, dx * dx + dy * dy]);
+        }
+        all.sort((a: any[], b: any[]): number => a[2] - b[2]);
+        let keep: int = GLOBAL.ioOnPhone ? IoMr3Lava.PARK_PHONE : IoMr3Lava.PARK;
+        let parked: Map<string, Bitmap> = new Map();
+        for (let i: int = 0; i < all.length; i++) {
+            let bm: Bitmap = all[i][1];
+            if (bm.parent) {
+                bm.parent.removeChild(bm);
+            }
+            if (i < keep) {
+                parked.set(all[i][0], bm);
+            } else if (bm.bitmapData) {
+                bm.bitmapData.dispose();
+            }
+        }
+        tiles.clear();
+        IoMr3Lava.clear(layer);
+        IoMr3Lava.s_parked = parked;
+    }
+
+    /** The kept tiles let go (the pools changed). */
+    public static dropParked(): void {
+        if (!IoMr3Lava.s_parked) {
+            return;
+        }
+        for (let bm of IoMr3Lava.s_parked.values()) {
+            if (bm.bitmapData) {
+                bm.bitmapData.dispose();
+            }
+        }
+        IoMr3Lava.s_parked = null;
+    }
+
     public static clear(layer: Sprite): void {
         let tiles: Map<string, Bitmap> = layer ? (layer as any).ioTiles : null;
         if (tiles) {
