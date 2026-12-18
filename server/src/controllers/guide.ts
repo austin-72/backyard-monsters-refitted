@@ -109,6 +109,13 @@ const inline = (text: string, opts: MdOptions): string => {
   let s = text.replace(/[\u0001\u0002]/g, "");
   s = s.replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_m, _ticks: string, code: string) => hold(`<code>${esc(code.trim())}</code>`));
   s = s.replace(/\\([\\`*_[\]()#|>!{}.+-])/g, (_m, c: string) => hold(esc(c)));
+  // (18 December, the Map Room 3 chapter: pictures, ![what it shows](img/name.jpg): a file in public/guide/img only, served
+  // by koa-static as /guide/img/...; the words under it as its caption)
+  s = s.replace(/!\[([^\]]*)\]\(\s*([^)\s]+)\s*\)/g, (_m, alt: string, src: string) => {
+    const ok = /^img\/[\w-]+\.(?:png|jpe?g|gif|webp)$/i.test(src);
+    if (!ok) return hold(esc(alt));
+    return hold(`<figure class="shot"><img src="/guide/${esc(src)}" alt="${esc(alt)}" loading="lazy">${alt ? `<figcaption>${esc(alt)}</figcaption>` : ""}</figure>`);
+  });
   s = s.replace(/\[([^\]]+)\]\(\s*([^)\s]+)(?:\s+"([^"]*)")?\s*\)/g, (_m, label: string, href: string, title?: string) => {
     const target = resolveHref(href, opts);
     const outside = /^https?:/i.test(target);
@@ -150,7 +157,11 @@ export const renderMarkdown = (source: string, opts: MdOptions): { html: string;
     FENCE_RE.test(lines[i]) || HEADING_RE.test(lines[i]) || HR_RE.test(lines[i]) || QUOTE_RE.test(lines[i]) || LIST_RE.test(lines[i]) || isTableAt(i);
 
   const flush = () => {
-    if (para.length) out.push(`<p>${inline(para.join("\n"), opts)}</p>`);
+    if (para.length) {
+      const html = inline(para.join("\n"), opts);
+      // (a paragraph that is only a picture: its figure alone, since a figure can't sit in a <p>)
+      out.push(/^<figure class="shot">[\s\S]*<\/figure>$/.test(html) && !html.includes("</figure><") ? html : `<p>${html}</p>`);
+    }
     para = [];
   };
 
@@ -587,6 +598,10 @@ ${o.more ? '  <meta name="robots" content="noindex">\n  <meta name="referrer" co
     .toc.short { padding: 10px 18px; }
     .toc.short ol { columns: auto; margin: 0; }
     .chapter { border-top: 1px solid #6a2410; margin-top: 28px; }
+    .shot { margin: 12px 0 16px; }
+    .shot img { display: block; max-width: 100%; height: auto; border: 1px solid #6a2410; border-radius: 8px; }
+    .shot figcaption { font-size: 13px; color: #c9a98f; margin-top: 5px; }
+    p .shot { margin: 8px 0 4px; }
     .back { margin-top: 16px; font-size: 14px; text-align: right; }
     .table { overflow-x: auto; margin: 0 0 12px; }
     table { width: 100%; border-collapse: separate; border-spacing: 0; background: rgba(40, 8, 4, .72); border: 1px solid #6a2410; border-radius: 10px; overflow: hidden; }

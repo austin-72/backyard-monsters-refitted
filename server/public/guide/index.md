@@ -1,6 +1,6 @@
 # Inferno Map Room 2: the player guide
 
-Everything that's different from the Backyard Monsters Refitted you know, chapter by chapter. Updated 16 October 2026.
+Everything that's different from the Backyard Monsters Refitted you know, chapter by chapter. Updated 18 December 2026.
 
 Short answers are on the [FAQ](/faq), the times of every event on [When things happen](/schedule), every Shiny price on the [Shiny page](/shiny), each day's changes in the [Change Log](/changes), and how we play together on the [Rules](rules.md) page.
 
@@ -36,3 +36,4 @@ Short answers are on the [FAQ](/faq), the times of every event on [When things h
 21. [Leaderboards](21-leaderboards.md)
 22. [Signing in, settings and the interface](22-interface.md)
 23. [Play in your browser](23-browser.md)
+24. [Map Room 3](24-maproom3.md)

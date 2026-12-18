@@ -12,6 +12,11 @@
           "text": "Map Room 3, one huge map shared by every player, opens to everyone on Sunday 20 December at noon, Chicago time. Its MR3 button is on the bar now: click it to see the map and how long is left until it opens."
         },
         {
+          "area": "Map",
+          "title": "A Map Room 3 chapter in the player guide",
+          "text": "The player guide has a new chapter on Map Room 3, with pictures: getting around the map, your reach and what attacks past it cost, taking resource outposts, strongholds and their defenders, and what each gives you."
+        },
+        {
           "area": "Yard",
           "title": "Quicker yard loads",
           "text": "Coming back to your yard, from a map, an attack or a visit, is quicker: its ground is no longer made again from scratch each time."
