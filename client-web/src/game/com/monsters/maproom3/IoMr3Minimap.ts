@@ -371,6 +371,13 @@ export class IoMr3Minimap extends Sprite {
         let terr: number[] = px32.slice();
         for (i = 0; i < n; i++) {
             let code: int = raw.charCodeAt(i);
+            // (18 December, the tribes' territories: 40-43 a tribe yard of the tribe 0-3, the server's; 4 was one whose
+            // tribe was (x + y) % 4)
+            let ioT: int = 0;
+            if (code >= 40 && code <= 43) {
+                ioT = code - 40;
+                code = 4;
+            }
             if (code == 0) {
                 continue;
             }
@@ -379,6 +386,9 @@ export class IoMr3Minimap extends Sprite {
             }
             let x: int = i % this._w;
             let y: int = (i / this._w) | 0;
+            if (code == 4 && ioT == 0 && raw.charCodeAt(i) == 4) {
+                ioT = ((x + y) % 4 + 4) % 4;
+            }
             if (code >= 20) {
                 homes.push([x, y, code - 10]);
                 continue;
@@ -396,7 +406,7 @@ export class IoMr3Minimap extends Sprite {
                 marks.pl.push([x, y, code]);
             }
             // (a tribe's outpost: its tribe's colour, dimmed: there are many, and they're no landmarks)
-            px32[i] = code == 4 ? ioTribe[((x + y) % 4 + 4) % 4] : code < 20 ? ioCol[code] : (0xFF000000 | (IoMr3Minimap.colour(code) & 0xFFFFFF)) >>> 0;
+            px32[i] = code == 4 ? ioTribe[ioT] : code < 20 ? ioCol[code] : (0xFF000000 | (IoMr3Minimap.colour(code) & 0xFFFFFF)) >>> 0;
         }
         // homes: 3 x 3, over the rest
         for (let h of homes) {
@@ -454,7 +464,7 @@ export class IoMr3Minimap extends Sprite {
         this.drawView();
     }
 
-    /** The tribes' colours (the tribe of a place is (x + y) % 4, as the server's: Legionnaire, Kozu, Abunakki, Dreadnaut). */
+    /** The tribes' colours (the tribe of a tribe yard is the server's, codes 40-43: Legionnaire, Kozu, Abunakki, Dreadnaut). */
     private static readonly TRIBE_COLOUR: any[] = [0xB8B0A8, 0xB070E0, 0xE8A040, 0x60D060];
 
     /** Moloch's places (codes 6 and 7): his red, darker than the lava's. */

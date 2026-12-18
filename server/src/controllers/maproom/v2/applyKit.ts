@@ -1,3 +1,4 @@
+import { isMr3StructureWmid } from "../../../services/maproom/v3/ioMr3.js";
 import { devilEffects } from "../../../services/devil/devilContract.js";
 import { flushWithFreshTotals, trackTotals } from "../../../services/base/freshTotals.js";
 import z from "zod";
@@ -210,6 +211,9 @@ export const applyKit: KoaController = async (ctx) => {
 
   const outpost = await postgres.em.findOne(Save, { baseid, type: BaseType.OUTPOST, saveuserid: user.userid });
   if (!outpost) throw permissionErr();
+  // (Inferno-only, 18 December: a Map Room 3 place of one's own is built in now, but a kit would replace its heart and
+  // its layout: the game has no Kits there)
+  if (infernoOnlyConfig.enabled && isMr3StructureWmid(Number(outpost.wmid))) throw permissionErr();
   if (isAttackActive(outpost)) throw baseUnderAttackErr();
 
   // Inferno-only: an underworld outpost has no Flinger (services/maproom/v2/underworld.ts): a kit's is left out.

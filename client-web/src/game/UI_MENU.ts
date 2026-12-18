@@ -46,7 +46,7 @@ export class UI_MENU extends Sprite {
                 this.bMap3.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
             }
         }
-        if (BASE.isOutpostMapRoom2Only) {
+        if ((BASE.isOutpostMapRoom2Only && !BASE.ioMr3Own)) {
             this.bKits = new StoneButton();
             if (GLOBAL.INFERNO_ONLY) {
                 this.bKits.ioHeight = UI_MENU.IO_BUTTON_HEIGHT;
@@ -80,7 +80,7 @@ export class UI_MENU extends Sprite {
                 if (this.bMap3) {
                     this.addChild(this.bMap3);
                 }
-                if (BASE.isOutpostMapRoom2Only) {
+                if ((BASE.isOutpostMapRoom2Only && !BASE.ioMr3Own)) {
                     this.addChild(this.bKits);
                 }
                 this.sortAll();
@@ -100,7 +100,7 @@ export class UI_MENU extends Sprite {
             if (this.bMap3) {
                 this.bMap3.SetupKey("io_ui_mr3", 12);
             }
-            if (BASE.isOutpostMapRoom2Only) {
+            if ((BASE.isOutpostMapRoom2Only && !BASE.ioMr3Own)) {
                 this.bKits.SetupKey("btn_kits", 12);
             }
             if (GLOBAL.InfernoMode()) {
@@ -121,7 +121,7 @@ export class UI_MENU extends Sprite {
      * two rows, the map rooms above, each row centred on the bar.
      */
     private ioSortTwoRows(): boolean {
-        let bottom: any[] = BASE.isOutpostMapRoom2Only ? [this.bKits, this.bBuild, this.bQuests, this.bStore] : GLOBAL.mode != GLOBAL._loadmode ? [this.bBuild, this.bStore] : [this.bBuild, this.bQuests, this.bStore];
+        let bottom: any[] = (BASE.isOutpostMapRoom2Only && !BASE.ioMr3Own) ? [this.bKits, this.bBuild, this.bQuests, this.bStore] : GLOBAL.mode != GLOBAL._loadmode ? [this.bBuild, this.bStore] : [this.bBuild, this.bQuests, this.bStore];
         let top: any[] = [this.bMap1, this.bMap];
         if (this.bMap3) {
             top.push(this.bMap3);
@@ -165,7 +165,7 @@ export class UI_MENU extends Sprite {
         let _loc2_: StoneButton = null;
         let _loc3_: StoneButton = null;
         let _loc4_: number = NaN;
-        if (BASE.isOutpostMapRoom2Only) {
+        if ((BASE.isOutpostMapRoom2Only && !BASE.ioMr3Own)) {
             _loc1_ = [this.bKits, this.bBuild, this.bQuests, this.bStore, this.bMap];
         } else if (GLOBAL.mode != GLOBAL._loadmode) {
             _loc1_ = [this.bBuild, this.bStore, this.bMap];

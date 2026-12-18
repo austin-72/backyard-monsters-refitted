@@ -6,7 +6,7 @@ import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { getGeneratedCells, cellKey, isDeadCell, type GeneratedCell } from "./generateCells.js";
 import { getHexDistance } from "./getHexNeighborOffsets.js";
-import { MR3_MOLOCH_INDEX, MR3_MOLOCH_TID, MR3_MOLOCH_WMID, mr3CellTribe, type Mr3CellTribe } from "./mr3Tribes.js";
+import { MR3_MOLOCH_INDEX, MR3_MOLOCH_TID, MR3_MOLOCH_WMID, mr3CellTribe, mr3Territory, type Mr3CellTribe } from "./mr3Tribes.js";
 import { Tribes } from "../../../enums/Tribes.js";
 
 /**
@@ -121,12 +121,12 @@ export const mr3WildTribe = (world: string | null | undefined, x: number, y: num
   return row ? tribeOfRow(row) : mr3CellTribe(x, y);
 };
 
-/** The moved yards on a world (for the minimap): [x, y, moloch] where they stand, and the emptied spots. */
-export const mr3WildMoves = (world: string): { at: [number, number, boolean][]; gone: [number, number][] } => {
+/** The moved yards on a world (for the minimap): [x, y, moloch, tribe] where they stand, and the emptied spots. */
+export const mr3WildMoves = (world: string): { at: [number, number, boolean, number][]; gone: [number, number][] } => {
   const w = worlds.get(world);
   if (!w) return { at: [], gone: [] };
   return {
-    at: [...w.at.values()].map((r) => [r.x, r.y, r.tribe === MR3_MOLOCH_INDEX]),
+    at: [...w.at.values()].map((r) => [r.x, r.y, r.tribe === MR3_MOLOCH_INDEX, r.tribe]),
     gone: [...w.gone].map((k) => [k >> 16, k & 0xffff]),
   };
 };
@@ -163,8 +163,12 @@ export const mr3WildDown = async (world: string | null | undefined, baseid: stri
   );
 };
 
-/** A free spot for a yard on this world: off the dead ground and every place, a cell clear of any player's. */
-const freeSpot = async (world: string): Promise<{ x: number; y: number } | null> => {
+/**
+ * A free spot for a yard on this world: off the dead ground and every place, a cell clear of any player's. (18 December,
+ * the tribes' territories: in its own tribe's territory when `tribe` is one of the four (mr3Territory), so the territories
+ * stay as they are; Moloch's anywhere; anywhere if its tribe's ground has no room in 4,000 tries.)
+ */
+const freeSpot = async (world: string, tribe?: number): Promise<{ x: number; y: number } | null> => {
   const held = (await sql(`SELECT x, y, uid FROM bym.world_map_cell WHERE world_id = ? AND map_version = ?`, [world, MapRoomVersion.V3])) as {
     x: number;
     y: number;
@@ -173,11 +177,13 @@ const freeSpot = async (world: string): Promise<{ x: number; y: number } | null>
   const taken = new Set(held.map((c) => cellKey(c.x, c.y)));
   const players = held.filter((c) => Number(c.uid) > 0);
   const w = worldOf(world);
-  for (let i = 0; i < 4000; i++) {
+  const own = infernoOnlyConfig.enabled && tribe !== undefined && tribe >= 0 && tribe < 4;
+  for (let i = 0; i < 8000; i++) {
     const x = Math.floor(Math.random() * MapRoom3.WIDTH);
     const y = Math.floor(Math.random() * MapRoom3.HEIGHT);
     const key = cellKey(x, y);
     if (taken.has(key) || w.at.has(key)) continue;
+    if (own && i < 4000 && mr3Territory(x, y) !== tribe) continue;
     const gen = mr3WildGen(world, x, y);
     if (gen?.type !== undefined || isDeadCell(gen)) continue;
     if (players.some((p) => getHexDistance(p.x, p.y, x, y) < 2)) continue;
@@ -188,7 +194,7 @@ const freeSpot = async (world: string): Promise<{ x: number; y: number } | null>
 
 /** Moves a yard to a free spot now: its old yard (the save) goes, it stands whole somewhere new. */
 const move = async (row: WildRow): Promise<boolean> => {
-  const spot = await freeSpot(row.world);
+  const spot = await freeSpot(row.world, row.tribe);
   if (!spot) return false;
   const w = worldOf(row.world);
   const oldBaseid = generateBaseId(row.world, row.x, row.y, MapRoomVersion.V3);

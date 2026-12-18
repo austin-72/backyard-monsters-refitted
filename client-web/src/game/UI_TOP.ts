@@ -2299,7 +2299,8 @@ export class UI_TOP extends UI_TOP_CLIP {
         this.ioSwitchButton();
         this.ioPageGear();
         this.ioPlaceBuffs();
-        if (MapRoomManager.instance.isInMapRoom2) {
+        // (18 December, admintester's #194: not in one's own Map Room 3 place)
+        if (MapRoomManager.instance.isInMapRoom2 && !BASE.ioMr3Own) {
             this.mc.mcOutposts.visible = true;
             this.mc.mcOutposts.tR.htmlText = GLOBAL._mapOutpost.length;
             if (GLOBAL.INFERNO_ONLY) {
@@ -2628,11 +2629,12 @@ export class UI_TOP extends UI_TOP_CLIP {
      * defenders, the menu for those should be about the same as the menu for the outposts". Two counters under the
      * Outposts one, as it looks (its own drawing copied), with Map Room 3's stronghold and defender pictures: how many
      * the player holds (the server's io_mr3_held flag), and >> for their list (IoMr3HeldPopup). Only for those who have
-     * Map Room 3 (io_mr3), and only where the Outposts counter is (the player's yards, not the map).
+     * Map Room 3 (io_mr3), and only where the Outposts counter is (the player's yards, not the map). (18 December,
+     * admintester's #193, "while in an MR2 outpost hide the MR3 outpost bars": the main yard's only.)
      */
     private ioMr3HeldBars(): void {
         let box: MovieClip = as3.as(this.mc.mcOutposts, MovieClip);
-        let on: boolean = Boolean(box && box.visible && GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1 && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && TUTORIAL._stage >= 200 && !GLOBAL.ioDesignMode());
+        let on: boolean = Boolean(box && box.visible && GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1 && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && TUTORIAL._stage >= 200 && !GLOBAL.ioDesignMode() && !BASE.isOutpostOrInfernoOutpost);
         if (!on) {
             if (this._ioMr3Bars) {
                 for (let b of this._ioMr3Bars) {
@@ -2706,9 +2708,11 @@ export class UI_TOP extends UI_TOP_CLIP {
         count.embedFonts = tR.embedFonts;
         count.antiAliasType = tR.antiAliasType;
         count.defaultTextFormat = tR.getTextFormat();
-        count.x = tR.x;
+        // (18 December, admintester's #192, "move the number to the right a little so it does not collide": 8 px
+        // clear of the picture)
+        count.x = tR.x + 8;
         count.y = tR.y;
-        count.width = tR.width;
+        count.width = tR.width - 8;
         count.height = tR.height;
         count.filters = tR.filters;
         b.addChild(count);

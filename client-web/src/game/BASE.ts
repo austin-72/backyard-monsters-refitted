@@ -541,12 +541,16 @@ export class BASE extends ASObject {
             BASE.ioFromMr3 = fromMr3;
             if (fromMr3) {
                 BASE.ioMr3Next = true;
-                if (baseMode == GLOBAL.e_BASE_MODE.BUILD || baseMode == GLOBAL.e_BASE_MODE.HELP) {
+                // (18 December, the user's "Make them buildable", and admintester's #194, "while in an MR3 outpost, show the
+                // regular UI": one's own resource outpost, stronghold or defender opens to build in, as the original's
+                // (MapRoom3Cell.OnLoadedForBuild), an outpost to every build rule, its heart kept; any other place to look at)
+                let ioOwnPlace: boolean = baseMode == GLOBAL.e_BASE_MODE.BUILD && (GLOBAL._currentCell as MapRoom3Cell).isOwnedByPlayer && (baseType == EnumYardType.RESOURCE || baseType == EnumYardType.STRONGHOLD || baseType == EnumYardType.FORTIFICATION);
+                if (!ioOwnPlace && (baseMode == GLOBAL.e_BASE_MODE.BUILD || baseMode == GLOBAL.e_BASE_MODE.HELP)) {
                     baseMode = GLOBAL.e_BASE_MODE.VIEW;
                 }
                 if (baseType == EnumYardType.PLAYER) {
                     baseType = EnumYardType.MAIN_YARD;
-                } else if (baseMode == GLOBAL.e_BASE_MODE.VIEW || baseMode == GLOBAL.e_BASE_MODE.ATTACK) {
+                } else if (ioOwnPlace || baseMode == GLOBAL.e_BASE_MODE.VIEW || baseMode == GLOBAL.e_BASE_MODE.ATTACK) {
                     baseType = EnumYardType.OUTPOST;
                 } else {
                     baseType = EnumYardType.MAIN_YARD;
@@ -2690,7 +2694,8 @@ export class BASE extends ASObject {
         BASE._takeoverFirstOpen = 0;
         if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
             if (BASE.isOutpostMapRoom2Only || BASE.isOutpostInfernoOnly) {
-                if (BASE._buildingCount == 1) {
+                // (18 December: not one's own Map Room 3 place: no Kits there)
+                if (BASE._buildingCount == 1 && !BASE.ioMr3Own) {
                     // (Inferno-only, QoL #298: the kits at once; the help page before them came on every new outpost,
                     // and it said kits bought with resources take time to build, which they don't)
                     POPUPS.Push(GLOBAL.INFERNO_ONLY ? new popup_prefab() : new popup_prefab_help());
@@ -6025,6 +6030,11 @@ export class BASE extends ASObject {
 
     public static get isOutpost(): boolean {
         return BASE.m_yardType == EnumYardType.OUTPOST || BASE.m_yardType == EnumYardType.RESOURCE || BASE.m_yardType == EnumYardType.STRONGHOLD || BASE.m_yardType == EnumYardType.FORTIFICATION;
+    }
+
+    /** Inferno-only (18 December): one's own Map Room 3 place, open to build in (no Kits, no Map Room 2 outposts bar). */
+    public static get ioMr3Own(): boolean {
+        return GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 && BASE.isOutpost && (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD || GLOBAL._loadmode == GLOBAL.e_BASE_MODE.BUILD);
     }
 
     public static get isOutpostMapRoom2Only(): boolean {

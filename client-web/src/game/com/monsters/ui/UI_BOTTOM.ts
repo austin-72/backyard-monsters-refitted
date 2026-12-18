@@ -45,7 +45,8 @@ export class UI_BOTTOM extends ASObject {
         if (UI_BOTTOM._mc) {
             GLOBAL._layerUI.addChild(UI_BOTTOM._mc);
         }
-        if (BASE.isOutpostMapRoom2Only) {
+        // (18 December: no Kits in one's own Map Room 3 place, built in now: BASE.ioMr3Own)
+        if (BASE.isOutpostMapRoom2Only && UI_BOTTOM._mc.bKits) {
             UI_BOTTOM._mc.bKits.addEventListener(MouseEvent.CLICK, UI_BOTTOM.ShowStarterKits);
         }
         if (!UI2._showBottom) {

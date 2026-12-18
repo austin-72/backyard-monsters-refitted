@@ -213,7 +213,8 @@ export class MapRoom3CellMouseover extends Sprite {
             } else if (c.ioPriceFar) {
                 bits.push("<font color=\"#FF6A5C\">" + KEYS.Get("io_mr3_card_toofar") + "</font>");
             } else if (c.ioPrice && c.ioPrice[0] > 0) {
-                bits.push("<font color=\"#FFB347\">" + KEYS.Get("io_mr3_card_costs", { "v1": GLOBAL.FormatNumber(c.ioPrice[0]) }) + "</font>");
+                // (18 December, admintester's #189: "Costs x each (or x shiny)")
+                bits.push("<font color=\"#FFB347\">" + (c.ioPriceShiny > 0 ? KEYS.Get("io_mr3_card_costs_shiny", { "v1": GLOBAL.FormatNumber(c.ioPrice[0]), "v2": GLOBAL.FormatNumber(c.ioPriceShiny) }) : KEYS.Get("io_mr3_card_costs", { "v1": GLOBAL.FormatNumber(c.ioPrice[0]) })) + "</font>");
             } else {
                 bits.push("<font color=\"#FFB347\">" + KEYS.Get("io_mr3_card_outreach") + "</font>");
             }
@@ -254,6 +255,14 @@ export class MapRoom3CellMouseover extends Sprite {
             return "";
         }
         let bits: any[] = [];
+        // (18 December, admintester's #189 and #190: "In reach / +30% monster damage / Produces 79,200 per hour / +300% tower
+        // damage (3/3 defenders)", and no "Yours at 90% damage" line: the player's own monsters' bonus first, then what it
+        // makes, then its towers')
+        // (18 December, the user's: the defenders round it the player holds: +10% to the player's monsters' damage each)
+        let mine: int = c.ioDefendersMine();
+        if (mine > 0) {
+            bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_mydef", { "v1": mine * 10, "v2": mine }) + "</font>");
+        }
         if (c.cellType == EnumYardType.RESOURCE && rules.perHour && rules.perHour[c.baseLevel]) {
             bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_gives", { "v1": GLOBAL.FormatNumber(rules.perHour[c.baseLevel]) }) + "</font>");
         }
@@ -264,17 +273,9 @@ export class MapRoom3CellMouseover extends Sprite {
                 bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_defense", { "v1": guards * 100, "v2": guards }) + "</font>");
             }
         }
-        // (18 December, the user's: the defenders round it the player holds: +10% to the player's monsters' damage each)
-        let mine: int = c.ioDefendersMine();
-        if (mine > 0) {
-            bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_mydef", { "v1": mine * 10, "v2": mine }) + "</font>");
-        }
         // (loop 5: a defender says what it's for; and is taken at 90% too: baseSave's isMR3Structure)
         if (c.cellType == EnumYardType.FORTIFICATION) {
             bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_guards") + "</font>");
-        }
-        if ((c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.FORTIFICATION) && c.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && rules.takeover) {
-            bits.push("<font color=\"#E8C8A0\">" + KEYS.Get("io_mr3_card_take", { "v1": rules.takeover }) + "</font>");
         }
         // (one a line: side by side they ran off the card)
         return bits.join("<br>");

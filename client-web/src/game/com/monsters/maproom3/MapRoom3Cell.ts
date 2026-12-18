@@ -590,6 +590,33 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         return n;
     }
 
+    /**
+     * Inferno-only (18 December, admintester's #191, "highlight defenders around your own strongholds or your own resource
+     * outposts ... as these are around your outpost but they are not benefitting you they are hurting you. Highlight in
+     * purple instead"): a defender that isn't the player's, beside a resource outpost or stronghold that is (the place
+     * whose ring it is in: east, north-west or south-west of it, ioDefendersGuarding's spots).
+     */
+    public ioHurtsMine(): boolean {
+        if (this.cellType != EnumYardType.FORTIFICATION || this.isOwnedByPlayer || !this.isDataLoaded) {
+            return false;
+        }
+        let x: int = this.cellX;
+        let y: int = this.cellY;
+        // (the places it can be a defender of: west of it; and a row below or above, as the spots go back)
+        let cands: any[] = [[x - 1, y]];
+        for (let py of [y + 1, y - 1]) {
+            let odd: boolean = Math.abs(py % 2) == 1;
+            cands.push([odd ? x : x + 1, py]);
+        }
+        for (let c of cands) {
+            let p: MapRoom3Cell = as3.as(MapRoomManager.instance.FindCell(c[0], c[1]), MapRoom3Cell);
+            if (p != null && p.isDataLoaded && p.isOwnedByPlayer && (p.cellType == EnumYardType.RESOURCE || p.cellType == EnumYardType.STRONGHOLD)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public DoesFortify(param1: MapRoom3Cell): boolean {
         if (param1 == null) {
             return false;

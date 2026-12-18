@@ -2,7 +2,8 @@ import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { Tribes } from "../../../enums/Tribes.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { calculateStructureLevel } from "./calculateStructureLevel.js";
-import { cellKey, getGeneratedCells } from "./generateCells.js";
+import { cellKey, getGeneratedCells, torusNoise } from "./generateCells.js";
+import { MapRoom3 } from "../../../enums/MapRoom.js";
 
 /**
  * Inferno-only (17 December, the user's: "Moloch should be a rare wild monster tribe spawn like in MR2. Moloch should
@@ -70,6 +71,69 @@ export interface Mr3CellTribe {
   variant: number;
 }
 
+/**
+ * Inferno-only (18 December, the user's "in MR2 we cluster the same tribe into areas, can we make similar patterns of
+ * clustering tribes here in MR3?"): the four tribes hold territories, as on Map Room 2 (tribeTerritories), not the
+ * original's diagonal stripes ((x + y) % 4). A seat on a jittered grid, one to each MR3_TERRITORY_SPACING square, each
+ * seat a tribe (a fixed hash); a cell is the tribe of its nearest seat, measured after bending the map with two noises
+ * (a slow warp and a finer swirl, both the torus's own, so the borders are organic and seamless round the map's edges).
+ * A territory has about 15-25 places (tribe yards, resource outposts, strongholds and their defenders). Fixed: the same
+ * on every world, from the cell alone, as the generated map is.
+ */
+export const MR3_TERRITORY_SPACING = 12;
+const MR3_TERRITORY_WARP = 6;
+const MR3_TERRITORY_SWIRL = 2.5;
+
+let territoryNoise: { wx: (px: number, py: number) => number; wy: (px: number, py: number) => number; sx: (px: number, py: number) => number; sy: (px: number, py: number) => number } | null = null;
+
+/** The territory's tribe (0-3) of the cell x, y. */
+export const mr3Territory = (x: number, y: number): number => {
+  const W = MapRoom3.WIDTH;
+  const H = MapRoom3.HEIGHT;
+  if (!territoryNoise) {
+    // (torusNoise's scale is in the map's pixels: a column 104, a row 50)
+    territoryNoise = {
+      wx: torusNoise("maproom3-territory-warpx", 22 * 77),
+      wy: torusNoise("maproom3-territory-warpy", 22 * 77),
+      sx: torusNoise("maproom3-territory-swirlx", 7 * 77),
+      sy: torusNoise("maproom3-territory-swirly", 7 * 77),
+    };
+  }
+  const n = territoryNoise;
+  const px = x * 104 + (y & 1 ? 52 : 0) + 52;
+  const py = y * 50 + 34;
+  // (the bent place, in cells: a column, and a row of a hex grid is about 0.87 of a column tall)
+  const fx = x + (y & 1 ? 0.5 : 0) + MR3_TERRITORY_WARP * n.wx(px, py) + MR3_TERRITORY_SWIRL * n.sx(px, py);
+  const fy = y * 0.866 + MR3_TERRITORY_WARP * n.wy(px, py) + MR3_TERRITORY_SWIRL * n.sy(px, py);
+  const HY = H * 0.866;
+  const bx = Math.max(1, Math.round(W / MR3_TERRITORY_SPACING));
+  const by = Math.max(1, Math.round(HY / MR3_TERRITORY_SPACING));
+  const sizeX = W / bx;
+  const sizeY = HY / by;
+  const cx = Math.floor(fx / sizeX);
+  const cy = Math.floor(fy / sizeY);
+  let best = Infinity;
+  let tribe = 0;
+  for (let j = -1; j <= 1; j++) {
+    for (let i = -1; i <= 1; i++) {
+      const gx = (((cx + i) % bx) + bx) % bx;
+      const gy = (((cy + j) % by) + by) % by;
+      const sxp = (gx + 0.15 + 0.7 * (cellHash(gx, gy, 21) / 4294967296)) * sizeX;
+      const syp = (gy + 0.15 + 0.7 * (cellHash(gx, gy, 22) / 4294967296)) * sizeY;
+      let dx = Math.abs(fx - sxp) % W;
+      dx = Math.min(dx, W - dx);
+      let dy = Math.abs(fy - syp) % HY;
+      dy = Math.min(dy, HY - dy);
+      const d = dx * dx + dy * dy;
+      if (d < best) {
+        best = d;
+        tribe = cellHash(gx, gy, 23) % Tribes.length;
+      }
+    }
+  }
+  return tribe;
+};
+
 /** The tribe a Map Room 3 place (x, y) is (Moloch only in Inferno-only mode). */
 export const mr3CellTribe = (x: number, y: number): Mr3CellTribe => {
   // (Inferno-only, 17 December, the user's "Didnt work, majority of defenders are not owned by the outpost owner": a
@@ -79,7 +143,8 @@ export const mr3CellTribe = (x: number, y: number): Mr3CellTribe => {
     x = own.of >> 16;
     y = own.of & 0xffff;
   }
-  const index = (((x + y) % Tribes.length) + Tribes.length) % Tribes.length;
+  // (18 December: the territory's, in Inferno-only mode; the original's stripes otherwise)
+  const index = infernoOnlyConfig.enabled ? mr3Territory(x, y) : (((x + y) % Tribes.length) + Tribes.length) % Tribes.length;
   let moloch = false;
   if (infernoOnlyConfig.enabled && infernoOnlyConfig.moloch.enabled) {
     const gen = getGeneratedCells().get(cellKey(x, y));

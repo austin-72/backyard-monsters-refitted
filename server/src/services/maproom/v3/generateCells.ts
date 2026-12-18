@@ -88,7 +88,7 @@ const WALL_SHARE = 0.1;
 const cellMid = (x: number, y: number) => ({ px: x * 104 + (y & 1 ? 52 : 0) + 52, py: y * 50 + 34 });
 
 /** Noise over the torus: the map's pixels round both ways (4D simplex on two circles), features about `scale` px. */
-const torusNoise = (seed: string, scale: number) => {
+export const torusNoise = (seed: string, scale: number) => {
   const n4 = createNoise4D(alea(seed));
   const PW = MapRoom3.WIDTH * 104;
   const PH = MapRoom3.HEIGHT * 50;

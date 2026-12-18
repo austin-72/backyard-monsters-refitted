@@ -555,7 +555,9 @@ const baseLoadOne: KoaController = async (ctx) => {
     }),
   };
 
-  if (isOwner && !isInferno && mapversion === MapRoomVersion.V3) {
+  // (Inferno-only: never: one's own Map Room 3 place opened to build in (18 December) would get the stock game's
+  // autobank and capacity buffs at nought; the Inferno's own are ioMr3Bank's)
+  if (isOwner && !isInferno && mapversion === MapRoomVersion.V3 && !infernoOnlyConfig.enabled) {
     response.player = { buffs: { 2: totalResourceRate, 10: totalResourceCapacity } };
   }
 

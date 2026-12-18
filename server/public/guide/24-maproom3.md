@@ -33,9 +33,9 @@ Hover over a stronghold that isn't yours and its own reach shows around it, with
 
 ## What's on the map {#mr3-places}
 
-Click any place to open its card: who holds it, its level, what it gives, whether it's in your reach and what you'd gain from it.
+Click any place to open its card: who holds it and its level, whether it's in your reach (or what attacking it costs), your monsters' bonuses there, what it produces and how strong its towers are.
 
-- **Tribe yards** (Kozmodeus, Abaddonakki, Hellionnaire, Beelzenaut and Moloch's own) are there to attack. One you wreck comes back after 3 days.
+- **Tribe yards** (Kozmodeus, Abaddonakki, Hellionnaire, Beelzenaut and Moloch's own) are there to attack. Each tribe holds its own territories, so neighbouring yards are mostly the same tribe. A yard wrecked to 90% or more stays wrecked where it is for 12 hours, then comes back whole somewhere else in its tribe's lands, at the same level.
 - **Resource outposts**, levels 10 to 50, feed your main yard while you hold them.
 - **Strongholds**, levels 30, 40 and 50, make your monsters faster and reach far.
 - **Defenders**: every resource outpost and stronghold has 3 defenders around it, small yards you can take on their own.
@@ -67,6 +67,10 @@ Anything within **12 cells of your home** is in reach. Every place you hold adds
 
 Between two of these the price climbs evenly from one to the next. For example, with 20 million storage, 13 cells past your reach costs 200,000 of each resource.
 
+A place's card tells you the price before you attack:
+
+![A stronghold past your reach: its price, and its towers' bonus from its 3 defenders](img/mr3-card-far.jpg)
+
 ![The price of an attack past your reach: resources, or Shiny](img/mr3-price.jpg)
 
 **No catapult past your reach.** An attack you paid for goes without the catapult; in reach you have it as always.
@@ -75,7 +79,8 @@ Between two of these the price climbs evenly from one to the next. For example, 
 
 Attack a resource outpost, stronghold or defender and do **90% damage or more**, and it's yours. Its card says so ("Yours at 90% damage"). Other players can take it from you the same way, so guard what matters.
 
-- **Repairs:** go into a damaged place of yours and press **Repair**: each damaged building mends on its own timer, or **Repair now** for Shiny.
+- **Build in it:** a place of yours is an outpost you can build in. Open it from its card (or **Look** in the list of your places) and you get your normal screen: add defences and walls up to an outpost's limits, and move or upgrade what's there. Its centre building (the Resource Outpost, the stronghold's tower or the defender) stays. Whoever takes it from you gets it as you built it.
+- **Repairs:** damaged buildings in a place of yours mend on their own timers, as in your yard.
 - **Your places at a glance:** two counters sit under your resources, top left: your strongholds and your resource outposts. Hover for a tip. On Map Room 3, click a counter to jump the map to your next one; click **>>** for the list of them. In the list, **Look** goes into the place's yard and **Map** shows it on Map Room 3. Click a column's title to sort by it.
 
 ![Your counters under your resources](img/mr3-counters.jpg)
@@ -96,7 +101,7 @@ While you hold a resource outpost, your main yard gets each of bone, coal and su
 
 Every outpost counts in full, with no cap on how many you hold or how long you're away. What they made is banked into your main yard when you next load it, up to your storage.
 
-![A resource outpost's card: what it gives, and how many of its defenders are its holder's](img/mr3-card-outpost.jpg)
+![A resource outpost's card: what it produces, and its towers' bonus from the defenders its holder has](img/mr3-card-outpost.jpg)
 
 ## Strongholds {#mr3-strongholds}
 
@@ -119,7 +124,7 @@ Each resource outpost and stronghold has 3 defenders around it, and whoever hold
 - **Hold a place and its defenders:** each defender you hold beside it gives that place's towers **+100% damage**, up to **+300%** with all 3. Defenders still in the wild guard a wild place the same way.
 - **Take another player's defenders:** each of them you hold gives your monsters **+10% damage** when you attack the place they surround, up to **+30%** with all 3. Their holder also loses those defenders' tower bonus.
 
-So before attacking a well-guarded place, take its defenders first: its towers get weaker and your monsters hit harder. The card of each place shows how many of its 3 defenders are its holder's, and how many are yours.
+So before attacking a well-guarded place, take its defenders first: its towers get weaker and your monsters hit harder. A place's card shows its towers' bonus with how many of its 3 defenders back it ("+300% tower damage (3/3 defenders)"), and your monsters' bonus there when some of them are yours ("+20% monster damage").
 
 ## Moving your home {#mr3-relocate}
 

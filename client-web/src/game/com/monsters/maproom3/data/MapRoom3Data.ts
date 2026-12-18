@@ -354,7 +354,8 @@ export class MapRoom3Data extends ASObject {
     /** Made from the kept copy: its answers asked for again once the map is up (ioRefresh). */
     public ioFromCache: boolean;
 
-    private static readonly IO_CACHE_VERSION: int = 1;
+    // (2, 18 December: the tribes' territories: a copy kept from before has the places' old tribes)
+    private static readonly IO_CACHE_VERSION: int = 2;
 
     /** Kept in the browser only up to this (characters): past it, in memory alone. */
     private static readonly IO_CACHE_MAX: int = 2500000;

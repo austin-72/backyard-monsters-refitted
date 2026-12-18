@@ -845,7 +845,9 @@ export class MapRoom3CellGraphic extends Sprite {
             _loc4_.y = Math.round((MapRoom3CellGraphic.HEX_HEIGHT - _loc4_.height) * 0.5);
             this.m_IconLayer.addChildAt(_loc4_, 0);
         }
-        if (this.m_Cell.isInRangeOfStronghold && !MapRoom3.mapRoom3Window.IsZoomedOut()) {
+        // (Inferno-only, 18 December, admintester's #191: a defender not yours beside a place of yours has a purple light,
+        // in your strongholds' range or not)
+        if ((this.m_Cell.isInRangeOfStronghold || GLOBAL.INFERNO_ONLY && this.m_Cell.ioHurtsMine()) && !MapRoom3.mapRoom3Window.IsZoomedOut()) {
             this.DrawBuffedEffect();
         }
         // (Inferno-only, 16 December, the critics': zoomed out the places were specks among the ground's patches: the
@@ -1128,7 +1130,13 @@ export class MapRoom3CellGraphic extends Sprite {
             }
         }
         let _loc5_: SpriteData = null;
-        if (_loc2_ && _loc1_) {
+        // (#191: purple, full, for a defender not yours beside a place of yours: it helps someone else hold your place
+        // (or, wild, still stands against you))
+        let ioHurt: boolean = GLOBAL.INFERNO_ONLY && this.m_Cell.ioHurtsMine();
+        if (ioHurt) {
+            _loc5_ = MapRoom3AssetCache.instance.GetStrongholdBuffEffectMixed();
+            _loc2_ = true;
+        } else if (_loc2_ && _loc1_) {
             _loc5_ = MapRoom3AssetCache.instance.GetStrongholdBuffEffectMixed();
         } else if (_loc2_) {
             _loc5_ = MapRoom3AssetCache.instance.GetStrongholdBuffEffectPlayer();
