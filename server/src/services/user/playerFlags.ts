@@ -50,6 +50,12 @@ export const addPlayerFlags = async (flags: Record<string, unknown>, user: User,
   // champions attacking another yard or a tribe's had no skins)
   flags.io_dave = JSON.stringify(await daveForOwner(user.userid));
 
+  // (17 December, admintester's #151, "shouldnt say this cuz im an admin": Map Room 3's button said "Map Room 3 isn't
+  // open yet." to an admin: io_mr3 was only sent with a base load, so the next updatesaved poll took it away. With
+  // every reply now. Imported when needed: services/maproom/v3/ioMr3.ts imports much of the game.)
+  const { mr3Allowed } = await import("../maproom/v3/ioMr3.js");
+  flags.io_mr3 = (await mr3Allowed(user).catch(() => false)) ? 1 : 0;
+
   if (!ownYardInBuildMode) return;
 
   if (referralsEnabled()) {
