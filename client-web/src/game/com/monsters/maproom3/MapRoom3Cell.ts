@@ -6,7 +6,7 @@ import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMap
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { ioPrice: null, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioPrice: null, ioPriceFar: false, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -202,6 +202,12 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     /** Inferno-only: the server's price of an attack on this cell, [bone, coal, sulfur, magma], once asked for. */
     public ioPrice: any[];
 
+    /**
+     * Inferno-only (18 December, the user's): the server said the place is 16 cells or more past the nearest reach
+     * (worldmapv3/ioprice's far): out of range, it can't be attacked.
+     */
+    public ioPriceFar: boolean;
+
     /** Inferno-only: the server's Shiny price of that attack (worldmapv3/ioprice's shiny), with ioPrice. */
     public ioPriceShiny: number;
 
@@ -279,6 +285,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
             // (the price kept through a refresh of the cell for a minute: loop 3, it was asked again on every one)
             if (getTimer() - this.ioPriceAt > 60000) {
                 this.ioPrice = null;
+                this.ioPriceFar = false;
             }
             this.ioIntel = cellData.it | 0;
             this.ioUnderAttack = cellData.ua | 0;

@@ -210,6 +210,8 @@ export class MapRoom3CellMouseover extends Sprite {
         if (!c.isOwnedByPlayer || c.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF) {
             if (c.isInAttackRange) {
                 bits.push("<font color=\"#9BE37A\">" + KEYS.Get("io_mr3_card_inreach") + "</font>");
+            } else if (c.ioPriceFar) {
+                bits.push("<font color=\"#FF6A5C\">" + KEYS.Get("io_mr3_card_toofar") + "</font>");
             } else if (c.ioPrice && c.ioPrice[0] > 0) {
                 bits.push("<font color=\"#FFB347\">" + KEYS.Get("io_mr3_card_costs", { "v1": GLOBAL.FormatNumber(c.ioPrice[0]) }) + "</font>");
             } else {
@@ -337,7 +339,7 @@ export class MapRoom3CellMouseover extends Sprite {
         // opened (not on every hover): the server's price, as the attack asks (UI_VISITOR.AttackMR3), kept on the cell)
         // (16 December, loop 3: asked once per place at a time, and a place the server says is in reach isn't asked
         // again for a minute)
-        if (GLOBAL.INFERNO_ONLY && param4 && param1 && !param1.isInAttackRange && !param1.ioPrice && param1.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && !param1.ioPriceAsking && getTimer() - param1.ioPriceNone > 60000) {
+        if (GLOBAL.INFERNO_ONLY && param4 && param1 && !param1.isInAttackRange && !param1.ioPrice && !param1.ioPriceFar && param1.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && !param1.ioPriceAsking && getTimer() - param1.ioPriceNone > 60000) {
             let cell: MapRoom3Cell = param1;
             cell.ioPriceAsking = true;
             new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioprice", [["x", cell.cellX], ["y", cell.cellY]], (data: any): void => {
@@ -346,8 +348,17 @@ export class MapRoom3CellMouseover extends Sprite {
                     cell.ioPriceNone = getTimer();
                     return;
                 }
-                let each: int = Number(data.each) | 0;
-                cell.ioPrice = [each, each, each, 0];
+                // (18 December, the user's: 16 cells or more past the nearest reach is out of range; all four resources)
+                cell.ioPriceFar = Boolean(data.far);
+                let each: int = cell.ioPriceFar ? 0 : Number(data.each) | 0;
+                if (cell.ioPriceFar) {
+                    cell.ioPriceAt = getTimer();
+                    if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
+                        this.ioStatus.htmlText = this.ioStatusLine(cell);
+                    }
+                    return;
+                }
+                cell.ioPrice = [each, each, each, each];
                 // (17 December: the Shiny price is the server's own, not worked out from the resources: those cost 10
                 // times the original's out of reach, the Shiny the original's)
                 cell.ioPriceShiny = Number(data.shiny) || 0;

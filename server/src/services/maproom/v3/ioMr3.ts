@@ -287,6 +287,7 @@ export const ATTACK_COST_BY_HALL = [0, 100, 200, 400, 800, 1600, 4000, 10000, 25
 /** (17 December, admintester's #119: "the price to attack things out of your range needs to be 10x what it currently is")
  * how many times the original's price in resources an attack out of reach costs (the Shiny price stays the original's). */
 // (17 December, admintester's #130: "increase cost by another 5x": 50 times; the Shiny still the original's)
+// (18 December: the resources' price is now the user's own table, mr3PriceEach; this is kept for the record)
 export const MR3_PRICE_TIMES = 50;
 
 /** The yard's Under Hall level (building type 14). */
@@ -302,19 +303,33 @@ export const hallLevel = (buildings: unknown): number => {
 /** The game's own conversion of resources to shiny (STORE.GetShinyCostFromTotalResources). */
 export const shinyForResources = (total: number): number => Math.ceil(Math.pow(Math.sqrt(total / 2), 0.75));
 
+/** (18 December, the user's) The furthest an attack can be past the nearest reach: 16 cells or more is out of range. */
+export const MR3_MAX_PAST = 15;
+
+/**
+ * (18 December, the user's) What each of the four resources costs, by cells past the nearest reach: 100,000 for 1 cell,
+ * doubled for each cell more (200,000 for 2, 400,000 for 3 ... 819,200,000 for 14, 1,638,400,000 for 15); 0 past
+ * MR3_MAX_PAST (out of range). The Under Hall's level no longer counts in it.
+ */
+export const mr3PriceEach = (past: number): number => (past >= 1 && past <= MR3_MAX_PAST ? 100_000 * 2 ** (past - 1) : 0);
+
 export interface Mr3Price {
   /** Cells the target is past the nearest reach (0: in reach, free). */
   past: number;
-  /** Bone, coal and sulfur each (the original's: the same of the three). */
+  /** Each of the four resources (bone, coal, sulfur and magma: the same of each). */
   each: number;
   /** Or this much shiny instead. */
   shiny: number;
+  /** More than MR3_MAX_PAST cells past the nearest reach: out of range, it can't be attacked. */
+  far?: boolean;
 }
 
 /**
  * What an attack from Map Room 3 on the cell x, y costs (the user's #24, #25): free within reach, that is within 10
- * cells of the home or within a held structure's own range (2 to 20 cells); past it, for each cell past the nearest
- * reach, the attacker's Under Hall level's price of each of bone, coal and sulfur, or the game's shiny for all of it.
+ * cells of the home or within a held structure's own range (2 to 20 cells); past it, each of the four resources at
+ * mr3PriceEach (18 December, the user's: 100,000 for a cell past, doubled for each cell more, out of range from 16
+ * cells), or the shiny as before (the user's "keep it as it is": for each cell past, the attacker's Under Hall level's
+ * price of each of bone, coal and sulfur, in the game's shiny for all of it).
  */
 export const mr3AttackPrice = async (user: User, save: Save, x: number, y: number): Promise<Mr3Price> => {
   const home = await mr3Home(user, save);
@@ -324,11 +339,12 @@ export const mr3AttackPrice = async (user: User, save: Save, x: number, y: numbe
     past = Math.min(past, Math.max(0, getHexDistance(h.x, h.y, x, y) - range));
   }
   if (past <= 0) return { past: 0, each: 0, shiny: 0 };
+  if (past > MR3_MAX_PAST) return { past, each: 0, shiny: 0, far: true };
   const hall = Math.min(hallLevel(save.buildingdata), ATTACK_COST_BY_HALL.length - 1);
-  // (the Shiny as the original's: the user's "Dont make it cost 10x shiny, only 10x resources")
+  // (the Shiny as the original's: the user's "Dont make it cost 10x shiny, only 10x resources"; 18 December: "keep it
+  // as it is")
   const base = past * ATTACK_COST_BY_HALL[hall];
-  const each = base * MR3_PRICE_TIMES;
-  return { past, each, shiny: base > 0 ? shinyForResources(base * 3) : 0 };
+  return { past, each: mr3PriceEach(past), shiny: base > 0 ? shinyForResources(base * 3) : 0 };
 };
 
 /**

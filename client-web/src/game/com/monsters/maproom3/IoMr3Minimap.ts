@@ -18,7 +18,7 @@ import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3As
  */
 export class IoMr3Minimap extends Sprite {
     static {
-        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null });
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null, ioTerrain: null, ioWhoMap: null, ioNames: null });
     }
 
     /** Folded away (its header clicked), for the session. */
@@ -63,6 +63,25 @@ export class IoMr3Minimap extends Sprite {
     /** (16 December: for the low-detail world map, IoMr3Lod) the map, one pixel a cell, and its marks. */
     public get cellsData(): BitmapData {
         return this._bmd;
+    }
+
+    /** (18 December, 72's #179) The far views' picture: the ground and its lava, no places (IoMr3Lod). */
+    public ioTerrain: BitmapData;
+
+    /** (18 December, 72's #179) Who holds a place: [holder, its kind (101 home, 102, 103, 104)] by y * width + x. */
+    public ioWhoMap: Map<int, any[]>;
+
+    /** (18 December, 72's #179) The holders' [name, alliance tag], by id. */
+    public ioNames: any;
+
+    /** Who holds the place at x, y and what it is ([holder, kind]), or null. */
+    public ioWho(x: int, y: int): any[] {
+        return this.ioWhoMap ? this.ioWhoMap.get((y * this._w + x) | 0) || null : null;
+    }
+
+    /** A holder's [name, alliance tag], or null. */
+    public ioName(uid: int): any[] {
+        return this.ioNames ? this.ioNames[uid] || null : null;
     }
 
     public get markData(): any {
@@ -338,10 +357,16 @@ export class IoMr3Minimap extends Sprite {
         for (let k: int = 0; k < 4; k++) {
             ioTribe[k] = (0xFF000000 | (IoMr3Minimap.dim(IoMr3Minimap.TRIBE_COLOUR[k]) & 0xFFFFFF)) >>> 0;
         }
+        // (18 December, 72's #179: the far views' own picture: the ground and its lava only, no speck a place (the
+        // places are dots over it there, as in Map Room 2's))
+        let terr: number[] = px32.slice();
         for (i = 0; i < n; i++) {
             let code: int = raw.charCodeAt(i);
             if (code == 0) {
                 continue;
+            }
+            if (code == 5 || code == 8 || code == 9) {
+                terr[i] = ioCol[code];
             }
             let x: int = i % this._w;
             let y: int = (i / this._w) | 0;
@@ -378,6 +403,20 @@ export class IoMr3Minimap extends Sprite {
             }
         }
         this._bmd.setVector(new Rectangle(0, 0, this._w, this._h), px32);
+        if (this.ioTerrain) {
+            this.ioTerrain.dispose();
+        }
+        this.ioTerrain = new BitmapData(this._w, this._h, false, IoMr3Minimap.GROUND);
+        this.ioTerrain.setVector(new Rectangle(0, 0, this._w, this._h), terr);
+        // (who holds each place and their names: the server's who and names, for the far views' hover)
+        let who: Map<int, any[]> = new Map();
+        for (let c of as3.values(data.who ?? [])) {
+            if (c && c.length >= 4) {
+                who.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, [c[2] | 0, c[3] | 0]);
+            }
+        }
+        this.ioWhoMap = who;
+        this.ioNames = data.names && typeof data.names == "object" ? data.names : {};
         marks.homes = homes;
         this._markData = marks;
         this.drawMarks();

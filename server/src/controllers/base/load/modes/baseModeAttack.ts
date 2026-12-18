@@ -101,6 +101,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
     }
     if (!practice) {
       mr3Price = await mr3AttackPrice(user, userSave, at.x, at.y);
+      // (18 December, the user's: 16 cells or more past the nearest reach is out of range)
+      if (mr3Price.far) throw mr3Refusal("That yard is out of range: it's 16 cells or more outside your reach.");
       if (mr3Price.past > 0) {
         mr3PayShiny = Boolean(attackCost && Number(attackCost.shiny) > 0);
         const paying = attackCost && (mr3PayShiny || Array.isArray(attackCost.resources));
@@ -110,8 +112,9 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
           if ((Number(userSave.credits) || 0) < mr3Price.shiny) throw mr3Refusal(`Attacking that yard costs ${mr3Price.shiny} shiny.`);
         } else {
           const res = (userSave.resources ?? {}) as Record<string, number>;
-          if (["r1", "r2", "r3"].some((k) => (Number(res[k]) || 0) < mr3Price!.each))
-            throw mr3Refusal(`Attacking that yard costs ${mr3Price.each.toLocaleString("en-US")} each of bone, coal and sulfur.`);
+          // (18 December, the user's: all four resources)
+          if (["r1", "r2", "r3", "r4"].some((k) => (Number(res[k]) || 0) < mr3Price!.each))
+            throw mr3Refusal(`Attacking that yard costs ${mr3Price.each.toLocaleString("en-US")} each of bone, coal, sulfur and magma.`);
         }
       }
     }
@@ -210,7 +213,7 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   if (ioMr3) {
     if (mr3Price && mr3Price.past > 0) {
       if (mr3PayShiny) userSave.credits = Math.max(0, (Number(userSave.credits) || 0) - mr3Price.shiny);
-      else updateResources({ r1: mr3Price.each, r2: mr3Price.each, r3: mr3Price.each }, userSave.resources!, Operation.SUBTRACT);
+      else updateResources({ r1: mr3Price.each, r2: mr3Price.each, r3: mr3Price.each, r4: mr3Price.each }, userSave.resources!, Operation.SUBTRACT);
     }
   } else if (mapversion === MapRoomVersion.V3 && attackCost) {
     if (attackCost.resources) {

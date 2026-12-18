@@ -885,7 +885,9 @@ export class MapRoom3CellGraphic extends Sprite {
         let dim: boolean = MapRoom3.mapRoom3Window.ioDrawScale <= 0.76 && !this.m_Cell.isInAttackRange && (this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_ENEMY || this.m_Cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL || this.m_Cell.isOwnedByWildMonster || this.m_Cell.cellType == EnumYardType.FORTIFICATION && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_ALLY);
         // (faded, not tinted: a tint draws each picture through a layer of its own every frame, seconds a frame with
         // hundreds on screen)
-        let a: number = dim ? 0.6 : 1;
+        // (18 December, 72's #178, "when viewing in far all the buildings become half visible - they should stay full
+        // visible": no longer faded; the reach's outline and fill say what you can hit)
+        let a: number = 1;
         if (this.m_IconLayer.alpha != a) {
             this.m_IconLayer.alpha = a;
         }

@@ -16,7 +16,7 @@ import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3
  */
 export class IoMr3Lod extends Sprite {
     static {
-        as3.fields(this, { _w: 0, _h: 0, _zoom: 1, _cx: 200, _cy: 200, _bmp: null, _marks: null, _tip: null, _tipText: null, _pressing: false, _dragging: false, _pressX: 0, _pressY: 0, _pressCx: 0, _pressCy: 0, _stage: null, _onPick: null, _mapW: 400, _mapH: 400 });
+        as3.fields(this, { _w: 0, _h: 0, _zoom: 1, _cx: 200, _cy: 200, _bmp: null, _marks: null, _tip: null, _tipText: null, _pressing: false, _dragging: false, _pressX: 0, _pressY: 0, _pressCx: 0, _pressCy: 0, _stage: null, _onPick: null, _mapW: 400, _mapH: 400, _legend: null, _legendKey: null, _pins: null, _hover: null });
     }
 
     private _w: number;
@@ -38,6 +38,13 @@ export class IoMr3Lod extends Sprite {
     private _pressCy: number;
     private _stage: any;
     private _onPick: Function;
+    /** (18 December, 72's #179) What the colours and marks are, at the top, as Map Room 2's world map has. */
+    private _legend: Sprite;
+    private _legendKey: string;
+    /** (18 December, 72's #179) The bookmarks' names, zoomed in. */
+    private _pins: Sprite;
+    /** (18 December, 72's #179) A ring round the place hovered. */
+    private _hover: Shape;
 
     public $ctor(w?: number, h?: number, zoom?: int, centre?: Point, onPick?: Function): void {
         super.$ctor();
@@ -55,10 +62,20 @@ export class IoMr3Lod extends Sprite {
         this.addChild(this._bmp);
         this._marks = new Shape();
         this.addChild(this._marks);
+        this._pins = new Sprite();
+        this._pins.mouseEnabled = this._pins.mouseChildren = false;
+        this.addChild(this._pins);
+        this._hover = new Shape();
+        this.addChild(this._hover);
+        this._legend = new Sprite();
+        this._legend.mouseEnabled = this._legend.mouseChildren = false;
+        this.addChild(this._legend);
         this._tip = new Sprite();
         this._tip.mouseEnabled = this._tip.mouseChildren = false;
         this._tip.visible = false;
-        this._tipText = IoMapUi.label("", 11, 0xFFF3E2, true, 220);
+        this._tipText = IoMapUi.label("", 11, 0xFFF3E2, false, 240);
+        this._tipText.multiline = true;
+        this._tipText.wordWrap = true;
         this._tipText.x = 6;
         this._tipText.y = 2;
         this._tip.addChild(this._tipText);
@@ -84,6 +101,7 @@ export class IoMr3Lod extends Sprite {
         });
         this.addEventListener(MouseEvent.ROLL_OUT, (e: MouseEvent): void => {
             this._tip.visible = false;
+            this._hover.graphics.clear();
         });
         this.redraw();
     }
@@ -143,6 +161,7 @@ export class IoMr3Lod extends Sprite {
         if (!this._dragging && Math.abs(dx) + Math.abs(dy) > 6) {
             this._dragging = true;
             this._tip.visible = false;
+            this._hover.graphics.clear();
         }
         if (this._dragging) {
             let s: number = this.scale;
@@ -175,32 +194,230 @@ export class IoMr3Lod extends Sprite {
         }
     }
 
+    /**
+     * The place under the pointer, as Map Room 2's world map says it (18 December, 72's #179): a player's home or a place
+     * they hold (their name, alliance, what it is, how you stand with them), a stronghold, a bookmark; else where it is.
+     */
     private showTip(lx: number, ly: number): void {
         let at: Point = this.cellAt(lx, ly);
         if (this._zoom > 1) {
             at = new Point(IoMr3Wrap.x(at.x), IoMr3Wrap.y(at.y));
         }
+        let hg: Graphics = this._hover.graphics;
+        hg.clear();
         if (at.x < 0 || at.y < 0 || at.x >= this._mapW || at.y >= this._mapH) {
             this._tip.visible = false;
             return;
         }
-        this._tipText.text = "X " + at.x + "  Y " + at.y;
         // (17 December night: the HUD's coordinates box too, as over the map itself: it stayed on the middle)
         if (MapRoom3.mapRoom3WindowHUD) {
             MapRoom3.mapRoom3WindowHUD.ioShowCoords(at.x, at.y);
         }
+        let near: any[] = this.markNear(lx, ly);
+        let where: string = IoMapUi.coord(at.x, at.y);
+        let text: string;
+        if (near) {
+            let x: int = near[0] | 0;
+            let y: int = near[1] | 0;
+            where = IoMapUi.coord(x, y);
+            let kind: string = near[2];
+            let mm: IoMr3Minimap = MapRoom3.mapRoom3WindowHUD ? MapRoom3.mapRoom3WindowHUD.ioMinimap : null;
+            let who: any[] = mm ? mm.ioWho(x, y) : null;
+            if (kind == "bm") {
+                text = "<b>" + IoMapUi.escape(String(near[3] || KEYS.Get("io_visit_bookmark"))) + "</b><br>" + KEYS.Get("io_visit_bookmark") + " · " + where;
+            } else if (kind == "sh") {
+                text = "<b>" + (near[3] ? KEYS.Get("io_mr3_lod_moloch") : KEYS.Get("nwm_stronghold")) + "</b><br>" + where;
+            } else {
+                let code: int = near[3] | 0;
+                let name: any[] = who && mm ? mm.ioName(who[0] | 0) : null;
+                let what: string = IoMr3Lod.kindName(kind == "home" ? 101 : who ? who[1] | 0 : 0);
+                text = "<b>" + IoMapUi.escape(String(name ? name[0] : "?")) + "</b>" + (name && name[1] ? " [" + IoMapUi.escape(String(name[1])) + "]" : "") + "<br>" + KEYS.Get("io_fmt_map_at", { "v1": what, "v2": where }) + "<br><font color=\"#" + (IoMr3Minimap.ioColour(code == 10 ? 11 : code) & 0xFFFFFF).toString(16) + "\">" + IoMr3Lod.stanceName(code) + "</font>";
+            }
+            hg.lineStyle(2, 0xFFFFFF, 1);
+            hg.drawCircle(near[4], near[5], near[6] + 3);
+            hg.lineStyle();
+        }
+        if (!text) {
+            text = where;
+        }
+        this._tipText.htmlText = text + "<br><font color=\"#C9B49A\">" + KEYS.Get("io_fmt_map_go_there") + "</font>";
+        this._tipText.width = 240;
+        this._tipText.width = Math.min(240, this._tipText.textWidth + 8);
+        this._tipText.height = this._tipText.textHeight + 6;
         let g: Graphics = this._tip.graphics;
         g.clear();
-        IoMapUi.roundBox(g, 0, 0, this._tipText.textWidth + 16, 20, 0x170B06, 0.92, 0x8A4A26, 5, 1);
-        this._tip.x = Math.min(this._w - this._tipText.textWidth - 20, lx + 14);
-        this._tip.y = Math.max(0, ly - 26);
+        IoMapUi.roundBox(g, 0, 0, this._tipText.width + 12, this._tipText.height + 4, 0x170B06, 0.92, 0x8A4A26, 6, 1);
+        this._tip.x = Math.min(this._w - this._tipText.width - 16, lx + 14);
+        this._tip.y = Math.min(this._h - this._tipText.height - 8, Math.max(0, ly + 14));
         this._tip.visible = true;
+    }
+
+    /** (72's #179) What a place is, by its kind (101 a home, 102 a resource outpost, 103 a stronghold, 104 a defender). */
+    private static kindName(kind: int): string {
+        switch (kind) {
+            case 101:
+                return KEYS.Get("io_mr3_home");
+            case 102:
+                return KEYS.Get("mr3_resource_cell_name");
+            case 103:
+                return KEYS.Get("nwm_stronghold");
+            case 104:
+                return KEYS.Get("io_mr3_lod_defender");
+        }
+        return KEYS.Get("io_mr3_lod_place");
+    }
+
+    /** (72's #179) How you stand with a place's holder, by its minimap code (10-14). */
+    private static stanceName(code: int): string {
+        switch (code) {
+            case 10:
+            case 11:
+                return KEYS.Get("io_visit_stance_you");
+            case 12:
+                return KEYS.Get("io_mr3_lod_friendly");
+            case 13:
+                return KEYS.Get("io_visit_stance_hostile");
+        }
+        return KEYS.Get("io_visit_stance_neutral");
+    }
+
+    /** The mark under a local point (homes first, then held places, strongholds, bookmarks), as [x, y, kind, code or name, px, py, r]. */
+    private markNear(lx: number, ly: number): any[] {
+        let drawn: any[] = (this as any).ioDrawn;
+        if (!drawn) {
+            return null;
+        }
+        let best: any[] = null;
+        let bestD: number = 1e9;
+        for (let d of drawn) {
+            let dx: number = d[4] - lx;
+            let dy: number = d[5] - ly;
+            let dd: number = Math.sqrt(dx * dx + dy * dy) - d[6] - d[7];
+            if (dd < 4 && dd < bestD) {
+                bestD = dd;
+                best = d;
+            }
+        }
+        return best;
+    }
+
+    /** (72's #179) The legend, at the top of the view: the colours (you, alliance or friendly, hostile, neutral) and the marks. */
+    private drawLegend(): void {
+        let key: string = this._w + "x" + this._h + (IoMr3Filters.reach ? "r" : "") + (IoMr3Filters.bookmarks ? "b" : "");
+        if (this._legendKey == key) {
+            return;
+        }
+        this._legendKey = key;
+        while (this._legend.numChildren > 0) {
+            this._legend.removeChildAt(0);
+        }
+        let g: Graphics = this._legend.graphics;
+        g.clear();
+        let row1: any[] = [[11, KEYS.Get("io_visit_stance_you")], [12, KEYS.Get("io_mr3_lod_friendly")], [13, KEYS.Get("io_visit_stance_hostile")], [14, KEYS.Get("io_visit_stance_neutral")]];
+        let items: any[] = [];
+        let x: number = 0;
+        for (let r of row1) {
+            let t: any = IoMapUi.label(String(r[1]), 10, 0xEADCC8, false, 160);
+            t.width = t.textWidth + 6;
+            items.push(["dot", x, 8, 4.5, IoMr3Minimap.ioColour(r[0])]);
+            t.x = x + 11;
+            t.y = 0;
+            this._legend.addChild(t);
+            x += 11 + t.width + 8;
+        }
+        let w1: number = x;
+        let row2: any[] = [["home", KEYS.Get("io_mr3_home")], ["place", KEYS.Get("io_mr3_lod_place")], ["sh", KEYS.Get("nwm_stronghold")], ["ml", KEYS.Get("io_mr3_lod_moloch")]];
+        if (IoMr3Filters.reach) {
+            row2.push(["reach", KEYS.Get("io_mr3_lod_reach")]);
+        }
+        if (IoMr3Filters.bookmarks) {
+            row2.push(["bm", KEYS.Get("io_visit_bookmark")]);
+        }
+        x = 0;
+        let ts2: any[] = [];
+        for (let r of row2) {
+            let t: any = IoMapUi.label(String(r[1]), 10, 0xEADCC8, false, 160);
+            t.width = t.textWidth + 6;
+            items.push([r[0], x, 26, 0, 0]);
+            t.x = x + 14;
+            t.y = 18;
+            ts2.push(t);
+            this._legend.addChild(t);
+            x += 14 + t.width + 8;
+        }
+        let w2: number = x;
+        let W: number = Math.max(w1, w2) + 16;
+        // the two rows each in the middle
+        let o1: number = (W - w1) * 0.5;
+        let o2: number = (W - w2) * 0.5;
+        for (let i: int = 0; i < this._legend.numChildren; i++) {
+            let t: any = this._legend.getChildAt(i);
+            t.x += i < row1.length ? o1 : o2;
+        }
+        IoMapUi.roundBox(g, 0, -3, W, 40, 0x170B06, 0.82, 0x8A4A26, 6, 1);
+        for (let it of items) {
+            let ix: number = it[1] + (it[0] == "dot" ? o1 : o2);
+            let iy: number = it[2];
+            switch (it[0]) {
+                case "dot":
+                    g.lineStyle(1, 0x1A0A05, 0.8);
+                    g.beginFill(it[4], 1);
+                    g.drawCircle(ix + 5, iy, it[3]);
+                    g.endFill();
+                    break;
+                case "home":
+                    g.lineStyle(1, 0x1A0A05, 0.8);
+                    g.beginFill(0xE8DDD0, 1);
+                    g.drawCircle(ix + 6, iy, 5.5);
+                    g.endFill();
+                    break;
+                case "place":
+                    g.lineStyle(1, 0x1A0A05, 0.8);
+                    g.beginFill(0xE8DDD0, 1);
+                    g.drawCircle(ix + 6, iy, 3);
+                    g.endFill();
+                    break;
+                case "sh":
+                    g.lineStyle(1, 0x1A0A05, 0.8);
+                    g.beginFill(0xF0B848, 1);
+                    g.drawCircle(ix + 6, iy, 3);
+                    g.endFill();
+                    break;
+                case "ml":
+                    g.lineStyle(1, 0xF0B848, 1);
+                    g.beginFill(0x8E1A14, 1);
+                    g.drawCircle(ix + 6, iy, 3);
+                    g.endFill();
+                    break;
+                case "reach":
+                    g.lineStyle(1.5, 0x8FD3FF, 1);
+                    g.beginFill(0x4FA3E8, 0.35);
+                    g.drawRect(ix, iy - 5, 11, 10);
+                    g.endFill();
+                    break;
+                case "bm":
+                    g.lineStyle(1, 0x2A140B, 1);
+                    g.beginFill(0xFFD86A, 1);
+                    g.moveTo(ix + 6, iy - 5);
+                    g.lineTo(ix + 11, iy);
+                    g.lineTo(ix + 6, iy + 5);
+                    g.lineTo(ix + 1, iy);
+                    g.lineTo(ix + 6, iy - 5);
+                    g.endFill();
+                    break;
+            }
+        }
+        g.lineStyle();
+        // (at the top, in the middle, clear of the resources and the zoom buttons where it can)
+        this._legend.x = Math.round(Math.max(4, (this._w - W) * 0.5));
+        this._legend.y = 10;
     }
 
     /** The view: the map's picture scaled about the centre, then the marks. */
     public redraw(): void {
         let mm: IoMr3Minimap = MapRoom3.mapRoom3WindowHUD ? MapRoom3.mapRoom3WindowHUD.ioMinimap : null;
-        let bmd: BitmapData = mm ? mm.cellsData : null;
+        // (18 December, 72's #179: the ground and its lava, without a speck a place: the places are the dots)
+        let bmd: BitmapData = mm ? mm.ioTerrain || mm.cellsData : null;
         // (17 December: the map's size from its header: 400 x 400 now)
         let wd: any = MapRoom3.mapRoom3Window ? (MapRoom3.mapRoom3Window as any).m_MapData : null;
         if (wd && wd.mapWidth > 0) {
@@ -274,6 +491,8 @@ export class IoMr3Lod extends Sprite {
         }
         let ox0: number = ox;
         let oy0: number = oy;
+        let drawn: any[] = [];
+        let pinNames: any[] = [];
         for (let cp of copies) {
         ox = ox0 + cp[0] * this._mapW * s;
         oy = oy0 + cp[1] * this._mapH * s;
@@ -320,12 +539,61 @@ export class IoMr3Lod extends Sprite {
                     g.endFill();
                 }
             };
+            // (18 December, 72's #179, "crowded with no real info": as Map Room 2's, only what's worth seeing far out:
+            // the players' homes (big), what they hold (small; a held stronghold bigger, ringed gold) and the strongholds
+            // no one holds (small gold); the rest (tribes' outposts, resource places and defenders no one holds) left to the
+            // nearer views)
+            let kindAt = (p: any): int => {
+                let wh: any[] = mm ? mm.ioWho(p[0] | 0, p[1] | 0) : null;
+                return wh ? wh[1] | 0 : 0;
+            };
+            // (the map's filters, as on the nearer views: whose and what)
+            let F: any = IoMr3Filters;
+            let whoseOk = (code: int): boolean => code <= 11 || Boolean(F.whose[code == 12 ? 1 : code == 13 ? 2 : 3]);
+            let kindOk = (k: int): boolean => Boolean(F.kinds[k == 101 ? 0 : k == 103 ? 1 : k == 102 ? 2 : k == 104 ? 3 : 4]);
+            let shList: any[] = F.whose[4] && F.kinds[1] ? m.sh : [];
+            let plList: any[] = m.pl.filter((p: any): boolean => whoseOk(p[2] | 0) && (p[2] == 11 || kindOk(kindAt(p))));
+            let homeList: any[] = m.homes.filter((h: any): boolean => h[2] == 10 || (whoseOk(h[2] | 0) && F.kinds[0]));
+            let shR: number = Math.max(1.6, dotR * 0.6);
+            let plR = (p: any): number => (kindAt(p) == 103 ? dotR * 1.05 : Math.max(1.8, dotR * 0.7));
+            let homeR = (h: any): number => dotR * (h[2] == 10 ? 1.7 : 1.35);
             g.lineStyle(1, 0x1A0A05, 0.8);
-            groups(m.sh, (p: any): uint => 0xF0B848, (p: any): number => dotR * 0.85);
-            groups(m.pl, (p: any): uint => IoMr3Minimap.ioColour(p[2]), (p: any): number => dotR);
-            groups(m.homes, (h: any): uint => IoMr3Minimap.ioColour(h[2] == 10 ? 11 : h[2]), (h: any): number => dotR * (h[2] == 10 ? 1.7 : 1.35));
+            // (Moloch's strongholds dark red, ringed gold below: not the hostile players' red)
+            groups(shList, (p: any): uint => (p[2] ? 0x8E1A14 : 0xF0B848), (p: any): number => shR);
+            groups(plList, (p: any): uint => IoMr3Minimap.ioColour(p[2]), plR);
+            groups(homeList, (h: any): uint => IoMr3Minimap.ioColour(h[2] == 10 ? 11 : h[2]), homeR);
             g.lineStyle();
-            for (let h of m.homes) {
+            g.lineStyle(1, 0xF0B848, 1);
+            for (let p of shList) {
+                if (p[2] && seen(px(p[0]), py(p[1]), shR + 2)) {
+                    g.drawCircle(px(p[0]), py(p[1]), shR + 0.5);
+                }
+            }
+            // (a held stronghold ringed gold)
+            g.lineStyle(1.5, 0xF0B848, 1);
+            for (let p of plList) {
+                if (kindAt(p) == 103 && seen(px(p[0]), py(p[1]), dotR * 1.05 + 3)) {
+                    g.drawCircle(px(p[0]), py(p[1]), dotR * 1.05 + 1.5);
+                }
+            }
+            g.lineStyle();
+            // (what's hovered is looked for among what's drawn: homes first)
+            for (let h of homeList) {
+                if (seen(px(h[0]), py(h[1]), homeR(h))) {
+                    drawn.push([h[0], h[1], "home", h[2], px(h[0]), py(h[1]), homeR(h), 2]);
+                }
+            }
+            for (let p of plList) {
+                if (seen(px(p[0]), py(p[1]), plR(p))) {
+                    drawn.push([p[0], p[1], "pl", p[2], px(p[0]), py(p[1]), plR(p), 1]);
+                }
+            }
+            for (let p of shList) {
+                if (seen(px(p[0]), py(p[1]), shR)) {
+                    drawn.push([p[0], p[1], "sh", p[2] ? 1 : 0, px(p[0]), py(p[1]), shR, 0]);
+                }
+            }
+            for (let h of homeList) {
                 if (h[2] == 10 && seen(px(h[0]), py(h[1]), dotR * 1.7 + 6)) {
                     g.lineStyle(2, 0xFFFFFF, 0.95);
                     g.drawCircle(px(h[0]), py(h[1]), dotR * 1.7 + 4);
@@ -348,9 +616,52 @@ export class IoMr3Lod extends Sprite {
             g.lineTo(bx, by - r);
             g.endFill();
             g.lineStyle();
+            if (bx > -r && by > -r && bx < this._w + r && by < this._h + r) {
+                drawn.push([b.cellX, b.cellY, "bm", b.name, bx, by, r, 0]);
+                // (72's #179: zoomed in, the bookmark's name beside it, as Map Room 2's pins)
+                if (this._zoom >= 2) {
+                    pinNames.push([String(b.name || ""), bx + r + 2, by - 8]);
+                }
+            }
         }
         }
+        (this as any).ioDrawn = drawn;
+        this.drawPinNames(pinNames);
+        this.drawLegend();
         this.ioClip();
+    }
+
+    /** (72's #179) The bookmarks' names beside them, zoomed in (their labels kept and moved, not made again each move). */
+    private drawPinNames(list: any[]): void {
+        let pool: any[] = (this as any).ioPinPool || ((this as any).ioPinPool = []);
+        let g: Graphics = this._pins.graphics;
+        g.clear();
+        let i: int = 0;
+        for (let p of list) {
+            if (!p[0]) {
+                continue;
+            }
+            let t: any = pool[i];
+            if (!t) {
+                t = IoMapUi.label("", 10, 0xFFF3C8, true, 160);
+                pool[i] = t;
+                this._pins.addChild(t);
+            }
+            if (t.text != p[0]) {
+                t.text = p[0];
+                t.width = t.textWidth + 8;
+            }
+            t.x = p[1];
+            t.y = p[2];
+            t.visible = true;
+            g.beginFill(0x180E08, 0.75);
+            g.drawRoundRect(t.x - 1, t.y + 1, t.width, 15, 8, 8);
+            g.endFill();
+            i++;
+        }
+        for (; i < pool.length; i++) {
+            pool[i].visible = false;
+        }
     }
 
     /** The pictures clipped to the view. */

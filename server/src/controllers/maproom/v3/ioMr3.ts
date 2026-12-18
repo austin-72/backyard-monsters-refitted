@@ -70,7 +70,8 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
   if (!user.save) throw mr3Refusal("No main yard.");
   const price = await mr3AttackPrice(user, user.save, x, y);
   ctx.status = Status.OK;
-  ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny };
+  // (18 December: far: 16 cells or more past the nearest reach, out of range)
+  ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny, ...(price.far ? { far: 1 } : {}) };
 };
 
 /** The world's structures, as one byte a cell (the same for every world: generateCells), made once. */
@@ -118,7 +119,7 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   );
   const ownerIds = [...new Set(held.map((c) => c.uid).filter((u) => u !== user.userid))];
   const owners = ownerIds.length
-    ? await postgres.em.find(User, { userid: { $in: ownerIds } }, { fields: ["userid", "alliance_id"] })
+    ? await postgres.em.find(User, { userid: { $in: ownerIds } }, { fields: ["userid", "alliance_id", "username"] })
     : [];
   const allianceOf = new Map(owners.map((u) => [u.userid, Number(u.alliance_id) || 0]));
   const stances = await findRelationships(user.alliance_id, [...new Set([...allianceOf.values()].filter(Boolean))]);
@@ -133,8 +134,15 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
     if (c.base_type === EnumYardType.PLAYER) code = c.uid === user.userid ? 20 : code + 10;
     map[c.y * W + c.x] = code;
   }
+  // (18 December, 72's #179: the far views told nothing about what they showed: as Map Room 2's, who holds each place:
+  // `who` [x, y, holder, its kind (101 a home, 102 a resource outpost, 103 a stronghold, 104 a defender)] and `names`
+  // { holder: [name, alliance tag] })
+  const tags = await mr3AllianceTags([...new Set([...allianceOf.values(), Number(user.alliance_id) || 0])]);
+  const names: Record<number, [string, string]> = { [user.userid]: [user.username, tags.get(Number(user.alliance_id) || 0) ?? ""] };
+  for (const o of owners) names[o.userid] = [o.username, tags.get(Number(o.alliance_id) || 0) ?? ""];
+  const who = held.filter((c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H).map((c) => [c.x, c.y, c.uid, c.base_type]);
   ctx.status = Status.OK;
-  ctx.body = { error: 0, width: W, height: H, map: Buffer.from(map).toString("base64") };
+  ctx.body = { error: 0, width: W, height: H, map: Buffer.from(map).toString("base64"), who, names };
 };
 
 const FindSchema = z.object({ q: z.string().max(40).optional().default(""), alliance: z.coerce.number().int().optional().default(0) });

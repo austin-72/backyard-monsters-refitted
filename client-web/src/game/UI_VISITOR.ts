@@ -318,8 +318,17 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                     this.loadAttack();
                     return;
                 }
+                // (18 December, the user's: 16 cells or more past the nearest reach is out of range)
+                if (data.far) {
+                    cell.ioPriceFar = true;
+                    cell.ioPriceAt = getTimer();
+                    GLOBAL.Message(KEYS.Get("io_mr3_toofar"));
+                    return;
+                }
+                cell.ioPriceFar = false;
+                // (18 December, the user's: all four resources)
                 let each: int = Number(data.each) | 0;
-                cell.ioPrice = [each, each, each, 0];
+                cell.ioPrice = [each, each, each, each];
                 // (17 December: the Shiny price is the server's own, not worked out from the resources: those cost 10
                 // times the original's out of reach, the Shiny the original's)
                 cell.ioPriceShiny = Number(data.shiny) || 0;
@@ -408,8 +417,17 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 go(null);
                 return;
             }
+            // (18 December, the user's: 16 cells or more past the nearest reach is out of range)
+            if (data.far) {
+                cell.ioPriceFar = true;
+                cell.ioPriceAt = getTimer();
+                GLOBAL.Message(KEYS.Get("io_mr3_toofar"));
+                return;
+            }
+            cell.ioPriceFar = false;
+            // (18 December, the user's: all four resources)
             let each: int = Number(data.each) | 0;
-            cell.ioPrice = [each, each, each, 0];
+            cell.ioPrice = [each, each, each, each];
             cell.ioPriceShiny = Number(data.shiny) || 0;
             cell.ioPriceAt = getTimer();
             popup();

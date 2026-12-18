@@ -13,7 +13,7 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
     private m_graphic: attackCostPopup;
     private m_cell: MapRoom3Cell;
     private m_shinyCost: number;
-    private m_totalNeededResources: uint;
+    private m_totalNeededResources: number;
 
     public $ctor(param1?: any /* MapRoom3Cell */): void {
         super.$ctor();
@@ -23,7 +23,7 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
     }
 
     private setup(): void {
-        let _loc2_: uint = 0;
+        let _loc2_: number = 0;
         let _loc4_: number = NaN;
         let _loc5_: number = NaN;
         let _loc6_: number = NaN;
@@ -31,14 +31,20 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
         let _loc8_: int = 0;
         let _loc9_: string = null;
         let _loc1_: any[] = this.m_cell.attackCost;
+        // (Inferno-only, 18 December: from the map opened straight from the yard no yard has been visited, so the
+        // attacker's resources weren't set (null, and the popup failed: the card's Attack on a place out of reach did
+        // nothing): the player's own, the same ones)
+        let ioRes: any = GLOBAL._attackersResources || (GLOBAL.INFERNO_ONLY ? GLOBAL._resources : null);
         let _loc3_: int = 1;
         while (_loc3_ < 5) {
             _loc4_ = Number(_loc1_[_loc3_ - 1]);
-            _loc5_ = Number(GLOBAL._attackersResources["r" + _loc3_].Get());
+            _loc5_ = Number(ioRes["r" + _loc3_].Get());
+            // (Inferno-only, 18 December: the four together can be over 4 billion (1,638,400,000 each 15 cells out), past
+            // what a uint holds: kept whole)
             if ((_loc6_ = _loc4_ - _loc5_) > 0) {
-                this.m_totalNeededResources = (this.m_totalNeededResources + _loc6_) >>> 0;
+                this.m_totalNeededResources = GLOBAL.INFERNO_ONLY ? this.m_totalNeededResources + _loc6_ : (this.m_totalNeededResources + _loc6_) >>> 0;
             }
-            _loc2_ = (_loc2_ + _loc4_) >>> 0;
+            _loc2_ = GLOBAL.INFERNO_ONLY ? _loc2_ + _loc4_ : (_loc2_ + _loc4_) >>> 0;
             _loc3_++;
         }
         this.m_shinyCost = STORE.GetShinyCostFromTotalResources(_loc2_);
@@ -57,7 +63,7 @@ export class Maproom3AttackCostPopup extends EventDispatcher {
             _loc7_ = as3.as(this.m_graphic.mcResources.getChildByName("mcR" + _loc3_), icon_costs);
             _loc8_ = _loc1_[_loc3_ - 1] | 0;
             if (_loc7_) {
-                _loc9_ = GLOBAL._attackersResources["r" + _loc3_].Get() < _loc8_ ? "FF0000" : "000000";
+                _loc9_ = ioRes["r" + _loc3_].Get() < _loc8_ ? "FF0000" : "000000";
                 if (!_loc8_) {
                     _loc7_.alpha = 0.25;
                 }
