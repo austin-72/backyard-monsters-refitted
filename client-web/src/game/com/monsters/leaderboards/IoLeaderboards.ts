@@ -646,15 +646,26 @@ export class IoLeaderboards extends ASObject {
         return an < bn ? -1 : (an > bn ? 1 : 0);
     }
 
-    /** Map Room 3: most places held (resource outposts and strongholds) first; ties: strongholds, defenders, the name. */
+    /**
+     * Map Room 3: by points (17 December, late, the user's "strongholds count as 10 pts, resource outposts count as 3,
+     * defenders count as 1"; a number for the ranking only, not shown), the most first; ties: strongholds, resource
+     * outposts, defenders, the name.
+     */
+    public static mr3Points(a: any): number {
+        return (a.sh | 0) * 10 + (a.res | 0) * 3 + (a.def | 0);
+    }
+
     private static byMr3(a: any, b: any): int {
-        let pa: number = (a.res | 0) + (a.sh | 0);
-        let pb: number = (b.res | 0) + (b.sh | 0);
+        let pa: number = IoLeaderboards.mr3Points(a);
+        let pb: number = IoLeaderboards.mr3Points(b);
         if (pa != pb) {
             return pa > pb ? -1 : 1;
         }
         if ((a.sh | 0) != (b.sh | 0)) {
             return (a.sh | 0) > (b.sh | 0) ? -1 : 1;
+        }
+        if ((a.res | 0) != (b.res | 0)) {
+            return (a.res | 0) > (b.res | 0) ? -1 : 1;
         }
         if ((a.def | 0) != (b.def | 0)) {
             return (a.def | 0) > (b.def | 0) ? -1 : 1;
