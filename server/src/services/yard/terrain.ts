@@ -46,7 +46,7 @@ export const playerLevel = async (userid: number): Promise<number> => {
 
 /** How many outposts a player holds. */
 export const outpostsHeld = async (userid: number): Promise<number> => {
-  const rows = (await postgres.em.getConnection().execute(`SELECT count(*) AS n FROM bym.save WHERE saveuserid = ? AND type = ?`, [userid, BaseType.OUTPOST], "all")) as { n: string }[];
+  const rows = (await postgres.em.getConnection().execute(`SELECT count(*) AS n FROM bym.save WHERE saveuserid = ? AND type = ? AND coalesce(mapversion, 2) <> 3`, [userid, BaseType.OUTPOST], "all")) as { n: string }[];
   return Number(rows[0]?.n ?? 0) || 0;
 };
 

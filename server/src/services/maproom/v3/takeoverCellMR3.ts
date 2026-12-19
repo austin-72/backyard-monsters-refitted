@@ -166,7 +166,9 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
     await redis.del(`mr3:atkholder:${user.userid}:${baseid}`).catch(() => 0);
     logger.info(`MR3 takeover: ${user.userid} took ${baseid} (${wmid}, level ${level}) from ${previousSaveUserId > 0 ? previousSaveUserId : "the wild"}`);
     // (Map Room 3's places told apart from Map Room 2's in the quests' "lost and found" list: x past 10000)
-    await questCellTaken(user.userid, { x: cell.x + 10000, y: cell.y }, { tribe: previousSaveUserId <= 0, level, owner: previousSaveUserId > 0 ? previousSaveUserId : 0 }, false);
+    await questCellTaken(user.userid, { x: cell.x + 10000, y: cell.y }, { tribe: previousSaveUserId <= 0, level: 0, owner: previousSaveUserId > 0 ? previousSaveUserId : 0 }, false);
+    // (the overnight hunt: level 0: Map Room 3's places, level 45 defenders by every new home, did the outposts chain's
+    // "a level 40 tribe yard" (capture_tribe40), meant for Map Room 2's)
     // (19 December, the pre-launch list's #22: a resource outpost or stronghold taken counts for the quest book's
     // captures (the daily "take an outpost", the outposts chain) as Map Room 2's takeovers do; not a defender (small and
     // quick, it would make them trivial). And the alliance's Outposts history, gained and lost, with Map Room 3's
@@ -182,7 +184,9 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
     if (wmid === EnumYardType.FORTIFICATION) void questBump(user.userid, "mr3_def_takes");
     const t = mr3CellTribe(cell.x, cell.y);
     const { MR3_TRIBE_NAMES } = await import("./mr3Layouts.js");
-    await recordTakeover({
+    // (the overnight hunt: not a defender, as for the quests' captures: every home has dozens near it, and they filled
+    // the alliance's Outposts history and its weekly "gained" tally (its quests) in minutes)
+    if (wmid !== EnumYardType.FORTIFICATION) await recordTakeover({
       worldId: String(userSave.worldid ?? ""),
       x: cell.x + 10000,
       y: cell.y,

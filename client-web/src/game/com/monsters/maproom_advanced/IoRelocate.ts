@@ -130,7 +130,7 @@ export class IoRelocate extends ASObject {
         text("<b>" + KEYS.Get("io_mr3_rl_new_t") + "</b> " + KEYS.Get(lost ? "io_mr3_rl_new_lose" : "io_mr3_rl_new_free"), 11, 0xE8C8A0);
         let bNew: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_new_btn"), 180, 24, (e: any): void => {
             win.close();
-            IoRelocate.Confirm3(lost, [], KEYS.Get("io_mr3_rl_new_t"));
+            IoRelocate.Confirm3(lost, [], KEYS.Get("io_mr3_rl_new_t").replace(/\s*[:\uFF1A]\s*$/, ""));
         });
         bNew.name = "ioMr3MoveNew";
         bNew.x = x0;
@@ -238,7 +238,8 @@ export class IoRelocate extends ASObject {
             }
             // (#19: what happened, said)
             let at: string = data.home && data.home.length == 2 ? GLOBAL.ioCoord(data.home[0] | 0) + ", " + GLOBAL.ioCoord(data.home[1] | 0) : "";
-            GLOBAL.Message((data.released | 0) > 0 ? KEYS.Get("io_mr3_rl_done_lost", { "v1": data.released | 0, "v2": at }) : KEYS.Get("io_mr3_rl_done", { "v1": at }));
+            // (19 December, the overnight hunt: said once Map Room 3 is open again: shown here, the yard's reload cleared it)
+            MapRoomManager.ioAfterOpen = { "msg": (data.released | 0) > 0 ? KEYS.Get("io_mr3_rl_done_lost", { "v1": data.released | 0, "v2": at }) : KEYS.Get("io_mr3_rl_done", { "v1": at }), "x": data.home && data.home.length == 2 ? data.home[0] | 0 : -1, "y": data.home && data.home.length == 2 ? data.home[1] | 0 : -1 };
             MapRoomManager.instance.ioMr3Moved();
         }, (e: any): void => {
             // (#19: no answer: the move may well have happened; Map Room 3 opened again to see, not "try again" (a second

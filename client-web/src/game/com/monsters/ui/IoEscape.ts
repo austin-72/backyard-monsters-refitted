@@ -4,7 +4,7 @@ import { DisplayObject, DisplayObjectContainer } from "flash/display";
 import { KeyboardEvent, MouseEvent, TimerEvent } from "flash/events";
 import { Timer } from "flash/utils";
 import { TextField, TextFieldType } from "flash/text";
-import { ATTACK, ArcadeWindow, BASE, BFOUNDATION, BRESOURCE, Chat, GLOBAL, IoHotkeys, IoReplayPlayer, IoTakeoverBar, IoTd, KEYS, LOGIN, MESSAGE, WMATTACK, frame } from "@game";
+import { ATTACK, ArcadeWindow, BASE, BFOUNDATION, BRESOURCE, Chat, GLOBAL, IoHotkeys, IoReplayPlayer, IoTakeoverBar, IoTd, KEYS, LOGIN, MESSAGE, WMATTACK, frame, MapRoom3 } from "@game";
 
 /**
  * Inferno-only (14 October, QoL #36 and #216): Esc in the yard, and the browser's Back button (and R in an attack:
@@ -98,6 +98,12 @@ export class IoEscape {
         let moving: BFOUNDATION = GLOBAL._selectedBuilding;
         if (moving && moving._moving) {
             moving.ioCancelMove();
+            return true;
+        }
+        // (19 December, the overnight hunt: Map Room 3's filters, the one panel of its own Esc left open, over the minimap)
+        let hud: any = MapRoom3.mapRoom3WindowHUD;
+        if (hud && hud.ioFilters && hud.ioFilters.isOpen && hud.stage) {
+            hud.ioFilters.Close();
             return true;
         }
         for (let layer of [GLOBAL._layerTop, GLOBAL._layerWindows]) {

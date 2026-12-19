@@ -75,7 +75,7 @@ export class IoMr3Help {
             text.multiline = true;
             text.wordWrap = true;
             text.htmlText = keys ? KEYS.Get("io_mr3_keys_list") : KEYS.Get("io_mr3_help_" + (page + 1));
-            text.height = Math.min(IoMr3Help.H - 140, text.textHeight + 8);
+            text.height = Math.min(IoMr3Help.H - 150, text.textHeight + 8);
             text.x = x0;
             text.y = y0 + 26;
             GLOBAL.ioFitHeight(text);
@@ -117,8 +117,9 @@ export class IoMr3Help {
             IoMr3Help.openGuide();
         }, "dark");
         guide.name = "ioMr3HelpGuide";
+        // (the overnight hunt: clear of the panel's close X and its title (long in German and French): above Next)
         guide.x = win.left + IoMr3Help.W - 24 - 110;
-        guide.y = win.top + 14;
+        guide.y = by - 30;
         mc.addChild(guide);
         draw();
     }

@@ -30,7 +30,7 @@ import { endMySessions, mySessions } from "./controllers/auth/accountSessions.js
 import { casinoEnabled } from "./config/CasinoConfig.js";
 import { casinoOneAtATime } from "./middleware/casinoQueue.js";
 import { chatPoll } from "./chat/chatHttpBridge.js";
-import { adminApiLimiter, adminSignInLimiter, chatPollAddressLimiter, chatPollLimiter, forgotPasswordLimiter, mr3MinimapLimiter, mr3FindLimiter, mr3ArtLimiter, mr3PriceLimiter, mr3HeaderLimiter, mr3ReadLimiter } from "./middleware/rateLimiters.js";
+import { adminApiLimiter, adminSignInLimiter, chatPollAddressLimiter, chatPollLimiter, forgotPasswordLimiter, mr3MinimapLimiter, mr3FindLimiter, mr3ArtLimiter, mr3PriceLimiter, mr3HeaderLimiter, mr3ReadLimiter, mr3WriteLimiter, mr3RepairLimiter, mr3IntroLimiter, mr3ArmyLimiter } from "./middleware/rateLimiters.js";
 import Router from "@koa/router";
 
 import { logRequest } from "./middleware/logRequest.js";
@@ -437,6 +437,8 @@ router.post("/worldmapv2/playerkits", verifyUserAuth, logRequest, getPlayerKits)
 router.post("/worldmapv2/myoutposts", verifyUserAuth, logRequest, myOutposts);
 router.get("/worldmapv2/myoutposts", verifyUserAuth, logRequest, myOutposts);
 router.post("/worldmapv2/healoutposts", verifyUserAuth, logRequest, healOutposts);
+// (the overnight hunt: Heal all asks with no fields, a GET: 405, and it always failed)
+router.get("/worldmapv2/healoutposts", verifyUserAuth, logRequest, healOutposts);
 router.get("/worldmapv2/playerkits", verifyUserAuth, logRequest, getPlayerKits);
 router.post("/worldmapv2/saveplayerkit", verifyUserAuth, verifyAccountStatus, logRequest, saveKit);
 // (QoL #337 #326 #343: player kits renamed and deleted; outposts named; one outpost abandoned)
@@ -471,14 +473,16 @@ router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, require
 router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
 router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
 router.post("/worldmapv3/iomoveinfo", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3MoveInfoCtl);
+// (the overnight hunt: the game asks it with no fields, which goes as a GET: 405, and Relocate never opened)
+router.get("/worldmapv3/iomoveinfo", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3MoveInfoCtl);
 router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, mr3PriceLimiter, ioMr3PriceCtl);
 router.post("/worldmapv3/iocanattack", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3CanAttackCtl);
-router.post("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
-router.get("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
+router.post("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ArmyLimiter, ioMr3ArmyCtl);
+router.get("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ArmyLimiter, ioMr3ArmyCtl);
 // (16 December evening, bug report #116: Map Room 1's attacks take the same army: the main yard's housed monsters)
 router.post("/worldmapv2/ioarmy", verifyUserAuth, verifyAccountStatus, ioMr3ArmyCtl);
 router.get("/worldmapv2/ioarmy", verifyUserAuth, verifyAccountStatus, ioMr3ArmyCtl);
-router.post("/worldmapv3/iobookmarks", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3BookmarksCtl);
+router.post("/worldmapv3/iobookmarks", verifyUserAuth, verifyAccountStatus, requireMr3, mr3WriteLimiter, ioMr3BookmarksCtl);
 router.get("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, mr3MinimapLimiter, ioMr3MinimapCtl);
 router.get("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, mr3FindLimiter, ioMr3FindCtl);
 router.post("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, mr3FindLimiter, ioMr3FindCtl);
@@ -486,11 +490,11 @@ router.post("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requir
 // (17 December: a place's buildings, for the game to load their pictures while its card is read)
 router.post("/worldmapv3/ioart", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ArtLimiter, ioMr3ArtCtl);
 // (17 December: one's own Map Room 3 place repaired: services/maproom/v3/mr3Repair.ts)
-router.post("/worldmapv3/iorepair", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3RepairCtl);
+router.post("/worldmapv3/iorepair", verifyUserAuth, verifyAccountStatus, requireMr3, mr3RepairLimiter, ioMr3RepairCtl);
 router.post("/worldmapv3/ioabandon", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, ioMr3AbandonCtl);
 // (17 December, admintester's #157: Map Room 3's welcome closed, so it isn't shown again)
-router.post("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3IntroCtl);
-router.get("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3IntroCtl);
+router.post("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, mr3IntroLimiter, ioMr3IntroCtl);
+router.get("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, mr3IntroLimiter, ioMr3IntroCtl);
 // (17 December, admintester's #161: the strongholds and defenders held, for their lists by the Outposts counter)
 router.get("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3HeldCtl);
 router.post("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3HeldCtl);

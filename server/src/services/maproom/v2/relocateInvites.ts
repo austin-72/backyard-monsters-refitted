@@ -15,7 +15,7 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { countUnreadMessage } from "../../mail/countUnreadMessage.js";
 import { invalidateWorldsCache } from "../knownWorlds.js";
 import { leaveWorld } from "./leaveWorld.js";
-import { mr3HoldingsCount } from "../v3/ioMr3.js";
+import { mr3HoldingsCount, mr3LeaveOldWorld } from "../v3/ioMr3.js";
 import { postgres } from "../../../server.js";
 import { logger } from "../../../utils/logger.js";
 
@@ -261,6 +261,7 @@ const acceptInviteLocked = async (
   const world = outpost.world;
   const { x, y, terrainHeight } = outpost;
   const crossWorld = save.worldid !== world.uuid;
+  const oldWorld = save.worldid;
 
   if (crossWorld && world.playerCount >= MapRoom2.MAX_PLAYERS) {
     throw new InviteError("That world is full.");
@@ -273,7 +274,9 @@ const acceptInviteLocked = async (
   try {
     await postgres.em.transactional(async (em) => {
       // Moving between worlds gives up the old empire: home cell and every outpost there.
-      if (crossWorld) await leaveWorld(user, save);
+      // (Inferno-only, 19 December, the overnight hunt: Map Room 3's home and places were deleted here with the rest,
+      // without its per-place locks, its "being attacked" check or its log) let go after the move, as a move's (below)
+      if (crossWorld) await leaveWorld(user, save, infernoOnlyConfig.enabled ? { keepMr3: true } : undefined);
 
       let home = crossWorld
         ? null
@@ -319,6 +322,7 @@ const acceptInviteLocked = async (
   }
 
   if (crossWorld) await invalidateWorldsCache();
+  if (crossWorld && infernoOnlyConfig.enabled && oldWorld) await mr3LeaveOldWorld(user.userid, oldWorld).catch((e) => logger.error(`MR3: ${user.userid} not let go of world ${oldWorld}: ${e}`));
 
   await addThreadNote(thread, user.userid, inviter.userid, invite.subject, `${user.username} accepted your invitation and moved in.`);
   logger.info(`'${user.username}' moved onto '${inviter.username}''s outpost ${baseid}${crossWorld ? " (from another world)" : ""}`);

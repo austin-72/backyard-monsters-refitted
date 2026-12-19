@@ -5149,6 +5149,7 @@
     "io_attack_prot_main": "Base principal",
     "io_attack_prot_outpost": "Puesto avanzado",
     "io_attack_prot_ask": "¿Atacar esta base? Estas bases tuyas tienen monstruos a tu alcance y pueden perder su protección: #v1#.",
+    "io_mr3_attack_prot_ask": "¿Atacar de todos modos? Cualquier ataque termina la protección de tu base principal.",
     "io_welcome_back_reload": "¡Bienvenido de nuevo! Recargando…",
     "io_back_catchup": "¡Bienvenido de nuevo! Poniendo tu patio al día…",
     "io_tot_title": "¡Truco o trato!",

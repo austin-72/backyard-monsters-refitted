@@ -2,6 +2,7 @@ import { postgres, redis } from "../../../server.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { Save } from "../../../database/models/save.model.js";
 import type { User } from "../../../database/models/user.model.js";
+import { withYardLock } from "../yardLock.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
@@ -27,6 +28,13 @@ export const mr3Abandon = async (user: User, x: number, y: number): Promise<{ ty
     throw mr3Refusal("That isn't one of your places.");
   }
   const baseid = record.baseid ? String(record.baseid) : "";
+  // (the overnight hunt: under the yard's own lock, as attack loads take it (baseLoad): an attack loaded between the
+  // check and the delete was charged, then found its yard gone)
+  return baseid ? withYardLock(baseid, () => abandonLocked(user, worldid, x, y, record, baseid)) : abandonLocked(user, worldid, x, y, record, baseid);
+};
+
+const abandonLocked = async (user: User, worldid: string, x: number, y: number, record: WorldMapCell, baseid: string): Promise<{ type: number; level: number }> => {
+  const em = postgres.em.fork();
   const save = baseid ? await em.findOne(Save, { baseid, saveuserid: user.userid }, { orderBy: { basesaveid: "asc" } }) : null;
   const attacking = baseid ? await redis.get(mr3AttackingKey(baseid)).catch(() => null) : null;
   if ((save && isAttackActive(save)) || attacking) throw mr3Refusal("That place is being attacked right now. Try again once the attack is over.");

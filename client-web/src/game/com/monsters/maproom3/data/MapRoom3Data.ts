@@ -6,7 +6,7 @@ import { Bookmark, EnumYardType, IMapRoomCell, KEYS, LOGIN, PLEASEWAIT, MapRoom3
 
 export class MapRoom3Data extends ASObject {
     static {
-        as3.fields(this, { ioFromCache: false, ioHeader: null, m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0, ioCellsFails: 0 });
+        as3.fields(this, { ioFromCache: false, ioHeader: null, m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0, ioCellsFails: 0, ioGen: 0 });
     }
 
     private static readonly CELL_LOAD_BUFFER_X: int = 30;
@@ -45,6 +45,12 @@ export class MapRoom3Data extends ASObject {
         this.m_AllianceDataById = new Dictionary();
         this.m_ExpiryTimeByCellId = new Dictionary();
         super.$ctor();
+        // (19 December, the overnight hunt: the kept copy's generation when this map was made: ioCacheSave)
+        this.ioGen = MapRoom3Data.ioCacheGen;
+        // (and no cell of an earlier map left in the cells' range lists)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoom3Cell.ioResetRanges();
+        }
         if (serverData == null) {
             serverData = MapRoom3Data.GenerateDefaultMapData();
         } else if (GLOBAL.INFERNO_ONLY && !serverData.data) {
@@ -343,7 +349,7 @@ export class MapRoom3Data extends ASObject {
         this.m_InitialCellData = serverData;
         // (Inferno-only, admintester's #187: the next opening's copy)
         if (GLOBAL.INFERNO_ONLY) {
-            MapRoom3Data.ioCacheSave(this.ioHeader, this.m_InitialPlayerCellData, serverData);
+            MapRoom3Data.ioCacheSave(this.ioHeader, this.m_InitialPlayerCellData, serverData, this.ioGen);
         }
     }
 
@@ -367,6 +373,15 @@ export class MapRoom3Data extends ASObject {
     private static readonly IO_CACHE_MAX: int = 2500000;
 
     private static ioCacheMem: any = null;
+
+    /**
+     * Inferno-only (19 December, the overnight hunt: after Abandon or a move the map reopened on the old places): which
+     * kept copy is current; ioCacheDrop moves it on, and an answer for a map made before (still coming in as it closed)
+     * no longer writes the old places back as the kept copy (ioCacheSave's `gen`).
+     */
+    private static ioCacheGen: int = 0;
+
+    private ioGen: int;
 
     private static ioCacheKey(): string {
         return "io_mr3_open_" + LOGIN._playerID;
@@ -395,7 +410,10 @@ export class MapRoom3Data extends ASObject {
         return c;
     }
 
-    public static ioCacheSave(header: any, player: any, cells: any): void {
+    public static ioCacheSave(header: any, player: any, cells: any, gen: int = -1): void {
+        if (gen >= 0 && gen != MapRoom3Data.ioCacheGen) {
+            return;
+        }
         if (!header || MapRoom3Data.ioNoCells(player) || MapRoom3Data.ioNoCells(cells) || MapRoom3Data.DEBUG_WORLD_ID) {
             return;
         }
@@ -432,7 +450,10 @@ export class MapRoom3Data extends ASObject {
 
     /** Thrown away: the home moved (MapRoomManager.ioMr3Moved), or the copy disagrees with the server's header. */
     public static ioCacheDrop(): void {
+        MapRoom3Data.ioCacheGen++;
         MapRoom3Data.ioCacheMem = null;
+        // (and an opening's answer asked for ahead: it may be from before the change)
+        MapRoom3Data.ioPre = null;
         try {
             window.localStorage.removeItem(MapRoom3Data.ioCacheKey());
         } catch (e) {
@@ -479,7 +500,7 @@ export class MapRoom3Data extends ASObject {
                     return;
                 }
                 this.ParseCellData(cells);
-                MapRoom3Data.ioCacheSave(this.ioHeader, player, cells);
+                MapRoom3Data.ioCacheSave(this.ioHeader, player, cells, this.ioGen);
             }, (e: any = null): void => {});
         };
         let pre: any = MapRoom3Data.ioPre;
@@ -521,6 +542,21 @@ export class MapRoom3Data extends ASObject {
             return (((param2 % this.m_Height + this.m_Height) % this.m_Height) * this.m_Width + ((param1 % this.m_Width + this.m_Width) % this.m_Width)) | 0;
         }
         return (param1 < 0 || param2 < 0 || param1 >= this.m_Width || param2 >= this.m_Height ? -1 : param2 * this.m_Width + param1) | 0;
+    }
+
+    /**
+     * Inferno-only (19 December, the overnight hunt: after Abandon the reopened map drew the place as still yours): the
+     * cells round x, y asked for again now (their kept time forgotten), so the open map shows what the server holds there.
+     */
+    public ioForget(x: int, y: int, r: int): void {
+        for (let dy: int = -r; dy <= r; dy++) {
+            for (let dx: int = -r; dx <= r; dx++) {
+                let cx: int = ((((x + dx) % this.m_Width) + this.m_Width) % this.m_Width) | 0;
+                let cy: int = ((((y + dy) % this.m_Height) + this.m_Height) % this.m_Height) | 0;
+                this.m_ExpiryTimeByCellId.delete(MapRoomManager.instance.CalculateCellId(cx, cy));
+            }
+        }
+        this.UpdateCellLoading(new Point(x, y));
     }
 
     public GetMapRoom3Cell(param1: int, param2: int): MapRoom3Cell {

@@ -123,7 +123,7 @@ const makeCard = async (userid: number): Promise<Record<string, unknown> | null>
   if (!u) return null;
   const outposts = (await postgres.em
     .getConnection()
-    .execute(`SELECT count(*)::int AS n FROM bym.save WHERE type = 'outpost' AND saveuserid = ?`, [userid])
+    .execute(`SELECT count(*)::int AS n FROM bym.save WHERE type = 'outpost' AND saveuserid = ? AND coalesce(mapversion, 2) <> 3`, [userid])
     .catch(() => [])) as { n: number }[];
   const td = (await postgres.em
     .getConnection()

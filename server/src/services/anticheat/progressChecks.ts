@@ -391,3 +391,99 @@ const attackChecks = async ({ user, baseSave, body, saveData }: SaveCheckInput, 
     }
   }
 };
+
+/**
+ * (Inferno-only, 19 December, the overnight hunt: an attack save's `monsterupdate` became the attacker's monsters as
+ * sent: 999 Valgos never hatched; then, refused whole when a kind rose, an attacker whose own yard was raided meanwhile
+ * got its flung monsters back) The attacker's housing at its attack's load is noted (noteAttackHousing); an update is
+ * taken as a change on that: per kind, what the attack used (at the load less the update) comes off what the yard holds
+ * now, never adding. A kind past what it housed at the load (with a hatchery's few to spare) is reported. Without a
+ * note (an attack loaded before this), per kind never above what it holds now, a hatchery's few aside. Returns the
+ * monsters record to keep.
+ */
+const housedCounts = (v: unknown): Record<string, number> => {
+  const m = obj(v);
+  if (!m) return {};
+  const src = (m.housed && typeof m.housed === "object" ? m.housed : m) as Record<string, unknown>;
+  const out: Record<string, number> = {};
+  for (const [k, n] of Object.entries(src)) if (/^I?C\d+$/.test(k)) out[k] = Array.isArray(n) ? n.length : Math.max(0, Math.floor(Number(n) || 0));
+  return out;
+};
+const housingKey = (userid: number, baseid: string) => `atk:housed:${userid}:${baseid}`;
+
+/** At an attack's load: the attacker's main yard's housing, kind by kind. */
+export const noteAttackHousing = async (userid: number, baseid: string | number) => {
+  try {
+    const rows = (await postgres.em.getConnection().execute(
+      `SELECT s.monsters AS m FROM bym."user" u JOIN bym.save s ON s.basesaveid = u.save_basesaveid WHERE u.userid = ?`,
+      [userid],
+      "all",
+    )) as { m: unknown }[];
+    await redis.set(housingKey(userid, String(baseid)), JSON.stringify(housedCounts(rows[0]?.m)), "EX", "7200");
+  } catch (e) {
+    logger.warn(`Anticheat: attack housing not noted (${e})`);
+  }
+};
+
+export const applyMonsterUpdate = async (who: { userid: number; username: string }, before: unknown, after: unknown, baseid: string): Promise<unknown> => {
+  const stored = obj(before) ?? {};
+  const storedHoused = (obj(stored.housed) ?? {}) as Record<string, unknown>;
+  const now = housedCounts(before);
+  const sent = housedCounts(after);
+  const hatcheries = Math.max(0, Number(stored.hcount) || 0) + 1;
+  const spare = 3 * hatcheries;
+  // (the note: the housing the attack's game counts from, its last update taken (the load's at first), and what
+  // hatcheries added so far in this attack: each save's update is a change on the last one, never counted twice)
+  let atLoad: Record<string, number> | null = null;
+  let hatchedSoFar: Record<string, number> = {};
+  try {
+    const raw = await redis.get(housingKey(who.userid, baseid));
+    const note = raw ? JSON.parse(String(raw)) : null;
+    if (note && typeof note === "object") {
+      atLoad = (note.ref && typeof note.ref === "object" ? note.ref : note) as Record<string, number>;
+      hatchedSoFar = (note.hatched && typeof note.hatched === "object" ? note.hatched : {}) as Record<string, number>;
+    }
+  } catch {
+    atLoad = null;
+  }
+  // (newly hatched only of a kind housed at the load or in a hatchery's queue: 3 free of every kind otherwise)
+  const queued = JSON.stringify([stored.h ?? null, stored.hcc ?? null]);
+  // (only kinds a hatchery has queued: a raid on the attacker between its map's snapshot and its load made the
+  // allowance add monsters that never were)
+  const canHatch = (k: string) => queued.includes(`"${k}"`);
+  // (reported only when far past: a raid on the attacker while its map was open makes its game count a few more)
+  const farPast = (upd: number, was: number) => upd > was * 1.5 + 10;
+  const raised: Record<string, { before: number; after: number }> = {};
+  const housed: Record<string, unknown> = {};
+  for (const k of new Set([...Object.keys(now), ...Object.keys(sent)])) {
+    const have = now[k] ?? 0;
+    const upd = sent[k] ?? 0;
+    let keep: number;
+    if (atLoad) {
+      const was = atLoad[k] ?? 0;
+      const used = Math.max(0, was - upd);
+      // (a hatchery's few finished meanwhile come in too, a few in the whole attack)
+      const room = canHatch(k) ? Math.max(0, spare - (hatchedSoFar[k] ?? 0)) : 0;
+      const hatched = Math.min(Math.max(0, upd - was), room);
+      if (upd - was > room && farPast(upd, was)) raised[k] = { before: was, after: upd };
+      if (hatched > 0) hatchedSoFar[k] = (hatchedSoFar[k] ?? 0) + hatched;
+      keep = Math.max(0, have - used) + hatched;
+    } else {
+      const room = canHatch(k) ? spare : 0;
+      if (upd > have + room && farPast(upd, have)) raised[k] = { before: have, after: upd };
+      keep = Math.min(upd, have + room);
+    }
+    if (keep <= 0) continue;
+    const arr = storedHoused[k];
+    housed[k] = Array.isArray(arr) && arr.length >= keep ? arr.slice(0, keep) : keep;
+  }
+  if (atLoad) {
+    // (the next save's update counts from this one: what it sent, never above what was counted from)
+    const ref: Record<string, number> = {};
+    for (const k of new Set([...Object.keys(atLoad), ...Object.keys(sent)])) ref[k] = Math.min(sent[k] ?? 0, (atLoad[k] ?? 0) + (hatchedSoFar[k] ?? 0));
+    await redis.set(housingKey(who.userid, baseid), JSON.stringify({ ref, hatched: hatchedSoFar }), "KEEPTTL").catch(() => null);
+  }
+  if (Object.keys(raised).length)
+    await flagCheat(who, "attack_monsters_not_owned", { baseid, raised, monsters: sent, atLoad: atLoad ?? undefined }, { refused: true }).catch(() => null);
+  return { ...(obj(after) ?? {}), housed };
+};

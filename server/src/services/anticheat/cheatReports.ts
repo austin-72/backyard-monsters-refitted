@@ -66,7 +66,7 @@ export const CHEAT_RULES: Record<string, CheatRule> = {
   },
   loot_beyond_yard: {
     title: "More loot than the yard held",
-    why: "Loot comes out of what the attacked yard holds: its resources (never more than it can store) and what its harvesters can hold. This attack brought back more than ten times all the yard could ever hold, past the low-level bonus and saves resent after failures. The loot was not added.",
+    why: "Loot comes out of what the attacked yard holds: its resources (never more than it can store) and what its harvesters can hold. This attack brought back more than ten times all the yard could ever hold, past the low-level bonus and saves resent after failures. A wild (server-made) yard: more than twice what it holds now, less what this player took from it in the last 12 hours. On Map Room 3, also any loot from an attack that listed no monsters and fired no catapult (noArmy). The loot was not added.",
   },
   map_room_3_cost: {
     title: "Map Room 3 attack payment from an Inferno game",
@@ -129,6 +129,10 @@ export const CHEAT_RULES: Record<string, CheatRule> = {
   attack_too_fast: {
     title: "Yard knocked down faster than any attack can",
     why: "More of the yard's buildings knocked down in this attack (walls and traps aside, and not counting those already down from an earlier attack) than the time since it began allows: 5, and 4 more a second. The fastest fair attacks on this server knock down about 1.6 a second. A small yard or one already flattened never counts. A changed game winning the attack, or a speed hack.",
+  },
+  mr3_takeover_implausible: {
+    title: "Map Room 3 place taken by an attack that doesn't look like one",
+    why: "A Map Room 3 place was taken with a save whose building health didn't cover the place (most buildings hurt, a third down), or sooner after the attack began than any attack can flatten it (5 buildings and 4 more a second; 3 or more take at least 2 seconds and half a second each), or by an attack that listed no monsters. The fastest real capture seen took 31 seconds. A script taking places without fighting. While the takeover gate is off, the place is still taken.",
   },
   attack_monsters_not_owned: {
     title: "Attack brought back monsters the attacker never had",

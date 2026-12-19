@@ -1160,6 +1160,13 @@ export class MapRoom3Window extends Sprite {
         return new Point(this.GetBufferWidth(), this.GetBufferHeight());
     }
 
+    /** Inferno-only (the overnight hunt): the cells round x, y asked for again (MapRoom3Data.ioForget). */
+    public ioReloadAround(x: int, y: int, r: int = 2): void {
+        if (this.m_MapData && !this.ioCleared) {
+            this.m_MapData.ioForget(x, y, r);
+        }
+    }
+
     public Refresh(): void {
         let _loc1_: MapRoom3Cell = null;
         let _loc2_: MapRoom3Cell = null;
@@ -1366,11 +1373,13 @@ export class MapRoom3Window extends Sprite {
                         }
                     }
                     ioIn.addChildAt(_loc15_, _loc19_);
-                } else if (param1 && GLOBAL.INFERNO_ONLY) {
+                } else if (GLOBAL.INFERNO_ONLY) {
+                    // (19 December, the overnight hunt: on every pass, the cell's own object: cells parsed again (after
+                    // Abandon or a move) are new objects, and a graphic kept on the old one drew the old owner for good)
                     _loc15_ = this.m_TileLookup[_loc12_];
-                    if (_loc15_.cell != _loc14_ || _loc15_.ioLook() != _loc15_.ioDrawnKey) {
+                    if (_loc15_.cell != _loc14_ || (param1 && _loc15_.ioLook() != _loc15_.ioDrawnKey)) {
                         _loc15_.setMapCell(_loc14_);
-                    } else {
+                    } else if (param1) {
                         _loc15_.ioApplyDim();
                     }
                 }
@@ -1398,6 +1407,20 @@ export class MapRoom3Window extends Sprite {
         }
         as3.vsetLength(_loc18_, 0);
         if (GLOBAL.INFERNO_ONLY) {
+            // (19 December, the overnight hunt: after a home's move the old home's tile stayed bound to the cell object it
+            // was made for, drawn for good: on a refresh every tile laid out takes its place's cell as the data has it now)
+            if (param1) {
+                for (const t of (this.m_TileBuffer ?? [])) {
+                    let c0: MapRoom3Cell = t.cell;
+                    if (c0 == null) {
+                        continue;
+                    }
+                    let c1: MapRoom3Cell = this.m_MapData.GetMapRoom3Cell(c0.cellX, c0.cellY);
+                    if (c1 != null && c1 !== c0) {
+                        t.setMapCell(c1);
+                    }
+                }
+            }
             this.ioSweepChunks(this.m_TileLayer);
             this.ioSweepChunks(this.m_BaseLayer);
             this.ioSweepChunks(this.m_CellOverlayLayer);

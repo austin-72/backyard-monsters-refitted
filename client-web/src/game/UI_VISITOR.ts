@@ -401,8 +401,24 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                     GLOBAL.Message(KEYS.Get("io_attack_refused", { "v1": UI_VISITOR.ioCellName(cell), "v2": String(data.message || "") }));
                     return;
                 }
+                // (19 December, the overnight hunt: no monsters to attack with said first, not after the protection's and
+                // the price's questions: the server's `nomon`, unless a guardian can go)
+                if (data && (data.nomon | 0) == 1 && !GLOBAL.ioTestMode()) {
+                    let guardian: boolean = false;
+                    for (let g: int = 0; g < GLOBAL._playerGuardianData.length; g++) {
+                        if (as3.vget(GLOBAL._playerGuardianData, g) && as3.vget(GLOBAL._playerGuardianData, g).hp.Get() > 0) {
+                            guardian = true;
+                        }
+                    }
+                    if (!guardian) {
+                        GLOBAL.Message(KEYS.Get("io_t3t_gnt_no_monsters"));
+                        return;
+                    }
+                }
                 if (data && (data.prot | 0) == 1) {
-                    GLOBAL.Message(KEYS.Get("io_attack_prot_ask", { "v1": KEYS.Get("io_attack_prot_main") }), KEYS.Get("map_attack_btn"), done);
+                    // (19 December, the overnight hunt: Map Room 2's question ("monsters in range") didn't fit: on Map Room 3 any
+                    // attack ends the main yard's damage protection)
+                    GLOBAL.Message(KEYS.Get("io_mr3_attack_prot_ask"), KEYS.Get("map_attack_btn"), done);
                     return;
                 }
                 done();

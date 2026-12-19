@@ -40,7 +40,9 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
   const { lastSeen = new Map(), relationships = new Map() } = ctx.state;
 
   const mine = currentUser.userid === cell.uid;
-  const cellOwner = mine ? currentUser : cellOwners.get(cell.uid);
+  // (19 December, the overnight hunt: the viewer's own save is read with two fields only now (getCells), so their own
+  // home showed level 1, no damage, no shield: the owners' batch has them as anyone else)
+  const cellOwner = cellOwners.get(cell.uid) ?? (mine ? currentUser : undefined);
 
   // (Inferno-only: a Map Room 3 home isn't the save's cell, services/maproom/v3/ioMr3.ts: its yard is the owner's main yard)
   const cellSave = (cell.save ?? (infernoOnlyConfig.enabled && cell.base_type === EnumYardType.PLAYER ? cellOwner?.save : null)) as typeof cell.save;

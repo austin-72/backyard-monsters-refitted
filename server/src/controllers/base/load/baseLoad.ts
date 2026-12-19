@@ -37,6 +37,8 @@ import { infernoModeView } from "./modes/infernoModeView.js";
 import { infernoModeAttack } from "./modes/infernoModeAttack.js";
 import { infernoModeBuild } from "./modes/infernoModeBuild.js";
 import { validateAttack } from "../../../services/maproom/validateAttack.js";
+import { clearMr3Army, noteMr3Army } from "../../../services/anticheat/mr3Checks.js";
+import { noteAttackHousing } from "../../../services/anticheat/progressChecks.js";
 import { BaseLoadSchema } from "../../../schemas/BaseLoadSchema.js";
 import { discordAgeErr } from "../../../errors/errors.js";
 import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
@@ -107,7 +109,10 @@ export const baseLoad: KoaController = async (ctx) => {
 
 const baseLoadOne: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { baseid, type, mapversion, attackData, attackcost } = BaseLoadSchema.parse(ctx.request.body);
+  const { baseid, type: sentType, mapversion, attackData, attackcost } = BaseLoadSchema.parse(ctx.request.body);
+  // (Inferno-only, 19 December, the overnight hunt: the game sends Map Room 3's attacks as "attack"; one sent as
+  // "wmattack" was the same attack without the defenders' tower bonus and the far attack's no-catapult rule) the same
+  const type = infernoOnlyConfig.enabled && sentType === BaseMode.WMATTACK && mapversion === MapRoomVersion.V3 ? BaseMode.ATTACK : sentType;
   // Inferno-only: an attack replay's yard, as it was when the attack began (view mode, the replay's key)
   const replayKey = infernoOnlyConfig.enabled && type === BaseMode.VIEW ? String((ctx.request.body as Record<string, unknown>)?.replay ?? "").slice(0, 24) : "";
   let replayView: Awaited<ReturnType<typeof replayYard>> | null = null;
@@ -178,6 +183,11 @@ const baseLoadOne: KoaController = async (ctx) => {
               throw permissionErr();
             })
           : await baseModeAttack({ user, baseid, mapversion, attackCost: attackcost });
+      // (Inferno-only, 19 December: what the attack listed, for its takeover's check: services/anticheat/mr3Checks.ts)
+      // (and the attacker's housing, for its saves' updates: progressChecks.ts applyMonsterUpdate)
+      if (infernoOnlyConfig.enabled) await noteAttackHousing(user.userid, baseid);
+      if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3) await noteMr3Army(user.userid, baseid, attackData).catch(() => null);
+      else if (infernoOnlyConfig.enabled) await clearMr3Army(user.userid, baseid);
       break;
 
     case BaseMode.IDESCENT:
@@ -197,6 +207,8 @@ const baseLoadOne: KoaController = async (ctx) => {
 
       await validateAttack(user, attackData, mapversion);
       baseSave = await infernoModeAttack(user, baseid);
+      if (infernoOnlyConfig.enabled) await clearMr3Army(user.userid, baseid);
+      if (infernoOnlyConfig.enabled) await noteAttackHousing(user.userid, baseid);
       break;
 
     case BaseMode.IWMATTACK:
@@ -204,6 +216,8 @@ const baseLoadOne: KoaController = async (ctx) => {
       
       await validateAttack(user, attackData, mapversion);
       baseSave = await infernoModeAttack(user, baseid);
+      if (infernoOnlyConfig.enabled) await clearMr3Army(user.userid, baseid);
+      if (infernoOnlyConfig.enabled) await noteAttackHousing(user.userid, baseid);
       break;
 
     case BaseMode.WMVIEW:
@@ -234,6 +248,8 @@ const baseLoadOne: KoaController = async (ctx) => {
                 throw permissionErr();
               })
             : await baseModeAttack({ user, baseid, mapversion, attackCost: attackcost });
+      if (infernoOnlyConfig.enabled) await clearMr3Army(user.userid, baseid);
+      if (infernoOnlyConfig.enabled) await noteAttackHousing(user.userid, baseid);
       break;
 
     default:
@@ -241,6 +257,9 @@ const baseLoadOne: KoaController = async (ctx) => {
       throw new ClientSafeError({ message: `That kind of yard load isn't known (${String(type).slice(0, 20)}).`, status: Status.BAD_REQUEST, data: {}, isClientFriendly: true });
   }
 
+  // (19 December, the overnight hunt: a Map Room 3 place that has nothing there (an empty or off-map cell): said, not a 500)
+  if (!baseSave && infernoOnlyConfig.enabled && isMr3BaseId(baseid))
+    throw new ClientSafeError({ message: "There's nothing there to attack any more. Close the map and open it again.", status: Status.CONFLICT, data: {}, isClientFriendly: true });
   if (!baseSave) throw new Error("Base save not found.");
 
   const userSave = user.save!;

@@ -186,7 +186,9 @@ export class IoChatMenu extends ASObject {
         // (QoL #187: and their card's three lines under it)
         const CARD_Y: int = 42;
         const CARD_LINE: int = 15;
-        const HEAD: int = (GLOBAL.INFERNO_ONLY ? CARD_Y + CARD_LINE * 3 + 4 : 46) | 0;
+        // (19 December, the overnight hunt: four lines: the Map Room 3 line (#34) came fourth and was cut off)
+        const CARD_LINES: int = 4;
+        const HEAD: int = (GLOBAL.INFERNO_ONLY ? CARD_Y + CARD_LINE * CARD_LINES + 4 : 46) | 0;
         let h: int = (HEAD + 4 + rows * IoChatMenu.ROW_H + seps * 20 + gaps * 8 + 6) | 0;
         let bg: Shape = new Shape();
         // (the UI kit's obsidian panel, 11 October)
@@ -238,7 +240,7 @@ export class IoChatMenu extends ASObject {
         if (GLOBAL.INFERNO_ONLY) {
             // (QoL #187: from memory, or "Loading..." until the card comes, if the menu is still open then)
             let lines: TextField[] = [];
-            for (let li: int = 0; li < 3; li++) {
+            for (let li: int = 0; li < CARD_LINES; li++) {
                 let tf: TextField = IoChatMenu.label("", 10, 0xD8CFC4, false);
                 tf.name = "ioSocCard" + li;
                 tf.autoSize = TextFieldAutoSize.NONE;

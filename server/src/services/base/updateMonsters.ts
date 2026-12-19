@@ -1,6 +1,7 @@
 import type { MonsterUpdate } from "../../controllers/base/save/handlers/monsterUpdateHandler.js";
 import { Save } from "../../database/models/save.model.js";
 import { postgres } from "../../server.js";
+import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 
 /**
  * Applies MR2 cell roster updates for bases other than the player's own main yard —
@@ -30,7 +31,21 @@ export const updateMonsters = async (monsterupdates: MonsterUpdate[], saveuserid
 
     if (monsterUpdate) {
       save.protected = 0;
-      save.monsters = monsterUpdate.m;
+      // (Inferno-only, 19 December, the overnight hunt: written as sent, any monsters could be put into an outpost)
+      // kind by kind never more than it houses now (its flung ones taken off); the rest of the update as sent
+      if (infernoOnlyConfig.enabled) {
+        const count = (n: unknown) => (Array.isArray(n) ? n.length : Math.max(0, Math.floor(Number(n) || 0)));
+        const stored = ((save.monsters as { housed?: Record<string, unknown> } | null)?.housed ?? {}) as Record<string, unknown>;
+        const sent = ((monsterUpdate.m as { housed?: Record<string, unknown> } | null)?.housed ?? {}) as Record<string, unknown>;
+        const housed: Record<string, unknown> = {};
+        for (const k of Object.keys(stored)) {
+          const keep = Math.min(count(stored[k]), count(sent[k]));
+          if (keep > 0) housed[k] = Array.isArray(stored[k]) ? (stored[k] as unknown[]).slice(0, keep) : keep;
+        }
+        save.monsters = { ...(monsterUpdate.m as object), housed } as unknown as Save["monsters"];
+      } else {
+        save.monsters = monsterUpdate.m;
+      }
     }
   }
 };

@@ -1,3 +1,4 @@
+import "./lazyRateStore.js";
 import { hasChatSession } from "../chat/chatHttpBridge.js";
 import { RateLimit } from "koa2-ratelimit";
 import { Env } from "../enums/Env.js";
@@ -530,3 +531,8 @@ export const mr3ArtLimiter = mr3Limiter("mr3art", 240);
 export const mr3PriceLimiter = mr3Limiter("mr3price", 120);
 export const mr3HeaderLimiter = mr3Limiter("mr3header", 60);
 export const mr3ReadLimiter = mr3Limiter("mr3read", 90);
+/** (the overnight hunt: bookmarks' saves, the welcome's "seen", repairs: writes, each its own count a minute) */
+export const mr3WriteLimiter = mr3Limiter("mr3write", 30);
+export const mr3RepairLimiter = mr3Limiter("mr3repair", 60);
+export const mr3IntroLimiter = mr3Limiter("mr3intro", 10);
+export const mr3ArmyLimiter = mr3Limiter("mr3army", 90);

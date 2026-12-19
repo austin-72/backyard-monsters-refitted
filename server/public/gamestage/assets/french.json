@@ -5148,6 +5148,7 @@
     "io_attack_prot_main": "Base principale",
     "io_attack_prot_outpost": "Avant-poste",
     "io_attack_prot_ask": "Attaquer cette base ? Ces bases à vous ont des monstres à portée et peuvent perdre leur protection : #v1#.",
+    "io_mr3_attack_prot_ask": "Attaquer quand même ? Toute attaque met fin à la protection de ta base principale.",
     "io_welcome_back_reload": "Bon retour ! Rechargement…",
     "io_back_catchup": "Bon retour ! Mise à jour de ton jardin…",
     "io_tot_title": "Des bonbons ou un sort !",

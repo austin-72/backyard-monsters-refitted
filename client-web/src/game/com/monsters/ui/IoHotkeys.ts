@@ -124,8 +124,13 @@ export class IoHotkeys {
             return;
         }
         let focus: any = stage.focus;
+        // (19 December, the overnight hunt: only a box still on the screen: one closed with the focus on it (Jump, a
+        // bookmark's name) left every key dead until a click)
         if (focus instanceof TextField && (focus as TextField).type == TextFieldType.INPUT) {
-            return;
+            if (focus.stage) {
+                return;
+            }
+            stage.focus = null;
         }
         let k: int = e.keyCode | 0;
         // "?" (Shift and / on most keyboards), before the Shift test below

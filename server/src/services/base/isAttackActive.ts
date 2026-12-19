@@ -23,9 +23,10 @@ export const ATTACK_TIMEOUT = 7 * 60;
  * @returns {boolean} True if the save is currently under an active attack
  */
 export const isAttackActive = (save: AttackState) => {
-  if (save.attackid === 0) return false;
+  // (the overnight hunt: a save read with only some of its fields (no attack id or attacks) is under no attack)
+  if (!save.attackid) return false;
 
-  const lastAttack = save.attacks.at(-1);
+  const lastAttack = Array.isArray(save.attacks) ? save.attacks.at(-1) : undefined;
   
   if (!lastAttack) return false;
 

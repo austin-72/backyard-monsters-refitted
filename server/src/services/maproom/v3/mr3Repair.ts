@@ -259,6 +259,8 @@ export interface RepairState {
   until: number;
   /** Repair now's price in Shiny */
   shiny: number;
+  /** after Repair now: the Shiny the player has left (the overnight hunt: taken by SQL, not the request's copy) */
+  credits?: number;
 }
 
 /** The player's own Map Room 3 place at (x, y) on their world, and its save; a refusal if it isn't theirs. */
@@ -301,13 +303,22 @@ export const mr3Repair = async (user: User, x: number, y: number, how: "ask" | "
   }
   // now
   if (isShinyLocked(user)) throw shinyLockedErr();
+  // (the overnight hunt: "Repair now double-clicked on one place charges every click": one at a time a place, a few
+  // seconds apart)
+  if ((await redis.set(`mr3:repairnow:${save.baseid}`, "1", "EX", "5", "NX").catch(() => "OK")) !== "OK")
+    throw mr3Refusal("It's being repaired already.", Status.CONFLICT);
   const price = infernoOnlyConfig.prices.finishNowFirstHour;
   const home = user.save!;
-  if ((Number(home.credits) || 0) < price) throw mr3Refusal(`Repairing it now costs ${price} Shiny.`, Status.CONFLICT);
-  home.credits = (Number(home.credits) || 0) - price;
+  // (the overnight hunt: "Repair now on several places at once is paid once": the price taken by one SQL update on
+  // what the database holds, not written back as the request's copy minus one price)
+  const paid = (await postgres.em
+    .getConnection()
+    .execute(`UPDATE bym.save SET credits = credits - ? WHERE basesaveid = ? AND credits >= ? RETURNING credits`, [price, home.basesaveid, price])) as { credits: number }[];
+  if (!paid.length) throw mr3Refusal(`Repairing it now costs ${price} Shiny.`, Status.CONFLICT);
+  // (the yard's copy left as it is, so the flush doesn't write its older Shiny back: the Shiny left is answered as is)
   makeWhole(save);
   await forget(String(save.baseid));
-  postgres.em.persist([home, save]);
+  postgres.em.persist(save);
   await postgres.em.flush();
-  return state();
+  return { ...(await state()), credits: Number(paid[0].credits) || 0 };
 };

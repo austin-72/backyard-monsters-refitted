@@ -27,11 +27,33 @@ export class Maproom3JumpPopup extends MapRoomPopupJump {
         this.bJump.SetupKey("btn_jump");
         this.bJump.addEventListener(MouseEvent.CLICK, as3.bind(this, this.clickedJump));
         this.mcFrame.Setup(true);
-        this.stage.focus = this.tX;
+        // (19 December, the overnight hunt: a moment later, as Find does: opened with the J key, that key was typed in)
+        if (GLOBAL.INFERNO_ONLY) {
+            // (and digits only, 3 at most: the map is 400 wide; Tab goes from one box to the other: keyUpOnX/Y)
+            this.tX.maxChars = this.tY.maxChars = 3;
+            this.tX.restrict = this.tY.restrict = "0-9";
+            setTimeout((): void => {
+                if (this.stage) {
+                    this.tX.text = "";
+                    this.stage.focus = this.tX;
+                }
+            }, 0);
+        } else {
+            this.stage.focus = this.tX;
+        }
     }
 
     protected keyUpOnY(param1: KeyboardEvent): void {
         let _loc2_: uint = param1.keyCode;
+        // (19 December, the overnight hunt: Esc closes it, as Find, with the box focused)
+        if (GLOBAL.INFERNO_ONLY && _loc2_ == Keyboard.ESCAPE) {
+            this.Hide();
+            return;
+        }
+        if (GLOBAL.INFERNO_ONLY && _loc2_ == Keyboard.TAB && this.stage) {
+            this.stage.focus = this.tX;
+            return;
+        }
         if (_loc2_ == Keyboard.NUMPAD_ENTER || _loc2_ == Keyboard.ENTER) {
             this.clickedJump();
         }
@@ -39,6 +61,15 @@ export class Maproom3JumpPopup extends MapRoomPopupJump {
 
     protected keyUpOnX(param1: KeyboardEvent): void {
         let _loc2_: uint = param1.keyCode;
+        // (19 December, the overnight hunt: Esc closes it, as Find, with the box focused)
+        if (GLOBAL.INFERNO_ONLY && _loc2_ == Keyboard.ESCAPE) {
+            this.Hide();
+            return;
+        }
+        if (GLOBAL.INFERNO_ONLY && _loc2_ == Keyboard.TAB && this.stage) {
+            this.stage.focus = this.tY;
+            return;
+        }
         // (Inferno-only, 16 December: Enter in X goes on to Y, or jumps when Y is filled in already)
         if (GLOBAL.INFERNO_ONLY && (_loc2_ == Keyboard.NUMPAD_ENTER || _loc2_ == Keyboard.ENTER)) {
             if (String(this.tY.text).replace(/\s/g, "") != "") {

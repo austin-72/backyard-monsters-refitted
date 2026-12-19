@@ -49,7 +49,8 @@ export class IoMr3Targets extends Sprite {
         title.y = 6;
         this.addChild(title);
         this._count = IoMapUi.label("", 10, 0xC8A880, false, 120, "right");
-        this._count.x = IoMr3Targets.W - 108;
+        // (the overnight hunt: ending left of the close X; it ran under it and off the panel)
+        this._count.x = IoMr3Targets.W - 34 - 120;
         this._count.y = 8;
         this.addChild(this._count);
         let close: Sprite = new Sprite();

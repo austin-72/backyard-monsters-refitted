@@ -46,8 +46,11 @@ export const infernoOnlyConfig = {
    *  - clientChecks (3 December): each game sign-in is compared with what this server's own browser game sends (a
    *    different client, a build never published, a missing build secret, a script, another site's page:
    *    services/anticheat/clientChecks.ts). Signs, not proof: reported only, never refused. Off: not checked.
+   *  - takeoverGate (19 December, the overnight hunt): a Map Room 3 takeover whose attack doesn't look like one (its
+   *    buildings' health not sent, sooner than any attack, no monsters listed: services/anticheat/mr3Checks.ts) is
+   *    withheld, the save kept. Off: reported only (mr3_takeover_implausible), the place taken as before.
    */
-  anticheat: { enabled: true, refuse: true, clientChecks: true },
+  anticheat: { enabled: true, refuse: true, clientChecks: true, takeoverGate: false },
 
   /**
    * Referrals: the Invite Friends button shows the player's link, https://<server>/play.swf?ref=<code>.

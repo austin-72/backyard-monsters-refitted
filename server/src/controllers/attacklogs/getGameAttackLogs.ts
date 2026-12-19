@@ -172,7 +172,9 @@ const recentOnMe = async (em: Em, userid: number) => {
       y: l.y ?? -1,
       damage: l.damage ?? 0,
       ended: l.ended ? 1 : 0,
-      taken: l.type === "outpost" && l.baseid && owner !== userid ? 1 : 0,
+      // (the overnight hunt: a Map Room 3 place's attack took it only when its log says so (the takeover marks it): one
+      // let go by its owner (Abandon, a move) or taken later by someone else was said "taken" by this attacker too)
+      taken: l.type !== "outpost" ? 0 : mvOf(maps, l.id) === 3 ? tookOf(maps, l.id) : l.baseid && owner !== userid ? 1 : 0,
       mv: mvOf(maps, l.id),
       took: tookOf(maps, l.id),
     };

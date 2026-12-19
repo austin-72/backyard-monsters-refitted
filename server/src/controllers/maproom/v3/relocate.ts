@@ -1,13 +1,17 @@
 import { z } from "zod";
 import { Status } from "../../../enums/StatusCodes.js";
 import { User } from "../../../database/models/user.model.js";
+import { redis } from "../../../server.js";
+import { mr3PayLock } from "../../base/load/modes/baseModeAttack.js";
+import { flushWithFreshTotals, trackTotals } from "../../../services/base/freshTotals.js";
 import { BASE_URL, PORT, postgres } from "../../../server.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { MR3_MOVE_NEAR_OWN_PRICE, findMr3Home, moveMr3Home, mr3MoveWait, mr3Refusal } from "../../../services/maproom/v3/ioMr3.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { joinNewWorldMap } from "../../../services/maproom/v3/joinNewWorldMap.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
-import { MapRoomVersion } from "../../../enums/MapRoom.js";
+import { MapRoom3, MapRoomVersion } from "../../../enums/MapRoom.js";
+import { getHexDistance } from "../../../services/maproom/v3/getHexNeighborOffsets.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { logger } from "../../../utils/logger.js";
 
@@ -39,7 +43,8 @@ export const relocate: KoaController = async (ctx) => {
   await postgres.em.populate(user, ["save"]);
 
   // Inferno-only: only the Map Room 3 home moves (once a minute; services/maproom/v3/ioMr3.ts), never the yard or its world
-  if (infernoOnlyConfig.enabled) {
+  let payKey = "";
+  if (infernoOnlyConfig.enabled) try {
     const { mode, uid, x, y } = RelocateSchema.parse({ ...((ctx.request.query as object) ?? {}), ...((ctx.request.body as object) ?? {}) });
     const save = user.save!;
     let home: WorldMapCell;
@@ -63,15 +68,29 @@ export const relocate: KoaController = async (ctx) => {
         base_type: { $in: [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD] },
       });
       if (!place) throw mr3Refusal("That place isn't yours.");
-      const res = (save.resources ?? {}) as Record<string, number>;
+      // (19 December, the overnight hunt: offered and paid with the home beside the place already: 30M for a home put
+      // down two cells off, further than before) refused when the home is already within 2 cells of it (the map wraps)
+      const current = await findMr3Home(user.userid, save.worldid!);
+      if (current) {
+        let d = Infinity;
+        for (const ox of [-MapRoom3.WIDTH, 0, MapRoom3.WIDTH]) for (const oy of [-MapRoom3.HEIGHT, 0, MapRoom3.HEIGHT]) d = Math.min(d, getHexDistance(current.x, current.y, place.x + ox, place.y + oy));
+        if (d <= 2) throw mr3Refusal("Your home is already next to that place.");
+      }
+      // (the overnight hunt: checked on what the database holds, and paid as a change on it (freshTotals), not the
+      // request's copy written back over a yard save landing during the move; under the player's own pay lock, as a paid
+      // attack load is, so the two at once can't both pass their checks)
+      payKey = await mr3PayLock(user.userid);
+      const now = (await postgres.em.getConnection().execute(`SELECT resources FROM bym.save WHERE basesaveid = ?`, [save.basesaveid])) as { resources: unknown }[];
+      const res = ((now[0]?.resources as Record<string, number> | undefined) ?? save.resources ?? {}) as Record<string, number>;
       if (["r1", "r2", "r3", "r4"].some((k) => (Number(res[k]) || 0) < MR3_MOVE_NEAR_OWN_PRICE))
         throw mr3Refusal(`Moving your home costs ${MR3_MOVE_NEAR_OWN_PRICE.toLocaleString("en-US")} of each resource.`);
       home = await moveMr3Home(user, save, false, { near: { x: place.x, y: place.y, maxR: 12 }, keep: true });
+      trackTotals(save);
       const after = { ...((save.resources ?? {}) as Record<string, number>) };
-      for (const k of ["r1", "r2", "r3", "r4"]) after[k] = Math.max(0, (Number(after[k]) || 0) - MR3_MOVE_NEAR_OWN_PRICE);
+      for (const k of ["r1", "r2", "r3", "r4"]) after[k] = (Number(after[k]) || 0) - MR3_MOVE_NEAR_OWN_PRICE;
       save.resources = after as typeof save.resources;
       postgres.em.persist(save);
-      await postgres.em.flush();
+      await flushWithFreshTotals(postgres.em, [save]);
       paid = MR3_MOVE_NEAR_OWN_PRICE;
       logger.info(`MR3: ${user.userid} moved their home next to their place ${place.x},${place.y} (paid ${paid} each)`);
     } else {
@@ -80,6 +99,8 @@ export const relocate: KoaController = async (ctx) => {
     ctx.status = Status.OK;
     ctx.body = { error: 0, home: [home.x, home.y], released: (home as unknown as { ioReleased?: number }).ioReleased ?? 0, paid, mapheaderurl: "" };
     return;
+  } finally {
+    if (payKey) await redis.del(payKey).catch(() => 0);
   }
 
   await joinNewWorldMap(user, user.save!);

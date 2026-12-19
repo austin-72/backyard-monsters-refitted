@@ -9,6 +9,7 @@ import { isSiegeBaseId, noteSiegeSave, parseSiegeBaseId } from "../../../service
 import type { KoaController } from "../../../utils/KoaController.js";
 import { gauntletCatapult, gauntletSaveCheck, healYard, isGauntletBaseId, parseGauntletBaseId } from "../../../services/events/gauntlet.js";
 import { Save } from "../../../database/models/save.model.js";
+import type { ChampionData } from "../../../schemas/ChampionSchema.js";
 import { User } from "../../../database/models/user.model.js";
 import { postgres, redis } from "../../../server.js";
 import { buildSaveData, mapSaveData, pickKeys, SAVE_REPLY_KEYS } from "../../../services/base/mapSaveData.js";
@@ -32,6 +33,9 @@ import { validateSave } from "../../../scripts/anticheat/anticheat.js";
 import { attackStarted, checkSave } from "../../../services/anticheat/saveChecks.js";
 import { ATTACK_TIMEOUT, isAttackActive } from "../../../services/base/isAttackActive.js";
 import { checkLoot } from "../../../services/anticheat/lootChecks.js";
+import { clearMr3Army, mr3ArmySpent, mr3TakeoverAllowed, noteMr3FarCatapult } from "../../../services/anticheat/mr3Checks.js";
+import { applyMonsterUpdate } from "../../../services/anticheat/progressChecks.js";
+import { anticheatRefuses } from "../../../services/anticheat/cheatReports.js";
 import { getOutpostOwnerSave } from "../../../services/base/getOutpostOwnerSave.js";
 import { advanceBuildingTimers } from "../../../services/base/advanceBuildingTimers.js";
 import { championHandler } from "./handlers/championHandler.js";
@@ -244,6 +248,25 @@ export const baseSave: KoaController = async (ctx) => {
       throw permissionErr();
   }
 
+  // (Inferno-only, 19 December, the overnight hunt's critical: "a stale attacker steals a wild MR3 place in the middle of
+  // someone else's attack") a wild Map Room 3 place is written by the attack holding its lock (mr3:attacking, the
+  // attack's load) and by the attack it loaded only: anyone with an attack log on it in the last 2 hours could send one
+  // save with damage 95 and over and take it from under the player attacking it, whose saves were then refused
+  if (isAttack && baseSave.type === BaseType.TRIBE && infernoOnlyConfig.enabled && isMr3BaseId(String(baseSave.baseid))) {
+    const lockKey = mr3AttackingKey(String(baseSave.baseid));
+    const holder = await redis.get(lockKey).catch(() => null);
+    const sentId = body.attackid !== undefined && body.attackid !== null && String(body.attackid) !== "" ? Number(body.attackid) : NaN;
+    if (holder !== null && holder !== String(user.userid)) throw permissionErr();
+    if (Number.isFinite(sentId) ? sentId !== Number(baseSave.attackid) : holder !== String(user.userid)) throw permissionErr();
+    // (kept while the attack sends its saves: a long attack's last save isn't refused by the lock running out)
+    // (19 December, the overnight hunt: every save renewed it, so one attack's small saves kept a place from everyone
+    // for hours) renewed only within an attack's own length from its load (mr3:atkbegan, baseModeAttack)
+    if (holder === String(user.userid) && !saveData.over) {
+      const began = Number(await redis.get(`mr3:atkbegan:${user.userid}:${baseSave.baseid}`).catch(() => null)) || 0;
+      if (!began || getCurrentDateTime() - began <= ATTACK_SAVE_WINDOW) await redis.expire(lockKey, ATTACK_TIMEOUT).catch(() => 0);
+    }
+  }
+
   // A Moloch's Gauntlet yard is its player's own: nobody else writes to it, and only the attack running on
   // it (the one the server started last) does. Its last save decides the stage (beaten and paid once, or
   // one attempt gone): services/events/gauntlet.ts.
@@ -341,6 +364,17 @@ export const baseSave: KoaController = async (ctx) => {
         } else {
           // Inferno-only: the D.A.V.E. Club's signs, their messages made safe (services/yard/signs.ts)
           if (infernoOnlyConfig.enabled) sanitizeSigns(saveData.buildingdata);
+          // (Inferno-only, 19 December, the overnight hunt: "new buildings can't be added to a Map Room 3 place" was the
+          // game's rule only: its owner's save keeps the buildings it had (moved, upgraded, sold), never new ones)
+          if (infernoOnlyConfig.enabled && isOutpostOwner && isMr3BaseId(String(baseSave.baseid)) && saveData.buildingdata && typeof saveData.buildingdata === "object") {
+            const had = (baseSave.buildingdata ?? {}) as Record<string, unknown>;
+            const sent = saveData.buildingdata as Record<string, unknown>;
+            const added = Object.keys(sent).filter((k) => !(k in had));
+            if (added.length) {
+              logger.warn(`Save: player ${user.userid}'s save of their Map Room 3 place ${baseSave.baseid} added ${added.length} building(s): left out`);
+              for (const k of added) delete sent[k];
+            }
+          }
           baseSave[SaveKeys.BUILDINGDATA] = saveData.buildingdata;
         }
         break;
@@ -348,7 +382,19 @@ export const baseSave: KoaController = async (ctx) => {
       case SaveKeys.CHAMPION:
         if (isAttack) {
           if (saveData.attackerchampion) {
-            userSave.champion = saveData.attackerchampion;
+            // (Inferno-only, 19 December, the overnight hunt: taken whole, an attack save handed its attacker any
+            // champion, a level 6 one from nothing) the attacker's own champions, only their health lowered
+            if (infernoOnlyConfig.enabled && Array.isArray(saveData.attackerchampion)) {
+              const sent = saveData.attackerchampion as ChampionData[];
+              const mine = (Array.isArray(userSave.champion) ? userSave.champion : []) as ChampionData[];
+              userSave.champion = mine.map((c) => {
+                const m = sent.find((x) => x && x.t === c.t);
+                const hp = Number(m?.hp);
+                return m && Number.isFinite(hp) ? { ...c, hp: Math.max(0, Math.min(Number(c.hp) || 0, hp)) } : c;
+              });
+            } else if (!infernoOnlyConfig.enabled) {
+              userSave.champion = saveData.attackerchampion;
+            }
           }
 
           if (saveData.champion) {
@@ -389,6 +435,41 @@ export const baseSave: KoaController = async (ctx) => {
         }
         break;
 
+      // (Inferno-only, 19 December, the overnight hunt: an attack save's `monsters` was written to the attacked yard as
+      // sent, so a no-monster attack from Map Room 3 emptied a player's housing, or filled an ally's) an attack only
+      // takes the defender's monsters away, kind by kind, never adds any; the rest of the record stays the yard's own
+      case "monsters":
+        if (infernoOnlyConfig.enabled && isAttack) {
+          if (!value) break;
+          let sent: unknown;
+          try {
+            sent = JSON.parse(value);
+          } catch {
+            break;
+          }
+          const sentHoused = sent && typeof sent === "object" ? (sent as { housed?: unknown }).housed : undefined;
+          const stored = (baseSave.monsters && typeof baseSave.monsters === "object" ? baseSave.monsters : {}) as Record<string, unknown>;
+          const had = (stored.housed && typeof stored.housed === "object" ? stored.housed : {}) as Record<string, unknown>;
+          if (!sentHoused || typeof sentHoused !== "object" || Array.isArray(sentHoused)) break;
+          // (and none at all to an attack whose load listed no monsters (Map Room 3's loads: mr3Checks.ts noteMr3Army): a
+          // script's empty attack emptied any player's housing)
+          if ((await redis.get(`mr3:atkarmy:${user.userid}:${baseSave.baseid}`).catch(() => null)) === "0") break;
+          // (nor before the attack has flung any of them: mr3Checks.ts mr3ArmySpent)
+          if ((await mr3ArmySpent(user.userid, String(baseSave.baseid), [userSave.monsters, mainMonsterUpdate(saveData.monsterupdate, userSave.baseid)]).catch(() => null)) === false) break;
+          const left = sentHoused as Record<string, unknown>;
+          // (counts, or, from an attack's save, one entry per surviving monster: Player.ioExportDefenders)
+          const count = (n: unknown) => (Array.isArray(n) ? n.length : Math.max(0, Math.floor(Number(n) || 0)));
+          const housed: Record<string, unknown> = {};
+          for (const [k, n] of Object.entries(had)) {
+            const now = left[k];
+            const keep = Math.min(count(n), count(now));
+            if (keep <= 0) continue;
+            housed[k] = Array.isArray(now) ? now.slice(0, keep) : keep;
+          }
+          baseSave.monsters = { ...stored, housed } as unknown as Save["monsters"];
+          break;
+        }
+      // falls through
       default:
         if (value) {
           const save = baseSave as unknown as Record<string, unknown>;
@@ -450,7 +531,18 @@ export const baseSave: KoaController = async (ctx) => {
 
   if (isAttack) {
     if (saveData.monsterupdate) {
+      const before = userSave.monsters;
+      // (Inferno-only, 19 December, the overnight hunt: a Map Room 3 attack is flung from the main yard only: its
+      // update's entries for the attacker's other yards (a place held, written as sent) are left out)
+      if (infernoOnlyConfig.enabled && Array.isArray(saveData.monsterupdate) && (await redis.exists(`mr3:atkarmy:${user.userid}:${baseSave.baseid}`).catch(() => false)))
+        saveData.monsterupdate = (saveData.monsterupdate as { baseid?: unknown }[]).filter((e) => e && String(e.baseid) === String(userSave.baseid)) as typeof saveData.monsterupdate;
       await monsterUpdateHandler(saveData.monsterupdate, userSave);
+      // (Inferno-only, 19 December, the overnight hunt: never more housing filled than the yard has)
+      // (taken as a change on the attacker's housing at its load, never adding: progressChecks.ts applyMonsterUpdate)
+      if (infernoOnlyConfig.enabled && !testMode && anticheatRefuses() && userSave.monsters !== before) {
+        const kept = await applyMonsterUpdate({ userid: user.userid, username: user.username }, before, userSave.monsters, String(baseSave.baseid)).catch(() => null);
+        if (kept) userSave.monsters = kept as typeof userSave.monsters;
+      }
     }
 
     if (saveData.attackcreatures) {
@@ -464,9 +556,18 @@ export const baseSave: KoaController = async (ctx) => {
     let lootPaid = 0;
     // (18 October) what this save credited the attacker, for the defender's loss (defenderLootHandler)
     let lootCredited: Record<string, unknown> | null = null;
+    // (Inferno-only, 19 December, the overnight hunt: "no catapult past your reach" was the game's rule only) a far
+    // (paid) Map Room 3 attack whose save spent resources (the catapult's shots: negative attackloot) is noted for its
+    // takeover's check (services/anticheat/mr3Checks.ts)
+    if (infernoOnlyConfig.enabled && !gauntlet && saveData.attackloot && isMr3BaseId(String(baseSave.baseid))) {
+      const spent = ["r1", "r2", "r3", "r4"].some((k) => Number((saveData.attackloot as Record<string, unknown>)[k]) < 0);
+      if (spent && (await redis.exists(`mr3:paid:${user.userid}:${baseSave.baseid}`).catch(() => false))) await noteMr3FarCatapult(user.userid, String(baseSave.baseid));
+    }
     if (saveData.attackloot) {
       // (more than the yard held: its gains left out, services/anticheat/lootChecks.ts)
-      const attackloot = gauntlet ? saveData.attackloot : ((await checkLoot(user, baseSave, saveData.attackloot)) as typeof saveData.attackloot);
+      // (Inferno-only, 19 December, the overnight hunt: a Map Room 3 attack that has flung nothing yet takes no loot)
+      const idle = infernoOnlyConfig.enabled && !gauntlet && (await mr3ArmySpent(user.userid, String(baseSave.baseid), [userSave.monsters]).catch(() => null)) === false;
+      const attackloot = gauntlet ? saveData.attackloot : ((await checkLoot(user, baseSave, saveData.attackloot, idle)) as typeof saveData.attackloot);
       attackLootHandler(gauntlet ? gauntletSpending(saveData.attackloot) : attackloot, userSave);
       // (18 October: the loot the quest book counts is what was paid, checked, not the game's report)
       if (!gauntlet) lootPaid = gainsOf(attackloot);
@@ -515,7 +616,8 @@ export const baseSave: KoaController = async (ctx) => {
     // from OUTPOST type (player-owned) in addition to first capture from TRIBE type.
     if (saveData.over && baseSave.damage >= 90) {
       if (isMR3Structure(baseSave.wmid)) {
-        if (baseSave.type === BaseType.TRIBE || baseSave.type === BaseType.OUTPOST) {
+        // (Inferno-only, 19 December, the overnight hunt: services/anticheat/mr3Checks.ts)
+        if ((baseSave.type === BaseType.TRIBE || baseSave.type === BaseType.OUTPOST) && (testMode || (await mr3TakeoverAllowed(user, baseSave, body as Record<string, unknown>)))) {
           takeoverData = await takeoverCellMR3(baseSave, user, userSave);
         }
       } else if (baseSave.type === BaseType.TRIBE) {
@@ -552,7 +654,11 @@ export const baseSave: KoaController = async (ctx) => {
   if (saveData.over && isAttack && infernoOnlyConfig.enabled && isMr3BaseId(String(baseSave.baseid))) {
     const key = mr3AttackingKey(String(baseSave.baseid));
     if ((await redis.get(key).catch(() => null)) === String(user.userid)) await redis.del(key).catch(() => 0);
+    // (the overnight hunt: and this attack's note of who held it when it began: a finished attack takes nothing later)
+    await redis.del(`mr3:atkholder:${user.userid}:${baseSave.baseid}`, `mr3:paid:${user.userid}:${baseSave.baseid}`).catch(() => 0);
   }
+  // (and its army's notes (mr3Checks.ts), whatever yard: a later attack on it is judged by its own)
+  if (saveData.over && isAttack && infernoOnlyConfig.enabled) await clearMr3Army(user.userid, String(baseSave.baseid));
 
   const now = getCurrentDateTime();
 
@@ -616,4 +722,11 @@ const gauntletSpending = (loot: object): Record<string, number> => {
     if (Number.isFinite(value) && value < 0) spent[key] = Math.trunc(value);
   }
   return spent;
+};
+
+/** (Inferno-only) an attack save's `monsterupdate` entry for the attacker's main yard: its housing record, or null. */
+const mainMonsterUpdate = (update: unknown, mainBaseid: unknown): unknown => {
+  if (!Array.isArray(update)) return null;
+  const e = update.find((x) => x && typeof x === "object" && String((x as { baseid?: unknown }).baseid) === String(mainBaseid));
+  return e ? (e as { m?: unknown }).m ?? null : null;
 };

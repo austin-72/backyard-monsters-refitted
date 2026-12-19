@@ -311,6 +311,17 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         }
     }
 
+    /**
+     * (Inferno-only, 19 December, the overnight hunt: the range lists are kept by cell id across maps: after a home's
+     * move the old map's cells stayed in them, drawn again as the player's and "in reach" for the session) emptied when a
+     * new map is made (MapRoom3Data).
+     */
+    public static ioResetRanges(): void {
+        MapRoom3Cell.s_CellsInAttackRange = new Dictionary();
+        MapRoom3Cell.s_InAttackRangeOfCells = new Dictionary();
+        MapRoom3Cell.s_InRangeOfStrongholds = new Dictionary();
+    }
+
     public ClearData(): void {
         let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
         if (MapRoom3Cell.s_CellsInAttackRange.get(_loc1_) != null) {

@@ -65,6 +65,11 @@ export class IoMr3Bookmarks {
                 none.y = 6;
                 pane.content.addChild(none);
             }
+            // (the overnight hunt: the title's count follows the list as bookmarks are removed)
+            let tt: any = mc.getChildByName("ioMr3BookmarksTitle");
+            if (tt) {
+                tt.text = KEYS.Get("io_mr3_bm_title", { "v1": list.length, "v2": BookmarksManager.maxCustom });
+            }
             let rows: Bookmark[] = IoMr3Bookmarks.sorted(list);
             for (let i: int = 0; i < rows.length; i++) {
                 pane.content.addChild(IoMr3Bookmarks.row(rows[i], i, pane, win, (): void => {

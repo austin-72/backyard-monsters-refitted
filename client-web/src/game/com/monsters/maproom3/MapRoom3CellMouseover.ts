@@ -917,9 +917,25 @@ export class MapRoom3CellMouseover extends Sprite {
                     return;
                 }
                 GLOBAL.Message(KEYS.Get("io_mr3_abandon_done", { "v1": kind, "v2": x + ", " + y }));
-                // (the map made again from the server, as after a move, there: the yard's storage and the counters change too)
-                MapRoom3.ioFocus = new Point(x, y);
-                MapRoomManager.instance.ioMr3Moved();
+                // (the overnight hunt: the open map asks for the place and its neighbours again, and the counters drop by
+                // one; making the whole map again (as after a move) left the place drawn as still yours)
+                try {
+                    let held: any = GLOBAL._flags && GLOBAL._flags.io_mr3_held ? (typeof GLOBAL._flags.io_mr3_held == "string" ? JSON.parse(GLOBAL._flags.io_mr3_held) : GLOBAL._flags.io_mr3_held) : null;
+                    let t: int = (r.type | 0) as int;
+                    let key: string = t == EnumYardType.STRONGHOLD ? "s" : t == EnumYardType.RESOURCE ? "r" : "d";
+                    if (held && Number(held[key]) > 0) {
+                        held[key] = (Number(held[key]) | 0) - 1;
+                        GLOBAL._flags.io_mr3_held = held;
+                    }
+                } catch (e) {
+                }
+                if (MapRoom3.mapRoom3Window && MapRoomManager.instance.isOpen && MapRoomManager.instance.ioInMr3) {
+                    MapRoom3.mapRoom3Window.ioCloseCard();
+                    MapRoom3.mapRoom3Window.ioReloadAround(x, y, 2);
+                } else {
+                    MapRoom3.ioFocus = new Point(x, y);
+                    MapRoomManager.instance.ioMr3Moved();
+                }
             }, (): void => {
                 GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
             });

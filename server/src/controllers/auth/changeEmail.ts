@@ -1,3 +1,4 @@
+import "../../middleware/lazyRateStore.js";
 import bcrypt from "bcrypt";
 import JWT, { type SignOptions } from "jsonwebtoken";
 import { RateLimit } from "koa2-ratelimit";

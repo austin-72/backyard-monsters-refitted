@@ -386,6 +386,8 @@ export class popup_attackend extends popup_attackend_CLIP {
             return;
         }
         this.tTitle.htmlText = t[0];
+        // (19 December, the overnight hunt: a long title (Turkish) lost its end: one line, shrunk to fit)
+        GLOBAL.ioFitText(this.tTitle, 14);
         this.tMessage.htmlText = t[1];
         this.ioTallBox();
     }

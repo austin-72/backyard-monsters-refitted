@@ -5148,6 +5148,7 @@
     "io_attack_prot_main": "Main yard",
     "io_attack_prot_outpost": "Outpost",
     "io_attack_prot_ask": "Attack this yard? These yards of yours have monsters in range and may lose their damage protection: #v1#.",
+    "io_mr3_attack_prot_ask": "Attack anyway? Any attack ends your main yard's damage protection.",
     "io_welcome_back_reload": "Welcome back! Reloading…",
     "io_back_catchup": "Welcome back! Bringing your yard up to date…",
     "io_tot_title": "Trick or Treat!",

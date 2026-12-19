@@ -1,4 +1,5 @@
 import { mr3WildMoves } from "../../../services/maproom/v3/mr3Wild.js";
+import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
 import { z } from "zod";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
@@ -111,6 +112,9 @@ export const ioMr3CanAttackCtl: KoaController = async (ctx) => {
   }
   const { baseid } = parsed.data;
   const save = await postgres.em.findOne(Save, { baseid }, { fields: ["baseid", "type", "attackid", "attacks", "protected", "userid", "saveuserid"] as never });
+  // (the overnight hunt: one's own yard or place, and an id that is no place on Map Room 3, said here as the attack would)
+  if (save && Number(save.saveuserid) === user.userid) return refuse("That's yours.");
+  if (!save && !isMr3BaseId(baseid)) return refuse("That place isn't on your Map Room 3.");
   if (save && save.type !== BaseType.TRIBE) {
     try {
       await checkAttackTarget(save);
@@ -122,7 +126,11 @@ export const ioMr3CanAttackCtl: KoaController = async (ctx) => {
     const who = await redis.get(mr3AttackingKey(baseid)).catch(() => null);
     if (who && who !== String(user.userid)) return refuse("Someone else is attacking that place right now. Try again in a few minutes.");
   }
-  ctx.body = { error: 0, ok: 1, prot };
+  // (19 December, the overnight hunt: a player with no monsters was asked about their protection and the price, Shiny
+  // offered, before "You have no monsters": `nomon` 1 when the main yard houses none, for the game to say so first)
+  const housed = (user.save?.monsters as { housed?: Record<string, unknown> } | undefined)?.housed;
+  const nomon = housed && typeof housed === "object" && Object.values(housed).some((n) => (Array.isArray(n) ? n.length : Number(n) || 0) > 0) ? 0 : 1;
+  ctx.body = { error: 0, ok: 1, prot, nomon };
 };
 
 /** The world's structures, as one byte a cell (the same for every world: generateCells), made once. */
@@ -416,7 +424,7 @@ export const ioMr3RepairCtl: KoaController = async (ctx) => {
   }
   const state = await mr3Repair(user, x, y, how);
   ctx.status = Status.OK;
-  ctx.body = { error: 0, ...state, now: Math.floor(Date.now() / 1000), credits: Number(user.save?.credits) || 0 };
+  ctx.body = { error: 0, ...state, now: Math.floor(Date.now() / 1000), credits: state.credits ?? (Number(user.save?.credits) || 0) };
 };
 
 const AbandonSchema = z.object({ x: z.coerce.number().int().min(0).max(MapRoom3.WIDTH - 1), y: z.coerce.number().int().min(0).max(MapRoom3.HEIGHT - 1) });

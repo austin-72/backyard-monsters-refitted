@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { MovieClip } from "flash/display";
 import { MouseEvent, ProgressEvent } from "flash/events";
-import { BASE, GLOBAL, HOUSING, KEYS, LOGGER, LOGIN, MAPROOM, MapRoomManager, PLEASEWAIT, POPUPS, SOUNDS, TRIBES, TUTORIAL, URLLoaderApi, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, popup_truce, popup_truce_accept, popup_truce_sent } from "@game";
+import { BASE, GLOBAL, HOUSING, KEYS, LOGGER, LOGIN, MAPROOM, MapRoom3, MapRoomManager, PLEASEWAIT, POPUPS, SOUNDS, TRIBES, TUTORIAL, URLLoaderApi, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, popup_truce, popup_truce_accept, popup_truce_sent } from "@game";
 
 export class MAPROOM_INFERNO extends ASObject {
     public static _mc: MapRoom = null;
@@ -148,6 +148,20 @@ export class MAPROOM_INFERNO extends ASObject {
         MAPROOM_INFERNO._ioHomeSteps = 0;
         if (!GLOBAL.isMapOpen()) {
             GLOBAL.ShowMap(null, mr3 ? 3 : 1);
+        }
+        // (19 December, the overnight hunt: after a home's move: what happened said, and the cells round it asked for again)
+        let after: any = mr3 ? MapRoomManager.ioAfterOpen : null;
+        if (after) {
+            MapRoomManager.ioAfterOpen = null;
+            setTimeout((): void => {
+                if (after.msg) {
+                    GLOBAL.Message(String(after.msg));
+                }
+                let w: any = MapRoom3.mapRoom3Window;
+                if (w && after.x >= 0 && after.y >= 0) {
+                    w.ioReloadAround(after.x | 0, after.y | 0, 20);
+                }
+            }, 1500);
         }
     }
 

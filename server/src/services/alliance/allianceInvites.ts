@@ -146,7 +146,7 @@ export const getInviteMessages = async (user: User): Promise<InviteMessage[]> =>
   if (asking.length) {
     const rows: { saveuserid: number; n: string }[] = await postgres.em
       .getConnection()
-      .execute(`SELECT saveuserid, count(*) AS n FROM bym.save WHERE type = 'outpost' AND saveuserid IN (${asking.map(() => "?").join(", ")}) GROUP BY saveuserid`, asking);
+      .execute(`SELECT saveuserid, count(*) AS n FROM bym.save WHERE type = 'outpost' AND coalesce(mapversion, 2) <> 3 AND saveuserid IN (${asking.map(() => "?").join(", ")}) GROUP BY saveuserid`, asking);
     for (const r of rows) outpostCounts.set(Number(r.saveuserid), Number(r.n));
     const worldIds = [...new Set(players.filter((p) => asking.includes(p.userid)).map((p) => p.save?.worldid).filter((w): w is string => !!w))];
     worldNamesById = await worldNames(worldIds);

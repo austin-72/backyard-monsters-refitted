@@ -22,6 +22,7 @@ import { ioMr1CheckTarget } from "../../../../services/maproom/v1/ioMapRoom1.js"
 import { infernoOnlyConfig } from "../../../../config/InfernoOnlyConfig.js";
 import { createAttackLog } from "../../../../services/base/createAttackLog.js";
 import { updateResources, Operation } from "../../../../services/base/updateResources.js";
+import { flushWithFreshTotals, trackTotals } from "../../../../services/base/freshTotals.js";
 import { shinyLockedErr } from "../../../../errors/errors.js";
 import { MR1_TRIBE_IDS } from "../../../../game-data/tribes/v1/index.js";
 import { expireWildSave } from "./baseModeView.js";
@@ -77,10 +78,35 @@ export const mr3FarAttack = (userid: number, baseid: string): boolean => {
   return at !== undefined && Date.now() - at < 60000;
 };
 
-export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: BaseModeAttack) => {
+/**
+ * Inferno-only (19 December, the overnight hunt: "several out-of-reach MR3 attacks loaded at once are paid only once"):
+ * a paid Map Room 3 attack takes the player's own short lock (mr3:pay:<userid>) from its price check to its flush, sees
+ * the Shiny and resources the database holds then, and writes its price as a change on them (freshTotals): attack loads
+ * on different places run side by side (the yard lock is per target), and each wrote "start - one price".
+ */
+export const baseModeAttack = async (options: BaseModeAttack) => {
+  const held = { key: "" };
+  try {
+    return await baseModeAttackLocked(options, held);
+  } finally {
+    if (held.key) await redis.del(held.key).catch(() => 0);
+  }
+};
+
+export const mr3PayLock = async (userid: number): Promise<string> => {
+  const key = `mr3:pay:${userid}`;
+  for (let i = 0; i < 80; i++) {
+    if ((await redis.set(key, "1", "EX", "15", "NX").catch(() => "OK")) === "OK") return key;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw mr3Refusal("Another attack of yours is starting: try again in a moment.");
+};
+
+const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: BaseModeAttack, held: { key: string }) => {
   const userSave = user.save!;
   // (18 October, SUSPECTED-BUGS.md) an attack with no map version was recorded, and then failed with a 500
-  if (infernoOnlyConfig.enabled && !mapversion)
+  // (19 December, the overnight hunt: "mapversion=4 (or 2.5, -1) skips every range check": only Map Rooms 1, 2 and 3)
+  if (infernoOnlyConfig.enabled && ![MapRoomVersion.V1, MapRoomVersion.V2, MapRoomVersion.V3].includes(Number(mapversion)))
     throw new ClientSafeError({ message: "That attack request isn't valid (no map version).", status: Status.BAD_REQUEST, data: {}, isClientFriendly: true });
   let save: Save | null = null;
 
@@ -95,6 +121,9 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
     if (!save) save = await tribeSaveHandler(baseid, mapversion, userSave.worldid, user);
   }
 
+  // (19 December, the overnight hunt: a Map Room 3 place with nothing there: said, not a 500)
+  if (!save && infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3)
+    throw new ClientSafeError({ message: "There's nothing there to attack any more. Close the map and open it again.", status: Status.CONFLICT, data: {}, isClientFriendly: true });
   if (!save) throw new Error(`Save not found for baseid: ${baseid}`);
 
   const practice = await isTestMode(user);
@@ -143,6 +172,14 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
               ? `The price went up to ${asked.toLocaleString("en-US")} shiny since you looked: open the place again to see it.`
               : `The price went up to ${asked.toLocaleString("en-US")} each since you looked: open the place again to see it.`,
           );
+        // (the overnight hunt: one paid attack of the player's at a time, on what the database holds now)
+        held.key = await mr3PayLock(user.userid);
+        const fresh = (await postgres.em.getConnection().execute(`SELECT credits, resources FROM bym.save WHERE basesaveid = ?`, [userSave.basesaveid])) as { credits: number; resources: unknown }[];
+        if (fresh[0]) {
+          userSave.credits = Number(fresh[0].credits) || 0;
+          if (fresh[0].resources && typeof fresh[0].resources === "object") userSave.resources = { ...(userSave.resources ?? {}), ...(fresh[0].resources as object) } as typeof userSave.resources;
+        }
+        trackTotals(userSave);
         if (mr3PayShiny) {
           if (isShinyLocked(user)) throw shinyLockedErr();
           if ((Number(userSave.credits) || 0) < mr3Price.shiny) throw mr3Refusal(`Attacking that yard costs ${mr3Price.shiny} shiny.`);
@@ -197,6 +234,8 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
         throw mr3Refusal("Someone else is attacking that place right now. Try again in a few minutes.");
       await redis.set(key, String(user.userid), "EX", String(ATTACK_TIMEOUT)).catch(() => null);
     }
+    // (when this attack began: its saves renew the lock only within an attack's length: baseSave)
+    await redis.set(`mr3:atkbegan:${user.userid}:${save.baseid}`, String(getCurrentDateTime()), "EX", "7200").catch(() => null);
   }
 
   // (Inferno-only, 18 December, the pre-launch list's #5, "sure, fix": who held a Map Room 3 place when this attack on it
@@ -267,8 +306,12 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
 
   // Handle attack cost for MR3 attack range
   // (Inferno-only: the server's own price, checked above; what the game sends only says resources or shiny)
+  // (19 December, the overnight hunt: "a paid MR3 attack load asked again (the game's own retry when an answer is lost)
+  // is charged again": one payment for one attack, noted until it ends (baseSave clears it) or its 7 minutes are up)
+  const paidKey = `mr3:paid:${user.userid}:${save.baseid}`;
+  const paidAlready = ioMr3 && !practice && mr3Price !== null && mr3Price.past > 0 && Boolean(await redis.exists(paidKey).catch(() => false));
   if (ioMr3) {
-    if (mr3Price && mr3Price.past > 0) {
+    if (mr3Price && mr3Price.past > 0 && !paidAlready) {
       if (mr3PayShiny) userSave.credits = Math.max(0, (Number(userSave.credits) || 0) - mr3Price.shiny);
       else updateResources({ r1: mr3Price.each, r2: mr3Price.each, r3: mr3Price.each, r4: mr3Price.each }, userSave.resources!, Operation.SUBTRACT);
     }
@@ -299,7 +342,10 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   if (!isMR1Tribe) postgres.em.persist(save);
 
   postgres.em.persist(userSave);
-  await postgres.em.flush();
+  // (the overnight hunt: a paid MR3 attack's price written as a change on what the database holds: freshTotals)
+  if (held.key) await flushWithFreshTotals(postgres.em, [userSave]);
+  else await postgres.em.flush();
+  if (held.key && !paidAlready) await redis.set(paidKey, "1", "EX", String(ATTACK_TIMEOUT)).catch(() => null);
 
   // Create an attack log and update neighbour attack counters
   if (save.type !== BaseType.TRIBE) {

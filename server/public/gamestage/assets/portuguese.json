@@ -5148,6 +5148,7 @@
     "io_attack_prot_main": "Base principal",
     "io_attack_prot_outpost": "Posto avançado",
     "io_attack_prot_ask": "Atacar esta base? Estas bases suas têm monstros ao alcance e podem perder a proteção: #v1#.",
+    "io_mr3_attack_prot_ask": "Atacar mesmo assim? Qualquer ataque acaba com a proteção da sua base principal.",
     "io_welcome_back_reload": "Bem-vindo de volta! Recarregando…",
     "io_back_catchup": "Bem-vindo de volta! Atualizando seu quintal…",
     "io_tot_title": "Doces ou travessuras!",

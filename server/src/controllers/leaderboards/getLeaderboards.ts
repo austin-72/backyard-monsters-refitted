@@ -121,7 +121,7 @@ export const getLeaderboards: KoaController = async (ctx) => {
         JOIN (
             SELECT s.userid, COUNT(*) AS outpost_count
             FROM bym.save s
-            WHERE s.type = 'outpost' AND s.worldid = ?${notHidden("s.userid")}
+            WHERE s.type = 'outpost' AND coalesce(s.mapversion, 2) <> 3 AND s.worldid = ?${notHidden("s.userid")}
             GROUP BY s.userid
         ) AS sub ON u.userid = sub.userid
         ORDER BY sub.outpost_count DESC

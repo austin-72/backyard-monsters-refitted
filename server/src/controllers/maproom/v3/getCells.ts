@@ -65,6 +65,121 @@ const CELL_SAVE_FIELDS = [
   "save.attacks",
 ] as const;
 
+/** A cell row, with its yard's fields the cells' handlers read (as the entity query's CELL_SAVE_FIELDS). */
+type RawCell = {
+  cellid: number;
+  baseid: string;
+  map_version: number;
+  uid: number;
+  x: number;
+  y: number;
+  base_type: number;
+  terrainHeight: number;
+  destroyed_at: Date | null;
+  save?: { basesaveid: number; damage: number; destroyed: number; level: number; protected: number; points: string; basevalue: string; attackid: number; attacks: unknown[] };
+};
+
+const jsonList = (v: unknown): unknown[] => {
+  if (Array.isArray(v)) return v;
+  if (typeof v === "string") {
+    try {
+      const o = JSON.parse(v);
+      return Array.isArray(o) ? o : [];
+    } catch {
+      return [];
+    }
+  }
+  return [];
+};
+
+/** Inferno-only (the overnight hunt): the cells in the boxes and their yards, as plain rows (one per cell). */
+const rawCells = async (worldid: string, xr: [number, number][], yr: [number, number][]) => {
+  const parts: string[] = [];
+  const params: unknown[] = [worldid];
+  for (const [x0, x1] of xr) for (const [y0, y1] of yr) {
+    parts.push("(c.x BETWEEN ? AND ? AND c.y BETWEEN ? AND ?)");
+    params.push(x0, x1, y0, y1);
+  }
+  if (!parts.length) return [] as unknown as Awaited<ReturnType<typeof findCells>>;
+  const rows = (await postgres.em.getConnection().execute(
+    `SELECT c.cellid, c.baseid, c.map_version, c.uid, c.x, c.y, c.base_type, c.terrain_height, c.destroyed_at,
+            s.basesaveid, s.damage, s.destroyed, s.level, s.protected, s.points, s.basevalue, s.attackid, s.attacks
+       FROM bym.world_map_cell c
+       LEFT JOIN bym.save s ON s.cell_cellid = c.cellid
+      WHERE c.world_id = ? AND c.map_version = ${MapRoomVersion.V3} AND (${parts.join(" OR ")})
+      ORDER BY c.cellid, s.basesaveid`,
+    params,
+  )) as Record<string, unknown>[];
+  const out: RawCell[] = [];
+  let last = -1;
+  for (const r of rows) {
+    const id = Number(r.cellid);
+    if (id === last) continue;
+    last = id;
+    const cell: RawCell = {
+      cellid: id,
+      baseid: String(r.baseid ?? ""),
+      map_version: Number(r.map_version),
+      uid: Number(r.uid) || 0,
+      x: Number(r.x),
+      y: Number(r.y),
+      base_type: Number(r.base_type) || 0,
+      terrainHeight: Number(r.terrain_height) || 0,
+      destroyed_at: r.destroyed_at ? new Date(r.destroyed_at as string) : null,
+    };
+    if (r.basesaveid !== null && r.basesaveid !== undefined) {
+      cell.save = {
+        basesaveid: Number(r.basesaveid),
+        damage: Number(r.damage) || 0,
+        destroyed: Number(r.destroyed) || 0,
+        level: Number(r.level) || 0,
+        protected: Number(r.protected) || 0,
+        points: String(r.points ?? "0"),
+        basevalue: String(r.basevalue ?? "0"),
+        attackid: Number(r.attackid) || 0,
+        attacks: jsonList(r.attacks),
+      };
+    }
+    out.push(cell);
+  }
+  return out as unknown as Awaited<ReturnType<typeof findCells>>;
+};
+
+/** (only its type: the entity query rawCells stands in for) */
+const findCells = (worldid: string) =>
+  postgres.em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3 }, { populate: ["save"], fields: CELL_SAVE_FIELDS });
+
+/** Inferno-only (the overnight hunt): the cells' owners and their main yards' fields, as plain rows. */
+const rawOwners = async (ids: number[]) => {
+  if (!ids.length) return [] as unknown as Awaited<ReturnType<typeof findOwners>>;
+  const rows = (await postgres.em.getConnection().execute(
+    `SELECT u.userid, u.username, u.pic_square, u.alliance_id, s.basesaveid, s.points, s.basevalue, s.protected, s.damage, s.attackid, s.attacks
+       FROM bym."user" u LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
+      WHERE u.userid IN (${ids.map(() => "?").join(",")})`,
+    ids,
+  )) as Record<string, unknown>[];
+  return rows.map((r) => ({
+    userid: Number(r.userid),
+    username: String(r.username ?? ""),
+    pic_square: (r.pic_square as string | null) ?? "",
+    alliance_id: r.alliance_id === null || r.alliance_id === undefined ? null : Number(r.alliance_id),
+    save:
+      r.basesaveid === null || r.basesaveid === undefined
+        ? null
+        : {
+            basesaveid: Number(r.basesaveid),
+            points: String(r.points ?? "0"),
+            basevalue: String(r.basevalue ?? "0"),
+            protected: Number(r.protected) || 0,
+            damage: Number(r.damage) || 0,
+            attackid: Number(r.attackid) || 0,
+            attacks: jsonList(r.attacks),
+          },
+  })) as unknown as Awaited<ReturnType<typeof findOwners>>;
+};
+
+const findOwners = (ids: number[]) => postgres.em.find(User, { userid: { $in: ids } }, { populate: ["save"], fields: CELL_OWNER_FIELDS });
+
 /**
  * Fields loaded off the requesting player's own save.
  */
@@ -168,15 +283,20 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     const yRanges = wrappedRanges(coordsList.map((c) => c.y), MapRoom3.HEIGHT, pad);
     const boxes = xRanges.flatMap(([x0, x1]) => yRanges.map(([y0, y1]) => ({ x: { $gte: x0, $lte: x1 }, y: { $gte: y0, $lte: y1 } })));
 
-    const dbCells = await postgres.em.find(
-      WorldMapCell,
-      {
-        world: worldid,
-        map_version: MapRoomVersion.V3,
-        $or: boxes,
-      },
-      { populate: ["save"], fields: CELL_SAVE_FIELDS },
-    );
+    // (Inferno-only, 19 December, the overnight hunt's performance report: "getcells is CPU-bound: most of a dense
+    // batch's cost is MikroORM hydration": the cells and their yards read as plain rows, the fields the cells' handlers
+    // read, by one query (11-22 ms of entities for 150 rows was 1-4 ms of SQL))
+    const dbCells = infernoOnlyConfig.enabled
+      ? await rawCells(worldid, xRanges, yRanges)
+      : await postgres.em.find(
+          WorldMapCell,
+          {
+            world: worldid,
+            map_version: MapRoomVersion.V3,
+            $or: boxes,
+          },
+          { populate: ["save"], fields: CELL_SAVE_FIELDS },
+        );
 
     // Player-owned cells take priority over tribe outposts at the same coordinate.
     const dbCellsByCoord = new Map<string, (typeof dbCells)[number]>();
@@ -234,10 +354,12 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     const ownerIds = [...new Set(dbCells.map((cell) => cell.uid).filter(Boolean))];
 
     const [ownersList, lastSeenMap] = await Promise.all([
-      postgres.em.find(User, { userid: { $in: ownerIds } }, {
-        populate: ["save"],
-        fields: CELL_OWNER_FIELDS,
-      }),
+      infernoOnlyConfig.enabled
+        ? rawOwners(ownerIds)
+        : postgres.em.find(User, { userid: { $in: ownerIds } }, {
+            populate: ["save"],
+            fields: CELL_OWNER_FIELDS,
+          }),
       getLastSeen(ownerIds, BaseType.MAIN),
     ]);
 

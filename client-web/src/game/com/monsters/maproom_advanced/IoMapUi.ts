@@ -274,11 +274,12 @@ export class IoMapUi extends ASObject {
      * A check box with its label, and a coloured dot before the label when dotColour is given. Clicking
      * anywhere on it flips it and calls onChange(checked).
      */
-    public static checkbox(text: string, checked: boolean, onChange: Function, width: int, dotColour: int = -1): MovieClip {
+    public static checkbox(text: string, checked: boolean, onChange: Function, width: int, dotColour: int = -1, ink: int = -1): MovieClip {
         let c: MovieClip = null;
         let draw: Function = null;
         c = new MovieClip();
-        let t: TextField = IoMapUi.label(text, 11, IoMapUi.INK, false, (width - (dotColour >= 0 ? 34 : 20)) | 0);
+        // (19 December, the overnight hunt: an ink of its own for a dark panel (Map Room 3's held list): the dark one was unreadable there)
+        let t: TextField = IoMapUi.label(text, 11, ink >= 0 ? ink : IoMapUi.INK, false, (width - (dotColour >= 0 ? 34 : 20)) | 0);
         draw = (): void => {
             let g: Graphics = c.graphics;
             g.clear();

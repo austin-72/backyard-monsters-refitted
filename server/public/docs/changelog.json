@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-12-19",
-      "headline": "Learn how Map Room 3 works before it opens, and the leaderboards' MR3 tab shows each player's alliance",
+      "headline": "Learn how Map Room 3 works before it opens, the leaderboards' MR3 tab shows each player's alliance, and Map Room 2's Heal all works again",
       "items": [
         {
           "area": "Map",
@@ -15,6 +15,26 @@
           "area": "Leaderboards",
           "title": "The MR3 tab",
           "text": "The leaderboards' MR3 tab shows each player's alliance, and Find stays on the tab when the player you look for is on it."
+        },
+        {
+          "area": "Outposts",
+          "title": "Heal all on Map Room 2",
+          "text": "Map Room 2's Heal all for your outposts works again."
+        },
+        {
+          "area": "Map",
+          "title": "Jump to a place",
+          "text": "In Map Room 3's Jump box, Tab moves between the two boxes and only numbers can be typed."
+        },
+        {
+          "area": "Interface",
+          "title": "Player cards and the MR3 tab",
+          "text": "A player's card in the chat name menu shows their Map Room 3 home and places, and the leaderboards' MR3 tab fits its Resource outposts heading in every language."
+        },
+        {
+          "area": "Quests",
+          "title": "Map Room 3 bookmarks count",
+          "text": "Places bookmarked on Map Room 3 count toward the bookmark quests."
         }
       ]
     },

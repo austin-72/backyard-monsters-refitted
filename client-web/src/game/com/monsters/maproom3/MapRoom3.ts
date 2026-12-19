@@ -117,6 +117,12 @@ export class MapRoom3 extends ASObject implements IMapRoom {
                 this.ioCachedOpen = false;
                 return false;
             }
+            // (19 December, the overnight hunt: open already on the copy's map, the old home stayed the player's (Find My
+            // Yard, reach) until its cells were asked for again: Map Room 3 opened again from the server, as after a move)
+            setTimeout((): void => {
+                MapRoomManager.instance.ioMr3Moved();
+            }, 0);
+            return true;
         }
         let fresh: any = serverData.io_bookmarks || {};
         let changed: boolean = JSON.stringify(fresh) != JSON.stringify(this.m_CurrentBookmarkData || {});

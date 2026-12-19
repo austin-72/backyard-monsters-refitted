@@ -1,3 +1,4 @@
+import { raw } from "@mikro-orm/core";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { Save } from "../../../database/models/save.model.js";
@@ -92,7 +93,10 @@ export const joinOrCreateWorld = async (
   if (!relocate && save.worldid === world.uuid) return;
   // A relocation follows leaveWorld, which took the player off their old world's count: they count on
   // the new one (the count was only ever made smaller by relocating).
-  world.playerCount += 1;
+  // (19 December, the overnight hunt's performance report: "World player_count loses increments when players join at
+  // the same time": each wrote its copy + 1; an existing world's count is raised by one SQL update now)
+  if (shuffledWorlds.length > 0) await em.nativeUpdate(World, { uuid: world.uuid }, { playerCount: raw("player_count + 1") });
+  else world.playerCount += 1;
 
   save.usemap = 1;
   save.worldid = world.uuid;

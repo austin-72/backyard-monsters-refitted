@@ -1,3 +1,4 @@
+import "../../middleware/lazyRateStore.js";
 import bcrypt from "bcrypt";
 import { RateLimit } from "koa2-ratelimit";
 import type { Context } from "koa";

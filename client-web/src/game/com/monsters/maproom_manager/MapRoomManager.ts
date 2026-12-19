@@ -38,6 +38,9 @@ export class MapRoomManager extends ASObject {
     private ioMr2Version: int;
     /** After an attack from Map Room 3: home, then Map Room 3 again (MAPROOM_INFERNO.ioHomeStep). */
     public ioOpenMr3WhenHome: boolean;
+    /** (19 December, the overnight hunt) said, and the map round it asked for again, once Map Room 3 is open again after a
+     * home's move (IoRelocate): the yard's reload cleared the message, and the old home could stay drawn. */
+    public static ioAfterOpen: any = null;
 
     /** Map Room 3's window is the current map. */
     public get ioInMr3(): boolean {

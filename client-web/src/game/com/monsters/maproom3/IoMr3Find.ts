@@ -5,7 +5,7 @@ import { Event, KeyboardEvent, MouseEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { TextField } from "flash/text";
 import { getTimer } from "flash/utils";
-import { IoQuests, ALLIANCES, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Window, MapRoomManager, URLLoaderApi, IoMr3Stance } from "@game";
+import { IoQuests, ALLIANCES, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Window, MapRoomManager, URLLoaderApi, IoMr3Stance, IoMr3Wrap } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's Find, as
@@ -158,14 +158,12 @@ export class IoMr3Find extends Sprite {
         // a place: "123,45" (or "123 45")
         let m: any = /^(\d{1,3})\s*[,; ]\s*(\d{1,3})$/.exec(q);
         if (m) {
-            if (enter && MapRoom3.mapRoom3Window) {
-                MapRoom3.mapRoom3Window.ioGoTo(new Point(Number(m[1]), Number(m[2])), true);
-            }
             // (17 December night: the place typed, with Go, until Enter: the box stood empty, as if nothing was found; a
-            // place past the map's edge is shown where it goes)
-            let p: Point = new Point(Number(m[1]), Number(m[2]));
-            if (MapRoom3.mapRoom3Window) {
-                p = MapRoom3.mapRoom3Window.ioClamp(p);
+            // place past the map's edge is shown where it goes. 19 December, the overnight hunt: the map wraps round, so
+            // where Enter goes and what the row says (and its Go) are the same place: 500,500 is 100,100)
+            let p: Point = new Point(IoMr3Wrap.x(Number(m[1])) | 0, IoMr3Wrap.y(Number(m[2])) | 0);
+            if (enter && MapRoom3.mapRoom3Window) {
+                MapRoom3.mapRoom3Window.ioGoTo(new Point(p.x, p.y), true);
             }
             this.show([{ "n": "X " + p.x + "  Y " + p.y, "t": "", "c": 0xD8A84A, "x": p.x, "y": p.y, "h": 0, "ioPlace": true }], "");
             return;

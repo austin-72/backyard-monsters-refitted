@@ -473,6 +473,16 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
   v.referrals = Number(friends[0]?.n ?? 0);
 
   v.bookmarks = Number(json((user as unknown as { bookmarks?: unknown }).bookmarks).mbms ?? 0) || 0;
+  // (Inferno-only, 19 December, the overnight hunt: Map Room 3's bookmarks are kept apart (io_mr3_bookmarks) and didn't
+  // count) added in: every place in its lists
+  if (infernoOnlyConfig.enabled) {
+    const mr3 = await sql<{ n: string | null }>(
+      `SELECT (SELECT coalesce(sum(jsonb_array_length(v)), 0) FROM jsonb_each(io_mr3_bookmarks) e(k, v) WHERE jsonb_typeof(v) = 'array') AS n FROM bym."user" WHERE userid = ? AND jsonb_typeof(io_mr3_bookmarks) = 'object'`,
+      [userid],
+      em
+    ).catch(() => [] as { n: string | null }[]);
+    v.bookmarks += Number(mr3[0]?.n ?? 0) || 0;
+  }
 
   // The Pit's values, kept while the player's bets are as they were (fps pass, 11 October: worked out from every
   // bet each time the book was read or an event came, 160 ms for a player with 18,000 bets, more as they bet)

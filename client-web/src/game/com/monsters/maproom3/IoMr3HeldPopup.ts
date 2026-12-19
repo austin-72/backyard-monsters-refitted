@@ -159,7 +159,7 @@ export class IoMr3HeldPopup {
             IoMr3HeldPopup.s_attention = v;
             win.close();
             IoMr3HeldPopup.open(kind, all);
-        }, 260);
+        }, 260, -1, 0xF2E6D0);
         tick.name = "ioMr3HeldAttention";
         tick.x = left;
         tick.y = below;

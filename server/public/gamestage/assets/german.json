@@ -5148,6 +5148,7 @@
     "io_attack_prot_main": "Hauptgarten",
     "io_attack_prot_outpost": "Außenposten",
     "io_attack_prot_ask": "Diesen Garten angreifen? Diese Gärten von dir haben Monster in Reichweite und verlieren vielleicht ihren Schadensschutz: #v1#.",
+    "io_mr3_attack_prot_ask": "Trotzdem angreifen? Jeder Angriff beendet den Schadensschutz deines Hauptgartens.",
     "io_welcome_back_reload": "Willkommen zurück! Lade neu…",
     "io_back_catchup": "Willkommen zurück! Dein Garten wird auf den neuesten Stand gebracht…",
     "io_tot_title": "Süßes oder Saures!",

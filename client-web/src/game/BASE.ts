@@ -979,7 +979,10 @@ export class BASE extends ASObject {
             terrainType = "lava";
             // Inferno-only (hell-yard-grounds): outposts and wild monster yards stand on the ground of their map
             // cell's height (bone fields, netherrack, black rock); main yards keep the lava ground
-            if (GLOBAL.INFERNO_ONLY && !MapRoomManager.instance.isInMapRoom3 && GLOBAL._currentCell instanceof MapRoomCell && (BASE.isOutpostOrInfernoOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
+            // (19 December, the overnight hunt: not for a replay, whose ground is its own (below): a Map Room 3 place's
+            // replay stood on the last Map Room 2 cell's ground)
+            let ioReplayed: boolean = GLOBAL.INFERNO_ONLY && !!(answer || BASE.loadObject || {}).io_replay_view;
+            if (GLOBAL.INFERNO_ONLY && !ioReplayed && !MapRoomManager.instance.isInMapRoom3 && GLOBAL._currentCell instanceof MapRoomCell && (BASE.isOutpostOrInfernoOutpost || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMATTACK || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
                 terrainType = (as3.as(GLOBAL._currentCell, MapRoomCell)).ioYardGround || "lava";
             }
             // Inferno-only (1 December, 72's #78: "replay is showing the wrong underhall and yard background"): a replay's
@@ -5380,7 +5383,9 @@ export class BASE extends ASObject {
         if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
             _loc8_ = 1;
             while (_loc8_ < 5) {
-                if (MapRoomManager.instance.isInMapRoom2 && !BASE.usesInfernoBackend) {
+                // (Inferno-only, 19 December, the overnight hunt: with Map Room 3 open too: the yard's storage alone was
+                // counted and saved then, the outposts' and places' left out)
+                if ((MapRoomManager.instance.isInMapRoom2 || (GLOBAL.INFERNO_ONLY && MapRoomManager.instance.isInMapRoom3)) && !BASE.usesInfernoBackend) {
                     // (Inferno-only, 14 November: Hoarder's Seal on the outposts' share too, as on the yard's above)
                     GLOBAL._resources["r" + _loc8_ + "max"] = GLOBAL._yardResources["r" + _loc8_ + "max"] + Math.floor(GLOBAL._mapOutpost.length * GLOBAL._outpostCapacity.Get() * (GLOBAL.INFERNO_ONLY && IoDevil.ownYard() ? IoDevil.mul("storage") : 1));
                     // (Inferno-only, 15 December: and Map Room 3's resource cells' storage, BASE.ioMr3Storage)

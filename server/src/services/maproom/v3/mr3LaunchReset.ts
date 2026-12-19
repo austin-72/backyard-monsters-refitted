@@ -49,7 +49,7 @@ export const mr3LaunchReset = async (by = "timer"): Promise<Record<string, numbe
   const wild = await sql(`DELETE FROM bym.io_mr3_wild RETURNING 1`).catch(() => []);
   await reloadMr3Wild().catch((err) => logger.error(`MR3 reset: wild yards not reloaded: ${err}`));
   let keys = 0;
-  for (const pattern of ["mr3:bank:*", "mr3:moved:*", "mr3:atkholder:*", "mr3:home:*", "mr3:homes:*", "mr3:movelock:*", "mr3:takeover:*", "relocated:mr3:*"]) {
+  for (const pattern of ["mr3:bank:*", "mr3:moved:*", "mr3:atkholder:*", "mr3:home:*", "mr3:homes:*", "mr3:movelock:*", "mr3:takeover:*", "relocated:mr3:*", "mr3:pending:*", "mr3:attacking:*", "mr3:paid:*", "mr3:pricecap:*", "mr3:pay:*", "mr3:atkbegan:*", "mr3:atkarmy:*", "mr3:catfar:*", "mr3:repairnow:*", "mr3:atkhoused:*", "mr3:spent:*", "loot:tribe:*"]) {
     let cursor = "0";
     do {
       const [next, found] = (await redis.scan(cursor, "MATCH", pattern, "COUNT", 500)) as [string, string[]];

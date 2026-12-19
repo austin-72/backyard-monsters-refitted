@@ -627,7 +627,15 @@ export class IoWelcomeBack {
     /** Asks for the last two hours, in a yard of the player's own, with outposts, not loading. */
     private static watchAsk(): void {
         let home: boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD || GLOBAL.mode == GLOBAL.e_BASE_MODE.IBUILD;
-        if (!home || BASE._loading || GLOBAL._catchup || !LOGIN.token || !MapRoomManager.instance.isInMapRoom2 || !GLOBAL._mapOutpost || GLOBAL._mapOutpost.length == 0) {
+        // (19 December, the overnight hunt: Map Room 3 places held count too: a player with only those was never told)
+        let held: any = null;
+        try {
+            held = GLOBAL._flags && GLOBAL._flags.io_mr3_held ? (typeof GLOBAL._flags.io_mr3_held == "string" ? JSON.parse(GLOBAL._flags.io_mr3_held) : GLOBAL._flags.io_mr3_held) : null;
+        } catch (e) {
+            held = null;
+        }
+        let mr3Held: boolean = held != null && ((held.s | 0) + (held.r | 0) + (held.d | 0)) > 0;
+        if (!home || BASE._loading || GLOBAL._catchup || !LOGIN.token || !MapRoomManager.instance.isInMapRoom2 || ((!GLOBAL._mapOutpost || GLOBAL._mapOutpost.length == 0) && !mr3Held)) {
             return;
         }
         new URLLoaderApi().load(GLOBAL.serverUrl + "attacklogs/game", [["recent", 1]], (r: any): void => {

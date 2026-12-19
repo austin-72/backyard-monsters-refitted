@@ -122,6 +122,42 @@ const devilStorage = () => {
 };
 
 /**
+ * Inferno-only (19 December, the overnight hunt: "the out-of-reach price is a share of the storage the client last
+ * reported"): the least the main yard can store of one resource, from what the server holds itself: 10,000, its silos
+ * at their levels, and its outposts' share, with no Improved Packing or Devil's Contract (both only add). Never more
+ * than the real capacity, so a price never goes over the game's share; a capacity the game writes lower than it is
+ * (r1max = 1) no longer makes far attacks almost free.
+ */
+export const storageFloor = async (userid: number): Promise<number> => {
+  const p = buildingProps();
+  const silo = p?.main[STORAGE_TYPE];
+  try {
+    const rows = (await postgres.em.getConnection().execute(
+      // (only Map Room 2's outposts: a Map Room 3 place's yard is an outpost too, and adds its own storage, mr3StorageOf)
+      `SELECT buildingdata, (SELECT count(*) FROM bym.save o WHERE o.saveuserid = ? AND o.type = ? AND NOT (length(o.baseid::text) = 15 AND o.baseid::text LIKE '3%')) AS outposts FROM bym.save WHERE userid = ? AND type = ? LIMIT 1`,
+      [userid, BaseType.OUTPOST, userid, BaseType.MAIN],
+      "all",
+    )) as { buildingdata: unknown; outposts: string }[];
+    const row = rows[0];
+    if (!row) return BASE_STORAGE;
+    const bd = parseObject(row.buildingdata) ?? {};
+    let silos = 0;
+    if (silo?.capacity?.length) {
+      for (const b of Object.values(bd)) {
+        if (!b || typeof b !== "object" || String((b as { t?: unknown }).t) !== STORAGE_TYPE) continue;
+        const level = Math.max(1, Math.min(silo.capacity.length, Math.floor(Number((b as { l?: unknown }).l) || 1)));
+        silos += Number(silo.capacity[level - 1]) || 0;
+      }
+    }
+    const perOutpost = Number(infernoOnlyConfig.outpostCapacity) || Number(p?.outpostCapacity) || 0;
+    const mr3 = await mr3StorageOf(userid).catch(() => 0);
+    return BASE_STORAGE + silos + (Number(row.outposts) || 0) * perOutpost + (Number(mr3) || 0);
+  } catch {
+    return BASE_STORAGE;
+  }
+};
+
+/**
  * The most any of this player's yards can store of one resource, as the game works it out (BASE.CalcResources): the
  * yard's (10,000 and every silo at its best) × Improved Packing, and each outpost's share (io_outpost_capacity), both ×
  * the Devil's Contract's storage. Each player's own outposts: some hold over a thousand, billions of storage.

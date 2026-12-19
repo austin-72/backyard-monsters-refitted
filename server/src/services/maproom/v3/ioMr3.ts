@@ -1,5 +1,5 @@
 import { mr3WildEvict } from "./mr3Wild.js";
-import { storageCeiling } from "../../anticheat/saveChecks.js";
+import { storageCeiling, storageFloor } from "../../anticheat/saveChecks.js";
 import { RequestContext } from "@mikro-orm/core";
 import { logger } from "../../../utils/logger.js";
 import { postgres, redis } from "../../../server.js";
@@ -22,6 +22,7 @@ import { mr3CellTribe } from "./mr3Tribes.js";
 import { calculateStructureLevel } from "./calculateStructureLevel.js";
 import { getDefenderCoords } from "./getDefenderCoords.js";
 import { relocated, relocateWait, relocateWaitText } from "../relocateLimit.js";
+import { withYardLock } from "../yardLock.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { placeDamage, repairsDoneBy } from "./mr3Repair.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
@@ -143,16 +144,77 @@ const nearPlace = (ok: (x: number, y: number) => boolean, cx: number, cy: number
  * players meet; 7 to 16 cells off (just past the closest a home may be, about one reach), wider if crowded; anywhere
  * when the map has no one yet. `near` (a move next to a chosen place or player) comes first.
  */
+/**
+ * Inferno-only (19 December, the overnight hunt's performance report: "the opening rush: first-time MR3 homes are placed
+ * one at a time per world; ~200 at once takes 19 s"): each placement read every home and every Map Room 3 cell of the
+ * world and tested each candidate against every home. Now the world's cells are kept a few seconds between the
+ * placements of a rush (each new home added as it is placed; placeHome checks the cell itself before writing), and the
+ * homes are bucketed by area so a candidate is tested against the homes near it only.
+ */
+type HomeIndex = { at: number; homes: { x: number; y: number; uid: number }[]; byKey: Map<number, { base_type: number; uid: number }> };
+const homeIndexes = new Map<string, HomeIndex>();
+const HOME_INDEX_MS = 3000;
+
+const homeIndex = async (worldid: string): Promise<HomeIndex> => {
+  const kept = homeIndexes.get(worldid);
+  if (kept && Date.now() - kept.at < HOME_INDEX_MS) return kept;
+  const em = postgres.em.fork();
+  const taken = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3 }, { fields: ["x", "y", "base_type", "uid"] });
+  const index: HomeIndex = {
+    at: Date.now(),
+    homes: taken.filter((c) => c.base_type === EnumYardType.PLAYER && Number(c.uid) > 0).map((c) => ({ x: c.x, y: c.y, uid: Number(c.uid) })),
+    byKey: new Map(taken.map((c) => [cellKey(c.x, c.y), { base_type: c.base_type, uid: Number(c.uid) || 0 }])),
+  };
+  homeIndexes.set(worldid, index);
+  if (homeIndexes.size > 50) for (const [k, v] of homeIndexes) if (Date.now() - v.at > HOME_INDEX_MS) homeIndexes.delete(k);
+  return index;
+};
+
+/** A home just placed (or moved) noted in the world's kept index, so the rush's next placement sees it. */
+const noteHome = (worldid: string, uid: number, x: number, y: number, from: { x: number; y: number } | null = null) => {
+  const index = homeIndexes.get(worldid);
+  if (!index) return;
+  index.homes = index.homes.filter((h) => h.uid !== uid);
+  if (from) index.byKey.delete(cellKey(from.x, from.y));
+  index.homes.push({ x, y, uid });
+  index.byKey.set(cellKey(x, y), { base_type: EnumYardType.PLAYER, uid });
+};
+
+/** "No home closer than MIN_PLAYER_DISTANCE": the homes bucketed by area (the map wrapping round). */
+const homeSpacing = (homes: { x: number; y: number }[]) => {
+  const B = MIN_PLAYER_DISTANCE;
+  const nx = Math.ceil(MapRoom3.WIDTH / B);
+  const ny = Math.ceil(MapRoom3.HEIGHT / B);
+  const buckets = new Map<number, { x: number; y: number }[]>();
+  for (const h of homes) {
+    const k = Math.floor(h.y / B) * nx + Math.floor(h.x / B);
+    const list = buckets.get(k);
+    if (list) list.push(h);
+    else buckets.set(k, [h]);
+  }
+  return (x: number, y: number): boolean => {
+    const bx = Math.floor(x / B);
+    const by = Math.floor(y / B);
+    for (let dy = -2; dy <= 2; dy++) {
+      for (let dx = -2; dx <= 2; dx++) {
+        const list = buckets.get((((by + dy) % ny) + ny) % ny * nx + ((((bx + dx) % nx) + nx) % nx));
+        if (list && list.some((h) => getHexDistance(h.x, h.y, x, y) < MIN_PLAYER_DISTANCE)) return false;
+      }
+    }
+    return true;
+  };
+};
+
 const findHomePlace = async (worldid: string, notUser: number, near: { x: number; y: number; maxR?: number } | null = null): Promise<{ x: number; y: number }> => {
   const em = postgres.em.fork();
-  const homes = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3, base_type: EnumYardType.PLAYER, uid: { $gt: 0, $ne: notUser } }, { fields: ["x", "y", "uid"] });
-  const taken = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3 }, { fields: ["x", "y", "base_type", "uid"] });
-  const byKey = new Map(taken.map((c) => [cellKey(c.x, c.y), c]));
+  const index = await homeIndex(worldid);
+  const homes = index.homes.filter((h) => h.uid !== notUser);
+  const byKey = index.byKey;
   // (17 December: the map wraps round, so it has no edge to keep off: anywhere on it)
   const W = MapRoom3.WIDTH;
   const H = MapRoom3.HEIGHT;
-  const ok = (x: number, y: number) =>
-    freeForHome(byKey.get(cellKey(x, y)), x, y) && homes.every((h) => getHexDistance(h.x, h.y, x, y) >= MIN_PLAYER_DISTANCE);
+  const spaced = homeSpacing(homes);
+  const ok = (x: number, y: number) => freeForHome(byKey.get(cellKey(x, y)), x, y) && spaced(x, y);
   if (near) {
     const spot = nearPlace(ok, near.x, near.y, 1, near.maxR ?? 30);
     if (spot) return spot;
@@ -201,7 +263,26 @@ const findHomePlace = async (worldid: string, notUser: number, near: { x: number
  * opening Map Room 3 together at the opening can't land on the same cell or too close (each reads the homes, then
  * writes). A short Redis lock per world, waited for (up to 20 s, the placing takes well under a second).
  */
+const homeQueues = new Map<string, Promise<void>>();
+
 const withWorldHomeLock = async <T>(worldid: string, fn: () => Promise<T>): Promise<T> => {
+  // (the overnight hunt: this server's own placements on a world wait their turn in line, without polling Redis every
+  // 100 ms and giving up after 20 s at the opening's rush; the Redis lock stays for another server process)
+  const before = homeQueues.get(worldid) ?? Promise.resolve();
+  let done: () => void = () => undefined;
+  const mine = new Promise<void>((r) => (done = r));
+  const tail = before.then(() => mine);
+  homeQueues.set(worldid, tail);
+  await before;
+  try {
+    return await withWorldHomeRedisLock(worldid, fn);
+  } finally {
+    done();
+    if (homeQueues.get(worldid) === tail) homeQueues.delete(worldid);
+  }
+};
+
+const withWorldHomeRedisLock = async <T>(worldid: string, fn: () => Promise<T>): Promise<T> => {
   const lock = `mr3:homes:${worldid}`;
   const token = String(Math.random());
   for (let i = 0; ; i++) {
@@ -216,10 +297,17 @@ const withWorldHomeLock = async <T>(worldid: string, fn: () => Promise<T>): Prom
   }
 };
 
+class HomeSpotTaken extends Error {}
+
 /** Writes a home cell at x, y (a tribe outpost there, and its yard, give way). */
 const placeHome = async (user: User, save: Save, x: number, y: number): Promise<WorldMapCell> => {
   const em = postgres.em;
   const old = await em.find(WorldMapCell, { world: save.worldid!, map_version: MapRoomVersion.V3, x, y }, { populate: ["save"] });
+  // (the overnight hunt: the world's index may be a few seconds old: a cell someone holds now is never given way)
+  if (old.some((c) => Number(c.uid) > 0 && Number(c.uid) !== user.userid)) {
+    homeIndexes.delete(save.worldid!);
+    throw new HomeSpotTaken();
+  }
   for (const c of old) {
     if (c.save) em.remove(c.save);
     em.remove(c);
@@ -235,17 +323,47 @@ const placeHome = async (user: User, save: Save, x: number, y: number): Promise<
   home.map_version = MapRoomVersion.V3;
   em.persist(home);
   await em.flush();
+  noteHome(save.worldid!, user.userid, x, y);
   return home;
+};
+
+/** A home placed: a spot found, written (a spot taken meanwhile: found again from fresh data, a few times). */
+const placeNewHome = async (user: User, save: Save): Promise<WorldMapCell> => {
+  for (let i = 0; ; i++) {
+    const { x, y } = await findHomePlace(save.worldid!, user.userid);
+    try {
+      return await placeHome(user, save, x, y);
+    } catch (e) {
+      if (!(e instanceof HomeSpotTaken) || i >= 3) throw e;
+    }
+  }
 };
 
 /**
  * The player's Map Room 3 home, made the first time they open it (the user's #9). Not for a yard that isn't on Map
  * Room 2 yet (no world).
  */
+const homesMaking = new Map<number, Promise<WorldMapCell>>();
+
 export const mr3Home = async (user: User, save: Save): Promise<WorldMapCell> => {
   if (!save.worldid) throw mr3Refusal("Your yard is not on the map yet.");
   const found = await findMr3Home(user.userid, save.worldid);
   if (found) return found;
+  // (the overnight hunt: the game's two first requests (the header and the cells) come together: the second waits for
+  // the first's home on this server, not by asking the database every 250 ms, 30 times a player at the opening)
+  const making = homesMaking.get(user.userid);
+  if (making) return making;
+  const mine = mr3HomeMake(user, save);
+  homesMaking.set(user.userid, mine);
+  try {
+    return await mine;
+  } finally {
+    if (homesMaking.get(user.userid) === mine) homesMaking.delete(user.userid);
+  }
+};
+
+const mr3HomeMake = async (user: User, save: Save): Promise<WorldMapCell> => {
+  if (!save.worldid) throw mr3Refusal("Your yard is not on the map yet.");
   const lock = `mr3:home:${user.userid}`;
   if ((await redis.set(lock, "1", "EX", "30", "NX")) !== "OK") {
     // (a second request made with the first: the first makes it. 18 December, night: waited for as long as the first
@@ -262,8 +380,7 @@ export const mr3Home = async (user: User, save: Save): Promise<WorldMapCell> => 
     return await withWorldHomeLock(save.worldid, async () => {
       const again = await findMr3Home(user.userid, save.worldid!);
       if (again) return again;
-      const { x, y } = await findHomePlace(save.worldid!, user.userid);
-      return await placeHome(user, save, x, y);
+      return await placeNewHome(user, save);
     });
   } finally {
     await redis.del(lock).catch(() => 0);
@@ -329,6 +446,8 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false, how: 
     const home = await mr3Home(user, save);
     const worldid = save.worldid;
     return await withWorldHomeLock(worldid, async () => {
+      // (the overnight hunt: a move reads the world fresh, not the opening rush's kept index: its old home goes first)
+      homeIndexes.delete(worldid);
       const { x, y } = await findHomePlace(worldid, user.userid, how.near ?? null);
       // (17 December, admintester's #141: the player's own move is Map Room 3's Relocate, and costs what Map Room 2's
       // does there: every place held on Map Room 3 (resource outposts, strongholds, the defenders taken) goes back to the
@@ -339,7 +458,7 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false, how: 
         // (19 December, the pre-launch list's #19: logged before anything goes, as Map Room 2's Relocate (QoL #494): the
         // old home and every place let go, with their yards kept, so an admin can see it and put it back)
         logId = await mr3LogMove(user, worldid, home);
-        released = await mr3Release(user.userid, worldid);
+        released = await mr3Release(user.userid, worldid, true);
       }
       postgres.em.remove(home);
       await postgres.em.flush();
@@ -389,7 +508,7 @@ const mr3LogMove = async (user: User, worldid: string, home: WorldMapCell): Prom
  * Every place a player holds on Map Room 3 (resource outposts, strongholds, defenders) let go: its cell and its yard
  * removed, so the place is wild again (a fresh tribe yard there, as the map makes it). Returns how many.
  */
-export const mr3Release = async (userid: number, worldid: string): Promise<number> => {
+export const mr3Release = async (userid: number, worldid: string, refuseIfAttacked = false): Promise<number> => {
   const em = postgres.em;
   const cells = await em.find(WorldMapCell, {
     uid: userid,
@@ -398,10 +517,22 @@ export const mr3Release = async (userid: number, worldid: string): Promise<numbe
     base_type: { $in: [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION] },
   });
   if (!cells.length) return 0;
-  const ids = cells.map((c) => c.baseid).filter((b) => !!b);
-  if (ids.length) await em.nativeDelete(Save, { baseid: { $in: ids }, userid });
-  for (const c of cells) em.remove(c);
-  await em.flush();
+  const ids = cells.map((c) => c.baseid).filter((b) => !!b) as string[];
+  // (the overnight hunt: under each place's yard lock, as attack loads take it (baseLoad): an attack loaded between a
+  // move's check and its delete was charged, then found its yard gone; one waiting now loads the wild place instead)
+  const locked = [...new Set(ids.map(String))].sort();
+  const run = async (i: number): Promise<void> => {
+    if (i < locked.length) return withYardLock(locked[i], () => run(i + 1));
+    // (and checked again under the locks: an attack loaded on one of them meanwhile stops the move, nothing let go)
+    if (ids.length) {
+      const saves = await em.fork().find(Save, { baseid: { $in: ids }, userid }, { fields: ["baseid", "attackid", "attacks", "type", "savetime"] as never });
+      if (refuseIfAttacked && saves.some((sv) => isAttackActive(sv))) throw mr3Refusal("One of your places is being attacked right now: move once the attack is over.");
+      await em.nativeDelete(Save, { baseid: { $in: ids }, userid });
+    }
+    for (const c of cells) em.remove(c);
+    await em.flush();
+  };
+  await run(0);
   logger.info(`MR3 relocate: ${userid} let go of ${cells.length} place(s)`);
   return cells.length;
 };
@@ -521,6 +652,10 @@ export const mr3PriceStorage = async (user: User, save: Save): Promise<number> =
   for (const k of ["r1max", "r2max", "r3max", "r4max"]) cap = Math.max(cap, Math.floor(Number(res[k]) || 0));
   const ceiling = await storageCeiling(user.userid);
   if (Number.isFinite(ceiling)) cap = Math.min(cap, ceiling);
+  // (19 December, the overnight hunt: "one save with r1max=1 makes every far attack ~free": the game writes the
+  // capacity it shows, and a lowered one priced far attacks at almost nothing. At least what the server itself knows the
+  // yard holds: its silos and outposts, storageFloor.)
+  cap = Math.max(cap, await storageFloor(user.userid));
   return Math.max(10_000, cap);
 };
 
@@ -580,7 +715,7 @@ export const ioMr3Target = async (user: User, attacker: Save, target: Save, base
   }
   const x = parseInt(baseid.slice(-6, -3));
   const y = parseInt(baseid.slice(-3));
-  if (!Number.isInteger(x) || !Number.isInteger(y) || baseid !== generateBaseId(attacker.worldid, x, y, MapRoomVersion.V3))
+  if (!Number.isInteger(x) || !Number.isInteger(y) || x >= MapRoom3.WIDTH || y >= MapRoom3.HEIGHT || baseid !== generateBaseId(attacker.worldid, x, y, MapRoomVersion.V3))
     throw mr3Refusal("That yard isn't on your Map Room 3.");
   return { x, y };
 };
@@ -627,7 +762,8 @@ const cleanBookmarks = (raw: unknown): Record<string, unknown> | null => {
         const x = Number((b as any).x);
         const y = Number((b as any).y);
         if (!Number.isInteger(x) || !Number.isInteger(y) || x < 0 || y < 0 || x >= MapRoom3.WIDTH || y >= MapRoom3.HEIGHT) return null;
-        list.push({ x, y, n: String((b as any).n ?? "").slice(0, 40) });
+        // (the overnight hunt: cut by characters, not UTF-16 halves: an emoji cut in two made the save a 500)
+        list.push({ x, y, n: Array.from(String((b as any).n ?? "").replace(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g, "")).slice(0, 40).join("") });
       }
       out[k] = list;
     } else if (typeof v === "number" || typeof v === "string") {
@@ -753,11 +889,15 @@ export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | nu
     if (each > 0) {
       const res = (save.resources ?? {}) as Record<string, number>;
       const ceiling = await storageCeiling(user.userid).catch(() => Infinity);
+      // (19 December, the overnight hunt: the yard's saved storage is the game's from its last save: a resource outpost
+      // taken since (and the player gone to bed) wasn't in it, and most of the night's output was lost) at least what the
+      // player's silos, outposts and Map Room 3 places store now (storageFloor)
+      const floor = await storageFloor(user.userid).catch(() => 0);
       let changed = false;
       for (const k of ["r1", "r2", "r3", "r4"]) {
         const have = Number(res[k]) || 0;
         const saved = Number(res[`${k}max`]) || 0;
-        const cap = Math.min(saved > 0 ? saved : ceiling, ceiling);
+        const cap = Math.min(saved > 0 ? Math.max(saved, floor) : ceiling, ceiling);
         const want = have + (k === "r4" ? magma : each);
         const next = Math.max(have, Math.min(want, cap));
         if (next !== have) {
