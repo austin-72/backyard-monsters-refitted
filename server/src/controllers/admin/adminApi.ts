@@ -259,6 +259,10 @@ const actions: Record<string, Action> = {
   // everyone's places, homes and stored wild yards gone (copied first); `confirm` must be "RESET"
   mr3LaunchReset: async (admin, body) => {
     if (str(body.confirm, 8) !== "RESET") throw new AdminError("Send confirm RESET.");
+    // (18 December, night: once Map Room 3 is open this would wipe the players' places, so only with force "WIPE")
+    const { MR3_OPENS_AT } = await import("../../services/maproom/v3/ioMr3.js");
+    if (Date.now() >= MR3_OPENS_AT && str(body.force, 8) !== "WIPE")
+      throw new AdminError("Map Room 3 is open: this would wipe every player's places. Send force WIPE to do it anyway.");
     const { mr3LaunchReset } = await import("../../services/maproom/v3/mr3LaunchReset.js");
     const out = await mr3LaunchReset(`admin ${admin.username}`);
     await logAdminAction(admin, "mr3-launch-reset", null, JSON.stringify(out));

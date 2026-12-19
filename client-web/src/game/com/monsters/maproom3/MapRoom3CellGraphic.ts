@@ -1386,6 +1386,11 @@ export class MapRoom3CellGraphic extends Sprite {
         if (cell.isOwnedByWildMonster) {
             return 0;
         }
+        // (18 December, night: as Map Room 2's (ALLIANCES.ioRelation), a player in no alliance, or seen by one, is
+        // neither friend nor foe; the server's relationship calls them enemies)
+        if (!(cell.allianceID > 0) || !(ALLIANCES._allianceID > 0)) {
+            return 0;
+        }
         switch (cell.relationship) {
             case EnumBaseRelationship.k_RELATIONSHIP_ALLY:
                 return ALLIANCES._allianceID && cell.allianceID == ALLIANCES._allianceID ? 4 : 1;

@@ -188,11 +188,13 @@ export const mr3Home = async (user: User, save: Save): Promise<WorldMapCell> => 
   if (found) return found;
   const lock = `mr3:home:${user.userid}`;
   if ((await redis.set(lock, "1", "EX", "30", "NX")) !== "OK") {
-    // (a second request made with the first: the first makes it)
-    for (let i = 0; i < 20; i++) {
+    // (a second request made with the first: the first makes it. 18 December, night: waited for as long as the first
+    // may queue for its world's home lock (up to 20 s at the opening's rush), not 5 s; given up once the first is done)
+    for (let i = 0; i < 100; i++) {
       await new Promise((r) => setTimeout(r, 250));
       const made = await findMr3Home(user.userid, save.worldid);
       if (made) return made;
+      if (i >= 4 && !(await redis.exists(lock).catch(() => 1))) break;
     }
     throw mr3Refusal("Please try again in a moment.");
   }
