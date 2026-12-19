@@ -136,6 +136,26 @@ const findHomePlace = async (worldid: string, notUser: number): Promise<{ x: num
   throw mr3Refusal("Map Room 3 is full on your world.");
 };
 
+/**
+ * Inferno-only (18 December, the pre-launch list's #4, "sure, fix"): one home placed at a time on a world, so players
+ * opening Map Room 3 together at the opening can't land on the same cell or too close (each reads the homes, then
+ * writes). A short Redis lock per world, waited for (up to 20 s, the placing takes well under a second).
+ */
+const withWorldHomeLock = async <T>(worldid: string, fn: () => Promise<T>): Promise<T> => {
+  const lock = `mr3:homes:${worldid}`;
+  const token = String(Math.random());
+  for (let i = 0; ; i++) {
+    if ((await redis.set(lock, token, "EX", "15", "NX")) === "OK") break;
+    if (i >= 200) throw mr3Refusal("Map Room 3 is busy: please try again in a moment.");
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  try {
+    return await fn();
+  } finally {
+    if ((await redis.get(lock).catch(() => null)) === token) await redis.del(lock).catch(() => 0);
+  }
+};
+
 /** Writes a home cell at x, y (a tribe outpost there, and its yard, give way). */
 const placeHome = async (user: User, save: Save, x: number, y: number): Promise<WorldMapCell> => {
   const em = postgres.em;
@@ -177,8 +197,12 @@ export const mr3Home = async (user: User, save: Save): Promise<WorldMapCell> => 
     throw mr3Refusal("Please try again in a moment.");
   }
   try {
-    const { x, y } = await findHomePlace(save.worldid, user.userid);
-    return await placeHome(user, save, x, y);
+    return await withWorldHomeLock(save.worldid, async () => {
+      const again = await findMr3Home(user.userid, save.worldid!);
+      if (again) return again;
+      const { x, y } = await findHomePlace(save.worldid!, user.userid);
+      return await placeHome(user, save, x, y);
+    });
   } finally {
     await redis.del(lock).catch(() => 0);
   }
@@ -214,21 +238,24 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Prom
   let released = 0;
   try {
     const home = await mr3Home(user, save);
-    const { x, y } = await findHomePlace(save.worldid, user.userid);
-    // (17 December, admintester's #141: the player's own move is Map Room 3's Relocate, and costs what Map Room 2's
-    // does there: every place held on Map Room 3 (resource outposts, strongholds, the defenders taken) goes back to the
-    // wild; Map Room 2's outposts and the resources stay. What the resource outposts made so far is banked first.)
-    if (!byAdmin) {
-      await ioMr3Bank(user, save).catch((err) => logger.warn(`MR3 relocate: no bank for ${user.userid}: ${err}`));
-      released = await mr3Release(user.userid, save.worldid);
-    }
-    postgres.em.remove(home);
-    await postgres.em.flush();
-    const moved = await placeHome(user, save, x, y);
-    if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
-    if (!byAdmin) await relocated("mr3", user.userid);
-    (moved as unknown as { ioReleased?: number }).ioReleased = released;
-    return moved;
+    const worldid = save.worldid;
+    return await withWorldHomeLock(worldid, async () => {
+      const { x, y } = await findHomePlace(worldid, user.userid);
+      // (17 December, admintester's #141: the player's own move is Map Room 3's Relocate, and costs what Map Room 2's
+      // does there: every place held on Map Room 3 (resource outposts, strongholds, the defenders taken) goes back to the
+      // wild; Map Room 2's outposts and the resources stay. What the resource outposts made so far is banked first.)
+      if (!byAdmin) {
+        await ioMr3Bank(user, save).catch((err) => logger.warn(`MR3 relocate: no bank for ${user.userid}: ${err}`));
+        released = await mr3Release(user.userid, worldid);
+      }
+      postgres.em.remove(home);
+      await postgres.em.flush();
+      const moved = await placeHome(user, save, x, y);
+      if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
+      if (!byAdmin) await relocated("mr3", user.userid);
+      (moved as unknown as { ioReleased?: number }).ioReleased = released;
+      return moved;
+    });
   } finally {
     await redis.del(lock);
   }

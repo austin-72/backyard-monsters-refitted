@@ -255,6 +255,16 @@ const actions: Record<string, Action> = {
     return { moved };
   },
 
+  // Map Room 3 started afresh now, as it is at 11:30 on the opening day (services/maproom/v3/mr3LaunchReset.ts):
+  // everyone's places, homes and stored wild yards gone (copied first); `confirm` must be "RESET"
+  mr3LaunchReset: async (admin, body) => {
+    if (str(body.confirm, 8) !== "RESET") throw new AdminError("Send confirm RESET.");
+    const { mr3LaunchReset } = await import("../../services/maproom/v3/mr3LaunchReset.js");
+    const out = await mr3LaunchReset(`admin ${admin.username}`);
+    await logAdminAction(admin, "mr3-launch-reset", null, JSON.stringify(out));
+    return { reset: out };
+  },
+
   // A player's Map Room 3 home moved somewhere free (no wait, theirs isn't started)
   mr3Move: async (admin, body) => {
     const user = await findUser(body);

@@ -182,6 +182,12 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   if (infernoOnlyConfig.enabled) await ensureWarTables().catch((err) => logger.error(`Alliance wars: tables not ready: ${err}`));
   // (Inferno-only, 17 December: Map Room 3's wrecked tribe yards, moved 12 hours on: services/maproom/v3/mr3Wild.ts)
   await startMr3Wild().catch((err) => logger.error(`Map Room 3 respawns: not ready: ${err}`));
+  // (18 December evening, the user's "Schedule a reset of MR3 to happen 30 minutes before launch": Sunday 11:30 Chicago)
+  if (infernoOnlyConfig.enabled) {
+    void import("./services/maproom/v3/mr3LaunchReset.js")
+      .then((m) => m.startMr3LaunchReset())
+      .catch((err) => logger.error(`Map Room 3 reset: not scheduled: ${err}`));
+  }
   // (and the 400 x 400 map's dead ground: a home it puts in lava or a spire wall moves to open ground)
   setTimeout(() => mr3RehomeFromDeadGround().then((n) => n && logger.info(`Map Room 3: ${n} home(s) moved off the lava and walls`)).catch((err) => logger.error(`Map Room 3 homes: ${err}`)), 3000);
   await ensureDevilContract().catch((err) => logger.error(`Devil's Contract: column not ready: ${err}`));

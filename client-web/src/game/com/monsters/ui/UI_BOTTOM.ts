@@ -116,7 +116,11 @@ export class UI_BOTTOM extends ASObject {
             UI_BOTTOM._missions.Update();
         }
         if (UI_BOTTOM._mc.bStore) {
-            if (MapRoomManager.instance.isInMapRoom3 && BASE.isMainYardOrInfernoMainYard && Boolean(GLOBAL._bStore)) {
+            // (18 December evening, admintester's #203, "store button should be greyed out in outposts": in a Map Room 3
+            // place of one's own, as the original's in a Map Room 3 outpost)
+            if (BASE.ioMr3Own) {
+                UI_BOTTOM._mc.bStore.Enabled = false;
+            } else if (MapRoomManager.instance.isInMapRoom3 && BASE.isMainYardOrInfernoMainYard && Boolean(GLOBAL._bStore)) {
                 UI_BOTTOM._mc.bStore.Enabled = true;
             } else if (!MapRoomManager.instance.isInMapRoom3 && (GLOBAL._bStore || !BASE.isMainYard)) {
                 UI_BOTTOM._mc.bStore.Enabled = true;

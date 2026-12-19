@@ -26,7 +26,8 @@ export class IoMr3Minimap extends Sprite {
 
     private static readonly HEAD: int = 16;
 
-    private static readonly REFRESH_MS: int = 120000;
+    // (18 December evening, the pre-launch list's #16: every 5 minutes, as Map Room 2's snapshot (the server keeps it so long))
+    private static readonly REFRESH_MS: int = 300000;
 
     private _size: int;
     private _w: int;

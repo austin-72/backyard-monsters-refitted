@@ -1356,15 +1356,29 @@ export class MapRoom3CellGraphic extends Sprite {
                 return IoFormat.relColour(st, 0xD8A84A, true);
             }
         }
-        switch (cell.relationship) {
-            case EnumBaseRelationship.k_RELATIONSHIP_SELF:
-                return 0x5EC8FF;
-            case EnumBaseRelationship.k_RELATIONSHIP_ALLY:
-                return 0x72D65E;
-            case EnumBaseRelationship.k_RELATIONSHIP_ENEMY:
-                return 0xFF5040;
+        // (18 December evening, the user's: as Map Room 2's, "neutral = yellow, no alliance = white, in own alliance = light
+        // blue, enemy = red, friendly = green, self = blue")
+        if (cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF) {
+            return 0x3C8CFF;
         }
-        return 0xD8A84A;
+        if (st == 4) {
+            return 0x8FDCFF;
+        }
+        if (st == 1) {
+            return 0x72D65E;
+        }
+        if (st == -1) {
+            return 0xFF5040;
+        }
+        if (!(cell.allianceID > 0)) {
+            return 0xFFFFFF;
+        }
+        return 0xFFD23C;
+    }
+
+    /** Inferno-only (18 December evening): `c` darker (0-1), for a plate's background in its colour. */
+    private static ioShade(c: uint, k: number): uint {
+        return ((Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k)) >>> 0;
     }
 
     /** Inferno-only: the place's stance as Map Room 2's (IoFormat.relLetter): 4 your alliance, 1 friendly, -1 hostile, 0 none. */
@@ -1410,7 +1424,7 @@ export class MapRoom3CellGraphic extends Sprite {
         let shown: string = name;
         for (let pass: int = 0; pass < 40; pass++) {
             let letter: string = IoFormat.colourBlind ? IoFormat.relLetter(MapRoom3CellGraphic.ioStance(cell)) : "";
-            let html: string = (letter ? "<font color='#" + ("00000" + MapRoom3CellGraphic.ioPlateEdge(cell).toString(16)).substr(-6) + "'>" + letter + "</font> " : "") + (tag ? "<font color='#F2C14E'>[" + MapRoom3CellGraphic.ioEsc(tag) + "]</font> " : "") + "<font color='" + (mine ? "#BFE9FF" : "#FFF3E2") + "'>" + MapRoom3CellGraphic.ioEsc(shown) + "</font>" + "  <font color='#FFB347'>" + cell.baseLevel + "</font>";
+            let html: string = (letter ? "<font color='#" + ("00000" + MapRoom3CellGraphic.ioPlateEdge(cell).toString(16)).substr(-6) + "'>" + letter + "</font> " : "") + (tag ? "<font color='#F2C14E'>[" + MapRoom3CellGraphic.ioEsc(tag) + "]</font> " : "") + "<font color='" + (cell.isOwnedByWildMonster ? "#FFF3E2" : "#" + ("00000" + MapRoom3CellGraphic.ioPlateEdge(cell).toString(16)).substr(-6)) + "'>" + MapRoom3CellGraphic.ioEsc(shown) + "</font>" + "  <font color='#FFB347'>" + cell.baseLevel + "</font>";
             t.defaultTextFormat = new TextFormat("Verdana", pass == 0 ? 11 : 10, 0xFFF3E2, true, null, null, null, null, TextFormatAlign.LEFT);
             t.htmlText = html;
             if (t.textWidth + 4 <= maxW || shown.length <= 3) {
@@ -1429,8 +1443,11 @@ export class MapRoom3CellGraphic extends Sprite {
         let pw: int = (tw + 12) | 0;
         let ph: int = 17;
         let g: Graphics = plate.graphics;
-        g.lineStyle(1, MapRoom3CellGraphic.ioPlateEdge(cell), 0.95);
-        g.beginFill(0x170B06, 0.78);
+        // (18 December evening, the user's "Color the background and foreground text under the outposts": a player's plate
+        // in their colour, dark; a tribe's as before)
+        let edge: uint = MapRoom3CellGraphic.ioPlateEdge(cell);
+        g.lineStyle(1, edge, 0.95);
+        g.beginFill(cell.isOwnedByWildMonster ? 0x170B06 : MapRoom3CellGraphic.ioShade(edge, 0.3), cell.isOwnedByWildMonster ? 0.78 : 0.88);
         g.drawRoundRect(0, 0, pw, ph, 8, 8);
         g.endFill();
         t.x = 5;

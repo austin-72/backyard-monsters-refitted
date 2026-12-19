@@ -31,7 +31,8 @@ export class BUILDINGS extends ASObject {
     }
 
     public static Show(param1: MouseEvent = null): void {
-        if (MapRoomManager.instance.isInMapRoom3 && !BASE.isMainYardOrInfernoMainYard) {
+        // (18 December evening, admintester's #202: and in one's own Map Room 3 place (BASE.ioMr3Own), as the original's)
+        if ((MapRoomManager.instance.isInMapRoom3 && !BASE.isMainYardOrInfernoMainYard) || BASE.ioMr3Own) {
             return;
         }
         GLOBAL.BlockerAdd();

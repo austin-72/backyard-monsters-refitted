@@ -77,9 +77,9 @@ A place's card tells you the price before you attack:
 
 ## Taking a place {#mr3-taking}
 
-Attack a resource outpost, stronghold or defender and do **90% damage or more**, and it's yours. Its card says so ("Yours at 90% damage"). Other players can take it from you the same way, so guard what matters.
+Attack a resource outpost, stronghold or defender and do **90% damage or more**, and it's yours. Other players can take it from you the same way, so guard what matters. A resource outpost or stronghold just taken can't be attacked for an hour (its card says it's protected); a defender can.
 
-- **Build in it:** a place of yours is an outpost you can build in. Open it from its card (or **Look** in the list of your places) and you get your normal screen: add defences and walls up to an outpost's limits, and move or upgrade what's there. Its centre building (the Resource Outpost, the stronghold's tower or the defender) stays. Whoever takes it from you gets it as you built it.
+- **Build in it:** a place of yours is an outpost of yours. Open it from its card (or **Look** in the list of your places) and you get your normal screen: move and upgrade its buildings, as in any outpost. New buildings can't be added there, and the Store is closed there. Its centre building (the Resource Outpost, the stronghold's tower or the defender) stays. Whoever takes it from you gets it as you built it.
 - **Repairs:** damaged buildings in a place of yours mend on their own timers, as in your yard.
 - **Your places at a glance:** two counters sit under your resources, top left: your strongholds and your resource outposts. Hover for a tip. On Map Room 3, click a counter to jump the map to your next one; click **>>** for the list of them. In the list, **Look** goes into the place's yard and **Map** shows it on Map Room 3. Click a column's title to sort by it.
 

@@ -2641,7 +2641,11 @@ export class UI_TOP extends UI_TOP_CLIP {
      */
     private ioMr3HeldBars(): void {
         let box: MovieClip = as3.as(this.mc.mcOutposts, MovieClip);
-        let on: boolean = Boolean(box && box.visible && GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1 && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && TUTORIAL._stage >= 200 && !GLOBAL.ioDesignMode() && !BASE.isOutpostOrInfernoOutpost);
+        // (18 December evening, admintester's #201, "im in an mr3 outpost so it should list the strongholds and resource
+        // outposts here": in one's own Map Room 3 place too (BASE.ioMr3Own), in the Map Room 2 outposts counter's place
+        // (that one hidden there, #194); not in a Map Room 2 outpost, #193)
+        let mr3Own: boolean = BASE.ioMr3Own;
+        let on: boolean = Boolean(box && (box.visible || mr3Own) && GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1 && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && TUTORIAL._stage >= 200 && !GLOBAL.ioDesignMode() && (!BASE.isOutpostOrInfernoOutpost || mr3Own));
         if (!on) {
             if (this._ioMr3Bars) {
                 for (let b of this._ioMr3Bars) {
@@ -2667,7 +2671,7 @@ export class UI_TOP extends UI_TOP_CLIP {
             let b: Sprite = this._ioMr3Bars[i];
             b.visible = true;
             b.x = box.x;
-            b.y = box.y + 37 * (i + 1);
+            b.y = box.y + 37 * (i + (box.visible ? 1 : 0));
             let n: number = held ? Number(i == 0 ? held.s : held.r) || 0 : 0;
             (b as any).ioCount.htmlText = held ? String(n | 0) : "-";
         }

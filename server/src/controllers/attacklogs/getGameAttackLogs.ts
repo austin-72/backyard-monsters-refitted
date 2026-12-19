@@ -1,3 +1,4 @@
+import { EnumYardType } from "../../enums/EnumYardType.js";
 import { AttackLogs } from "../../database/models/attacklogs.model.js";
 import { User } from "../../database/models/user.model.js";
 import { Status } from "../../enums/StatusCodes.js";
@@ -201,8 +202,17 @@ const homesOf = async (em: Em, logs: LogRow[]) => {
   const attackers = [...new Set(logs.map((l) => Number(l.attacker_userid)).filter((id) => id > 0))];
   const homes = new Map<number, [number, number]>();
   if (attackers.length) {
-    const cells = await em.find(WorldMapCell, { uid: { $in: attackers }, base_type: MapRoomCell.HOMECELL } as never, { fields: ["uid", "x", "y"] as never });
-    for (const c of cells as unknown as { uid: number; x: number; y: number }[]) homes.set(Number(c.uid), [Number(c.x), Number(c.y)]);
+    const cells = await em.find(WorldMapCell, { uid: { $in: attackers }, base_type: MapRoomCell.HOMECELL } as never, { fields: ["uid", "x", "y", "map_version"] as never });
+    for (const c of cells as unknown as { uid: number; x: number; y: number; map_version: number }[]) {
+      if (Number(c.map_version) === 3) continue;
+      homes.set(Number(c.uid), [Number(c.x), Number(c.y)]);
+    }
+    // (Inferno-only, 18 December, the pre-launch list's #7: the attacker's Map Room 3 home too, for an attack made on Map
+    // Room 3 (its log's map 3): keyed by -userid)
+    if (infernoOnlyConfig.enabled) {
+      const mr3 = await em.find(WorldMapCell, { uid: { $in: attackers }, base_type: EnumYardType.PLAYER, map_version: 3 } as never, { fields: ["uid", "x", "y"] as never });
+      for (const c of mr3 as unknown as { uid: number; x: number; y: number }[]) homes.set(-Number(c.uid), [Number(c.x), Number(c.y)]);
+    }
   }
   return homes;
 };
@@ -222,7 +232,7 @@ const rowOf = (l: LogRow, attacker: boolean, replays: Map<number, string>, homes
   l.ended ? 1 : 0,
   lootOf(l.loot),
   replays.get(l.id) ?? "",
-  ...(attacker ? [-1, -1] : homes.get(Number(l.attacker_userid)) ?? [-1, -1]),
+  ...(attacker ? [-1, -1] : ((maps.get(Number(l.id)) ?? 2) === 3 ? homes.get(-Number(l.attacker_userid)) : homes.get(Number(l.attacker_userid))) ?? [-1, -1]),
   // (17 December night: the map the place is on, last: 3 a Map Room 3 place, whose x, y are Map Room 3's)
   maps.get(Number(l.id)) ?? 2,
 ];

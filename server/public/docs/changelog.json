@@ -25,6 +25,16 @@
           "area": "Fixes",
           "title": "A long session stays light",
           "text": "The game no longer keeps every yard you have loaded in memory, so a long session of attacks, visits and map trips stays as smooth as at the start."
+        },
+        {
+          "area": "Interface",
+          "title": "Alliances on the leaderboards: Map Room 3 places",
+          "text": "The leaderboards' Alliances tab now also counts each alliance's Map Room 3 resource outposts and strongholds, and the MR3 tab sits between MR2 and Alliances."
+        },
+        {
+          "area": "Map",
+          "title": "Big resources fit on the Map Room 2 sidebar",
+          "text": "Resources of a billion or more on the Map Room 2 sidebar are shortened (1.2B), so they fit."
         }
       ]
     },

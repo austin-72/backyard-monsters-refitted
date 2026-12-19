@@ -1,3 +1,5 @@
+import { redis } from "../../../../server.js";
+import { isMR3Structure } from "../../../../services/maproom/v3/utils/isMR3Structure.js";
 import { mr3WildGen } from "../../../../services/maproom/v3/mr3Wild.js";
 import { applyDueRepair } from "../../../../services/maproom/v3/mr3Repair.js";
 import { Status } from "../../../../enums/StatusCodes.js";
@@ -170,6 +172,12 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   // (protection, an admin testing, under attack, its player online: services/maproom/v2/attackRefusal.ts, which the
   // map's check before an attack leaves it uses too. No truces: they were taken out of the game, 4 October.)
   if (save.type !== BaseType.TRIBE && !practice) await checkAttackTarget(save);
+
+  // (Inferno-only, 18 December, the pre-launch list's #5, "sure, fix": who held a Map Room 3 place when this attack on it
+  // began (0 wild), so a takeover after someone else took it meanwhile is refused (takeoverCellMR3))
+  if (infernoOnlyConfig.enabled && !practice && isMR3Structure(save.wmid)) {
+    await redis.set(`mr3:atkholder:${user.userid}:${save.baseid}`, String(Math.max(0, Number(save.saveuserid) || 0)), "EX", 7200).catch(() => null);
+  }
 
   if (!practice && save.attacks.length > 3) save.attacks = save.attacks.slice(-2);
 

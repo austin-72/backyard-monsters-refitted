@@ -95,6 +95,13 @@ const MINIMAP_CODE: Record<number, number> = {
  * tribe 0-3 (18 December: the tribes' territories); then what players hold: 10 your home, 11 a place you hold, 12 your alliance's or a friendly one's, 13 a
  * hostile's, 14 a neutral's (a home's code + 10: 20-24 the same, for a player's home).
  */
+/** Inferno-only (#16): how long the minimap's held places are kept for a world, as Map Room 2's snapshot. */
+export const MINIMAP_TTL_MS = 300000;
+const ioMinimapHeld = new Map<string, { at: number; cells: { x: number; y: number; uid: number; base_type: number }[]; owners: { userid: number; alliance_id?: number | null; username: string }[] }>();
+
+/** Inferno-only: the minimap's held places read again at the next ask (Map Room 3's reset). */
+export const mr3MinimapForget = (): void => ioMinimapHeld.clear();
+
 export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   await postgres.em.populate(user, ["save"]);
@@ -129,15 +136,35 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   const moves = mr3WildMoves(user.save.worldid ?? "");
   for (const [x, y] of moves.gone) map[y * W + x] = 0;
   for (const [x, y, moloch, tribe] of moves.at) map[y * W + x] = moloch ? 6 : 40 + (tribe & 3);
-  const held = await postgres.em.find(
+  // (18 December evening, the pre-launch list's #16, "for mr2 isnt it once per 5 minutes? copy that": as Map Room 2's
+  // world snapshot, everyone's places and their holders read once per world every 5 minutes (MINIMAP_TTL_MS), not for
+  // every player every 2 minutes; the player's own places always now)
+  const worldKey = String(user.save.worldid ?? "");
+  let snap = ioMinimapHeld.get(worldKey);
+  if (!snap || Date.now() - snap.at >= MINIMAP_TTL_MS) {
+    const all = await postgres.em.fork().find(
+      WorldMapCell,
+      { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: { $gt: 0 }, destroyed_at: null },
+      { fields: ["x", "y", "uid", "base_type"] }
+    );
+    const cells = all.map((c) => ({ x: c.x, y: c.y, uid: c.uid, base_type: c.base_type }));
+    const ids = [...new Set(cells.map((c) => c.uid))];
+    const users = ids.length ? await postgres.em.fork().find(User, { userid: { $in: ids } }, { fields: ["userid", "alliance_id", "username"] }) : [];
+    snap = { at: Date.now(), cells, owners: users.map((u) => ({ userid: u.userid, alliance_id: u.alliance_id, username: u.username })) };
+    ioMinimapHeld.set(worldKey, snap);
+  }
+  const mineNow = await postgres.em.find(
     WorldMapCell,
-    { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: { $gt: 0 }, destroyed_at: null },
+    { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: user.userid, destroyed_at: null },
     { fields: ["x", "y", "uid", "base_type"] }
   );
-  const ownerIds = [...new Set(held.map((c) => c.uid).filter((u) => u !== user.userid))];
-  const owners = ownerIds.length
-    ? await postgres.em.find(User, { userid: { $in: ownerIds } }, { fields: ["userid", "alliance_id", "username"] })
-    : [];
+  const mineKeys = new Set(mineNow.map((c) => c.y * W + c.x));
+  const held = [
+    ...snap.cells.filter((c) => c.uid !== user.userid && !mineKeys.has(c.y * W + c.x)),
+    ...mineNow.map((c) => ({ x: c.x, y: c.y, uid: c.uid, base_type: c.base_type })),
+  ];
+  const ownerIds = new Set(held.map((c) => c.uid).filter((u) => u !== user.userid));
+  const owners = snap.owners.filter((o) => ownerIds.has(o.userid));
   const allianceOf = new Map(owners.map((u) => [u.userid, Number(u.alliance_id) || 0]));
   const stances = await findRelationships(user.alliance_id, [...new Set([...allianceOf.values()].filter(Boolean))]);
   for (const c of held) {

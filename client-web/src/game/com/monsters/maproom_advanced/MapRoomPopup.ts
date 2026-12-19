@@ -396,7 +396,10 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
         while (_loc1_ < 5) {
             this["mcR" + _loc1_].x = this.mcFrame2.x + 20;
             this["mcR" + _loc1_].y = this._ioNewUi ? this.mcFrame2.y + 14 + (_loc1_ - 1) * 31 : this.mcFrame2.y + 18 + (_loc1_ - 1) * 36;
-            this["mcR" + _loc1_].tR.htmlText = GLOBAL.ioTestMode() ? "Unlimited" : GLOBAL.FormatNumber(Number(GLOBAL._resources["r" + _loc1_].Get()));
+            // (Inferno-only, 18 December, admintester's #200, "abbreviate like in the main yard ui": from a billion, short,
+            // as the yard's top bar (GLOBAL.ioShort))
+            let ioVal: number = Number(GLOBAL._resources["r" + _loc1_].Get());
+            this["mcR" + _loc1_].tR.htmlText = GLOBAL.ioTestMode() ? "Unlimited" : (GLOBAL.INFERNO_ONLY && ioVal >= 1e9 ? GLOBAL.ioShort(ioVal) : GLOBAL.FormatNumber(ioVal));
             GLOBAL.ioFitText(as3.cast(this["mcR" + _loc1_].tR, TextField));
             // (Inferno-only: 131,533,296 lost its last digit)
             _loc2_ = (100 / GLOBAL._resources["r" + _loc1_ + "max"] * GLOBAL._resources["r" + _loc1_].Get()) | 0;

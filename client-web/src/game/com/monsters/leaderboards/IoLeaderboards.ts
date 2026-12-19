@@ -106,7 +106,7 @@ export class IoLeaderboards extends ASObject {
             IoLeaderboards.ROW_W = (IoLeaderboards.LIST_W - IoLeaderboards.BAR_W - 6) | 0;
             IoLeaderboards.WHEEL_ROWS = 3;
             IoLeaderboards.JUMP_W = 52;
-            IoLeaderboards.COLUMNS = [[["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_player", 170, "left"], ["world", "lb_col_world", 130, "left"], ["alliance", "lb_col_alliance", 130, "left"], ["outposts", "lb_col_outposts", 76, "right"], ["empire", "lb_col_empire", 110, "right"]], [["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_alliance", 200, "left"], ["world", "lb_col_world", 130, "left"], ["members", "lb_col_members", 80, "right"], ["outposts", "lb_col_outposts", 80, "right"], ["empire", "lb_col_empire", 126, "right"]], [["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_player", 200, "left"], ["world", "lb_col_world", 130, "left"], ["bets", "lb_col_bets", 76, "right"], ["gambled", "lb_col_gambled", 104, "right"], ["net", "lb_col_net", 106, "right"]], [["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_player", 170, "left"], ["world", "lb_col_world", 130, "left"], ["mr3res", "lb_col_mr3_res", 120, "right"], ["mr3sh", "lb_col_mr3_sh", 100, "right"], ["mr3def", "lb_col_mr3_def", 96, "right"]]];
+            IoLeaderboards.COLUMNS = [[["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_player", 170, "left"], ["world", "lb_col_world", 130, "left"], ["alliance", "lb_col_alliance", 130, "left"], ["outposts", "lb_col_outposts", 76, "right"], ["empire", "lb_col_empire", 110, "right"]], [["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_alliance", 132, "left"], ["world", "lb_col_world", 92, "left"], ["members", "lb_col_members", 64, "right"], ["outposts", "lb_col_outposts", 64, "right"], ["empire", "lb_col_empire", 100, "right"], ["mr3res", "lb_col_mr3_res_s", 82, "right"], ["mr3sh", "lb_col_mr3_sh", 82, "right"]], [["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_player", 200, "left"], ["world", "lb_col_world", 130, "left"], ["bets", "lb_col_bets", 76, "right"], ["gambled", "lb_col_gambled", 104, "right"], ["net", "lb_col_net", 106, "right"]], [["rank", "lb_col_rank", 46, "center"], ["name", "lb_col_player", 170, "left"], ["world", "lb_col_world", 130, "left"], ["mr3res", "lb_col_mr3_res", 120, "right"], ["mr3sh", "lb_col_mr3_sh", 100, "right"], ["mr3def", "lb_col_mr3_def", 96, "right"]]];
             IoLeaderboards._data = null;
             IoLeaderboards._fetchedAt = 0;
             IoLeaderboards._nextAt = 0;
@@ -166,11 +166,14 @@ export class IoLeaderboards extends ASObject {
         if (GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1) {
             names.push("lb_tab_mr3");
         }
+        // (18 December evening, the user's "move the mr3 tab to be between the mr2 tab and alliances tab": MR3's shown
+        // second; each tab keeps its number (its columns and rows), only where it stands changes)
+        let at: any[] = names.length > 3 ? [0, 2, 3, 1] : [0, 1, 2];
         for (let i: int = 0; i < names.length; i++) {
             // (a little narrower since Hellgate Defense's tab, to leave Find me and World their room)
             let tab: Sprite = CasinoUI.toggle(KEYS.Get(as3.str(names[i])), 98, 28, this.tabClick(i), "tab");
             tab.name = "ioLbTab" + i;
-            tab.x = IoLeaderboards.LIST_X + i * 104;
+            tab.x = IoLeaderboards.LIST_X + (at[i] | 0) * 104;
             tab.y = -IoLeaderboards.H / 2 + 110;
             this.mc.addChild(tab);
             this._tabs.push(tab);
@@ -442,9 +445,9 @@ export class IoLeaderboards extends ASObject {
             case "runs":
                 return Number(g ? g.runs : 0);
             case "mr3res":
-                return Number(g ? g.res : 0);
+                return Number(kind == "alliance" ? item.a.mr3res : (g ? g.res : (p ? p.mr3res : 0)));
             case "mr3sh":
-                return Number(g ? g.sh : 0);
+                return Number(kind == "alliance" ? item.a.mr3sh : (g ? g.sh : (p ? p.mr3sh : 0)));
             case "mr3def":
                 return Number(g ? g.def : 0);
         }
@@ -549,7 +552,8 @@ export class IoLeaderboards extends ASObject {
             }
         });
         entry.line = line;
-        for (let c: int = 0; c < 6; c++) {
+        // (18 December evening: up to 8 columns, the alliances' with their Map Room 3 places)
+        for (let c: int = 0; c < 8; c++) {
             let cell: TextField = as3.as(line.addChild(CasinoUI.label("", 12, 16777215, false, 100, TextFormatAlign.LEFT)), TextField);
             cell.y = 5;
             entry.cells.push(cell);
@@ -756,8 +760,12 @@ export class IoLeaderboards extends ASObject {
             line.buttonMode = item.kind == "alliance" || GLOBAL.INFERNO_ONLY;
             let x: int = 0;
             let columns: any[] = as3.cast(IoLeaderboards.COLUMNS[IoLeaderboards._tab], Array);
-            for (let c: int = 0; c < 6; c++) {
+            for (let c: int = 0; c < entry.cells.length; c++) {
                 let cell: TextField = as3.cast(entry.cells[c], TextField);
+                cell.visible = c < columns.length;
+                if (!cell.visible) {
+                    continue;
+                }
                 let column: any[] = as3.cast(columns[c], Array);
                 cell.width = column[2] - 8;
                 cell.x = x + 4;
@@ -823,9 +831,9 @@ export class IoLeaderboards extends ASObject {
             case "runs":
                 return GLOBAL.FormatNumber(Number(item.g.runs));
             case "mr3res":
-                return GLOBAL.FormatNumber(Number(item.g.res));
+                return GLOBAL.FormatNumber(Number(kind == "alliance" ? item.a.mr3res : (kind == "mr3" ? item.g.res : (p ? p.mr3res : 0))));
             case "mr3sh":
-                return GLOBAL.FormatNumber(Number(item.g.sh));
+                return GLOBAL.FormatNumber(Number(kind == "alliance" ? item.a.mr3sh : (kind == "mr3" ? item.g.sh : (p ? p.mr3sh : 0))));
             case "mr3def":
                 return GLOBAL.FormatNumber(Number(item.g.def));
         }
@@ -1188,6 +1196,25 @@ export class IoLeaderboards extends ASObject {
         }
         for (row of as3.values(as3.as(r.mr3, Array) || [])) {
             out.mr3.push({ "uid": row[0] | 0, "name": String(row[1]), "w": row[2] | 0, "res": row[3] | 0, "sh": row[4] | 0, "def": row[5] | 0 });
+        }
+        // (18 December evening, the user's "improve alliances tab to include stronghold and resource outpost count": each
+        // player's Map Room 3 resource outposts and strongholds, and their alliance's, added up)
+        let mr3ByUid: any = {};
+        for (let m of as3.values(out.mr3)) {
+            mr3ByUid[String(m.uid)] = m;
+        }
+        for (let pl of as3.values(out.players)) {
+            let m: any = mr3ByUid[String(pl.uid)];
+            pl.mr3res = m ? m.res | 0 : 0;
+            pl.mr3sh = m ? m.sh | 0 : 0;
+        }
+        for (let al of as3.values(out.alliances)) {
+            al.mr3res = 0;
+            al.mr3sh = 0;
+            for (let mem of as3.values(as3.as(al.members, Array))) {
+                al.mr3res += mem.mr3res | 0;
+                al.mr3sh += mem.mr3sh | 0;
+            }
         }
         for (row of as3.values(as3.as(r.defenders, Array) || [])) {
             out.defenders.push({ "uid": row[0] | 0, "name": String(row[1]), "w": row[2] | 0, "waves": Number(row[3]), "kills": Number(row[4]), "runs": Number(row[5]) });

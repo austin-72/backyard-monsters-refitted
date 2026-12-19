@@ -66,7 +66,9 @@ export class UI_MENU extends Sprite {
                 this.wood.scale9Grid = new Rectangle(15, 15, 10, 10);
                 this.addChild(this.wood);
                 this.addChild(this.bBuild);
-                if (MapRoomManager.instance.isInMapRoom3 && !BASE.isMainYardOrInfernoMainYard) {
+                // (18 December evening, admintester's #202, "Buildings button should be greyed out while in mr3 outposts": as the
+                // original's in a Map Room 3 outpost: its buildings moved, upgraded and repaired, none added)
+                if ((MapRoomManager.instance.isInMapRoom3 && !BASE.isMainYardOrInfernoMainYard) || BASE.ioMr3Own) {
                     this.bBuild.Enabled = false;
                 }
                 if (GLOBAL._loadmode == GLOBAL.mode) {

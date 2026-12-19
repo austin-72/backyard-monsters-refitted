@@ -71,7 +71,9 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
 
   let isProtected = false;
 
-  if (homeCell) 
+  // (Inferno-only, 18 December, the pre-launch list's #22: a resource outpost or stronghold just taken is protected for
+  // an hour too (takeoverCellMR3), and its card says so)
+  if (homeCell || (infernoOnlyConfig.enabled && (cell.base_type === EnumYardType.RESOURCE || cell.base_type === EnumYardType.STRONGHOLD)))
     isProtected = cellSave.protected > 0 && cellSave.protected > currentTime;
 
   const online = homeCell && (lastSeen.get(cell.uid) ?? 0) >= currentTime - 60;

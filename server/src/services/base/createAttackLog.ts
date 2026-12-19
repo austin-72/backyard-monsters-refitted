@@ -6,6 +6,7 @@ import { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { postgres } from "../../server.js";
+import { WorldMapCell } from "../../database/models/worldmapcell.model.js";
 import { logger } from "../../utils/logger.js";
 import type { JsonObject } from "../../types/JsonObject.js";
 import { warAttackEnded } from "../alliance/war.js";
@@ -92,6 +93,18 @@ const startDamage = (save: Save) => {
  * @returns {Promise<void>}
  */
 export const createAttackLog = async (attacker: User, defender: User | null, save: Save) => {
+  // (Inferno-only, 18 December, the pre-launch list's #7, "just make sure things appear in the attack log properly": a
+  // yard's cell isn't always loaded with it (a place held on Map Room 3, a wild one attacked again), and the log had no
+  // x, y and said Map Room 2: its cell looked up by its base id then, Map Room 3's first for a Map Room 3 place)
+  let cell: { x?: number; y?: number; map_version?: number } | null | undefined = save.cell as unknown as { x?: number; y?: number; map_version?: number } | null;
+  if (infernoOnlyConfig.enabled && save.baseid && (!cell || cell.x == null || cell.map_version == null)) {
+    try {
+      const found = await postgres.em.fork().find(WorldMapCell, { baseid: save.baseid }, { fields: ["x", "y", "map_version"] as never, orderBy: { map_version: "DESC" } as never, limit: 1 });
+      if (found[0]) cell = { x: found[0].x, y: found[0].y, map_version: Number(found[0].map_version) };
+    } catch (err) {
+      logger.warn(`createAttackLog: no cell for ${save.baseid}: ${err}`);
+    }
+  }
   const attackLog = postgres.em.create(AttackLogs, {
     attacker_userid: attacker.userid,
     attacker_username: attacker.username,
@@ -102,8 +115,8 @@ export const createAttackLog = async (attacker: User, defender: User | null, sav
     defender_pic_square: defender?.pic_square,
 
     type: save.type,
-    x: save.cell?.x ?? null,
-    y: save.cell?.y ?? null,
+    x: cell?.x ?? null,
+    y: cell?.y ?? null,
 
     baseid: save.baseid ?? null,
     level: save.level ?? null,
@@ -117,7 +130,7 @@ export const createAttackLog = async (attacker: User, defender: User | null, sav
     // scores a yard only when it began less wrecked than WAR_RULES.destroyed: services/alliance/war.ts)
     // (17 December night, the Map Room 3 bug hunt: mv 3, a place on Map Room 3, whose x, y above are Map Room 3's: the
     // game's Jump opens Map Room 3 there, not Map Room 2: getGameAttackLogs)
-    attackreport: { start: destroyedCount(save), sd: startDamage(save), ...(Number(save.cell?.map_version) === 3 ? { mv: 3 } : {}) },
+    attackreport: { start: destroyedCount(save), sd: startDamage(save), ...(Number(cell?.map_version) === 3 ? { mv: 3 } : {}) },
     attacktime: new Date(),
   });
 

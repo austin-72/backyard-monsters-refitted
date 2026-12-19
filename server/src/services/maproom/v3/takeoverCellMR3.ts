@@ -4,7 +4,7 @@ import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { Save } from "../../../database/models/save.model.js";
 import { User } from "../../../database/models/user.model.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
-import { postgres } from "../../../server.js";
+import { postgres, redis } from "../../../server.js";
 import {
   IO_MR3_ECONOMY,
   RESOURCE_CAPACITIES,
@@ -60,12 +60,42 @@ export type TakeoverResult = Promise<TakeoverData | null>;
  * @param {Save} userSave - The attacking user's home save
  * @returns {Promise<TakeoverData | null>} Takeover data for the response, or null
  */
+/** Inferno-only (#22): seconds a resource outpost or stronghold just taken can't be attacked (defenders: none). */
+export const MR3_TAKEN_PROTECTION = 3600;
+
 export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save): TakeoverResult => {
+  if (!infernoOnlyConfig.enabled || !isMR3Structure(baseSave.wmid)) return takeoverCellMR3Inner(baseSave, user, userSave);
+  // (Inferno-only, 18 December, the pre-launch list's #5, "sure, fix": one takeover of a place at a time, and none of a
+  // place someone else took while this attack was on: two attacking the same wild place, the first to finish has it,
+  // the second gets nothing (the save untouched). Checked before anything of the save is changed.)
+  const baseid = baseSave.baseid;
+  const lock = `mr3:takeover:${baseid}`;
+  if ((await redis.set(lock, String(user.userid), "EX", "20", "NX")) !== "OK") {
+    logger.info(`MR3 takeover of ${baseid} by ${user.userid} refused: another takeover of it under way`);
+    return null;
+  }
+  try {
+    const fresh = await postgres.em.fork().findOne(WorldMapCell, { baseid, map_version: MapRoomVersion.V3 }, { fields: ["uid"] });
+    const began = await redis.get(`mr3:atkholder:${user.userid}:${baseid}`).catch(() => null);
+    const holderNow = Math.max(0, Number(fresh?.uid) || 0);
+    if (holderNow === user.userid) return null;
+    if (began !== null && Math.max(0, Number(began) || 0) !== holderNow) {
+      logger.info(`MR3 takeover of ${baseid} by ${user.userid} refused: taken by ${holderNow} meanwhile (was ${began})`);
+      return null;
+    }
+    return await takeoverCellMR3Inner(baseSave, user, userSave);
+  } finally {
+    if ((await redis.get(lock).catch(() => null)) === String(user.userid)) await redis.del(lock).catch(() => 0);
+  }
+};
+
+const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save): TakeoverResult => {
   const { baseid, wmid, level } = baseSave;
 
   if (!isMR3Structure(wmid)) return null;
 
-  const cell = await postgres.em.findOne(WorldMapCell, { baseid });
+  // (Inferno-only: Map Room 3's cell only, never a Map Room 2 one with the same id)
+  const cell = await postgres.em.findOne(WorldMapCell, infernoOnlyConfig.enabled ? { baseid, map_version: MapRoomVersion.V3 } : { baseid });
 
   if (!cell) {
     logger.error(`WorldMapCell not found for baseid: ${baseid}`);
@@ -110,10 +140,14 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
   // (Inferno-only: Map Room 3's holdings are their cells, never in the save's outpost list, Map Room 2's:
   // services/maproom/v3/ioMr3.ts; a cell taken counts for the quests as Map Room 2's do)
   if (infernoOnlyConfig.enabled) {
+    // (18 December, #22, "damage protection for 1 hour for anything taken (except defenders)")
+    if (wmid !== EnumYardType.FORTIFICATION) baseSave.protected = getCurrentDateTime() + MR3_TAKEN_PROTECTION;
     cell.uid = user.userid;
     cell.base_type = wmid;
     postgres.em.persist([cell, baseSave, userSave]);
     await postgres.em.flush();
+    await redis.del(`mr3:atkholder:${user.userid}:${baseid}`).catch(() => 0);
+    logger.info(`MR3 takeover: ${user.userid} took ${baseid} (${wmid}, level ${level}) from ${previousSaveUserId > 0 ? previousSaveUserId : "the wild"}`);
     // (Map Room 3's places told apart from Map Room 2's in the quests' "lost and found" list: x past 10000)
     await questCellTaken(user.userid, { x: cell.x + 10000, y: cell.y }, { tribe: previousSaveUserId <= 0, level, owner: previousSaveUserId > 0 ? previousSaveUserId : 0 }, false);
   } else if (previousOwner?.save) {
