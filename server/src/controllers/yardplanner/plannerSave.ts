@@ -2,6 +2,7 @@ import { Save } from "../../database/models/save.model.js";
 import { User } from "../../database/models/user.model.js";
 import { BaseType } from "../../enums/Base.js";
 import { postgres } from "../../server.js";
+import { isMr3StructureWmid } from "../../services/maproom/v3/ioMr3.js";
 
 /**
  * Where a request's Yard Planner slots live: `savetemplate` (the slots, [{ slotid, name, data, saved, from? }]) and
@@ -13,7 +14,75 @@ export interface PlannerSlots {
   savetemplate: any[];
   /** The outpost being planned (baseid), when these are the shared outpost slots: a slot saved now records it. */
   from?: string;
+  /** How many slots (0 to slots - 1): 10, or (admintester's #220) 3 for a Map Room 3 place's kind and level. */
+  slots?: number;
+  /** Kept somewhere postgres.em.flush() doesn't reach (#220's table): called after it. */
+  persist?: () => Promise<void>;
 }
+
+/** The slots there are (0 to this - 1) for these slots. */
+export const slotCount = (save: PlannerSlots) => save.slots ?? 10;
+
+/** Keeps a change to these slots: the ORM's flush, then the slots' own store if they have one. */
+export const keepSlots = async (save: PlannerSlots) => {
+  await postgres.em.flush();
+  if (save.persist) await save.persist();
+};
+
+/** (#220) How many layouts a player keeps for each kind and level of Map Room 3 place. */
+export const MR3_LAYOUT_SLOTS = 3;
+
+let mr3TableReady = false;
+const ensureMr3LayoutTable = async () => {
+  if (mr3TableReady) return;
+  await postgres.em
+    .getConnection()
+    .execute(
+      `CREATE TABLE IF NOT EXISTS bym.io_mr3_layouts (userid integer NOT NULL, kind integer NOT NULL, level integer NOT NULL, slots jsonb NOT NULL DEFAULT '[]'::jsonb, PRIMARY KEY (userid, kind, level))`,
+    );
+  mr3TableReady = true;
+};
+
+/**
+ * Inferno-only (19 December, admintester's #220): a Map Room 3 place (resource outpost, stronghold or defender) has 3
+ * layouts for its kind and level, the player's, shared by every place of that kind and level they hold (2 for level 50
+ * defenders, say), kept in bym.io_mr3_layouts. A layout saved in one is placed in another by kind of building, nearest
+ * first (the game does that for a slot saved elsewhere: from).
+ */
+const mr3Slots = async (userid: number, kind: number, level: number, from: string): Promise<PlannerSlots> => {
+  await ensureMr3LayoutTable();
+  const rows = await postgres.em
+    .getConnection()
+    .execute<{ slots: unknown }[]>(`SELECT slots FROM bym.io_mr3_layouts WHERE userid = ? AND kind = ? AND level = ?`, [userid, kind, level]);
+  let slots: unknown = rows[0]?.slots;
+  if (typeof slots === "string") {
+    try {
+      slots = JSON.parse(slots);
+    } catch {
+      slots = [];
+    }
+  }
+  let current: any[] = Array.isArray(slots) ? slots : [];
+  return {
+    baseid: `m${userid}k${kind}l${level}`,
+    from,
+    slots: MR3_LAYOUT_SLOTS,
+    get savetemplate() {
+      return current;
+    },
+    set savetemplate(next: any[]) {
+      current = Array.isArray(next) ? next.filter((t) => Number(t?.slotid) >= 0 && Number(t?.slotid) < MR3_LAYOUT_SLOTS) : [];
+    },
+    persist: async () => {
+      await postgres.em
+        .getConnection()
+        .execute(
+          `INSERT INTO bym.io_mr3_layouts (userid, kind, level, slots) VALUES (?, ?, ?, ?::jsonb) ON CONFLICT (userid, kind, level) DO UPDATE SET slots = EXCLUDED.slots`,
+          [userid, kind, level, JSON.stringify(current)],
+        );
+    },
+  };
+};
 
 /** The key the shared outpost slots' earlier versions are kept under (a baseid is digits only). */
 export const outpostSlotsKey = (userid: number) => `o${userid}`;
@@ -30,6 +99,10 @@ export const plannerSave = async (user: User, baseid: unknown): Promise<PlannerS
   const id = String(baseid ?? "").trim();
   if (/^\d+$/.test(id)) {
     const outpost = await postgres.em.findOne(Save, { baseid: id, type: BaseType.OUTPOST, saveuserid: user.userid });
+    // (#220: a Map Room 3 place: the layouts of its kind and level)
+    if (outpost && isMr3StructureWmid(Number(outpost.wmid))) {
+      return mr3Slots(user.userid, Number(outpost.wmid), Math.max(0, Math.floor(Number(outpost.level) || 0)), id);
+    }
     if (outpost) {
       if (!Array.isArray(user.outpost_layouts)) {
         user.outpost_layouts = await firstOutpostSlots(user);

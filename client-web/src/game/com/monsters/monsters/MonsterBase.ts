@@ -990,11 +990,14 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
             return;
         }
         this._behaviour = MonsterBase.k_sBHVR_ATTACK;
+        (this as any)._ioNoTarget = false;
         this.changeMode();
         this.findTarget(this._targetGroup);
     }
 
     public changeModeRetreat(): void {
+        // (#218: whoever sent it home, it isn't marked as going home for want of targets until findTarget says so)
+        (this as any)._ioNoTarget = false;
         this._behaviour = MonsterBase.k_sBHVR_RETREAT;
         this.changeMode();
         this._attacking = false;
@@ -1310,8 +1313,21 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
             }
         }
         if (!closestBuilding && !this._targetCreep) {
+            // (Inferno-only, admintester's #218: towers still standing under jars are work: their jars break and it
+            // looks again rather than going home)
+            if (!this._friendly && !BTOWER.ioJarRetry && BTOWER.ioBreakJarsForRetreat()) {
+                BTOWER.ioJarRetry = true;
+                try {
+                    this.findTarget(targetGroup);
+                } finally {
+                    BTOWER.ioJarRetry = false;
+                }
+                return;
+            }
             // No valid targets left
             this.changeModeRetreat();
+            // (#218: going home for want of targets: a jar breaking later turns it back)
+            (this as any)._ioNoTarget = true;
         } else {
             // Burrowing monsters move to a random side of their target
             if (this._movement == "burrow") {

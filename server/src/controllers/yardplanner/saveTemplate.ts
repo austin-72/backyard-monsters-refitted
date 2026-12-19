@@ -1,8 +1,7 @@
 import { Status } from "../../enums/StatusCodes.js";
 import { User } from "../../database/models/user.model.js";
-import { postgres } from "../../server.js";
 import type { KoaController } from "../../utils/KoaController.js";
-import { plannerSave } from "./plannerSave.js";
+import { keepSlots, plannerSave, slotCount } from "./plannerSave.js";
 import { keepPreviousLayout } from "./plannerPrevious.js";
 
 interface RequestBody {
@@ -26,7 +25,7 @@ export const saveTemplate: KoaController = async (ctx) => {
   const templates = [...(save.savetemplate ?? [])];
   // (saved: when, in seconds, shown by the slot; Inferno-only, 10 October: 10 slots, 0 to 9)
   const slot = Math.floor(Number(slotid));
-  if (!Number.isInteger(slot) || slot < 0 || slot > 9) {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= slotCount(save)) {
     ctx.status = Status.OK;
     ctx.body = { error: "That slot doesn't exist." };
     return;
@@ -41,7 +40,7 @@ export const saveTemplate: KoaController = async (ctx) => {
     }
     templates[at] = { ...templates[at], name: String(name ?? "").slice(0, 60) };
     save.savetemplate = templates;
-    await postgres.em.flush();
+    await keepSlots(save);
     ctx.status = Status.OK;
     ctx.body = {
       error: 0,
@@ -84,7 +83,7 @@ export const saveTemplate: KoaController = async (ctx) => {
   } else templates.push(entry);
 
   save.savetemplate = templates;
-  await postgres.em.flush();
+  await keepSlots(save);
 
   ctx.status = Status.OK;
   ctx.body = {

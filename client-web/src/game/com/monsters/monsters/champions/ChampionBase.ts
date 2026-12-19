@@ -524,7 +524,19 @@ export class ChampionBase extends MonsterBase {
             }
         }
         if (_loc10_.length == 0) {
+            // (Inferno-only, admintester's #218: jarred towers still standing are work: their jars break, look again)
+            if (!this._friendly && !BTOWER.ioJarRetry && BTOWER.ioBreakJarsForRetreat()) {
+                BTOWER.ioJarRetry = true;
+                try {
+                    this.findTarget(param1);
+                } finally {
+                    BTOWER.ioJarRetry = false;
+                }
+                return;
+            }
             this.changeModeRetreat();
+            // (#218: going home for want of targets: a jar breaking later turns it back)
+            (this as any)._ioNoTarget = true;
         } else {
             as3.sortOn(_loc10_, "distance", Array.NUMERIC);
             _loc15_ = 0;

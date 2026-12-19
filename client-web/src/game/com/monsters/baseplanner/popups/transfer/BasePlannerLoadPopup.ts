@@ -2,13 +2,17 @@ import * as as3 from "as3";
 import { Vector, int, uint } from "as3";
 import { Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
-import { BASE, BasePlannerEvent, BasePlannerTransferEvent, BasePlannerTransferPopup, BasePlannerTransferRow, BaseTemplate, GLOBAL, IoMapUi, IoPlanShare, KEYS } from "@game";
+import { BASE, BasePlannerEvent, BasePlannerTransferEvent, BasePlannerTransferPopup, BasePlanner, BasePlannerTransferRow, BaseTemplate, GLOBAL, IoMapUi, IoPlanShare, KEYS } from "@game";
 
 export class BasePlannerLoadPopup extends BasePlannerTransferPopup {
     public $ctor(): void {
         super.$ctor();
         // (Inferno-only, 12 November: the outposts share their 10 slots)
         this.tTitle.htmlText = KEYS.Get(GLOBAL.INFERNO_ONLY && BASE.isOutpost ? "io_plan4_load_title" : "basePlanner_loadtitle");
+        // (#220: a Map Room 3 place: its kind's layouts)
+        if (BasePlanner.ioMr3Place) {
+            this.tTitle.htmlText = KEYS.Get("io_plan5_load_title", { "v1": BasePlanner.ioMr3KindName().toUpperCase() });
+        }
     }
 
     public override updateList(param1: Vector<BaseTemplate>): void {

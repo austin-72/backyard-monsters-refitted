@@ -120,9 +120,10 @@ export const findMr3Home = async (userid: number, worldid: string) =>
  * from `minR` out to `maxR` cells that has one (a cell picked at random within it), keeping every rule of a home's
  * place (free ground, not a lava lake or spire, MIN_PLAYER_DISTANCE from the other homes); null when none is.
  */
-const nearPlace = (ok: (x: number, y: number) => boolean, cx: number, cy: number, minR: number, maxR: number): { x: number; y: number } | null => {
+const nearPlace = (ok: (x: number, y: number) => boolean, cx: number, cy: number, minR: number, maxR: number, spread = false): { x: number; y: number } | null => {
   const W = MapRoom3.WIDTH;
   const H = MapRoom3.HEIGHT;
+  const all: { x: number; y: number }[] = [];
   for (let r = Math.max(1, minR); r <= maxR; r++) {
     const ring: { x: number; y: number }[] = [];
     for (let dy = -r; dy <= r; dy++) {
@@ -133,16 +134,20 @@ const nearPlace = (ok: (x: number, y: number) => boolean, cx: number, cy: number
         if (ok(x, y)) ring.push({ x, y });
       }
     }
+    // (spread, a first home's 15 to 25 cells: any free cell of all the rings, not the nearest ring's)
+    if (spread) {
+      all.push(...ring);
+      continue;
+    }
     if (ring.length) return ring[Math.floor(Math.random() * ring.length)];
   }
-  return null;
+  return all.length ? all[Math.floor(Math.random() * all.length)] : null;
 };
 
 /**
- * Where a new home goes (19 December, the pre-launch list's #28, as Map Room 2's findFreeCell near its anchors): near the
- * player's alliance's homes, else the friend who invited them (QoL #193), else near the players already there, so
- * players meet; 7 to 16 cells off (just past the closest a home may be, about one reach), wider if crowded; anywhere
- * when the map has no one yet. `near` (a move next to a chosen place or player) comes first.
+ * Where a new home goes: `near` (a move next to a chosen place or player, the player's choice) comes first; then, for
+ * a first home only (19 December, the user's), near an alliance mate, or near a random player once more than 20 are on
+ * the map (homeAnchors); otherwise, and for every relocation "somewhere new", anywhere at random.
  */
 /**
  * Inferno-only (19 December, the overnight hunt's performance report: "the opening rush: first-time MR3 homes are placed
@@ -205,7 +210,42 @@ const homeSpacing = (homes: { x: number; y: number }[]) => {
   };
 };
 
-const findHomePlace = async (worldid: string, notUser: number, near: { x: number; y: number; maxR?: number } | null = null): Promise<{ x: number; y: number }> => {
+/** (19 December, the user's) a first home near an alliance mate or another player: this many cells off, at least... */
+export const MR3_SPAWN_NEAR_MIN = 15;
+/** ...and at most. */
+export const MR3_SPAWN_NEAR_MAX = 25;
+/** (the user's) with no alliance mate on the map, a first home goes near another player once there are more than this. */
+export const MR3_SPAWN_CROWD = 20;
+
+/**
+ * Inferno-only (19 December, the user's rules for a first home):
+ *  - an alliance mate on the map: 15 to 25 cells from one of them;
+ *  - none: fewer than 20 players on the map (or exactly 20), anywhere at random; more than 20, 15 to 25 cells from a
+ *    player picked at random;
+ *  - no free cell there: anywhere at random.
+ * The homes these rules may start from (empty: at random).
+ */
+const homeAnchors = async (em: ReturnType<typeof postgres.em.fork>, userid: number, homes: { x: number; y: number; uid: number }[]) => {
+  try {
+    const me = await em.findOne(User, { userid }, { fields: ["alliance_id"] as never });
+    const aid = Number(me?.alliance_id) || 0;
+    if (aid > 0) {
+      const mates = new Set((await em.find(User, { alliance_id: aid, userid: { $ne: userid } }, { fields: ["userid"] as never })).map((u) => u.userid));
+      const near = homes.filter((h) => mates.has(h.uid));
+      if (near.length) return near;
+    }
+  } catch (err) {
+    logger.warn(`MR3 home: no alliance anchors for ${userid}: ${err}`);
+  }
+  return homes.length > MR3_SPAWN_CROWD ? [...homes] : [];
+};
+
+const findHomePlace = async (
+  worldid: string,
+  notUser: number,
+  near: { x: number; y: number; maxR?: number } | null = null,
+  firstHome = false,
+): Promise<{ x: number; y: number }> => {
   const em = postgres.em.fork();
   const index = await homeIndex(worldid);
   const homes = index.homes.filter((h) => h.uid !== notUser);
@@ -220,26 +260,12 @@ const findHomePlace = async (worldid: string, notUser: number, near: { x: number
     if (spot) return spot;
     throw mr3Refusal("There's no free place near there for your home. Try somewhere else.");
   }
-  if (infernoOnlyConfig.enabled && homes.length) {
-    const anchors: { x: number; y: number }[] = [];
-    try {
-      const me = await em.findOne(User, { userid: notUser }, { fields: ["alliance_id", "referred_by"] as never });
-      const aid = Number(me?.alliance_id) || 0;
-      if (aid > 0) {
-        const mates = new Set(
-          (await em.find(User, { alliance_id: aid, userid: { $ne: notUser } }, { fields: ["userid"] as never })).map((u) => u.userid),
-        );
-        anchors.push(...homes.filter((h) => mates.has(h.uid)));
-      }
-      const inviter = Number((me as unknown as { referred_by?: number } | null)?.referred_by) || 0;
-      if (!anchors.length && inviter > 0) anchors.push(...homes.filter((h) => h.uid === inviter));
-    } catch (err) {
-      logger.warn(`MR3 home: no anchors for ${notUser}: ${err}`);
-    }
-    if (!anchors.length) anchors.push(...homes);
-    for (let tries = 0; tries < 6; tries++) {
-      const a = anchors[Math.floor(Math.random() * anchors.length)];
-      const spot = nearPlace(ok, a.x, a.y, MIN_PLAYER_DISTANCE, tries < 3 ? 16 : 30);
+  // (19 December, the user's: a first home only; a relocation "somewhere new" (or an admin's move) is always at random)
+  if (firstHome && infernoOnlyConfig.enabled && homes.length) {
+    const anchors = await homeAnchors(em, notUser, homes);
+    // (anchors in a random order, each tried once: the first that has a free cell 15 to 25 cells off)
+    for (const a of anchors.sort(() => Math.random() - 0.5).slice(0, 12)) {
+      const spot = nearPlace(ok, a.x, a.y, MR3_SPAWN_NEAR_MIN, MR3_SPAWN_NEAR_MAX, true);
       if (spot) return spot;
     }
   }
@@ -330,7 +356,7 @@ const placeHome = async (user: User, save: Save, x: number, y: number): Promise<
 /** A home placed: a spot found, written (a spot taken meanwhile: found again from fresh data, a few times). */
 const placeNewHome = async (user: User, save: Save): Promise<WorldMapCell> => {
   for (let i = 0; ; i++) {
-    const { x, y } = await findHomePlace(save.worldid!, user.userid);
+    const { x, y } = await findHomePlace(save.worldid!, user.userid, null, true);
     try {
       return await placeHome(user, save, x, y);
     } catch (e) {

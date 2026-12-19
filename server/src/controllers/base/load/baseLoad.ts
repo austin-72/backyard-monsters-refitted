@@ -606,6 +606,9 @@ const baseLoadOne: KoaController = async (ctx) => {
   // Inferno-only Map Room 3 (services/maproom/v3/ioMr3.ts): a Map Room 3 structure is an Inferno tribe's yard to the
   // game (tribeSaveV3), which knows tribes by their wmid; the save keeps the structure's own
   if (infernoOnlyConfig.enabled && isMr3StructureWmid(Number(baseSave.wmid))) response.wmid = mr3TribeWmid(baseSave.baseid);
+  // (19 December, admintester's #219/#220: the kind of Map Room 3 place it is (102 resource outpost, 103 stronghold, 104
+  // defender), whoever loads it: its yard's size and the Yard Planner's slots go by it)
+  if (infernoOnlyConfig.enabled && isMr3StructureWmid(Number(baseSave.wmid))) (response as Record<string, unknown>).io_mr3_kind = Number(baseSave.wmid);
 
   // Inferno-only: a Moloch stronghold tells the client how much its silos and hall may pay out.
   if (infernoOnlyConfig.enabled && baseSave.type === BaseType.TRIBE && baseSave.wmid === MOLOCH_WMID) {

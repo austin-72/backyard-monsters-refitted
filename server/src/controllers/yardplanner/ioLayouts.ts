@@ -7,7 +7,7 @@ import { postgres, redis } from "../../server.js";
 import type { KoaController } from "../../utils/KoaController.js";
 import { logger } from "../../utils/logger.js";
 import { PlayerKitError, previousPlayerKits, restorePlayerKit } from "../../services/maproom/v2/playerKits.js";
-import { plannerSave } from "./plannerSave.js";
+import { keepSlots, plannerSave, slotCount } from "./plannerSave.js";
 import { forgetPreviousLayout, keepPreviousLayout, PREVIOUS_SEC, previousLayout, previousLayouts } from "./plannerPrevious.js";
 
 /**
@@ -43,7 +43,7 @@ export const restoreTemplate: KoaController = async (ctx) => {
   const baseid = String(save.baseid ?? "");
   const slot = Math.floor(Number(body.slotid));
   ctx.status = Status.OK;
-  if (!Number.isInteger(slot) || slot < 0 || slot > 9) {
+  if (!Number.isInteger(slot) || slot < 0 || slot >= slotCount(save)) {
     ctx.body = { error: "That slot doesn't exist." };
     return;
   }
@@ -59,7 +59,7 @@ export const restoreTemplate: KoaController = async (ctx) => {
   if (at === -1) templates.push(entry);
   else templates[at] = entry;
   save.savetemplate = templates;
-  await postgres.em.flush();
+  await keepSlots(save);
   if (current) await keepPreviousLayout(baseid, slot, current);
   else await forgetPreviousLayout(baseid, slot);
   ctx.body = {

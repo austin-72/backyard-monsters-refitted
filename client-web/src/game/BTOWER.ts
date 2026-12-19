@@ -468,6 +468,71 @@ export class BTOWER extends BFOUNDATION {
         }
     }
 
+    /** (#218) findTarget's guard: a monster looking again once the jars broke. */
+    public static ioJarRetry: boolean = false;
+
+    /**
+     * Inferno-only (admintester's #218): an attacking monster about to go home for want of targets breaks the jars of
+     * the towers still standing instead, in every attack (main yards, tribes, outposts, Map Room 3), so it turns on
+     * them rather than retreating. true if any broke.
+     */
+    public static ioBreakJarsForRetreat(): boolean {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return false;
+        }
+        let m: string = GLOBAL.mode;
+        let e: any = GLOBAL.e_BASE_MODE;
+        if (m != e.ATTACK && m != e.WMATTACK && m != e.IATTACK && m != e.IWMATTACK) {
+            return false;
+        }
+        let any: boolean = false;
+        let b: any = null;
+        for (b of as3.values(BASE._buildingsMain)) {
+            let t: BTOWER = b ? (as3.as(b, BTOWER) as BTOWER) : null;
+            if (t && t.health > 0 && !t._destroyed && t.isJard) {
+                t.KillJar();
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /**
+     * Inferno-only (admintester's #218): a jar broke (its timer, its hits, or the last-jars rule): the attacking monsters
+     * that were going home for want of targets turn back and look again.
+     */
+    public static ioRecallRetreaters(): void {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return;
+        }
+        let m: string = GLOBAL.mode;
+        let e: any = GLOBAL.e_BASE_MODE;
+        if (m != e.ATTACK && m != e.WMATTACK && m != e.IATTACK && m != e.IWMATTACK) {
+            return;
+        }
+        let back = (c: any): void => {
+            if (!c || !c._ioNoTarget || c._friendly || c.health <= 0 || c._behaviour != MonsterBase.k_sBHVR_RETREAT) {
+                return;
+            }
+            c._ioNoTarget = false;
+            c._behaviour = MonsterBase.k_sBHVR_ATTACK;
+            try {
+                c.changeModeAttack();
+            } catch (err) {
+                console.warn("ioRecallRetreaters " + err);
+            }
+        };
+        let c: any = null;
+        for (c of as3.values(CREEPS._creeps)) {
+            back(c);
+        }
+        if (CREEPS._guardianList) {
+            for (c of as3.values(CREEPS._guardianList)) {
+                back(c);
+            }
+        }
+    }
+
     protected TickJar(): void {
         if (GLOBAL.INFERNO_ONLY && Boolean(this._jarHealth)) {
             BTOWER.ioBreakLastJars();
@@ -494,10 +559,15 @@ export class BTOWER extends BFOUNDATION {
         if (this._ioJarMs > 0 && this._jarHealth && this._jarAnimation) {
             this._jarAnimation.x = this._ioJarX;
         }
+        let had: boolean = Boolean(this._jarHealth);
         this._jarHealth = null;
         if (this._jarAnimation) {
             this._jarAnimation.play();
             SOUNDS.Play(BTOWER.GetRandomString(Jars.EXPLODE_SOUNDS));
+        }
+        // (#218) this tower is work again for the monsters that were going home
+        if (had && GLOBAL.INFERNO_ONLY && !BTOWER.ioJarRetry) {
+            BTOWER.ioRecallRetreaters();
         }
     }
 

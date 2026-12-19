@@ -6,7 +6,7 @@ import { GlowFilter } from "flash/filters";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
 import { Point, Rectangle } from "flash/geom";
-import { BASE, BFOUNDATION, GRID, BaseTemplateNode, BasePlannerTransferRow, IoMapUi, IoPlanShare, IoTextPrompt, KEYS, BasePlannerEvent, BasePlannerLoadPopup, BasePlannerPopup, BasePlannerSavePopup, BasePlannerService, BasePlannerServiceEvent, BasePlannerTransferEvent, BasePlannerTransferPopup, BaseTemplate, BuildingItem, GLOBAL, InstanceManager, InventoryManager, IoQuests, IoTd, PLANNER, POPUPS, PlannerNode, PlannerTemplate, SOUNDS, IoToast } from "@game";
+import { BASE, BFOUNDATION, GRID, BaseTemplateNode, BasePlannerTransferRow, IoMapUi, IoPlanShare, IoTextPrompt, KEYS, BasePlannerEvent, BasePlannerLoadPopup, BasePlannerPopup, BasePlannerSavePopup, BasePlannerService, BasePlannerServiceEvent, BasePlannerTransferEvent, BasePlannerTransferPopup, BaseTemplate, BuildingItem, GLOBAL, InstanceManager, InventoryManager, IoQuests, IoTd, PLANNER, POPUPS, PlannerNode, PlannerTemplate, SOUNDS, IoToast, EnumYardType } from "@game";
 
 export class BasePlanner extends ASObject {
     static {
@@ -25,6 +25,20 @@ export class BasePlanner extends ASObject {
 
     /** Inferno-only: the layout slots every player has. */
     public static readonly IO_SLOTS: uint = 10;
+
+    /** Inferno-only (#220): the layout slots for each kind and level of Map Room 3 place. */
+    public static readonly IO_MR3_SLOTS: uint = 3;
+
+    /** Inferno-only (#220): planning one of the player's Map Room 3 places (its slots are its kind's and level's). */
+    public static get ioMr3Place(): boolean {
+        return GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 && BASE.isOutpost;
+    }
+
+    /** Inferno-only (#220): the kind of Map Room 3 place being planned, in words ("Stronghold"). */
+    public static ioMr3KindName(): string {
+        let t: int = BASE.ioMr3Kind || BASE.yardType;
+        return KEYS.Get(t == EnumYardType.STRONGHOLD ? "mr3_stronghold_cell_name" : t == EnumYardType.FORTIFICATION ? "mr3_fortification_cell_name" : "mr3_resource_cell_name");
+    }
     public popup: BasePlannerPopup;
     public service: BasePlannerService;
     private _templates: Vector<BaseTemplate>;
@@ -46,6 +60,12 @@ export class BasePlanner extends ASObject {
             // Inferno-only (10 October): ten layout slots (the server keeps slots 0 to 9)
             BasePlanner.slots = BasePlanner.IO_SLOTS;
             BasePlanner.maxNumberOfSlots = BasePlanner.IO_SLOTS;
+            // (19 December, admintester's #220: a Map Room 3 place has 3, for its kind and level, shared by the player's
+            // places of that kind and level: the server's bym.io_mr3_layouts)
+            if (BasePlanner.ioMr3Place) {
+                BasePlanner.slots = BasePlanner.IO_MR3_SLOTS;
+                BasePlanner.maxNumberOfSlots = BasePlanner.IO_MR3_SLOTS;
+            }
         }
         this.service = new BasePlannerService();
         this.service.loadTemplates();
@@ -71,7 +91,7 @@ export class BasePlanner extends ASObject {
             let rows: any[] = IoPlanShare.TemplateRows(template).map((r: any[]): any[] => [r[0], r[1], r[2]]);
             this._activeTemplate.name = template.name;
             this._activeTemplate.slot = template.slot;
-            this.popup.ioApplyRows(rows, KEYS.Get("io_plan4_from_other"));
+            this.popup.ioApplyRows(rows, KEYS.Get(BasePlanner.ioMr3Place ? "io_plan5_from_other" : "io_plan4_from_other"));
             return;
         }
         this.setActiveTemplate(template);

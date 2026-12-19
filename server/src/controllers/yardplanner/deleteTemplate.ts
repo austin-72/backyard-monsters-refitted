@@ -1,8 +1,7 @@
 import { Status } from "../../enums/StatusCodes.js";
 import { User } from "../../database/models/user.model.js";
-import { postgres } from "../../server.js";
 import type { KoaController } from "../../utils/KoaController.js";
-import { plannerSave } from "./plannerSave.js";
+import { keepSlots, plannerSave, slotCount } from "./plannerSave.js";
 import { keepPreviousLayout } from "./plannerPrevious.js";
 
 /**
@@ -17,10 +16,10 @@ export const deleteTemplate: KoaController = async (ctx) => {
 
   // (QoL #492: a deleted slot keeps what it had for 7 days too, for Restore)
   const gone = (save.savetemplate ?? []).find((template) => Number(template.slotid) === slotid);
-  if (gone && Number.isInteger(slotid) && slotid >= 0 && slotid <= 9) await keepPreviousLayout(String(save.baseid ?? ""), slotid, gone);
+  if (gone && Number.isInteger(slotid) && slotid >= 0 && slotid < slotCount(save)) await keepPreviousLayout(String(save.baseid ?? ""), slotid, gone);
   const templates = (save.savetemplate ?? []).filter((template) => Number(template.slotid) !== slotid);
   save.savetemplate = templates;
-  await postgres.em.flush();
+  await keepSlots(save);
 
   ctx.status = Status.OK;
   ctx.body = {

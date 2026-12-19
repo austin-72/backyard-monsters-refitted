@@ -69,7 +69,7 @@
         {
           "area": "Battles",
           "title": "Candy Jars",
-          "text": "When only jarred towers are left standing, their jars break at once so the attack can finish. Stronghold towers can be jarred too."
+          "text": "In every attack (main yards, outposts, wild tribes and Map Room 3), when only jarred towers are left standing their jars break at once, and monsters no longer head home while jarred towers stand: the jars break and they turn on the towers. Stronghold towers can be jarred too."
         },
         {
           "area": "Battles",
@@ -80,6 +80,26 @@
           "area": "Yard",
           "title": "The Devil's offer waits for you",
           "text": "The Devil's ledger no longer opens on its own. When he has an offer, a Contract Available button shows at the top right; click it to see his bargains."
+        },
+        {
+          "area": "Map",
+          "title": "Bigger Map Room 3 yards",
+          "text": "Resource outposts and strongholds on Map Room 3 have yards 20% bigger each way."
+        },
+        {
+          "area": "Map",
+          "title": "Yard Planner in your Map Room 3 places",
+          "text": "In your own resource outposts, strongholds and defenders, a Yard Planner button sits under the letters. Each kind and level of place has 3 layouts, shared by all of yours of that kind and level: save one in one place and load it in another."
+        },
+        {
+          "area": "Map",
+          "title": "Where new Map Room 3 homes go",
+          "text": "The first time you open Map Room 3, your home goes 15 to 25 cells from an alliance member if one is on the map. Otherwise it goes somewhere at random, or near a random player once more than 20 players are on the map. Relocating somewhere new is always at random."
+        },
+        {
+          "area": "Interface",
+          "title": "Map Room 1's list arrow",
+          "text": "The next-page arrow in Map Room 1's player list no longer has a pale square around it covering the buttons."
         }
       ]
     },

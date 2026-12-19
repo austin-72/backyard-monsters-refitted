@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, MovieClip, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { ACADEMY, ALLIANCEWINDOW, BASE, BFOUNDATION, BUILDINGS, BWALL, BYMConfig, Bunker, Button, Button_CLIP, ButtonBrown, CREATURELOCKER, CREATURES, GLOBAL, ImageCache, InstanceManager, IoCrest, IoEmotes, IoTerrainPopup, KEYS, LOGGER, LOGIN, MAP, MAPROOM_DESCENT, MONSTERLAB, MapRoomManager, MonsterBase, MovieClipUtils, PLANNER, PLEASEWAIT, POPUPS, Player, QUESTS, QUEUE, SOUNDS, STOREITEM, STOREPOPUP, STREAMLINESPEEDUP_CLIP, ScrollSet, SecNum, TUTORIAL, UI2, popup_purchase, BUILDINGSPOPUP, IoShop, ButtonBrown_CLIP, IoDevil, IoWallUpgrade } from "@game";
+import { ACADEMY, ALLIANCEWINDOW, BASE, BFOUNDATION, BUILDINGS, BWALL, BYMConfig, Bunker, Button, Button_CLIP, ButtonBrown, CREATURELOCKER, CREATURES, GLOBAL, ImageCache, InstanceManager, IoCrest, IoEmotes, IoTerrainPopup, KEYS, LOGGER, LOGIN, MAP, MAPROOM_DESCENT, MONSTERLAB, MapRoomManager, MonsterBase, MovieClipUtils, PLANNER, PLEASEWAIT, POPUPS, Player, QUESTS, QUEUE, SOUNDS, STOREITEM, STOREPOPUP, STREAMLINESPEEDUP_CLIP, ScrollSet, SecNum, TUTORIAL, UI2, popup_purchase, BUILDINGSPOPUP, IoShop, ButtonBrown_CLIP, IoDevil, IoWallUpgrade, EnumYardType } from "@game";
 
 export class STORE extends ASObject {
     public static _storeTabs: any[] = null;
@@ -2243,6 +2243,9 @@ export class STORE extends ASObject {
         PLEASEWAIT.Hide();
     }
 
+    /** (#219) how much bigger Map Room 3's resource outposts' and strongholds' yards are, each way. */
+    public static readonly IO_MR3_YARD_GROWTH: number = 1.2;
+
     public static ProcessPurchases(): void {
         let ENLobj: any = null;
         let i: int = 0;
@@ -2270,6 +2273,12 @@ export class STORE extends ASObject {
                     GLOBAL._mapHeight = (Math.ceil(GLOBAL._mapHeight / 20) * 20) | 0;
                 }
                 i++;
+            }
+            // Inferno-only (19 December, admintester's #219): Map Room 3's resource outposts and strongholds have yards
+            // 20% bigger (each way), whoever holds them and whoever attacks them
+            if (GLOBAL.INFERNO_ONLY && (BASE.ioMr3Kind == EnumYardType.RESOURCE || BASE.ioMr3Kind == EnumYardType.STRONGHOLD)) {
+                GLOBAL._mapWidth = (Math.ceil((GLOBAL._mapWidth * STORE.IO_MR3_YARD_GROWTH) / 20) * 20) | 0;
+                GLOBAL._mapHeight = (Math.ceil((GLOBAL._mapHeight * STORE.IO_MR3_YARD_GROWTH) / 20) * 20) | 0;
             }
             // Inferno-only: a wild tribe or Moloch design (the Designer) has no yard edge: its yard is nearly
             // the whole map grid, for placing, moving and the Yard Planner alike.

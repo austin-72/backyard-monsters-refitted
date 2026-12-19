@@ -8,11 +8,11 @@ import { SharedObject, URLRequest, navigateToURL } from "flash/net";
 import { System } from "flash/system";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
-import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup, MapRoom3 } from "@game";
+import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup, MapRoom3, PLANNER, BasePlanner } from "@game";
 
 export class UI_TOP extends UI_TOP_CLIP {
     static {
-        as3.fields(this, { _popupWarning: null, _popupBuff: null, _creatureButtons: null, _creatureButtonsMC: null, _bubbleDo: null, _catapult: null, _siegeweapon: null, _buttonIcons: null, _descentDebuff: null, extraResourceRows: 0, _dealspot: null, _resourceUI: null, _resourceR1: 0, _resourceR2: 0, _resourceR3: 0, _resourceR4: 0, _kothIcon: null, _daveClub: null, _RESOURCEBAR_HEIGHT: 37, m_creatureContainer: null, m_scrollBar: null, _ioTexts: null, _ioSwitch: null, _ioGauntlet: null, _ioTd: null, _ioHfo: null, _ioFmi: null, _ioTot: null, _ioLeaderboards: null, _ioAttackLogs: null, _ioWatch: null, _ioChangelog: null, _ioAlliances: null, _ioBars: null, _ioBarsCompact: -1, _ioAdmin: null, _ioDesigner: null, _ioTilt: null, _ioDesignBar: null, _ioDesignBarFor: null, _ioTest: null, _ioTestShown: -1, _ioTools: null, _ioTestBanner: null, _ioGear: null, _ioMr3Bars: null, _ioMr3Rows: 0 });
+        as3.fields(this, { _popupWarning: null, _popupBuff: null, _creatureButtons: null, _creatureButtonsMC: null, _bubbleDo: null, _catapult: null, _siegeweapon: null, _buttonIcons: null, _descentDebuff: null, extraResourceRows: 0, _dealspot: null, _resourceUI: null, _resourceR1: 0, _resourceR2: 0, _resourceR3: 0, _resourceR4: 0, _kothIcon: null, _daveClub: null, _RESOURCEBAR_HEIGHT: 37, m_creatureContainer: null, m_scrollBar: null, _ioTexts: null, _ioSwitch: null, _ioGauntlet: null, _ioTd: null, _ioHfo: null, _ioFmi: null, _ioTot: null, _ioLeaderboards: null, _ioAttackLogs: null, _ioWatch: null, _ioChangelog: null, _ioAlliances: null, _ioBars: null, _ioBarsCompact: -1, _ioAdmin: null, _ioDesigner: null, _ioTilt: null, _ioDesignBar: null, _ioDesignBarFor: null, _ioTest: null, _ioTestShown: -1, _ioTools: null, _ioTestBanner: null, _ioGear: null, _ioMr3Bars: null, _ioMr3Rows: 0, _ioPlanBtn: null });
     }
 
     public static readonly CREATUREBUTTONOVER: string = "creatureButtonOver";
@@ -55,6 +55,8 @@ export class UI_TOP extends UI_TOP_CLIP {
     /** (20 October) Trick or Treat's button (com/monsters/events/tot/IoTot.ts). */
     private _ioTot: MovieClip;
     private _ioFmi: MovieClip;
+    /** (#220) the Yard Planner's button in one's own Map Room 3 places, under the letters. */
+    private _ioPlanBtn: MovieClip;
     private _ioTd: MovieClip;
     private _ioHfo: MovieClip;
     // ---- Inferno-only: the top bar's shortcuts (the user's, 4 October, evening)
@@ -230,6 +232,8 @@ export class UI_TOP extends UI_TOP_CLIP {
         this._buttonIcons = [];
         this._buttonIcons = [this.mc.bInvite, this.mc.bGift, this.mc.bInbox, this.mc.bAlert];
         if (GLOBAL.INFERNO_ONLY) {
+            // (#220: the Yard Planner's button, under the letters, in one's own Map Room 3 places)
+            this._buttonIcons.splice(3, 0, this.ioMakePlanButton());
             // (not in the icon row: it sits in the workers' column, under the fifth, UI_WORKERS)
             this.ioMakeTdButton();
             this.ioMakeGauntletButton();
@@ -1281,6 +1285,61 @@ export class UI_TOP extends UI_TOP_CLIP {
      * invasion is on and from a week before it (for players who have won Hell Freezes Over); its ring turns while
      * a wave waits to be fought.
      */
+    /**
+     * Inferno-only (19 December, admintester's #220): in one's own resource outpost, stronghold or defender on Map Room
+     * 3, a Yard Planner button under the letters: 3 layouts for each kind and level of place, shared by all the player's
+     * places of that kind and level (BasePlanner.ioMr3Place).
+     */
+    private ioMakePlanButton(): MovieClip {
+        let C: number = 20.75;
+        let b: MovieClip = new MovieClip();
+        b.name = "ioPlanBtn";
+        b.buttonMode = true;
+        b.mouseChildren = false;
+        let hit: Shape = new Shape();
+        hit.graphics.beginFill(16777215, 0);
+        hit.graphics.drawCircle(C, C, 27);
+        hit.graphics.endFill();
+        b.addChild(hit);
+        b.graphics.lineStyle(3, 0x6B4A1E, 1);
+        b.graphics.beginFill(0xF3E2B3, 1);
+        b.graphics.drawCircle(C, C, 23);
+        b.graphics.endFill();
+        let picture: Sprite = new Sprite();
+        let round: Shape = new Shape();
+        round.graphics.beginFill(16711680, 1);
+        round.graphics.drawCircle(C, C, 20);
+        round.graphics.endFill();
+        b.addChild(picture);
+        b.addChild(round);
+        picture.mask = round;
+        ImageCache.GetImageWithCallBack("buildingthumbs/10.png", (key: string, bmd: BitmapData, args: any[] = null): void => {
+            let image: Bitmap = new Bitmap(bmd);
+            image.smoothing = true;
+            let k: number = 46 / Math.max(1, bmd.width, bmd.height);
+            image.width = bmd.width * k;
+            image.height = bmd.height * k;
+            image.x = C - image.width / 2;
+            image.y = C - image.height / 2 + 1;
+            picture.addChild(image);
+        });
+        b.visible = false;
+        b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+            UI_WORKERS.PopupHide();
+            PLANNER.Show();
+        });
+        b.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
+            UI_WORKERS.ioShowTip(b, KEYS.Get("io_mr3_planner_tip", { "v1": BasePlanner.ioMr3KindName() }));
+        });
+        b.addEventListener(MouseEvent.MOUSE_OUT, (e: MouseEvent): void => {
+            UI_WORKERS.PopupHide();
+        });
+        IoWin.longPress(b);
+        this.mc.addChild(b);
+        this._ioPlanBtn = b;
+        return b;
+    }
+
     private ioMakeFmiButton(): MovieClip {
         let C: number = 20.75;
         let b: MovieClip = new MovieClip();
@@ -2325,6 +2384,9 @@ export class UI_TOP extends UI_TOP_CLIP {
             this.mc.bInbox.visible = false;
             this.mc.bAlert.visible = false;
             this.mc.mcR5.bAdd.visible = false;
+            if (this._ioPlanBtn) {
+                this._ioPlanBtn.visible = false;
+            }
             this.mc.bEarn.visible = false;
             this.mc.bDailyDeal.visible = false;
             _loc1_ = 1;
@@ -2366,6 +2428,9 @@ export class UI_TOP extends UI_TOP_CLIP {
             }
             if (this.mc.bInvite.visible && !(GLOBAL.INFERNO_ONLY && GLOBAL._flags.io_invite)) {
                 this.mc.bInvite.visible = BYMConfig.instance.INVITE_BUTTON;
+            }
+            if (this._ioPlanBtn) {
+                this._ioPlanBtn.visible = BASE.ioMr3Own && !GLOBAL.ioDesignMode();
             }
             _loc8_ = ((this.extraResourceRows + (this._ioMr3Rows | 0)) * this._RESOURCEBAR_HEIGHT) | 0;
             this.ioGauntletButton();

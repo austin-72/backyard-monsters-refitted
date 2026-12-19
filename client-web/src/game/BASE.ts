@@ -500,6 +500,8 @@ export class BASE extends ASObject {
 
     /** Inferno-only (15 December): the yard on screen came from Map Room 3 (a look or an attack): its way back is there. */
     public static ioFromMr3: boolean = false;
+    /** Inferno-only (#219/#220): the loaded yard's kind of Map Room 3 place (102 resource outpost, 103 stronghold, 104 defender), 0 otherwise. */
+    public static ioMr3Kind: int = 0;
 
     /** Inferno-only (16 December evening): what the last attack from Map Room 3 took, { type, data } (the save's takeover). */
     public static ioMr3Taken: any = null;
@@ -818,6 +820,8 @@ export class BASE extends ASObject {
         if (GLOBAL.INFERNO_ONLY) {
             BASE.ioFromMr1 = ioMr1 && _loc7_ == GLOBAL.e_BASE_MODE.ATTACK;
             BASE.ioFromMr3 = ioMr3;
+            // (#219: told again by this load's answer)
+            BASE.ioMr3Kind = 0;
         }
         requestData.push(["mapversion", ioMr1 ? MapRoomManager.MAP_ROOM_VERSION_1 : ioMr3 ? MapRoomManager.MAP_ROOM_VERSION_3 : MapRoomManager.instance.mapRoomVersion]);
         if (MapRoomManager.instance.viewOnly && (GLOBAL.mode == GLOBAL.e_BASE_MODE.VIEW || GLOBAL.mode == GLOBAL.e_BASE_MODE.WMVIEW)) {
@@ -1393,6 +1397,8 @@ export class BASE extends ASObject {
                 if (serverData.wmid) {
                     BASE._wmID = serverData.wmid | 0;
                 }
+                // (Inferno-only, #219/#220: the Map Room 3 place's kind, 0 for any other yard)
+                BASE.ioMr3Kind = GLOBAL.INFERNO_ONLY ? Number(serverData.io_mr3_kind) | 0 : 0;
                 // (Inferno-only, 30 November: the loaded yard's own tribe id, 0 for none, for its Under Hall's look; _wmID
                 // above keeps the last one when a yard has none)
                 IoUnderHallSkins.loadedWmid = serverData.wmid | 0;
