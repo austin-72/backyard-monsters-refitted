@@ -5,7 +5,7 @@ import { Event, KeyboardEvent, MouseEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { TextField } from "flash/text";
 import { getTimer } from "flash/utils";
-import { ALLIANCES, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Window, MapRoomManager, URLLoaderApi } from "@game";
+import { IoQuests, ALLIANCES, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Window, MapRoomManager, URLLoaderApi, IoMr3Stance } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's Find, as
@@ -151,6 +151,9 @@ export class IoMr3Find extends Sprite {
 
     private search(enter: boolean): void {
         let q: string = this._input.text.replace(/^\s+|\s+$/g, "");
+        if (q.length >= 2) {
+            IoQuests.once("map_search"); // (19 December, #47)
+        }
         IoMr3Find.s_last = q;
         // a place: "123,45" (or "123 45")
         let m: any = /^(\d{1,3})\s*[,; ]\s*(\d{1,3})$/.exec(q);
@@ -207,18 +210,16 @@ export class IoMr3Find extends Sprite {
         });
     }
 
-    /** A plate's colour for a relationship (the server's: 0 you, 1 hostile, 2 ally or friendly, 3 neutral). */
-    private static colour(r: int): uint {
-        let cb: boolean = IoFormat.colourBlind;
-        switch (r) {
-            case 0:
-                return cb ? 0xFFFFFF : 0x5EC8FF;
-            case 1:
-                return cb ? IoFormat.relColour(-1, 0xFF5040, true) : 0xFF5040;
-            case 2:
-                return cb ? IoFormat.relColour(1, 0x72D65E, true) : 0x72D65E;
+    /**
+     * A player's colour by how you stand with them: the server's six stances (19 December, #9: `s`, as IoMr3Stance: 0
+     * you, 1 your alliance, 2 friendly, 3 hostile, 4 another alliance, 5 none); an older server's `r` (0 you, 1 hostile,
+     * 2 ally or friendly, 3 neutral) when there is no `s`.
+     */
+    private static colour(r: int, s: any = null): uint {
+        if (s != null && s !== undefined) {
+            return IoMr3Stance.colour(s | 0);
         }
-        return 0xD8A84A;
+        return IoMr3Stance.colour(r == 0 ? IoMr3Stance.YOU : r == 1 ? IoMr3Stance.HOSTILE : r == 2 ? IoMr3Stance.FRIENDLY : IoMr3Stance.OTHER);
     }
 
     private show(rows: any[], note: string): void {
@@ -233,7 +234,7 @@ export class IoMr3Find extends Sprite {
             row.y = y;
             IoMapUi.roundBox(row.graphics, 0, 0, IoMr3Find.W - 30, 38, 0x2A140B, 0.9, -1, 4);
             let dot: Shape = new Shape();
-            dot.graphics.beginFill(r.c !== undefined ? r.c : IoMr3Find.colour(r.r | 0), 1);
+            dot.graphics.beginFill(r.c !== undefined ? r.c : IoMr3Find.colour(r.r | 0, r.s), 1);
             dot.graphics.drawCircle(9, 12, 4);
             dot.graphics.endFill();
             row.addChild(dot);

@@ -77,6 +77,12 @@ export class IoChatMenu extends ASObject {
                 IoLeaderboards.JumpToPlayer(Number(uid) | 0, name);
             }]);
         }
+        // (Inferno-only, 19 December, the pre-launch list's #34: their Map Room 3 home, for those who have Map Room 3)
+        if (GLOBAL.INFERNO_ONLY && GLOBAL._flags && (GLOBAL._flags.io_mr3 | 0) == 1) {
+            items.push([me ? KEYS.Get("io_t3m_cm_my_mr3") : KEYS.Get("io_t3m_cm_their_mr3"), "ioChatMenuMr3", (): void => {
+                IoSocial.ShowOnMr3(Number(uid) | 0, name);
+            }]);
+        }
         // (Inferno-only, QoL #188: their yard, in view mode, whatever world it is on)
         if (GLOBAL.INFERNO_ONLY && !me) {
             items.push([KEYS.Get("io_soc_view_yard"), "ioSocViewYard", (): void => {

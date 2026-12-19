@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi , IoMr3Reach, IoMr3Lava, IoMr3Filters, IoMr3Relief } from "@game";
+import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3CellGraphic, MapRoomManager, URLLoaderApi , IoMr3Reach, IoMr3Lava, IoMr3Filters, IoMr3Relief, IoMr3Stance } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's minimap,
@@ -18,7 +18,7 @@ import { BookmarksManager, GLOBAL, IoFormat, IoMapUi, KEYS, MapRoom3, MapRoom3As
  */
 export class IoMr3Minimap extends Sprite {
     static {
-        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null, ioTerrain: null, ioWhoMap: null, ioNames: null, ioShr: null });
+        as3.fields(this, { _tick: 0, _marks: null, _markData: null, _stage: null, _zoomText: "", _headText: null, _size: 0, _w: 0, _h: 0, _body: null, _cells: null, _bmd: null, _view: null, _head: null, _dragging: false, _askedAt: -1000000, _asking: false, _gone: false, _lastBox: null, ioMarksDrawnFor: null, ioMarksKey: null, ioLater: null, ioShown: null, ioTerrain: null, ioWhoMap: null, ioNames: null, ioShr: null, ioFails: 0, ioHad: false });
     }
 
     /** Folded away (its header clicked), for the session. */
@@ -295,7 +295,7 @@ export class IoMr3Minimap extends Sprite {
             let waiting: IoMr3Minimap[] = IoMr3Minimap.ioPreWait;
             IoMr3Minimap.ioPreWait = [];
             for (let m of waiting) {
-                m._asking = false;
+                m.ioFailed();
             }
         });
     }
@@ -318,16 +318,46 @@ export class IoMr3Minimap extends Sprite {
             return;
         }
         new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iominimap", [], as3.bind(this, this.onData), (): void => {
-            // (no answer: asked again at the next refresh)
-            this._asking = false;
+            // (no answer: asked again soon, #4)
+            this.ioFailed();
         });
+    }
+
+    /**
+     * Inferno-only (19 December, the list's #4): the data not come (no answer, or a refusal): asked again in 10, 15, 30
+     * then 60 s, not at the next 5-minute refresh, until it has come once; the minimap and the zoomed-out map are dark
+     * without it, so the minimap's head says it is trying again. Once it has come, a failed refresh waits a minute.
+     */
+    private ioFails: int;
+    private ioHad: boolean;
+
+    private ioFailed(): void {
+        this._asking = false;
+        if (this._gone) {
+            return;
+        }
+        this.ioFails++;
+        let wait: int = this.ioHad ? 60000 : ([10000, 15000, 30000, 60000][Math.min(3, this.ioFails - 1)] | 0);
+        this._askedAt = getTimer() - IoMr3Minimap.REFRESH_MS + wait;
+        if (!this.ioHad && this._headText) {
+            this._headText.text = KEYS.Get("io_mr3_minimap_retry");
+        }
     }
 
     private onData(data: any): void {
         this._asking = false;
-        if (this._gone || !data || data.error != 0 || !data.map) {
+        if (this._gone) {
             return;
         }
+        if (!data || data.error != 0 || !data.map) {
+            this.ioFailed();
+            return;
+        }
+        if (!this.ioHad && this._headText) {
+            this._headText.text = this._zoomText;
+        }
+        this.ioFails = 0;
+        this.ioHad = true;
         this._w = Math.max(1, data.width | 0);
         this._h = Math.max(1, data.height | 0);
         let raw: string = atob(String(data.map));
@@ -432,7 +462,8 @@ export class IoMr3Minimap extends Sprite {
         let who: Map<int, any[]> = new Map();
         for (let c of as3.values(data.who ?? [])) {
             if (c && c.length >= 4) {
-                who.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, [c[2] | 0, c[3] | 0]);
+                // (19 December, #30: and its level, damage and protection's end, when the server sends them)
+                who.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, [c[2] | 0, c[3] | 0, c.length > 4 ? c[4] | 0 : 0, c.length > 5 ? c[5] | 0 : 0, c.length > 6 ? Number(c[6]) || 0 : 0]);
             }
         }
         this.ioWhoMap = who;
@@ -577,15 +608,15 @@ export class IoMr3Minimap extends Sprite {
             case 6:
             case 7:
                 return IoMr3Minimap.MOLOCH;
+            // (19 December, #9: a player's place in its stance's colour, the same as everywhere on the map: IoMr3Stance)
             case 10:
             case 11:
-                return cb ? 0xFFFFFF : 0x5EC8FF;
             case 12:
-                return cb ? IoFormat.relColour(1, 0x72D65E, true) : 0x72D65E;
             case 13:
-                return cb ? IoFormat.relColour(-1, 0xFF5040, true) : 0xFF5040;
             case 14:
-                return 0xD8A84A;
+            case 15:
+            case 16:
+                return IoMr3Stance.colour(IoMr3Stance.ofCode(code));
         }
         return 0x2A1510;
     }
@@ -672,7 +703,12 @@ export class IoMr3Minimap extends Sprite {
         if (this._gone || !MapRoom3.mapRoom3Window) {
             return;
         }
-        MapRoom3.mapRoom3Window.ioJumpTo(this.cellUnderMouse());
+        // (19 December, #24: zoomed out, the far view centred there, its zoom kept; it closed the far view)
+        if (MapRoom3.mapRoom3Window.ioLod) {
+            MapRoom3.mapRoom3Window.ioLod.centreOn(this.cellUnderMouse());
+        } else {
+            MapRoom3.mapRoom3Window.ioJumpTo(this.cellUnderMouse());
+        }
         this.drawView();
     }
 
@@ -680,7 +716,11 @@ export class IoMr3Minimap extends Sprite {
         let at: Point = this.cellUnderMouse();
         this.stopDragging();
         if (!this._gone && MapRoom3.mapRoom3Window) {
-            MapRoom3.mapRoom3Window.ioJumpTo(at);
+            if (MapRoom3.mapRoom3Window.ioLod) {
+                MapRoom3.mapRoom3Window.ioLod.centreOn(at);
+            } else {
+                MapRoom3.mapRoom3Window.ioJumpTo(at);
+            }
             this.drawView();
         }
     }

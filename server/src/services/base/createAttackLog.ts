@@ -187,6 +187,25 @@ const parseObject = (value: unknown): Record<string, unknown> | null => {
  * log the client writes, ATTACK.LogRead) and, with the last save (`over`), that it ended. A save with no open
  * log (one started before logs were kept, or practice) changes nothing. It never fails the save.
  */
+/**
+ * Inferno-only (19 December, the pre-launch list's #43): the attack that just took a place marked so in its log
+ * (attackreport.took 1): the attacker's latest log of that yard, ended or not. Never fails the takeover.
+ */
+export const markAttackLogTook = async (attackerUid: number, baseid: string) => {
+  if (!infernoOnlyConfig.enabled || !baseid) return;
+  try {
+    const log = await postgres.em.fork().findOne(
+      AttackLogs,
+      { attacker_userid: attackerUid, baseid, attacktime: { $gt: new Date(Date.now() - OPEN_LOG_WINDOW_MS) } },
+      { orderBy: { attacktime: "DESC" } }
+    );
+    if (!log) return;
+    await postgres.em.getConnection().execute(`UPDATE bym.attack_logs SET attackreport = coalesce(attackreport, '{}'::jsonb) || '{"took": 1}'::jsonb WHERE id = ?`, [log.id]);
+  } catch (err) {
+    logger.warn(`Attack log: marking a takeover of ${baseid} failed: ${err}`);
+  }
+};
+
 export const updateAttackLog = async (attacker: User, save: Save, data: { over?: unknown; lootreport?: unknown; paid?: number }) => {
   if (!infernoOnlyConfig.enabled || !save.baseid) return;
   try {

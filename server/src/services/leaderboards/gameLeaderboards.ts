@@ -191,11 +191,14 @@ const build = async (generatedAt: number, nextAt: number): Promise<Board> => {
     .filter((row) => !admins.has(Number(row.user_id)) && !hidden.has(Number(row.user_id)))
     .map((row) => [Number(row.user_id), row.username, row.worldid ? worldIndex.get(String(row.worldid)) ?? -1 : -1, Number(row.best_wave), Number(row.best_kills), Number(row.runs)]);
 
-  const mr3Held = await postgres.em.getConnection().execute<{ uid: number; username: string; worldid: string | null; res: string; sh: string; def: string }[]>(
+  // (19 December, the pre-launch list's #34: and each player's Map Room 3 home, for the tab's Jump)
+  const mr3Held = await postgres.em.getConnection().execute<{ uid: number; username: string; worldid: string | null; res: string; sh: string; def: string; hx: number | null; hy: number | null }[]>(
     `SELECT c.uid, u.username, s.worldid,
             count(*) FILTER (WHERE c.base_type = 102) AS res,
             count(*) FILTER (WHERE c.base_type = 103) AS sh,
-            count(*) FILTER (WHERE c.base_type = 104) AS def
+            count(*) FILTER (WHERE c.base_type = 104) AS def,
+            (SELECT h.x FROM bym.world_map_cell h WHERE h.uid = c.uid AND h.map_version = ${MapRoomVersion.V3} AND h.base_type = 101 LIMIT 1) AS hx,
+            (SELECT h.y FROM bym.world_map_cell h WHERE h.uid = c.uid AND h.map_version = ${MapRoomVersion.V3} AND h.base_type = 101 LIMIT 1) AS hy
        FROM bym.world_map_cell c
        JOIN bym."user" u ON u.userid = c.uid
        LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
@@ -207,7 +210,7 @@ const build = async (generatedAt: number, nextAt: number): Promise<Board> => {
   });
   const mr3 = mr3Held
     .filter((row) => !admins.has(Number(row.uid)))
-    .map((row) => [Number(row.uid), row.username, row.worldid ? worldIndex.get(String(row.worldid)) ?? -1 : -1, Number(row.res), Number(row.sh), Number(row.def)]);
+    .map((row) => [Number(row.uid), row.username, row.worldid ? worldIndex.get(String(row.worldid)) ?? -1 : -1, Number(row.res), Number(row.sh), Number(row.def), row.hx ?? -1, row.hy ?? -1]);
 
   const body =
     `{"error":0,"generatedAt":${generatedAt},"nextAt":${nextAt},` +

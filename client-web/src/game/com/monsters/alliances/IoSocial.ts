@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { IOErrorEvent, MouseEvent, TimerEvent } from "flash/events";
 import { Timer, getTimer } from "flash/utils";
-import { IoSaveWait, ACADEMY, ALLIANCES, ALLIANCEWINDOW, ARCADE, BASE, BUILDING13, Button_CLIP, Chat, CREATURELOCKER, EnumYardType, GLOBAL, HATCHERY, IoChatLift, IoChatMenu, KEYS, LOGIN, MapRoomManager, POPUPS, SOUNDS, URLLoaderApi } from "@game";
+import { IoMapShare, IoSaveWait, ACADEMY, ALLIANCES, ALLIANCEWINDOW, ARCADE, BASE, BUILDING13, Button_CLIP, Chat, CREATURELOCKER, EnumYardType, GLOBAL, HATCHERY, IoChatLift, IoChatMenu, KEYS, LOGIN, MapRoomManager, POPUPS, SOUNDS, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: the social bits that several windows share.
@@ -119,7 +119,31 @@ export class IoSocial extends ASObject {
         if (c.length) {
             out.push(c.join(dot));
         }
+        // (19 December, the pre-launch list's #34: their Map Room 3 home and places)
+        if (card.mr3) {
+            out.push(KEYS.Get("io_soc_card_mr3", { "v1": String(card.mr3.x | 0) + ", " + String(card.mr3.y | 0), "v2": String(card.mr3.places | 0) }));
+        }
         return out;
+    }
+
+    /**
+     * Inferno-only (19 December, #34): the name menu's "Show on Map Room 3": Map Room 3 opened on the player's home there
+     * (from their card), or why not (no home there yet, another world).
+     */
+    public static ShowOnMr3(uid: int, name: string): void {
+        IoSocial.loadCard(uid, (card: any): void => {
+            let who: string = name ? name : KEYS.Get("io_t3m_lb_that_player");
+            if (!card || !card.mr3) {
+                GLOBAL.Message(KEYS.Get("io_soc_mr3_none", { "v1": IoSocial.esc(who) }));
+                return;
+            }
+            let mine: string = ALLIANCES.ioMyWorld();
+            if (card.world_id && mine && String(card.world_id) != mine) {
+                GLOBAL.Message(KEYS.Get("lb_other_world", { "v1": IoSocial.esc(who), "v2": IoSocial.esc(String(card.world || "?")) }));
+                return;
+            }
+            IoMapShare.Open(card.mr3.x | 0, card.mr3.y | 0, "m3");
+        });
     }
 
     /** "45d ago" (as the alliance windows say it). */

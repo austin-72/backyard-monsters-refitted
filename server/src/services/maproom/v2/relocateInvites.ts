@@ -15,6 +15,7 @@ import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { countUnreadMessage } from "../../mail/countUnreadMessage.js";
 import { invalidateWorldsCache } from "../knownWorlds.js";
 import { leaveWorld } from "./leaveWorld.js";
+import { mr3HoldingsCount } from "../v3/ioMr3.js";
 import { postgres } from "../../../server.js";
 import { logger } from "../../../utils/logger.js";
 
@@ -190,8 +191,10 @@ export const checkInvite = async (user: User, baseid: string, threadid: number) 
   await postgres.em.populate(user, ["save"]);
   const crossWorld = user.save?.worldid !== outpost.world.uuid;
   const outposts = crossWorld ? (user.save?.outposts?.length ?? 0) : 0;
+  // (Inferno-only, 19 December, the list's #10: the Map Room 3 home and places on the old world go too: said first)
+  const [mr3Home, mr3Places] = crossWorld && infernoOnlyConfig.enabled ? await mr3HoldingsCount(user.userid, user.save?.worldid) : [false, 0];
 
-  return { crossWorld: crossWorld ? 1 : 0, outposts };
+  return { crossWorld: crossWorld ? 1 : 0, outposts, mr3home: mr3Home ? 1 : 0, mr3places: mr3Places };
 };
 
 export const declineInvite = async (user: User, baseid: string, threadid: number) => {

@@ -84,6 +84,14 @@ export class IoBrag extends ASObject {
     }
 
     /** [map:x,y:world] (IoMapShare.Token), or null for a place that is not on the map. */
+    /** Inferno-only (19 December, the list's #8): a Map Room 3 place's link (MR3 x,y in chat, opening Map Room 3). */
+    public static MapToken3(cellX: number, cellY: number): string {
+        if (!(cellX >= 0) || !(cellY >= 0) || cellX > 999 || cellY > 999) {
+            return null;
+        }
+        return IoMapShare.Token3(cellX | 0, cellY | 0);
+    }
+
     public static MapToken(cellX: number, cellY: number): string {
         if (!(cellX >= 0) || !(cellY >= 0) || cellX > 999 || cellY > 999) {
             return null;

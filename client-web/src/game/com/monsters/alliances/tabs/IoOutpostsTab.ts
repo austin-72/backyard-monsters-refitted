@@ -395,16 +395,23 @@ export class IoOutpostsTab extends AllianceTabBase {
         IoAllianceUi.addText(r, KEYS.Get(gained ? "io_alliance_gained" : "io_alliance_lost"), ((IoOutpostsTab.COLS[1][0] | 0) + 6) | 0, ty, 11, gained ? AllianceConstants.IO_GAINED : AllianceConstants.IO_LOST, true, ((IoOutpostsTab.COLS[1][1] | 0) - 8) | 0);
         IoAllianceUi.addText(r, String(ev.user_name), ((IoOutpostsTab.COLS[2][0] | 0) + 6) | 0, ty, 11, AllianceConstants.IO_INK, true, ((IoOutpostsTab.COLS[2][1] | 0) - 8) | 0);
         IoAllianceUi.addText(r, this._other(ev), ((IoOutpostsTab.COLS[3][0] | 0) + 6) | 0, ty, 11, AllianceConstants.IO_INK, false, ((IoOutpostsTab.COLS[3][1] | 0) - 8) | 0, "left", true);
-        let place: string = IoAllianceUi.coord(ev.x | 0, ev.y | 0);
+        // (Inferno-only, 19 December, the pre-launch list's #22: a Map Room 3 place's x is past 10000 (the server's mark):
+        // "MR3 x, y", and Jump opens Map Room 3 there)
+        let mr3: boolean = (ev.x | 0) >= 10000;
+        let place: string = (mr3 ? "MR3 " : "") + IoAllianceUi.coord(mr3 ? (ev.x | 0) - 10000 : ev.x | 0, ev.y | 0);
         world = ev.world_id ? String(ev.world_id) : "";
         let elsewhere: boolean = Boolean(world && this._myWorld && world != this._myWorld);
         if (elsewhere && this._worldNames[world]) {
             place += " · " + String(this._worldNames[world]);
         }
         IoAllianceUi.addText(r, place, ((IoOutpostsTab.COLS[4][0] | 0) + 6) | 0, ty, 11, AllianceConstants.IO_INK, false, ((IoOutpostsTab.COLS[4][1] | 0) - 8) | 0);
-        px = ev.x | 0;
+        px = mr3 ? (ev.x | 0) - 10000 : ev.x | 0;
         py = ev.y | 0;
         let jump: MovieClip = IoAllianceUi.button(KEYS.Get("io_alliance_jump"), ((IoOutpostsTab.COLS[5][1] | 0) - 10) | 0, 22, (e: MouseEvent): void => {
+            if (mr3) {
+                IoAllianceUi.jump3(px, py, world);
+                return;
+            }
             IoAllianceUi.jump(px, py, world);
         }, "gold", 10);
         jump.x = (IoOutpostsTab.COLS[5][0] | 0) + 5;

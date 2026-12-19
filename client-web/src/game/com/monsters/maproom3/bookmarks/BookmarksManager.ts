@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { IOErrorEvent } from "flash/events";
-import { Bookmark, EnumYardType, GLOBAL, KEYS, LOGGER, MapRoom3Cell, MapRoom3Data, MapRoomManager, SingletonLock, URLLoaderApi } from "@game";
+import { Bookmark, EnumYardType, GLOBAL, KEYS, LOGGER, MapRoom3, MapRoom3Cell, MapRoom3Data, MapRoomManager, SingletonLock, URLLoaderApi } from "@game";
 
 export class BookmarksManager extends ASObject {
     static {
@@ -22,7 +22,14 @@ export class BookmarksManager extends ASObject {
 
     private static readonly MAX_AUTO_BOOKMARKS: int = 16000;
 
-    private static readonly MAX_CUSTOM_BOOKMARKS: int = 50;
+    // (Inferno-only, 19 December, the pre-launch list's #33: 500, as the server keeps; it was 50)
+    private static get MAX_CUSTOM_BOOKMARKS(): int {
+        return GLOBAL.INFERNO_ONLY ? 500 : 50;
+    }
+
+    public static get maxCustom(): int {
+        return BookmarksManager.MAX_CUSTOM_BOOKMARKS;
+    }
 
     public static readonly TYPE_CUSTOM: int = 0;
 
@@ -124,6 +131,12 @@ export class BookmarksManager extends ASObject {
     }
 
     public SaveBookmarks(): void {
+        // (Inferno-only, 19 December, the list's #2: not before the player's bookmarks have come from the server, or the
+        // empty list would replace them all there)
+        if (GLOBAL.INFERNO_ONLY && !MapRoom3.ioBookmarksLoaded) {
+            GLOBAL.Message(KEYS.Get("io_mr3_bm_notloaded"));
+            return;
+        }
         let _loc1_: any = null;
         _loc1_ = {};
         _loc1_[BookmarksManager.BOOKMARKS_VERSION_SAVE_DATA_FIELD] = BookmarksManager.BOOKMARKS_VERSION_SAVE_DATA_VALUE;
@@ -278,7 +291,7 @@ export class BookmarksManager extends ASObject {
         return this.FindBookmark(param1, param2) != null;
     }
 
-    private FindBookmark(param1: MapRoom3Cell, param2: int = 0): Bookmark {
+    public FindBookmark(param1: MapRoom3Cell, param2: int = 0): Bookmark {
         let _loc4_: Bookmark = null;
         let _loc3_: Vector<Bookmark> = this.GetBookmarksOfType(param2);
         if (_loc3_ == null) {

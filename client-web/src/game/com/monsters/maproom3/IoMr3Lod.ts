@@ -3,7 +3,7 @@ import { int, uint } from "as3";
 import { Bitmap, BitmapData, Graphics, Shape, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { Matrix, Point } from "flash/geom";
-import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3Reach, IoMr3Wrap, IoMr3Filters, IoMr3Relief } from "@game";
+import { BookmarksManager, GLOBAL, IoMapUi, IoMr3Minimap, KEYS, MapRoom3 , IoMr3Reach, IoMr3Wrap, IoMr3Filters, IoMr3Relief, IoFormat, IoMr3Stance } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "zoom 1 is all the way in/default, 2 is out more, 3 should be low lod but zoomed
@@ -159,6 +159,30 @@ export class IoMr3Lod extends Sprite {
         return new Point(Math.floor(this._cx + (lx - this._w * 0.5) / s), Math.floor(this._cy + (ly - this._h * 0.5) / s));
     }
 
+    /**
+     * Inferno-only (19 December, the pre-launch list's #24): the far view moved by the arrow keys (the picture shifted by
+     * dx, dy pixels, as the near map's KeyScroll moves its canvas), as Map Room 2's world map (IoMapLod.panBy).
+     */
+    public panBy(dx: number, dy: number): void {
+        let s: number = this.scale;
+        if (!(s > 0)) {
+            return;
+        }
+        this._cx -= dx / s;
+        this._cy -= dy / s;
+        this.redraw();
+    }
+
+    /** Inferno-only (#24): the far view centred on a cell (the minimap's click or drag), its zoom kept. */
+    public centreOn(at: Point): void {
+        if (!at) {
+            return;
+        }
+        this._cx = at.x + 0.5;
+        this._cy = at.y + 0.5;
+        this.redraw();
+    }
+
     public Clear(): void {
         this.onUp(null);
         if (this.parent) {
@@ -197,6 +221,12 @@ export class IoMr3Lod extends Sprite {
         if (clicked && this._onPick != null) {
             let p: Point = this.globalToLocal(new Point(e.stageX, e.stageY));
             let at: Point = this.cellAt(p.x, p.y);
+            // (19 December, #24: a click on a dot goes to its place, as Map Room 2's pick(): zoomed all the way out a cell
+            // is under 2 pixels, and the click landed beside it)
+            let near: any[] = this.markNear(p.x, p.y);
+            if (near && near[0] !== undefined && near[1] !== undefined) {
+                at = new Point(near[0] | 0, near[1] | 0);
+            }
             // (17 December: the map wraps round: zoomed in, a click past a side is the other side's cell)
             if (this._zoom > 1) {
                 at = new Point(IoMr3Wrap.x(at.x), IoMr3Wrap.y(at.y));
@@ -246,6 +276,24 @@ export class IoMr3Lod extends Sprite {
                 let name: any[] = who && mm ? mm.ioName(who[0] | 0) : null;
                 let what: string = IoMr3Lod.kindName(kind == "home" ? 101 : who ? who[1] | 0 : 0);
                 text = "<b>" + IoMapUi.escape(String(name ? name[0] : "?")) + "</b>" + (name && name[1] ? " [" + IoMapUi.escape(String(name[1])) + "]" : "") + "<br>" + KEYS.Get("io_fmt_map_at", { "v1": what, "v2": where }) + "<br><font color=\"#" + (IoMr3Minimap.ioColour(code == 10 ? 11 : code) & 0xFFFFFF).toString(16) + "\">" + IoMr3Lod.stanceName(code) + "</font>";
+                // (19 December, the pre-launch list's #30: its level, damage and protection, one short line, as Map Room 2's
+                // world map tells a yard's; nothing more drawn on the map itself)
+                if (who && kind != "home") {
+                    let facts: string[] = [];
+                    if ((who[2] | 0) > 0) {
+                        facts.push(KEYS.Get("io_mr3_lod_level", { "v1": who[2] | 0 }));
+                    }
+                    if ((who[3] | 0) > 0) {
+                        facts.push(KEYS.Get("io_map3_camp_damaged", { "v1": who[3] | 0 }));
+                    }
+                    let left: number = (Number(who[4]) || 0) - GLOBAL.Timestamp();
+                    if (left > 0) {
+                        facts.push(KEYS.Get("io_mr3_lod_protected", { "v1": Math.max(1, Math.ceil(left / 60)) }));
+                    }
+                    if (facts.length) {
+                        text += "<br>" + facts.join(" · ");
+                    }
+                }
             }
             // (18 December, the user's "When in low LOD in MR3 and hovering over a stronghold you do not own, show its
             // range": a wild one, or one another player holds: its cells in range, outlined gold, and how far in the tip)
@@ -348,18 +396,9 @@ export class IoMr3Lod extends Sprite {
         return KEYS.Get("io_mr3_lod_place");
     }
 
-    /** (72's #179) How you stand with a place's holder, by its minimap code (10-14). */
+    /** (72's #179) How you stand with a place's holder, by its minimap code (19 December, #9: IoMr3Stance's six). */
     private static stanceName(code: int): string {
-        switch (code) {
-            case 10:
-            case 11:
-                return KEYS.Get("io_visit_stance_you");
-            case 12:
-                return KEYS.Get("io_mr3_lod_friendly");
-            case 13:
-                return KEYS.Get("io_visit_stance_hostile");
-        }
-        return KEYS.Get("io_visit_stance_neutral");
+        return IoMr3Stance.stanceName(Math.max(0, IoMr3Stance.ofCode(code)));
     }
 
     /** The mark under a local point (homes first, then held places, strongholds, bookmarks), as [x, y, kind, code or name, px, py, r]. */
@@ -384,7 +423,7 @@ export class IoMr3Lod extends Sprite {
 
     /** (72's #179) The legend, at the top of the view: the colours (you, alliance or friendly, hostile, neutral) and the marks. */
     private drawLegend(): void {
-        let key: string = this._w + "x" + this._h + (IoMr3Filters.reach ? "r" : "") + (IoMr3Filters.bookmarks ? "b" : "");
+        let key: string = this._w + "x" + this._h + (IoMr3Filters.reach ? "r" : "") + (IoMr3Filters.bookmarks ? "b" : "") + (IoFormat.colourBlind ? "c" : "");
         if (this._legendKey == key) {
             return;
         }
@@ -394,7 +433,8 @@ export class IoMr3Lod extends Sprite {
         }
         let g: Graphics = this._legend.graphics;
         g.clear();
-        let row1: any[] = [[11, KEYS.Get("io_visit_stance_you")], [12, KEYS.Get("io_mr3_lod_friendly")], [13, KEYS.Get("io_visit_stance_hostile")], [14, KEYS.Get("io_visit_stance_neutral")]];
+        // (19 December, #9: Map Room 2's six stances)
+        let row1: any[] = [[11, KEYS.Get("io_visit_stance_you")], [15, KEYS.Get("io_visit_stance_ally")], [12, KEYS.Get("io_visit_stance_friendly")], [13, KEYS.Get("io_visit_stance_hostile")], [14, KEYS.Get("io_fmt_rel_other")], [16, KEYS.Get("io_visit_stance_none")]];
         let items: any[] = [];
         let x: number = 0;
         for (let r of row1) {
@@ -590,7 +630,7 @@ export class IoMr3Lod extends Sprite {
             let vw: number = this._w;
             let vh: number = this._h;
             let seen = (x: number, y: number, r: number): boolean => x > -r - 2 && y > -r - 2 && x < vw + r + 2 && y < vh + r + 2;
-            let groups = (list: any[], colour: (p: any) => uint, rad: (p: any) => number): void => {
+            let groups = (list: any[], colour: (p: any) => uint, rad: (p: any) => number, alpha: number = 1): void => {
                 let byColour: Map<uint, any[]> = new Map();
                 for (let p of list) {
                     let x: number = px(p[0]);
@@ -607,7 +647,7 @@ export class IoMr3Lod extends Sprite {
                     l.push(x, y, r);
                 }
                 for (let [c, l] of byColour) {
-                    g.beginFill(c, 1);
+                    g.beginFill(c, alpha);
                     for (let i: int = 0; i < l.length; i += 3) {
                         g.drawCircle(l[i], l[i + 1], l[i + 2]);
                     }
@@ -624,10 +664,38 @@ export class IoMr3Lod extends Sprite {
             };
             // (the map's filters, as on the nearer views: whose and what)
             let F: any = IoMr3Filters;
-            let whoseOk = (code: int): boolean => code <= 11 || Boolean(F.whose[code == 12 ? 1 : code == 13 ? 2 : 3]);
+            // (19 December, #9: the six stances, IoMr3Stance.ofCode)
+            let whoseOk = (code: int): boolean => code <= 11 || Boolean(F.whose[Math.max(0, IoMr3Stance.ofCode(code))]);
             let kindOk = (k: int): boolean => Boolean(F.kinds[k == 101 ? 0 : k == 103 ? 1 : k == 102 ? 2 : k == 104 ? 3 : 4]);
-            let shList: any[] = F.whose[4] && F.kinds[1] ? m.sh : [];
-            let plList: any[] = m.pl.filter((p: any): boolean => whoseOk(p[2] | 0) && (p[2] == 11 || kindOk(kindAt(p))));
+            let shList: any[] = F.whose[IoMr3Stance.TRIBE] && F.kinds[1] ? m.sh : [];
+            // (19 December, #30: the Filters' target settings too, as on the nearer views: a place left out faded (or hidden,
+            // the Filters' choice); your own always shown)
+            let targetOk = (p: any): boolean => {
+                if (!F.targeting || (p[2] | 0) == 11) {
+                    return true;
+                }
+                let wh: any[] = mm ? mm.ioWho(p[0] | 0, p[1] | 0) : null;
+                if (!wh) {
+                    return true;
+                }
+                let lvl: int = wh[2] | 0;
+                if ((F.minLevel > 0 && lvl > 0 && lvl < F.minLevel) || (F.maxLevel > 0 && lvl > F.maxLevel)) {
+                    return false;
+                }
+                if (F.hideProtected && (Number(wh[4]) || 0) > GLOBAL.Timestamp()) {
+                    return false;
+                }
+                if (F.hideWrecked && (wh[3] | 0) >= 90) {
+                    return false;
+                }
+                return true;
+            };
+            let plAll: any[] = m.pl.filter((p: any): boolean => whoseOk(p[2] | 0) && (p[2] == 11 || kindOk(kindAt(p))));
+            let plList: any[] = F.dim ? plAll : plAll.filter(targetOk);
+            let plFaint: any[] = F.dim ? plAll.filter((p: any): boolean => !targetOk(p)) : [];
+            if (plFaint.length) {
+                plList = plList.filter((p: any): boolean => plFaint.indexOf(p) < 0);
+            }
             let homeList: any[] = m.homes.filter((h: any): boolean => h[2] == 10 || (whoseOk(h[2] | 0) && F.kinds[0]));
             let shR: number = Math.max(1.6, dotR * 0.6);
             let plR = (p: any): number => (kindAt(p) == 103 ? dotR * 1.05 : Math.max(1.8, dotR * 0.7));
@@ -636,6 +704,8 @@ export class IoMr3Lod extends Sprite {
             // (18 December, the user's: Moloch's strongholds and the wild tribes' the same, a yellow dot of one size)
             groups(shList, (p: any): uint => 0xF0B848, (p: any): number => shR);
             groups(plList, (p: any): uint => IoMr3Minimap.ioColour(p[2]), plR);
+            // (#30: the places the Filters' targets leave out, faded)
+            groups(plFaint, (p: any): uint => IoMr3Minimap.ioColour(p[2]), plR, IoMr3Filters.FAINT);
             groups(homeList, (h: any): uint => IoMr3Minimap.ioColour(h[2] == 10 ? 11 : h[2]), homeR);
             g.lineStyle();
             // (a held stronghold ringed gold)

@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Dictionary, getTimer } from "flash/utils";
-import { ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, IoMr3Wrap, PLEASEWAIT, TRIBES, URLLoaderApi } from "@game";
+import { IoQuests, ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, IoMr3Wrap, PLEASEWAIT, TRIBES, URLLoaderApi } from "@game";
 
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
@@ -459,6 +459,11 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     /** The place's yard loaded to look at (OnLoadedForAttack, after its data). */
     private ioLoadYard(): void {
         GLOBAL._currentCell = this;
+        // (Inferno-only, 19 December, the pre-launch list's #27 and #47: a look at a place counts for the quest book's
+        // map quests, as Map Room 2's does)
+        if (GLOBAL.INFERNO_ONLY) {
+            IoQuests.viewed(this.cellX, this.cellY);
+        }
         let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
         if (this.userID == 0) {
             BASE.LoadBase(null, 0, this.baseID, GLOBAL.e_BASE_MODE.WMVIEW, false, this.cellType, _loc2_);

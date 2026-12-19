@@ -2,9 +2,9 @@ import * as as3 from "as3";
 import { int, uint } from "as3";
 import { Bitmap, BitmapData, DisplayObject, Graphics, Shape, Sprite } from "flash/display";
 import { BitmapFilterQuality, GlowFilter } from "flash/filters";
-import { Point } from "flash/geom";
+import { ColorTransform, Point } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL, IoMr3Wrap, IoMr3Filters } from "@game";
+import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL, IoMr3Wrap, IoMr3Filters, IoMr3Stance } from "@game";
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
@@ -518,7 +518,7 @@ export class MapRoom3CellGraphic extends Sprite {
         }
         let d: any = (c as any).m_CellData;
         let left: number = c.ioProtEnds - GLOBAL.Timestamp();
-        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + MapRoom3CellGraphic.ioScaleKey() + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null) + ",f" + IoMr3Filters.version;
+        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + MapRoom3CellGraphic.ioScaleKey() + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null) + ",f" + IoMr3Filters.version + (IoFormat.colourBlind ? ",cb" : "");
         for (let s of (c.inRangeOfStrongholds ?? [])) {
             k += "|s" + s.cellX + "," + s.cellY + "," + s.isOwnedByPlayer + "," + s.userID + "," + s.wildMonsterTribeId;
         }
@@ -632,6 +632,22 @@ export class MapRoom3CellGraphic extends Sprite {
 
     private DrawCellOverlayLayer(): void {
         if (this.m_Cell.cellType == EnumYardType.FORTIFICATION) {
+            return;
+        }
+        // (Inferno-only, 19 December, #9: a player's place glows in its stance's colour (IoMr3Stance): your alliance's light
+        // blue, friendly green, hostile red, other alliances yellow, no alliance white; the server called anyone in no
+        // alliance an enemy, and the map glowed red with them)
+        if (GLOBAL.INFERNO_ONLY && !this.m_Cell.isOwnedByWildMonster && this.m_Cell.userID > 0 && this.m_Cell.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && !this.m_Cell.isOwnedByPlayer) {
+            let st: int = IoMr3Stance.of(this.m_Cell);
+            let asset: string = st == IoMr3Stance.FRIENDLY ? MapRoom3AssetCache.CELL_OVERLAY_GLOW_GREEN : st == IoMr3Stance.HOSTILE ? MapRoom3AssetCache.CELL_OVERLAY_GLOW_RED : MapRoom3AssetCache.CELL_OVERLAY_GLOW_YELLOW;
+            let bmd: BitmapData = st == IoMr3Stance.ALLY || st == IoMr3Stance.NONE ? MapRoom3CellGraphic.ioGlowIn(IoMr3Stance.colour(st)) : MapRoom3AssetCache.instance.GetAsset(asset);
+            if (bmd) {
+                let glow: Bitmap = new Bitmap(bmd);
+                this.m_CellOverlayLayer.addChild(glow);
+                if (st == IoMr3Stance.HOSTILE && !this.m_Cell.isInAttackRange) {
+                    glow.alpha = 0.2;
+                }
+            }
             return;
         }
         switch (this.m_Cell.relationship) {
@@ -1343,37 +1359,31 @@ export class MapRoom3CellGraphic extends Sprite {
     }
 
     public static ioPlateEdge(cell: MapRoom3Cell): uint {
-        if (cell.isOwnedByWildMonster) {
-            return 0x8A4A26;
-        }
-        // (with the colour-blind setting (QoL #228): friendly blue, hostile orange, as on Map Room 2; you in white)
-        let st: int = MapRoom3CellGraphic.ioStance(cell);
-        if (IoFormat.colourBlind) {
-            if (cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF) {
-                return 0xFFFFFF;
-            }
-            if (st != 0) {
-                return IoFormat.relColour(st, 0xD8A84A, true);
-            }
-        }
         // (18 December evening, the user's: as Map Room 2's, "neutral = yellow, no alliance = white, in own alliance = light
-        // blue, enemy = red, friendly = green, self = blue")
-        if (cell.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF) {
-            return 0x3C8CFF;
+        // blue, enemy = red, friendly = green, self = blue"; 19 December, #9: the six stances, IoMr3Stance, as everywhere
+        // else on the map; a tribe's plate its own brown)
+        return IoMr3Stance.colour(IoMr3Stance.of(cell));
+    }
+
+    /**
+     * Inferno-only (19 December, #9): the glow under a place in a colour there's no picture for (your alliance's light
+     * blue, no alliance's white): the yellow glow's shape in that colour, made once per colour and kept.
+     */
+    private static ioGlows: Map<uint, BitmapData> = new Map();
+
+    public static ioGlowIn(colour: uint): BitmapData {
+        let kept: BitmapData = MapRoom3CellGraphic.ioGlows.get(colour);
+        if (kept) {
+            return kept;
         }
-        if (st == 4) {
-            return 0x8FDCFF;
+        let src: BitmapData = MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.CELL_OVERLAY_GLOW_YELLOW);
+        if (!src) {
+            return null;
         }
-        if (st == 1) {
-            return 0x72D65E;
-        }
-        if (st == -1) {
-            return 0xFF5040;
-        }
-        if (!(cell.allianceID > 0)) {
-            return 0xFFFFFF;
-        }
-        return 0xFFD23C;
+        let bmd: BitmapData = src.clone();
+        bmd.colorTransform(bmd.rect, new ColorTransform(0, 0, 0, 1, (colour >> 16) & 255, (colour >> 8) & 255, colour & 255, 0));
+        MapRoom3CellGraphic.ioGlows.set(colour, bmd);
+        return bmd;
     }
 
     /** Inferno-only (18 December evening): `c` darker (0-1), for a plate's background in its colour. */
@@ -1383,21 +1393,7 @@ export class MapRoom3CellGraphic extends Sprite {
 
     /** Inferno-only: the place's stance as Map Room 2's (IoFormat.relLetter): 4 your alliance, 1 friendly, -1 hostile, 0 none. */
     public static ioStance(cell: MapRoom3Cell): int {
-        if (cell.isOwnedByWildMonster) {
-            return 0;
-        }
-        // (18 December, night: as Map Room 2's (ALLIANCES.ioRelation), a player in no alliance, or seen by one, is
-        // neither friend nor foe; the server's relationship calls them enemies)
-        if (!(cell.allianceID > 0) || !(ALLIANCES._allianceID > 0)) {
-            return 0;
-        }
-        switch (cell.relationship) {
-            case EnumBaseRelationship.k_RELATIONSHIP_ALLY:
-                return ALLIANCES._allianceID && cell.allianceID == ALLIANCES._allianceID ? 4 : 1;
-            case EnumBaseRelationship.k_RELATIONSHIP_ENEMY:
-                return -1;
-        }
-        return 0;
+        return IoMr3Stance.letterStance(IoMr3Stance.of(cell));
     }
 
     private static ioEsc(t: string): string {

@@ -159,6 +159,17 @@ export class IoAllianceUi extends ASObject {
         IoMapShare.OpenOwnWorld(x, y);
     }
 
+    /** Inferno-only (19 December, #22): a Map Room 3 place's Jump: Map Room 3 opened there (same world only). */
+    public static jump3(x: int, y: int, world: string): void {
+        let mine: string = ALLIANCES.ioMyWorld();
+        if (world && mine && world != mine) {
+            GLOBAL.Message(KEYS.Get("io_alliance_other_world"));
+            return;
+        }
+        ALLIANCEWINDOW.Hide();
+        IoMapShare.Open(x, y, "m3");
+    }
+
     /** The alliance's emblem, fitted into a square of `size`: its own crest when it has one (14 October: IoCrest). */
     public static emblem(container: DisplayObjectContainer, id: int, size: int, crest: any = null, allianceId: int = 0): void {
         // (Inferno-only, 15 December: an alliance that won a war (Blood Oath) in the last 7 days: its crest in a war frame)

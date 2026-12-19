@@ -77,7 +77,9 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
     isProtected = cellSave.protected > 0 && cellSave.protected > currentTime;
 
   const online = homeCell && (lastSeen.get(cell.uid) ?? 0) >= currentTime - 60;
-  const isUnderAttack = homeCell && isAttackActive(cellSave);
+  // (Inferno-only, 19 December, the list's #13: a held place being attacked is locked too, not only a home: the card
+  // says "being attacked now" and its Attack waits, for everyone, not only Intel's watchers)
+  const isUnderAttack = (homeCell || infernoOnlyConfig.enabled) && isAttackActive(cellSave);
 
   let locked = 0;
   // (Inferno-only: a player who is online can be attacked, as on Map Room 2; one being attacked can't)

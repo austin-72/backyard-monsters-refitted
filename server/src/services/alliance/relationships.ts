@@ -178,6 +178,19 @@ export const findStancesToward = async (allianceId: User["alliance_id"], fromIds
  * @param {RelationshipLookup} stances - Flags the viewer's alliance has set, from findRelationships.
  * @returns {EnumBaseRelationship} The value MR3 tints the cell by.
  */
+/**
+ * Inferno-only (19 December, #9): Map Room 2's six stances, as the game's IoMr3Stance: 0 you, 1 your alliance, 2 a
+ * friendly alliance, 3 a hostile one, 4 any other alliance, 5 no alliance (theirs none; or yours none: 4).
+ */
+export const ioStance6 = (viewerUid: number, viewerAllianceId: User["alliance_id"], ownerUid: number, ownerAllianceId: number, stances: RelationshipLookup): number => {
+  if (ownerUid === viewerUid) return 0;
+  if (!ownerAllianceId) return 5;
+  if (!viewerAllianceId) return 4;
+  if (viewerAllianceId === ownerAllianceId) return 1;
+  const stance = stances.get(ownerAllianceId);
+  return stance === AllianceStance.FRIENDLY ? 2 : stance === AllianceStance.HOSTILE ? 3 : 4;
+};
+
 export const cellRelationship = (
   viewerAllianceId: User["alliance_id"],
   ownerAllianceId: number,
@@ -186,7 +199,10 @@ export const cellRelationship = (
   const notAffiliated = !viewerAllianceId || !ownerAllianceId;
   const sameAlliance = viewerAllianceId === ownerAllianceId;
 
-  if (notAffiliated) return EnumBaseRelationship.ENEMY;
+  // (Inferno-only, 19 December, the pre-launch list's #9: as Map Room 2's (the game's ALLIANCES.ioRelation), a player
+  // in no alliance, or seen by someone in none, is neither friend nor foe: neutral, not an enemy (Map Room 3's maps
+  // were red with them); the game tells "no alliance" apart by the alliance id)
+  if (notAffiliated) return infernoOnlyConfig.enabled ? EnumBaseRelationship.NEUTRAL : EnumBaseRelationship.ENEMY;
 
   if (sameAlliance) return EnumBaseRelationship.ALLY;
 

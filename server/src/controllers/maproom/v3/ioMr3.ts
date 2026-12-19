@@ -2,26 +2,30 @@ import { mr3WildMoves } from "../../../services/maproom/v3/mr3Wild.js";
 import { z } from "zod";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
-import { postgres } from "../../../server.js";
+import { postgres, redis } from "../../../server.js";
 import { Status } from "../../../enums/StatusCodes.js";
 import { MapRoom3 } from "../../../enums/MapRoom.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { userCell } from "../v2/cells/userCell.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
-import { EnumBaseRelationship } from "../../../enums/EnumBaseRelationship.js";
 import { getGeneratedCells } from "../../../services/maproom/v3/generateCells.js";
 import { mr3CellTribe } from "../../../services/maproom/v3/mr3Tribes.js";
 import { IO_MR3_ECONOMY, MR3_TAKEOVER_DAMAGE, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
-import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
+import { cellRelationship, findRelationships, ioStance6 } from "../../../services/alliance/relationships.js";
 import { isMr3StructureWmid, mr3AllianceTags, mr3TribeWmid } from "../../../services/maproom/v3/ioMr3.js";
 import { Save } from "../../../database/models/save.model.js";
 import { tribeSaveV3 } from "../../../services/maproom/v3/tribeSaveV3.js";
-import { mr3Repair } from "../../../services/maproom/v3/mr3Repair.js";
+import { mr3Repair, mr3RepairAll } from "../../../services/maproom/v3/mr3Repair.js";
 import { onDesignsChanged } from "../../../services/admin/designStore.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { calculateStructureLevel } from "../../../services/maproom/v3/calculateStructureLevel.js";
-import { mr3HeldList, mr3AttackPrice, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
+import { mr3HeldList, mr3AttackPrice, mr3AttackingKey, mr3Allowed, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
+import { checkAttackTarget } from "../../../services/maproom/v2/attackRefusal.js";
+import { isTestMode } from "../../../services/admin/testMode.js";
+import { ClientSafeError } from "../../../middleware/clientSafeError.js";
+import { BaseType } from "../../../enums/Base.js";
+import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 
 /**
  * Inferno-only Map Room 3 (services/maproom/v3/ioMr3.ts): what the game needs before it draws the map, in place of the
@@ -76,6 +80,51 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
   ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny, ...(price.far ? { far: 1 } : {}), ...(price.percent ? { percent: price.percent, storage: price.storage } : {}) };
 };
 
+const CanAttackSchema = z.object({ baseid: z.string().min(1).max(32) });
+
+/**
+ * Inferno-only (19 December, the pre-launch list's #12 and #13): asked by the game just before an attack leaves Map
+ * Room 3, as Map Room 2's canattack (QoL #69): whether the place can be attacked now (the checks the attack's own load
+ * makes: Map Room 3 open, the place's protection, an attack on it under way, its player's yard under attack; a wild
+ * place another player is attacking now, #6), `{ ok: 1 }` or `{ ok: 0, message }`, so a refusal is said on the map, not
+ * after the yard has loaded at home. And `prot` 1 when the attacker's own main yard has damage protection, which any
+ * attack ends (#12, as Map Room 2's QoL #70 warns). Nothing is written.
+ */
+export const ioMr3CanAttackCtl: KoaController = async (ctx) => {
+  const parsed = CanAttackSchema.safeParse(ctx.request.body);
+  ctx.status = Status.OK;
+  if (!parsed.success) {
+    ctx.body = { error: "No place given." };
+    return;
+  }
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  const now = getCurrentDateTime();
+  const prot = Number(user.save?.protected) > now ? 1 : 0;
+  const refuse = (message: string) => {
+    ctx.body = { error: 0, ok: 0, message, prot };
+  };
+  if (!(await mr3Allowed(user))) return refuse("Map Room 3 isn't open yet.");
+  if (await isTestMode(user)) {
+    ctx.body = { error: 0, ok: 1, prot: 0 };
+    return;
+  }
+  const { baseid } = parsed.data;
+  const save = await postgres.em.findOne(Save, { baseid }, { fields: ["baseid", "type", "attackid", "attacks", "protected", "userid", "saveuserid"] as never });
+  if (save && save.type !== BaseType.TRIBE) {
+    try {
+      await checkAttackTarget(save);
+    } catch (e) {
+      if (e instanceof ClientSafeError) return refuse((e as Error).message);
+      throw e;
+    }
+  } else {
+    const who = await redis.get(mr3AttackingKey(baseid)).catch(() => null);
+    if (who && who !== String(user.userid)) return refuse("Someone else is attacking that place right now. Try again in a few minutes.");
+  }
+  ctx.body = { error: 0, ok: 1, prot };
+};
+
 /** The world's structures, as one byte a cell (the same for every world: generateCells), made once. */
 let ioMinimapBase: Uint8Array | null = null;
 /** (18 December, the user's: every stronghold's place and range, [x, y, range], for the far views' hover) */
@@ -97,7 +146,29 @@ const MINIMAP_CODE: Record<number, number> = {
  */
 /** Inferno-only (#16): how long the minimap's held places are kept for a world, as Map Room 2's snapshot. */
 export const MINIMAP_TTL_MS = 300000;
-const ioMinimapHeld = new Map<string, { at: number; cells: { x: number; y: number; uid: number; base_type: number }[]; owners: { userid: number; alliance_id?: number | null; username: string }[] }>();
+type HeldCell = { x: number; y: number; uid: number; base_type: number; level?: number; damage?: number; prot?: number };
+const ioMinimapHeld = new Map<string, { at: number; cells: HeldCell[]; owners: { userid: number; alliance_id?: number | null; username: string }[] }>();
+
+/** The places held on a world's Map Room 3 (one player's with `uid`), with their yards' level, damage and protection (#30). */
+const heldOf = async (worldid: string, uid: number): Promise<HeldCell[]> => {
+  const now = Math.floor(Date.now() / 1000);
+  const rows = await postgres.em.getConnection().execute<{ x: number; y: number; uid: number; base_type: number; level: number | null; damage: number | null; protected: number | null }[]>(
+    `SELECT c.x, c.y, c.uid, c.base_type, s.level, s.damage, s.protected
+       FROM bym.world_map_cell c
+       LEFT JOIN LATERAL (SELECT level, damage, protected FROM bym.save s WHERE s.baseid = c.baseid AND s.saveuserid = c.uid ORDER BY s.basesaveid LIMIT 1) s ON true
+      WHERE c.world_id = ? AND c.map_version = ? AND c.destroyed_at IS NULL AND ${uid > 0 ? "c.uid = ?" : "c.uid > 0"}`,
+    uid > 0 ? [worldid, MapRoomVersion.V3, uid] : [worldid, MapRoomVersion.V3],
+  );
+  return rows.map((r) => ({
+    x: Number(r.x),
+    y: Number(r.y),
+    uid: Number(r.uid),
+    base_type: Number(r.base_type),
+    level: Number(r.level) || 0,
+    damage: Math.max(0, Math.min(100, Math.round(Number(r.damage) || 0))),
+    prot: Number(r.protected) > now ? Number(r.protected) : 0,
+  }));
+};
 
 /** Inferno-only: the minimap's held places read again at the next ask (Map Room 3's reset). */
 export const mr3MinimapForget = (): void => ioMinimapHeld.clear();
@@ -142,27 +213,17 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   const worldKey = String(user.save.worldid ?? "");
   let snap = ioMinimapHeld.get(worldKey);
   if (!snap || Date.now() - snap.at >= MINIMAP_TTL_MS) {
-    const all = await postgres.em.fork().find(
-      WorldMapCell,
-      { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: { $gt: 0 }, destroyed_at: null },
-      { fields: ["x", "y", "uid", "base_type"] }
-    );
-    const cells = all.map((c) => ({ x: c.x, y: c.y, uid: c.uid, base_type: c.base_type }));
+    // (19 December, the pre-launch list's #30: with each place's level, damage and protection, for the far views'
+    // hover and filters)
+    const cells = await heldOf(user.save.worldid ?? "", 0);
     const ids = [...new Set(cells.map((c) => c.uid))];
     const users = ids.length ? await postgres.em.fork().find(User, { userid: { $in: ids } }, { fields: ["userid", "alliance_id", "username"] }) : [];
     snap = { at: Date.now(), cells, owners: users.map((u) => ({ userid: u.userid, alliance_id: u.alliance_id, username: u.username })) };
     ioMinimapHeld.set(worldKey, snap);
   }
-  const mineNow = await postgres.em.find(
-    WorldMapCell,
-    { world: user.save.worldid, map_version: MapRoomVersion.V3, uid: user.userid, destroyed_at: null },
-    { fields: ["x", "y", "uid", "base_type"] }
-  );
+  const mineNow = await heldOf(user.save.worldid ?? "", user.userid);
   const mineKeys = new Set(mineNow.map((c) => c.y * W + c.x));
-  const held = [
-    ...snap.cells.filter((c) => c.uid !== user.userid && !mineKeys.has(c.y * W + c.x)),
-    ...mineNow.map((c) => ({ x: c.x, y: c.y, uid: c.uid, base_type: c.base_type })),
-  ];
+  const held = [...snap.cells.filter((c) => c.uid !== user.userid && !mineKeys.has(c.y * W + c.x)), ...mineNow];
   const ownerIds = new Set(held.map((c) => c.uid).filter((u) => u !== user.userid));
   const owners = snap.owners.filter((o) => ownerIds.has(o.userid));
   const allianceOf = new Map(owners.map((u) => [u.userid, Number(u.alliance_id) || 0]));
@@ -172,8 +233,9 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
     let code: number;
     if (c.uid === user.userid) code = 11;
     else {
-      const rel = cellRelationship(user.alliance_id, allianceOf.get(c.uid) ?? 0, stances);
-      code = rel === EnumBaseRelationship.ALLY ? 12 : rel === EnumBaseRelationship.NEUTRAL ? 14 : 13;
+      // (19 December, #9: the six stances: 12 friendly, 13 hostile, 14 another alliance, 15 your alliance, 16 none)
+      const st = ioStance6(user.userid, user.alliance_id, c.uid, allianceOf.get(c.uid) ?? 0, stances);
+      code = st === 1 ? 15 : st === 2 ? 12 : st === 3 ? 13 : st === 5 ? 16 : 14;
     }
     if (c.base_type === EnumYardType.PLAYER) code = c.uid === user.userid ? 20 : code + 10;
     map[c.y * W + c.x] = code;
@@ -184,7 +246,8 @@ export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   const tags = await mr3AllianceTags([...new Set([...allianceOf.values(), Number(user.alliance_id) || 0])]);
   const names: Record<number, [string, string]> = { [user.userid]: [user.username, tags.get(Number(user.alliance_id) || 0) ?? ""] };
   for (const o of owners) names[o.userid] = [o.username, tags.get(Number(o.alliance_id) || 0) ?? ""];
-  const who = held.filter((c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H).map((c) => [c.x, c.y, c.uid, c.base_type]);
+  // (#30: and its level, damage (0-100) and when its protection ends (epoch seconds, 0 none))
+  const who = held.filter((c) => c.x >= 0 && c.x < W && c.y >= 0 && c.y < H).map((c) => [c.x, c.y, c.uid, c.base_type, c.level ?? 0, c.damage ?? 0, c.prot ?? 0]);
   ctx.status = Status.OK;
   ctx.body = { error: 0, width: W, height: H, map: Buffer.from(map).toString("base64"), who, names, shr: ioMinimapShr };
 };
@@ -238,7 +301,9 @@ export const ioMr3FindCtl: KoaController = async (ctx) => {
     players: rows.map((r) => {
       const a = Number(r.alliance_id) || 0;
       const rel = r.userid === user.userid ? 0 : cellRelationship(user.alliance_id, a, stances);
-      return { id: r.userid, n: r.username, t: tags.get(a) ?? "", r: rel, x: r.x, y: r.y, h: Number(r.held) || 0 };
+      // (19 December, #9: `s` the six stances, the game's colours by them)
+      const st = ioStance6(user.userid, user.alliance_id, r.userid, a, stances);
+      return { id: r.userid, n: r.username, t: tags.get(a) ?? "", r: rel, s: st, x: r.x, y: r.y, h: Number(r.held) || 0 };
     }),
   };
 };
@@ -329,9 +394,10 @@ export const ioMr3ArtCtl: KoaController = async (ctx) => {
 };
 
 const RepairSchema = z.object({
-  x: z.coerce.number().int().min(0).max(1000),
-  y: z.coerce.number().int().min(0).max(1000),
-  how: z.enum(["ask", "repair", "now"]).optional().default("ask"),
+  x: z.coerce.number().int().min(0).max(1000).optional().default(0),
+  y: z.coerce.number().int().min(0).max(1000).optional().default(0),
+  // (19 December, #16: "all", Repair all)
+  how: z.enum(["ask", "repair", "now", "all"]).optional().default("ask"),
 });
 
 /**
@@ -342,9 +408,31 @@ export const ioMr3RepairCtl: KoaController = async (ctx) => {
   const { x, y, how } = RepairSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
   const user: User = ctx.authUser;
   await postgres.em.populate(user, ["save"]);
+  if (how === "all") {
+    const started = await mr3RepairAll(user);
+    ctx.status = Status.OK;
+    ctx.body = { error: 0, started };
+    return;
+  }
   const state = await mr3Repair(user, x, y, how);
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...state, now: Math.floor(Date.now() / 1000), credits: Number(user.save?.credits) || 0 };
+};
+
+const AbandonSchema = z.object({ x: z.coerce.number().int().min(0).max(MapRoom3.WIDTH - 1), y: z.coerce.number().int().min(0).max(MapRoom3.HEIGHT - 1) });
+
+/**
+ * POST /worldmapv3/ioabandon { x, y } (19 December, the pre-launch list's #47): one of the player's own places let go to the
+ * wild (services/maproom/v3/mr3Abandon.ts). { error: 0, type, level }.
+ */
+export const ioMr3AbandonCtl: KoaController = async (ctx) => {
+  const { x, y } = AbandonSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  const { mr3Abandon } = await import("../../../services/maproom/v3/mr3Abandon.js");
+  const done = await mr3Abandon(user, x, y);
+  ctx.status = Status.OK;
+  ctx.body = { error: 0, ...done };
 };
 
 /**

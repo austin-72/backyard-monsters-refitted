@@ -733,6 +733,10 @@ export class ALLIANCES extends ASObject {
             if (pin.world) {
                 vars.push(["world", String(pin.world)]);
             }
+            // (19 December, #44: a place on Map Room 3)
+            if ((pin.map | 0) == 3) {
+                vars.push(["map", "3"]);
+            }
         }
         ALLIANCES.ioCall("savepin", vars, (response: any): void => {
             if (response != null && !response.error) {

@@ -131,6 +131,17 @@ const makeCard = async (userid: number): Promise<Record<string, unknown> | null>
     .catch(() => [])) as { best_wave: number; best_kills: number }[];
   const world = u.worldid ? (await worldNames([u.worldid]).catch(() => new Map<string, string>())).get(u.worldid) ?? "" : "";
   const alliance = u.alliance_id ? await postgres.em.findOne(Alliance, { id: u.alliance_id }, { fields: ["id", "name", "tag"] }) : null;
+  // (19 December, the pre-launch list's #34: their Map Room 3 home on their world and how many places they hold there)
+  const m3 = u.worldid
+    ? ((await postgres.em
+        .getConnection()
+        .execute(
+          `SELECT max(CASE WHEN base_type = 101 THEN x END) AS hx, max(CASE WHEN base_type = 101 THEN y END) AS hy, count(*) FILTER (WHERE base_type <> 101)::int AS n
+             FROM bym.world_map_cell WHERE uid = ? AND world_id = ? AND map_version = 3 AND destroyed_at IS NULL`,
+          [userid, u.worldid]
+        )
+        .catch(() => [])) as { hx: number | null; hy: number | null; n: number }[])
+    : [];
   const r = await ranksNow();
   const mine = r?.players.get(userid);
   const hg = r?.defenders.get(userid);
@@ -150,6 +161,7 @@ const makeCard = async (userid: number): Promise<Record<string, unknown> | null>
     world_rank: mine ? mine[1] : 0,
     world_rank_of: mine ? mine[2] : 0,
     home: mine && mine[3] >= 0 ? { x: mine[3], y: mine[4] } : null,
+    mr3: m3[0] && m3[0].hx != null ? { x: Number(m3[0].hx), y: Number(m3[0].hy), places: Number(m3[0].n) || 0 } : null,
     hellgate: td[0] ? { wave: Number(td[0].best_wave) || 0, kills: Number(td[0].best_kills) || 0, rank: hg ?? 0, rank_of: r?.defenderCount ?? 0 } : null,
   };
 };

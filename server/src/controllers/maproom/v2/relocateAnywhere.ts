@@ -1,3 +1,4 @@
+import { mr3LeaveOldWorld } from "../../../services/maproom/v3/ioMr3.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { User } from "../../../database/models/user.model.js";
 import { postgres, redis } from "../../../server.js";
@@ -74,6 +75,9 @@ export const relocateAnywhere: KoaController = async (ctx) => {
     // Outposts and home cell go (leaveWorld), then a new home the way a new player gets one.
     await leaveWorld(user, save, { keepMr3: true });
     await joinOrCreateWorld(user, save, postgres.em, true, oldWorld);
+    // (Inferno-only, 19 December, the list's #10: landed on another world (the old one full): Map Room 3 there let go,
+    // not left behind where the player can't see it)
+    if (infernoOnlyConfig.enabled && oldWorld && save.worldid !== oldWorld) await mr3LeaveOldWorld(user.userid, oldWorld);
 
     // Bookmarks are places on a map: kept when the new home is on the same world (as the stock relocation).
     if (oldWorld && save.worldid === oldWorld && oldBookmarks) {

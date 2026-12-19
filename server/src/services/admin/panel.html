@@ -233,8 +233,17 @@
     <div id="cellInfo"></div>
   </div>
   <div class="card">
+    <h2>Inspect a Map Room 3 cell</h2>
+    <div class="row"><select id="mr3World"></select> X <input id="m3x" type="number" style="width:80px"> Y <input id="m3y" type="number" style="width:80px">
+      <button class="act" onclick="mr3Inspect()">Inspect</button>
+      <button class="act bad" onclick="mr3Fix('reset')">Reset its stored wild yard</button>
+      <button class="act bad" onclick="mr3Fix('release')">Release it to the wild</button></div>
+    <p class="dim">Reset: a wild place or tribe yard made whole and fresh at the next look (not one a player holds). Release: a player's place goes back to the wild (as Relocate does for every place). Both wait while it is being attacked.</p>
+    <div id="mr3CellInfo"></div>
+  </div>
+  <div class="card">
     <h2>Reset all tribe yards</h2>
-    <p class="dim">Stored tribe yards (damage and all) are deleted and generated fresh when next attacked. Do this after changing tower swaps or tribe layouts. Players and outposts are not touched.</p>
+    <p class="dim">Map Room 2's stored tribe yards (damage and all) are deleted and generated fresh when next attacked. Do this after changing tower swaps or tribe layouts. Players, outposts and Map Room 3 are not touched.</p>
     <button class="act bad" onclick="resetAll()">Reset every tribe yard</button>
   </div>
   <div class="card"><h2>Worlds</h2><div id="worlds" class="overflow"></div></div>
@@ -978,6 +987,7 @@ async function loadInvites() {
 async function loadWorlds() {
   const { worlds, maxPlayers } = await api("worlds");
   $("mapWorld").innerHTML = worlds.map((w) => `<option value="${esc(w.uuid)}">${esc(w.uuid.slice(0, 8))}… (${w.players} players)</option>`).join("");
+  $("mr3World").innerHTML = $("mapWorld").innerHTML;
   $("worlds").innerHTML = `<table><tr><th>World</th><th>Players</th><th>Moloch strongholds destroyed</th></tr>${worlds.map((w) => `<tr><td>${esc(w.uuid)}</td><td>${w.players} / ${maxPlayers}</td><td>${w.molochsDestroyed}</td></tr>`).join("")}</table>`;
 }
 async function inspect() {
@@ -996,6 +1006,18 @@ async function inspectAt(world, x, y) {
   $("cx").value = x; $("cy").value = y;
   inspect();
 }
+// (19 December, the pre-launch list's #29: a Map Room 3 cell, as the one above for Map Room 2)
+async function mr3Inspect() {
+  const c = await api("mr3Cell", { world: $("mr3World").value, x: $("m3x").value, y: $("m3y").value });
+  const g = c.generated, s = c.stored, y = c.yard, w = c.wild;
+  const row = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`;
+  $("mr3CellInfo").innerHTML = `<table>
+    ${row("The map makes", `${esc(g.kind)}${g.level ? ` level ${g.level}` : ""} · ${esc(g.tribe)}'s land${g.dead ? ` · <span class="bad">${esc(g.dead)}</span>` : ""}`)}
+    ${row("Stored", s ? `${esc(s.kind)}${s.holder ? ` held by <a onclick="show('Players');openPlayer(${s.holder.id})">${esc(s.holder.username)}</a>` : ' <span class="dim">(wild)</span>'}, base ${esc(s.baseid)}${s.destroyed ? `, wrecked ${when(s.destroyed)}` : ""}` : '<span class="dim">nothing (the map\'s own, made fresh when looked at)</span>')}
+    ${row("Its yard", y ? `level ${y.level} · ${esc(y.type)} · damage ${y.damage}%${y.protectedUntil ? ` · protected until ${when(y.protectedUntil)}` : ""}${y.attackUnderWay || y.attackingNow ? ' · <span class="bad">being attacked now</span>' : ""}${y.repairsDone ? ` · repairs done ${when(y.repairsDone)}` : ""} · saved ${when(y.lastSaved)}` : '<span class="dim">none stored</span>')}
+    ${row("Tribe yard", w ? `wrecked ${when(w.wrecked)}, moves ${when(w.movesAt)}` : '<span class="dim">not wrecked</span>')}</table>`;
+}
+const mr3Fix = (how) => { if (confirm(how === "reset" ? "Reset the stored wild yard on this Map Room 3 cell?" : "Release this Map Room 3 place from its player, back to the wild?")) act("mr3FixCell", { world: $("mr3World").value, x: $("m3x").value, y: $("m3y").value, how, confirm: "YES" }, mr3Inspect); };
 const resetCell = () => { if (confirm("Reset the stored tribe yard on this cell?")) act("resetTribes", { world: $("mapWorld").value, x: $("cx").value, y: $("cy").value }, inspect); };
 const resetAll = () => { if (confirm("Reset EVERY stored tribe yard?") && confirm("Really? This cannot be undone.")) act("resetTribes", { all: true }); };
 

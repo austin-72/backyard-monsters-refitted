@@ -7,11 +7,11 @@ import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter } from "flash/filters";
 import { URLRequest } from "flash/net";
 import { TextField, TextFormat } from "flash/text";
-import { ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare, UI_VISITOR } from "@game";
+import { Bookmark, IoMr3Bookmarks, IoMr3Stance, IoRelocate, ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare, UI_VISITOR } from "@game";
 
 export class MapRoom3CellMouseover extends Sprite {
     static {
-        as3.fields(this, { ioExtraLines: 0, ioPanel: null, ioStatus: null, ioPortraitKey: null, ioAllianceKey: null, ioShareButton: null, ioViewButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
+        as3.fields(this, { ioExtraLines: 0, ioPanel: null, ioStatus: null, ioPortraitKey: null, ioAllianceKey: null, ioShareButton: null, ioViewButton: null, ioMoveButton: null, ioAbandonButton: null, m_InfoDisplay: null, m_ButtonDisplay: null, m_TextDisplay: null, m_ScoutAttackButton: null, m_EnterOwnedCellButton: null, m_AddBookmarkButton: null, m_RemoveBookmarkButton: null, m_SendMessageButton: null, m_InviteToAllianceButton: null, m_RequestTruceButton: null, m_Portrait: null, m_ProfilePicture: null, m_WildMonsterPortrait: null, m_DamageBarIcon: null, m_AllianceIcon: null, m_TruceIcon: null, m_InfoTextCellName: null, m_InfoTextAlliance: null, m_InfoTextCellType: null, m_InfoTextBuff1: null, m_InfoTextBuff2: null, m_SelectedCell: null, m_MailboxMessage: null });
     }
 
     private static readonly PORTRAIT_WIDTH: int = 50;
@@ -43,6 +43,11 @@ export class MapRoom3CellMouseover extends Sprite {
     private m_ScoutAttackButton: MapRoom3CellMouseoverButton;
     private ioShareButton: any;
     private ioViewButton: MapRoom3CellMouseoverButton;
+
+    /** Inferno-only (19 December, #47): Relocate (one's own home) and Abandon (one's own place), made when first needed. */
+    private ioMoveButton: MapRoom3CellMouseoverButton;
+
+    private ioAbandonButton: MapRoom3CellMouseoverButton;
     private m_EnterOwnedCellButton: MapRoom3CellMouseoverButton;
     private m_AddBookmarkButton: MapRoom3CellMouseoverButton;
     private m_RemoveBookmarkButton: MapRoom3CellMouseoverButton;
@@ -284,8 +289,16 @@ export class MapRoom3CellMouseover extends Sprite {
                     lines.push(col("rate", KEYS.Get("io_mr3_card_gives", { "v1": rateText })));
                 }
             } else if (key == "alliance") {
+                // (19 December, the pre-launch list's #47: and how one stands with them, in their stance's colour, as the
+                // map's names are coloured: "Allied", "Hostile", "No alliance")
+                let st: int = c.isOwnedByWildMonster ? IoMr3Stance.TRIBE : IoMr3Stance.of(c);
+                let word: string = st != IoMr3Stance.YOU && st != IoMr3Stance.TRIBE ? IoMr3Stance.stanceName(st) : "";
+                let hex: string = "#" + ("000000" + IoMr3Stance.colour(st).toString(16)).substr(-6);
+                let stance: string = word ? "<font color=\"" + hex + "\">" + esc(word) + "</font>" : "";
                 if (this.m_InfoTextAlliance.parent && this.m_InfoTextAlliance.text) {
-                    lines.push(col("alliance", esc(this.m_InfoTextAlliance.text)));
+                    lines.push(col("alliance", esc(this.m_InfoTextAlliance.text)) + (stance ? "  ·  " + stance : ""));
+                } else if (stance) {
+                    lines.push(stance);
                 }
             } else if (key == "status") {
                 let st: string = this.ioStatusLine(c);
@@ -508,9 +521,7 @@ export class MapRoom3CellMouseover extends Sprite {
                 let each: number = cell.ioPriceFar ? 0 : Math.floor(Number(data.each) || 0); // (18 December: can be past an int)
                 if (cell.ioPriceFar) {
                     cell.ioPriceAt = getTimer();
-                    if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
-                        this.ioStatus.htmlText = this.ioStatusLine(cell);
-                    }
+                    this.ioRefreshStatus(cell);
                     return;
                 }
                 cell.ioPrice = [each, each, each, each];
@@ -518,9 +529,7 @@ export class MapRoom3CellMouseover extends Sprite {
                 // times the original's out of reach, the Shiny the original's)
                 cell.ioPriceShiny = Number(data.shiny) || 0;
                 cell.ioPriceAt = getTimer();
-                if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
-                    this.ioStatus.htmlText = this.ioStatusLine(cell);
-                }
+                this.ioRefreshStatus(cell);
             }, (e: any): void => {
                 cell.ioPriceAsking = false;
             });
@@ -535,7 +544,24 @@ export class MapRoom3CellMouseover extends Sprite {
     public ioKeep(cell: MapRoom3Cell, x: number, y: number): void {
         this.SetPosition(x, y);
         this.ioFit();
-        if (this.m_SelectedCell == cell && this.ioStatus && this.ioStatus.parent) {
+        this.ioRefreshStatus(cell);
+    }
+
+    /**
+     * Inferno-only (19 December, the list's #5): the open card's lines made again (its status line: the price come from
+     * the server, "Too far to attack", a refresh), and the card placed again for its new height. The card's lines are
+     * laid out by ioLayoutCard; the old status field it wrote into is no longer on the card, so the price stayed "Out of
+     * reach" until the place was clicked again.
+     */
+    private ioRefreshStatus(cell: MapRoom3Cell): void {
+        if (this.m_SelectedCell != cell || !this.visible) {
+            return;
+        }
+        if (this.ioPanel) {
+            this.ioLayoutCard();
+            this.ShowButtons(this.m_ButtonDisplay.visible);
+            this.ioFit();
+        } else if (this.ioStatus && this.ioStatus.parent) {
             this.ioStatus.htmlText = this.ioStatusLine(cell);
         }
     }
@@ -754,6 +780,14 @@ export class MapRoom3CellMouseover extends Sprite {
         let ioLater: any[] = [];
         if (param1.isOwnedByPlayer) {
             this.m_ButtonDisplay.addChild(this.m_EnterOwnedCellButton);
+            // (19 December, the pre-launch list's #47: one's own home: Relocate (its wait in the tip); one's own place:
+            // Abandon, let go to the wild)
+            if (GLOBAL.INFERNO_ONLY) {
+                let io: MapRoom3CellMouseoverButton = this.ioOwnButton(param1);
+                if (io) {
+                    ioLater.push(io);
+                }
+            }
         } else if (GLOBAL.INFERNO_ONLY) {
             this.m_ButtonDisplay.addChild(this.ioViewButton);
             // (18 December, admintester's #183: a destroyed yard has nothing to attack until it comes back)
@@ -830,6 +864,57 @@ export class MapRoom3CellMouseover extends Sprite {
         if (GLOBAL.INFERNO_ONLY && this.ioPanel) {
             this.ioLayoutCard();
         }
+    }
+
+    /** (#47) Relocate for one's own home, Abandon for one's own resource outpost, stronghold or defender; else null. */
+    private ioOwnButton(c: MapRoom3Cell): MapRoom3CellMouseoverButton {
+        if (c.cellType == EnumYardType.PLAYER) {
+            if (!this.ioMoveButton) {
+                this.ioMoveButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_MOVE), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_MOVE_ROLLOVER), "io_mr3_tip_move");
+                this.ioMoveButton.name = "ioMr3Move";
+                this.ioMoveButton.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                    e.stopPropagation();
+                    IoRelocate.Ask3();
+                });
+            }
+            return this.ioMoveButton;
+        }
+        if (c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.FORTIFICATION) {
+            if (!this.ioAbandonButton) {
+                this.ioAbandonButton = new MapRoom3CellMouseoverButton(MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_ABANDON), MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_BUTTON_ABANDON_ROLLOVER), "io_mr3_tip_abandon");
+                this.ioAbandonButton.name = "ioMr3Abandon";
+                this.ioAbandonButton.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+                    e.stopPropagation();
+                    let cell: MapRoom3Cell = this.m_SelectedCell;
+                    if (cell && cell.isOwnedByPlayer) {
+                        MapRoom3CellMouseover.ioAbandon(cell);
+                    }
+                });
+            }
+            return this.ioAbandonButton;
+        }
+        return null;
+    }
+
+    /** (#47) "Let go of this stronghold?" and, on Abandon, the server's ioabandon; the map then shows the wild place there. */
+    public static ioAbandon(cell: MapRoom3Cell): void {
+        let x: int = cell.cellX;
+        let y: int = cell.cellY;
+        let kind: string = cell.GetLocalisedCellTypeName();
+        GLOBAL.ioDanger(KEYS.Get("io_mr3_abandon_ask", { "v1": kind, "v2": x + ", " + y }), KEYS.Get("io_mr3_abandon_verb"), (): void => {
+            new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "ioabandon", [["x", String(x)], ["y", String(y)]], (r: any): void => {
+                if (!r || r.error != 0) {
+                    GLOBAL.Message(r && typeof r.error == "string" ? r.error : KEYS.Get("io_t3t_srv_conn"));
+                    return;
+                }
+                GLOBAL.Message(KEYS.Get("io_mr3_abandon_done", { "v1": kind, "v2": x + ", " + y }));
+                // (the map made again from the server, as after a move, there: the yard's storage and the counters change too)
+                MapRoom3.ioFocus = new Point(x, y);
+                MapRoomManager.instance.ioMr3Moved();
+            }, (): void => {
+                GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
+            });
+        });
     }
 
     private GetPercentageBuffFromStrongholdLevel(param1: uint): int {
@@ -935,6 +1020,13 @@ export class MapRoom3CellMouseover extends Sprite {
             param1.stopImmediatePropagation();
             param1.stopPropagation();
             return;
+        }
+        // (Inferno-only, 19 December, the pre-launch list's #33: named as it is added, as Map Room 2's (its own name offered))
+        if (GLOBAL.INFERNO_ONLY) {
+            let added: Bookmark = BookmarksManager.instance.FindBookmark(this.m_SelectedCell, BookmarksManager.TYPE_CUSTOM);
+            if (added) {
+                IoMr3Bookmarks.Name(added);
+            }
         }
         let _loc2_: int = this.m_ButtonDisplay.getChildIndex(this.m_AddBookmarkButton);
         this.m_ButtonDisplay.addChildAt(this.m_RemoveBookmarkButton, _loc2_);

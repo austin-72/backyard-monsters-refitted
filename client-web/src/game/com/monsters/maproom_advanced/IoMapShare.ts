@@ -69,8 +69,8 @@ export class IoMapShare extends ASObject {
         let inAlliance: boolean = ALLIANCES._allianceID > 0;
         // The leader and officers can also pin the place to the alliance board (2 October). Before the
         // player's role has loaded the button shows for any member: the server says who may.
-        // (not for a Map Room 3 place: the board's pins are Map Room 2's)
-        let canPin: boolean = !ioMr3 && inAlliance && (ALLIANCES.ioIsStaff() || ALLIANCES.ioRole() == "");
+        // (19 December, the pre-launch list's #44: a Map Room 3 place too, its pin marked as on Map Room 3)
+        let canPin: boolean = inAlliance && (ALLIANCES.ioIsStaff() || ALLIANCES.ioRole() == "");
         if (inAlliance && ALLIANCES.ioRole() == "") {
             ALLIANCES.LoadMyAlliance(null);
         }
@@ -110,7 +110,7 @@ export class IoMapShare extends ASObject {
         if (canPin) {
             let pin: MovieClip = IoMapUi.button(KEYS.Get("io_t3m_ms_pin"), (w - 20) | 0, 26, (e: MouseEvent): void => {
                 IoMapShare.HideChooser();
-                IoPinEditorPopup.Show({ "x": cellX, "y": cellY, "world_id": IoMapSnapshot.world, "title": "", "body": "" });
+                IoPinEditorPopup.Show(ioMr3 ? { "x": cellX, "y": cellY, "world_id": MapRoom3.ioWorld || IoMapSnapshot.world, "map": 3, "title": "", "body": "" } : { "x": cellX, "y": cellY, "world_id": IoMapSnapshot.world, "title": "", "body": "" });
             }, "grey");
             pin.x = 10;
             pin.y = 64;
@@ -367,10 +367,14 @@ export class IoMapShare extends ASObject {
                 GLOBAL.Message(KEYS.Get("io_t3m_ms_other_world"));
                 return;
             }
+            // (19 December, #47: not known yet (a fresh session): checked once Map Room 3's header says it)
+            MapRoom3.ioPendingTag = w3 && !IoMapShare.worldTag3() ? w3 : null;
             if (!GLOBAL._flags || !GLOBAL._flags.io_mr3) {
                 GLOBAL.Message(KEYS.Get("io_mr3_closed"));
                 return;
             }
+            // (19 December, #47: a link opened counts for the quest book, as Map Room 2's)
+            IoQuests.once("map_openlink");
             if (MapRoomManager.instance.ioInMr3 && MapRoomManager.instance.isOpen && MapRoom3.mapRoom3Window) {
                 MapRoom3.mapRoom3Window.ioRemember();
                 MapRoom3.mapRoom3Window.NavigateToIndex(where);

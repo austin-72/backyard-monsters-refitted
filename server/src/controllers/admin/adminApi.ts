@@ -1,3 +1,4 @@
+import { isMr3BaseId } from "../../services/maproom/v3/mr3Layouts.js";
 import { reloadMr3Wild, sweepMr3Wild } from "../../services/maproom/v3/mr3Wild.js";
 import { readFileSync } from "fs";
 import { gauntletProgress, gauntletWindow, isGauntletBaseId, resetGauntlet, setGauntletOverride } from "../../services/events/gauntlet.js";
@@ -1009,6 +1010,38 @@ const actions: Record<string, Action> = {
     };
   },
 
+  // Inferno-only (19 December, the pre-launch list's #29): a Map Room 3 cell looked at, as `cell` for Map Room 2: what the
+  // map makes there (its kind, level, tribe, lava or spire), what is stored (holder, yard id), its yard (damage,
+  // protection, an attack under way, repairs), a tribe yard moved or wrecked (io_mr3_wild), and who is attacking it
+  mr3Cell: async (_admin, body) => {
+    const world = await worldOf(body);
+    const x = int(body.x);
+    const y = int(body.y);
+    const { mr3CellFacts } = await import("../../services/maproom/v3/mr3Admin.js");
+    return mr3CellFacts(world.uuid, x, y);
+  },
+
+  // Inferno-only (#29): one Map Room 3 place put right: "reset" its stored wild yard (made whole and fresh at the next
+  // look; refused while it is attacked), or "release" a player's place to the wild (refused while it is attacked);
+  // `confirm` must be "YES"
+  mr3FixCell: async (admin, body) => {
+    if (str(body.confirm, 8) !== "YES") throw new AdminError("Send confirm YES.");
+    const world = await worldOf(body);
+    const x = int(body.x);
+    const y = int(body.y);
+    const how = str(body.how, 10);
+    if (how !== "reset" && how !== "release") throw new AdminError("How: reset or release.");
+    const { mr3FixCell } = await import("../../services/maproom/v3/mr3Admin.js");
+    let out: string;
+    try {
+      out = await mr3FixCell(world.uuid, x, y, how);
+    } catch (err) {
+      throw new AdminError((err as Error).message);
+    }
+    await logAdminAction(admin, `mr3-${how}`, null, `${x},${y} in ${world.uuid}: ${out}`);
+    return { done: out };
+  },
+
   // 13. Reset stored tribe yards (one cell, or all)
   resetTribes: async (admin, body) => {
     const fork = em();
@@ -1025,6 +1058,12 @@ const actions: Record<string, Action> = {
         .map((save) => save.baseid)
         .filter((baseid) => isGauntletBaseId(baseid));
       const leave = [...busy, ...gauntletYards];
+      // (19 December, the pre-launch list's #29: Map Room 2's only: Map Room 3's stored wild places and tribe yards
+      // (15-digit ids starting with 3) were deleted too, their damage lost and their cells left behind)
+      const mr3Wild = (await fork.find(Save, { type: BaseType.TRIBE, baseid: { $like: "3%" } }, { fields: ["baseid"] }))
+        .map((save) => save.baseid)
+        .filter((baseid) => isMr3BaseId(baseid));
+      leave.push(...mr3Wild);
       const saves = await fork.nativeDelete(Save, { type: BaseType.TRIBE, ...(leave.length ? { baseid: { $nin: leave } } : {}) });
       const cells = await fork.nativeDelete(WorldMapCell, { base_type: MapRoomCell.WM, map_version: MapRoomVersion.V2, ...keep });
       await logAdminAction(admin, "reset-tribes", null, `all: ${saves} yards, ${cells} cells` + (busy.length ? `, ${busy.length} under attack left` : ""));

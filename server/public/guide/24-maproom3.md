@@ -14,16 +14,19 @@ Map Room 3 opens on **Sunday 20 December at noon, Chicago time**. Until then its
 - **The tools** (bottom right):
   - **Jump** goes to an x, y.
   - **Find** finds a player by name, or an x,y.
-  - **Bookmarks** lists the places you starred (the star on a place's card adds one; they follow you to any device).
-  - **Targets** lists places in and near your reach, nearest first.
+  - **Bookmarks** lists the places you starred (the star on a place's card adds one and asks for a name; they follow you to any device, up to 500). Sort them by when you saved them, name, distance or level, see what's there now, and rename or remove them.
+  - **Targets** lists places in and near your reach, nearest first. It follows the filter, and **Attack** starts an attack straight from the list.
   - **Back** returns to where you were before your last jump.
   - **Find My Yard** goes to your home on the map, and **Enter My Yard** takes you into your yard.
 - **The filter** (the funnel, top right) shows only what you're after, for example only places in your reach, or the defenders.
+- **Help:** the **?** button beside the filter (or Shift + /) explains the map in a few short pages.
 - **Keys:** H home, F Find, T Targets, J Jump, B Bookmarks, Backspace Back, Esc close.
+
+**Colours.** Names and the glow round players' places show how you stand with them, as on Map Room 2: blue for you, light blue for your alliance, green for friendly alliances, red for hostile ones, yellow for other alliances and white for players with no alliance. A player's card also says it in words. The colour-blind setting changes the colours here too.
 
 ## Zoomed out {#mr3-zoomed-out}
 
-Zoom far out and the map turns into a plan of dots: you, your alliance and friends, hostile and neutral players, the places you hold, strongholds (yellow dots, the tribes' and Moloch's alike) and your bookmarks. The blue shape is **your reach**: everything inside it you attack for free.
+Zoom far out and the map turns into a plan of dots: you, your alliance and friends, hostile and neutral players, the places you hold, strongholds (yellow dots, the tribes' and Moloch's alike) and your bookmarks. The blue shape is **your reach**: everything inside it you attack for free. The arrow keys move this view too, and the filter fades out what it hides. Hover over a player's place to see its level, damage and protection.
 
 ![Zoomed out: the blue shape is your reach](img/mr3-far.jpg)
 
@@ -75,13 +78,18 @@ A place's card tells you the price before you attack:
 
 **No catapult past your reach.** An attack you paid for goes without the catapult; in reach you have it as always.
 
+**Before you attack,** the game checks the place can still be attacked and tells you if it can't (someone else is attacking it, or it has just been taken). It asks first if the place belongs to your own alliance, or if attacking would end your own damage protection. If the price goes up between looking and attacking, the attack stops and tells you the new price.
+
 ## Taking a place {#mr3-taking}
 
-Attack a resource outpost, stronghold or defender and do **90% damage or more**, and it's yours. Other players can take it from you the same way, so guard what matters. A resource outpost or stronghold just taken can't be attacked for an hour (its card says it's protected); a defender can.
+Attack a resource outpost, stronghold or defender and do **90% damage or more**, and it's yours. A bar during the attack shows how close you are to 90%. Other players can take it from you the same way, so guard what matters. A resource outpost or stronghold just taken can't be attacked for an hour (its card says it's protected); a defender can.
+
+When the attack ends, **Attack again** takes you back to the place on the map, and **Enter it** opens a place you just took. Your attack log says when you took a place or lost one, and so does the welcome-back message.
 
 - **Build in it:** a place of yours is an outpost of yours. Open it from its card (or **Look** in the list of your places) and you get your normal screen: move and upgrade its buildings, as in any outpost. New buildings can't be added there, and the Store is closed there. Its centre building (the Resource Outpost, the stronghold's tower or the defender) stays. Whoever takes it from you gets it as you built it.
 - **Repairs:** damaged buildings in a place of yours mend on their own timers, as in your yard.
-- **Your places at a glance:** two counters sit under your resources, top left: your strongholds and your resource outposts. Hover for a tip. On Map Room 3, click a counter to jump the map to your next one; click **>>** for the list of them. In the list, **Look** goes into the place's yard and **Map** shows it on Map Room 3. Click a column's title to sort by it.
+- **Your places at a glance:** two counters sit under your resources, top left: your strongholds and your resource outposts. Hover for a tip. On Map Room 3, click a counter to jump the map to your next one; click **>>** for the list of them. In the list, **Look** goes into the place's yard and **Map** shows it on Map Room 3. Click a column's title to sort by it. The list shows each place's damage (or **Attacked!**) and how long its protection lasts; tick **Needs attention** to see only those that need you, and **Repair all** starts the repairs of every damaged one. Inside one of your places, **Previous**, **Home** and **Next** in the list step through them.
+- **Letting a place go:** the flag on your place's card gives it back to the wild. What it made since your yard last loaded is still yours.
 
 ![Your counters under your resources](img/mr3-counters.jpg)
 
@@ -128,4 +136,15 @@ So before attacking a well-guarded place, take its defenders first: its towers g
 
 ## Moving your home {#mr3-relocate}
 
-From the Map Room building you can move your Map Room 3 home to a free place, once a minute. **Every place you hold on Map Room 3 goes back to the wild** (your resource outposts, strongholds and defenders). You keep your resources, and your yard and Map Room 2 outposts stay where they are. It can't be undone, and you type RELOCATE to confirm.
+A new home starts near your alliance's members (or the friend who invited you, or other players), not alone at the edge of the map.
+
+Move it from the Map Room building, or with the arrows on your home's card, once a minute. You choose where:
+
+- **A free place** somewhere new, or **next to a member of your alliance**: every place you hold on Map Room 3 goes back to the wild (your resource outposts, strongholds and defenders). You type RELOCATE to confirm.
+- **Next to one of your own places:** your home moves beside it and you **keep everything you hold**. This costs 30 million of each of bone, coal, sulfur and magma.
+
+You keep your resources, and your yard and Map Room 2 outposts stay where they are. A move can't be undone, and it can't be made while one of your places is being attacked.
+
+## Quests {#mr3-quests}
+
+The quest book has a Map Room 3 page: find your home, take your first resource outpost and stronghold, guard a place with its defenders, take one from a player, and grow your production. Finish them all for its chest. Two daily quests take you there too. Taking places on Map Room 3 also counts for the capture quests and your alliance's history.

@@ -1625,7 +1625,7 @@ export class ATTACK extends ASObject {
         }
         let key: string = ATTACK.ioReplayKeyNow();
         let cell: any = GLOBAL._currentCell;
-        let token: string = key ? IoBrag.ReplayToken(key, LOGIN._playerName, name, damage) : (cell && MapRoomManager.instance.isInMapRoom2 ? IoBrag.MapToken(Number(cell.cellX), Number(cell.cellY)) : null);
+        let token: string = key ? IoBrag.ReplayToken(key, LOGIN._playerName, name, damage) : (cell && GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 ? IoBrag.MapToken3(Number(cell.cellX), Number(cell.cellY)) : cell && MapRoomManager.instance.isInMapRoom2 ? IoBrag.MapToken(Number(cell.cellX), Number(cell.cellY)) : null);
         if (!token) {
             return null;
         }

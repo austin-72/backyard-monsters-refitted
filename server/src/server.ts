@@ -182,6 +182,10 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   if (infernoOnlyConfig.enabled) await ensureWarTables().catch((err) => logger.error(`Alliance wars: tables not ready: ${err}`));
   // (Inferno-only, 17 December: Map Room 3's wrecked tribe yards, moved 12 hours on: services/maproom/v3/mr3Wild.ts)
   await startMr3Wild().catch((err) => logger.error(`Map Room 3 respawns: not ready: ${err}`));
+  // (19 December, the pre-launch list's #38: Map Room 3's bookmarks column, ready before anyone asks)
+  if (infernoOnlyConfig.enabled) {
+    await import("./services/maproom/v3/ioMr3.js").then((m) => m.ensureMr3Columns()).catch((err) => logger.error(`Map Room 3 bookmarks: column not ready: ${err}`));
+  }
   // (18 December evening, the user's "Schedule a reset of MR3 to happen 30 minutes before launch": Sunday 11:30 Chicago)
   if (infernoOnlyConfig.enabled) {
     void import("./services/maproom/v3/mr3LaunchReset.js")

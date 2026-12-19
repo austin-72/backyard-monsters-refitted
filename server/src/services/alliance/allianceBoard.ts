@@ -33,6 +33,7 @@ interface PinRow {
   x: number | null;
   y: number | null;
   world_id: string | null;
+  io_map: number | null;
   sort: number;
   created_at: Date;
   updated_at: Date;
@@ -107,8 +108,20 @@ export const setPinLife = async (allianceId: number, id: unknown, action: "keep"
   if (!changed.length) throw boardErr("That pin is no longer on the board.");
 };
 
+/**
+ * Inferno-only (19 December, the pre-launch list's #44): which map a pin's place is on: 3 for Map Room 3 (pinned from it),
+ * else Map Room 2 (null, as every pin before).
+ */
+let pinMapReady = false;
+export const ensurePinMap = async () => {
+  if (pinMapReady) return;
+  await sql(`ALTER TABLE bym.alliance_pin ADD COLUMN IF NOT EXISTS io_map smallint NULL`);
+  pinMapReady = true;
+};
+
 /** The board, top first (expired pins removed as it is read). */
 export const listPins = async (allianceId: number) => {
+  await ensurePinMap();
   await sql(`DELETE FROM bym.alliance_pin WHERE alliance_id = ? AND expires_at < now()`, [allianceId]);
   const rows = await sql<PinRow>(
     `SELECT * FROM bym.alliance_pin WHERE alliance_id = ? ORDER BY sort ASC, created_at DESC LIMIT ?`,
@@ -125,6 +138,7 @@ export const listPins = async (allianceId: number) => {
     y: r.y,
     world_id: r.world_id,
     world_name: r.world_id ? names.get(r.world_id) ?? "" : "",
+    map: Number(r.io_map) === 3 ? 3 : 2,
     author_id: r.author_id,
     author: r.author_name,
     created: Math.floor(new Date(r.created_at).getTime() / 1000),
@@ -140,8 +154,9 @@ export const listPins = async (allianceId: number) => {
 export const savePin = async (
   user: User,
   allianceId: number,
-  input: { id?: unknown; title?: unknown; body?: unknown; x?: unknown; y?: unknown; world?: unknown }
+  input: { id?: unknown; title?: unknown; body?: unknown; x?: unknown; y?: unknown; world?: unknown; map?: unknown }
 ) => {
+  await ensurePinMap();
   const title = cleanText(input.title, TITLE_MAX);
   const body = cleanText(input.body, BODY_MAX);
   if (!title) throw boardErr("Give the pin a title.");
@@ -156,12 +171,16 @@ export const savePin = async (
     const wanted = typeof input.world === "string" && /^[0-9a-zA-Z-]{1,64}$/.test(input.world) ? input.world : null;
     worldId = wanted ?? (await playerWorld(user.userid));
   }
+  // (#44: a place on Map Room 3: within its 400 x 400 map)
+  const map3 = x !== null && String(input.map ?? "") === "3";
+  if (map3 && ((x as number) > 399 || (y as number) > 399)) throw boardErr("Those coordinates are not on the map.");
+  const ioMap = map3 ? 3 : null;
   const id = Number(input.id);
   if (Number.isSafeInteger(id) && id > 0) {
     const changed = await sql<{ id: number }>(
-      `UPDATE bym.alliance_pin SET title = ?, body = ?, x = ?, y = ?, world_id = ?, updated_at = now()
+      `UPDATE bym.alliance_pin SET title = ?, body = ?, x = ?, y = ?, world_id = ?, io_map = ?, updated_at = now()
         WHERE id = ? AND alliance_id = ? AND expires_at > now() RETURNING id`,
-      [title, body, x, y, worldId, id, allianceId]
+      [title, body, x, y, worldId, ioMap, id, allianceId]
     );
     if (!changed.length) throw boardErr("That pin is no longer on the board.");
     return { id };
@@ -171,12 +190,13 @@ export const savePin = async (
   if (count >= MAX_PINS) throw boardErr(`The board is full (${MAX_PINS} pins). Remove one first.`);
   const top = Number((await sql<{ s: number | null }>(`SELECT min(sort) AS s FROM bym.alliance_pin WHERE alliance_id = ?`, [allianceId]))[0]?.s ?? 1);
   const rows = await sql<{ id: number }>(
-    `INSERT INTO bym.alliance_pin (alliance_id, author_id, author_name, title, body, x, y, world_id, sort, expires_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, now() + interval '${PIN_DAYS} days') RETURNING id`,
-    [allianceId, user.userid, user.username, title, body, x, y, worldId, top - 1]
+    `INSERT INTO bym.alliance_pin (alliance_id, author_id, author_name, title, body, x, y, world_id, io_map, sort, expires_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, now() + interval '${PIN_DAYS} days') RETURNING id`,
+    [allianceId, user.userid, user.username, title, body, x, y, worldId, ioMap, top - 1]
   );
   // Said in Alliance chat: the title, and the place as a token the chat makes clickable.
-  const token = x !== null && y !== null ? ` [map:${x},${y}${worldTag(worldId) ? `:${worldTag(worldId)}` : ""}]` : "";
+  // (#44: a Map Room 3 place's token as the game makes it: [map:x,y:m3tag], IoMapShare.Token3)
+  const token = x !== null && y !== null ? (map3 ? ` [map:${x},${y}:m3${worldTag(worldId)}]` : ` [map:${x},${y}${worldTag(worldId) ? `:${worldTag(worldId)}` : ""}]`) : "";
   // (13 October: not by a player muted or banned in chat: the pin's title in Alliance chat was a way round the mute)
   const muted = Number((await redis.get(`chat:mute:${user.userid}`).catch(() => null)) ?? 0) > Date.now() || (await redis.get(`chat:banned:${user.userid}`).catch(() => null)) === "1";
   if (!muted) await announceShout({ allianceId, author: user, type: AllianceMessageType.PINNED, body: `${title}${token}` });

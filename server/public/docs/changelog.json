@@ -1,7 +1,23 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "entries": [
+    {
+      "date": "2026-12-19",
+      "headline": "Learn how Map Room 3 works before it opens, and the leaderboards' MR3 tab shows each player's alliance",
+      "items": [
+        {
+          "area": "Map",
+          "title": "How Map Room 3 works",
+          "text": "The Map Room 3 countdown has a \"How Map Room 3 works\" button: a few short pages on getting around, taking places, your reach and what attacks cost. The guide's Map Room 3 page has more."
+        },
+        {
+          "area": "Leaderboards",
+          "title": "The MR3 tab",
+          "text": "The leaderboards' MR3 tab shows each player's alliance, and Find stays on the tab when the player you look for is on it."
+        }
+      ]
+    },
     {
       "date": "2026-12-18",
       "headline": "Map Room 3 opens to everyone this Sunday at noon (Chicago time), quicker yard loads and a lighter game over a long session",

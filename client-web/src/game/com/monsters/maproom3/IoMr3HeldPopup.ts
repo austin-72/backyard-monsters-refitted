@@ -4,7 +4,7 @@ import { MovieClip, Shape, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { TextField, TextFormatAlign } from "flash/text";
-import { EnumYardType, GLOBAL, IoMapUi, IoWin, KEYS, MapRoom3, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
+import { BASE, EnumYardType, GLOBAL, IoMapUi, IoScrollPane, IoWin, KEYS, MapRoom3, MapRoom3Cell, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
 
 /**
  * (Later that night, admintester's #165, "Switch out defenders for resource outposts": the counters are strongholds and
@@ -20,13 +20,17 @@ import { EnumYardType, GLOBAL, IoMapUi, IoWin, KEYS, MapRoom3, MapRoomManager, P
  * otherwise, and the server answers no one else).
  */
 export class IoMr3HeldPopup {
-    private static readonly W: int = 660;
+    private static readonly W: int = 740;
     private static readonly ROW_H: int = 28;
     private static readonly ROWS: int = 10;
     /** key, title, width. */
-    private static readonly COLS_S: any[] = [["x", "X", 40], ["y", "Y", 40], ["tribe", "io_mr3_held_col_tribe", 110], ["level", "io_mr3_held_col_level", 54], ["range", "io_mr3_held_col_reach", 76], ["defenders", "io_mr3_held_col_defenders", 84], ["damage", "io_mr3_held_col_damage", 70]];
-    private static readonly COLS_R: any[] = [["x", "X", 40], ["y", "Y", 40], ["tribe", "io_mr3_held_col_tribe", 104], ["level", "io_mr3_held_col_level", 50], ["perHour", "io_mr3_held_col_gives", 96], ["defenders", "io_mr3_held_col_defenders", 80], ["damage", "io_mr3_held_col_damage", 62]];
-    private static readonly COLS_D: any[] = [["x", "X", 40], ["y", "Y", 40], ["tribe", "io_mr3_held_col_tribe", 110], ["level", "io_mr3_held_col_level", 50], ["guards", "io_mr3_held_col_guards", 172], ["damage", "io_mr3_held_col_damage", 58]];
+    // (19 December, the list's #16: a Protected column (its time left), and the Damage column its true damage, "Attacked!"
+    // while an attack is on, and when its repairs are done)
+    private static readonly COLS_S: any[] = [["x", "X", 40], ["y", "Y", 40], ["tribe", "io_mr3_held_col_tribe", 100], ["level", "io_mr3_held_col_level", 50], ["range", "io_mr3_held_col_reach", 70], ["defenders", "io_mr3_held_col_defenders", 76], ["prot", "io_mr3_held_col_prot", 72], ["damage", "io_mr3_held_col_damage", 118]];
+    private static readonly COLS_R: any[] = [["x", "X", 40], ["y", "Y", 40], ["tribe", "io_mr3_held_col_tribe", 96], ["level", "io_mr3_held_col_level", 46], ["perHour", "io_mr3_held_col_gives", 90], ["defenders", "io_mr3_held_col_defenders", 72], ["prot", "io_mr3_held_col_prot", 68], ["damage", "io_mr3_held_col_damage", 114]];
+    private static readonly COLS_D: any[] = [["x", "X", 40], ["y", "Y", 40], ["tribe", "io_mr3_held_col_tribe", 100], ["level", "io_mr3_held_col_level", 46], ["guards", "io_mr3_held_col_guards", 172], ["damage", "io_mr3_held_col_damage", 118]];
+    /** (#16) Only the places needing attention: under attack, damaged, missing defenders, protection about to end. */
+    private static s_attention: boolean = false;
 
     private static s_win: any = null;
     /** The column the list is sorted by, and which way, by kind. */
@@ -59,42 +63,62 @@ export class IoMr3HeldPopup {
         return "io_mr3_held_" + (kind == "r" ? "r" : kind == "s" ? "s" : "d") + "_" + what;
     }
 
-    private static open(kind: string, places: any[]): void {
+    /** (#16) A place needing attention: being attacked, damaged, short of its 3 defenders, its protection ending within 10 minutes. */
+    private static needsAttention(kind: string, p: any): boolean {
+        let now: number = GLOBAL.Timestamp();
+        let protLeft: number = (Number(p.protectedUntil) || 0) - now;
+        return (p.attacked | 0) > 0 || (p.damage | 0) > 0 || (kind != "d" && (p.defenders | 0) < 3) || (protLeft > 0 && protLeft < 600);
+    }
+
+    /** (#16) "48m", "2h 05m". */
+    private static shortTime(secs: number): string {
+        let m: int = Math.max(1, Math.ceil(secs / 60)) | 0;
+        if (m < 60) {
+            return m + "m";
+        }
+        let mm: int = m % 60;
+        return ((m / 60) | 0) + "h " + (mm < 10 ? "0" : "") + mm + "m";
+    }
+
+    private static open(kind: string, all: any[]): void {
         let cols: any[] = IoMr3HeldPopup.colsOf(kind);
+        let places: any[] = IoMr3HeldPopup.s_attention ? all.filter((q: any): boolean => IoMr3HeldPopup.needsAttention(kind, q)) : all;
         let shown: int = Math.max(1, Math.min(IoMr3HeldPopup.ROWS, places.length)) | 0;
-        let h: int = (60 + 26 + shown * IoMr3HeldPopup.ROW_H + 56) | 0;
-        let win: any = IoWin.openPanel("ioMr3Held", IoMr3HeldPopup.W, h, KEYS.Get(IoMr3HeldPopup.textKey(kind, "title"), { "v1": places.length }));
+        let h: int = (60 + 26 + shown * IoMr3HeldPopup.ROW_H + 56 + 30) | 0;
+        let title: string = IoMr3HeldPopup.s_attention ? KEYS.Get("io_mr3_held_title_some", { "v1": places.length, "v2": all.length }) : KEYS.Get(IoMr3HeldPopup.textKey(kind, "title"), { "v1": all.length });
+        let win: any = IoWin.openPanel("ioMr3Held", IoMr3HeldPopup.W, h, title);
         IoMr3HeldPopup.s_win = win;
         let mc: MovieClip = win.mc;
         let left: int = (win.left + 20) | 0;
         let top: int = (win.top + 52) | 0;
         let listTop: int = (top + 24) | 0;
-        let list: Sprite = new Sprite();
-        list.y = listTop;
-        mc.addChild(list);
-        let mask: Shape = new Shape();
-        mask.graphics.beginFill(0xFF0000, 1);
-        mask.graphics.drawRect(win.left, listTop, IoMr3HeldPopup.W, shown * IoMr3HeldPopup.ROW_H);
-        mask.graphics.endFill();
-        mc.addChild(mask);
-        list.mask = mask;
+        // (19 December, the list's #17: scrolled by a finger's swipe and a scrollbar too, as Map Room 2's list and MR3's
+        // Targets and Find (IoScrollPane); it was the mouse wheel only, so a phone never saw past the tenth row)
+        let pane: IoScrollPane = new IoScrollPane(IoMr3HeldPopup.W - 12, shown * IoMr3HeldPopup.ROW_H);
+        pane.x = win.left + 6;
+        pane.y = listTop;
+        mc.addChild(pane);
+        let list: Sprite = pane.content;
+        let rowLeft: int = (left - pane.x) | 0;
         let heads: Sprite = new Sprite();
         mc.addChild(heads);
+        let order: any[] = [];
         let fill = (): void => {
             while (list.numChildren > 0) {
                 list.removeChildAt(0);
             }
             if (!places.length) {
-                let none: TextField = IoMapUi.label(KEYS.Get(IoMr3HeldPopup.textKey(kind, "none")), 12, 0xB8A890, false, IoMr3HeldPopup.W - 40, TextFormatAlign.CENTER);
-                none.x = left;
+                let none: TextField = IoMapUi.label(KEYS.Get(IoMr3HeldPopup.s_attention && all.length ? "io_map2_ops_attention_none" : IoMr3HeldPopup.textKey(kind, "none")), 12, 0xB8A890, false, IoMr3HeldPopup.W - 40, TextFormatAlign.CENTER);
+                none.x = rowLeft;
                 none.y = 6;
                 list.addChild(none);
             }
             let sorted: any[] = IoMr3HeldPopup.sorted(kind, places);
+            order = sorted;
             for (let i: int = 0; i < sorted.length; i++) {
-                list.addChild(IoMr3HeldPopup.row(kind, sorted[i], cols, left, i * IoMr3HeldPopup.ROW_H, i, win));
+                list.addChild(IoMr3HeldPopup.row(kind, sorted[i], cols, rowLeft, i * IoMr3HeldPopup.ROW_H, i, win, pane));
             }
-            list.y = listTop;
+            pane.refresh(Math.max(1, sorted.length) * IoMr3HeldPopup.ROW_H);
             // the column titles, the one sorted by marked
             while (heads.numChildren > 0) {
                 heads.removeChildAt(0);
@@ -128,20 +152,96 @@ export class IoMr3HeldPopup {
             }
         };
         fill();
-        // (more than fit: the wheel scrolls them)
         let most: number = Math.max(0, places.length * IoMr3HeldPopup.ROW_H - shown * IoMr3HeldPopup.ROW_H);
-        if (most > 0) {
-            mc.addEventListener(MouseEvent.MOUSE_WHEEL, (e: MouseEvent): void => {
-                list.y = Math.max(listTop - most, Math.min(listTop, list.y + (e.delta > 0 ? 3 : -3) * IoMr3HeldPopup.ROW_H));
+        let below: int = (listTop + shown * IoMr3HeldPopup.ROW_H + 8) | 0;
+        // (#16: Needs attention only, as Map Room 2's (QoL #324); and Repair all, as its Heal all)
+        let tick: MovieClip = IoMapUi.checkbox(KEYS.Get("io_map2_ops_attention", { "v1": all.filter((q: any): boolean => IoMr3HeldPopup.needsAttention(kind, q)).length }), IoMr3HeldPopup.s_attention, (v: boolean): void => {
+            IoMr3HeldPopup.s_attention = v;
+            win.close();
+            IoMr3HeldPopup.open(kind, all);
+        }, 260);
+        tick.name = "ioMr3HeldAttention";
+        tick.x = left;
+        tick.y = below;
+        mc.addChild(tick);
+        let now: number = GLOBAL.Timestamp();
+        let fixable: int = all.filter((q: any): boolean => (q.damage | 0) > 0 && !(q.attacked | 0) && !((Number(q.repairUntil) || 0) > now)).length | 0;
+        if (fixable > 0) {
+            let fix: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_held_repair_all", { "v1": fixable }), 170, 22, (e: MouseEvent): void => {
+                PLEASEWAIT.Show(KEYS.Get("wait_processing"));
+                new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iorepair", [["how", "all"]], (r: any): void => {
+                    PLEASEWAIT.Hide();
+                    if (!r || r.error != 0) {
+                        GLOBAL.Message(r && typeof r.error == "string" ? r.error : KEYS.Get("io_t3t_srv_conn"));
+                        return;
+                    }
+                    win.close();
+                    GLOBAL.Message(KEYS.Get("io_mr3_held_repair_started", { "v1": r.started | 0 }));
+                    IoMr3HeldPopup.Show(kind);
+                }, (): void => {
+                    PLEASEWAIT.Hide();
+                    GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));
+                });
             });
+            fix.name = "ioMr3HeldRepairAll";
+            fix.x = win.left + IoMr3HeldPopup.W - 20 - 170;
+            fix.y = below - 2;
+            mc.addChild(fix);
+        }
+        // (19 December, the pre-launch list's #42: in one of one's own Map Room 3 places, Previous, Home and Next, as Map
+        // Room 2's Outposts list has: the place before or after this one in the list's order (round from the last to the
+        // first), or the main yard)
+        if (IoMr3HeldPopup.inOwnPlace() && all.length > 0) {
+            let step = (dir: int): void => {
+                if (!order.length) {
+                    return;
+                }
+                let here: MapRoom3Cell = GLOBAL._currentCell as MapRoom3Cell;
+                let at: int = -1;
+                for (let i: int = 0; i < order.length; i++) {
+                    if ((order[i].x | 0) == here.cellX && (order[i].y | 0) == here.cellY) {
+                        at = i;
+                        break;
+                    }
+                }
+                let to: int = at < 0 ? (dir > 0 ? 0 : order.length - 1) : ((at + dir + order.length) % order.length) | 0;
+                if (to == at) {
+                    GLOBAL.Message(KEYS.Get("io_mr3_held_only_one"));
+                    return;
+                }
+                win.close();
+                IoMr3HeldPopup.go(order[to], true);
+            };
+            let bw: int = 76;
+            let bx: int = (win.left + IoMr3HeldPopup.W / 2 - (bw * 3 + 12) / 2 + 20) | 0;
+            let names: any[] = [["io_t3m_op_previous", "ioMr3HeldPrev", (): void => step(-1)], ["io_t3m_op_home", "ioMr3HeldHome", (): void => {
+                win.close();
+                BASE.ioGoHome();
+            }], ["io_t3m_op_next", "ioMr3HeldNext", (): void => step(1)]];
+            for (let i: int = 0; i < names.length; i++) {
+                let f: Function = names[i][2];
+                let b: MovieClip = IoMapUi.button(KEYS.Get(names[i][0]), bw, 22, (e: MouseEvent): void => {
+                    f();
+                });
+                b.name = names[i][1];
+                b.x = bx + i * (bw + 6);
+                b.y = below - 2;
+                mc.addChild(b);
+            }
         }
         let hint: TextField = IoMapUi.label(KEYS.Get(IoMr3HeldPopup.textKey(kind, "hint")) + " " + KEYS.Get("io_mr3_held_sort") + (most > 0 ? " " + KEYS.Get("io_mr3_held_scroll") : ""), 11, 0xB8A890, false, IoMr3HeldPopup.W - 40, TextFormatAlign.LEFT);
         hint.multiline = true;
         hint.wordWrap = true;
         hint.height = 34;
         hint.x = left;
-        hint.y = listTop + shown * IoMr3HeldPopup.ROW_H + 8;
+        hint.y = below + 26;
         mc.addChild(hint);
+    }
+
+    /** (#42) The yard on screen is one of the player's own Map Room 3 places, opened to build in. */
+    private static inOwnPlace(): boolean {
+        let c: any = GLOBAL._currentCell;
+        return GLOBAL.INFERNO_ONLY && BASE.ioMr3Own && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && c instanceof MapRoom3Cell;
     }
 
     private static numeric(key: string): boolean {
@@ -154,6 +254,11 @@ export class IoMr3HeldPopup {
                 return String(p.tribe || "").toLowerCase();
             case "guards":
                 return p.guards ? (p.guards.mine ? 0 : 1) * 100000 + (p.guards.y | 0) * 400 + (p.guards.x | 0) : 999999;
+            case "prot":
+                return Math.max(0, (Number(p.protectedUntil) || 0) - GLOBAL.Timestamp());
+            case "damage":
+                // (attacked ones first when sorted by damage, as Map Room 2's)
+                return (p.attacked | 0) > 0 ? 1000 : Number(p.damage) || 0;
         }
         return Number(p[key]) || 0;
     }
@@ -177,7 +282,7 @@ export class IoMr3HeldPopup {
         return out;
     }
 
-    private static row(kind: string, p: any, cols: any[], left: int, y: int, i: int, win: any): Sprite {
+    private static row(kind: string, p: any, cols: any[], left: int, y: int, i: int, win: any, pane: IoScrollPane = null): Sprite {
         let line: Sprite = new Sprite();
         line.y = y;
         if (i % 2 == 0) {
@@ -219,7 +324,23 @@ export class IoMr3HeldPopup {
                     colour = g ? (g.mine ? 0x9FE0FF : 0xFFB347) : colour;
                     break;
                 case "damage":
-                    text = (p.damage | 0) > 0 ? (p.damage | 0) + "%" : "-";
+                    // (#16: its true damage; "Attacked!" while an attack is on; when its repairs are done)
+                    let now: number = GLOBAL.Timestamp();
+                    if ((p.attacked | 0) > 0) {
+                        text = KEYS.Get("io_mr3_held_attacked");
+                        colour = 0xFF6050;
+                    } else if ((p.damage | 0) > 0 && (Number(p.repairUntil) || 0) > now) {
+                        text = KEYS.Get("io_mr3_held_fixing", { "v1": p.damage | 0, "v2": IoMr3HeldPopup.shortTime(Number(p.repairUntil) - now) });
+                        colour = 0x9FE0FF;
+                    } else if ((p.damage | 0) > 0) {
+                        text = (p.damage | 0) + "%";
+                        colour = 0xFFB347;
+                    }
+                    break;
+                case "prot":
+                    let left2: number = (Number(p.protectedUntil) || 0) - GLOBAL.Timestamp();
+                    text = left2 > 0 ? IoMr3HeldPopup.shortTime(left2) : "-";
+                    colour = left2 > 0 ? (left2 < 600 ? 0xFFB347 : 0x9FE0FF) : colour;
                     break;
             }
             let t: TextField = IoMapUi.label(text, 11, colour, false, c[2], TextFormatAlign.CENTER);

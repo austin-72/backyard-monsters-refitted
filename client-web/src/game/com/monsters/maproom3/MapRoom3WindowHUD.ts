@@ -5,14 +5,14 @@ import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
 import { Matrix, Point, Rectangle } from "flash/geom";
-import { BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, UI_TOP, UI_TOP_CLIP, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
+import { IoMr3Bookmarks, IoMr3Help, IoQuests, BASE, Bookmark, BookmarkDisplay, BookmarksDisplayList, BookmarksExpandableFrame, BookmarksManager, BookmarksPopup, Chat, EnumYardType, GLOBAL, KEYS, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3ResourcesDisplay, MapRoom3Window, IoMr3Minimap, IoMr3Find, IoMr3Targets, Maproom3JumpPopup, POPUPS, ScaleBitmap, StoneButton, UI_BOTTOM, UI2, UI_TOP, UI_TOP_CLIP, bubblepopup5 , URLLoaderApi, PLEASEWAIT, MapRoomManager, IoMr3Filters } from "@game";
 
 export class MapRoom3WindowHUD extends Sprite {
     /** Inferno-only (#195): the top bar's art, for the counters when there is no yard's top bar to copy. */
     private static ioTopArt: any = null;
 
     static {
-        as3.fields(this, { ioHeldBars: null, ioHeldList: null, ioHeldIdx: null, ioHeldAt: -100000, ioHeldAsking: false, ioStacked: false, ioFilters: null, ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
+        as3.fields(this, { ioHelpBtn: null, ioHeldBars: null, ioHeldList: null, ioHeldIdx: null, ioHeldAt: -100000, ioHeldAsking: false, ioStacked: false, ioFilters: null, ioDockWas: true, ioTargetsBtn: null, ioTargets: null, ioFindBtn: null, ioFind: null, ioBackBtn: null, ioMinimap: null, ioMoveButton: null, ioFrames: 0, ioMoveAt: -100000, ioJumpAt: -100000, ioJump: null, m_ResourcesDisplay: null, m_OptionButtonsBar: null, m_ZoomOutButton: null, m_ZoomInButton: null, m_FullscreenButton: null, m_OptionButtonToolTip: null, m_LeftMenuButtonsBar: null, m_LeftMenuButtonsContainerBackground: null, m_BookmarksButton: null, m_JumpButton: null, m_CoordinatesPanel: null, m_CoordinatesBackground: null, m_CoordinatesLabel: null, m_RightMenuButtonsBar: null, m_RightMenuButtonsContainerBackground: null, m_FindBaseButton: null, m_EnterBaseButton: null, m_BookmarksBar: null, m_ResourceBookmarksBar: null, m_ResourceBookmarksDisplayList: null, m_StrongholdBookmarksBar: null, m_StrongholdBookmarksDisplayList: null, m_BookmarksPopup: null });
     }
 
     private static readonly MENU_BUTTONS_BAR_MARGIN_WIDTH: uint = 10;
@@ -37,6 +37,8 @@ export class MapRoom3WindowHUD extends Sprite {
     private m_ZoomOutButton: Sprite;
     /** Inferno-only (17 December): the map's filters' button and panel. */
     public ioFilters: IoMr3Filters;
+    /** Inferno-only (#20): the help's "?". */
+    public ioHelpBtn: Sprite;
     private m_ZoomInButton: Sprite;
     private m_FullscreenButton: Sprite;
     private m_OptionButtonToolTip: bubblepopup5;
@@ -270,6 +272,15 @@ export class MapRoom3WindowHUD extends Sprite {
             // work like the filters button in MR2": IoMr3Filters, left of the zoom and full screen buttons)
             this.ioFilters = new IoMr3Filters();
             this.addChild(this.ioFilters);
+            // (19 December, the pre-launch list's #20: "?", the help's pages, left of the filters)
+            this.ioHelpBtn = IoMr3Help.button(IoMr3Filters.size);
+            this.addChild(this.ioHelpBtn);
+            this.ioHelpBtn.addEventListener(MouseEvent.ROLL_OVER, (e: MouseEvent): void => {
+                this.ioShowTip(this.ioHelpBtn, KEYS.Get("io_mr3_tip_help"));
+            });
+            this.ioHelpBtn.addEventListener(MouseEvent.ROLL_OUT, (e: MouseEvent): void => {
+                this.HideOptionButtonToolTip();
+            });
             // (18 December, admintester's #180: "Make the layout on the top left here similar to the UI in the yard where it
             // shows the resources on top of each other and under it should be the strongholds and resource outposts. Remove
             // the Resource outposts and stronghold tab at the top middle of the screen": the resources one under another
@@ -399,7 +410,7 @@ export class MapRoom3WindowHUD extends Sprite {
 
     // ---- Inferno-only: tooltips on the bars' buttons, with their keys (the critics': nobody knew F or H were there)
     private ioTips(): void {
-        let tips: any[] = [[this.m_JumpButton, "io_mr3_tip_jump"], [this.ioBackBtn, "io_mr3_tip_back"], [this.ioFindBtn, "io_mr3_tip_find"], [this.ioTargetsBtn, "io_mr3_tip_targets"], [this.m_BookmarksButton, "io_mr3_tip_bookmarks"], [this.m_FindBaseButton, "io_mr3_tip_home"]];
+        let tips: any[] = [[this.m_EnterBaseButton, "io_mr3_tip_enter"], [this.m_JumpButton, "io_mr3_tip_jump"], [this.ioBackBtn, "io_mr3_tip_back"], [this.ioFindBtn, "io_mr3_tip_find"], [this.ioTargetsBtn, "io_mr3_tip_targets"], [this.m_BookmarksButton, "io_mr3_tip_bookmarks"], [this.m_FindBaseButton, "io_mr3_tip_home"]];
         for (let t of tips) {
             let b: any = t[0];
             let key: string = t[1];
@@ -891,6 +902,10 @@ export class MapRoom3WindowHUD extends Sprite {
         if (this.ioFilters) {
             this.ioFilters.x = Math.round(this.m_OptionButtonsBar.x - IoMr3Filters.size - 6);
             this.ioFilters.y = Math.round(this.m_OptionButtonsBar.y + (this.m_OptionButtonsBar.height - IoMr3Filters.size) * 0.5);
+            if (this.ioHelpBtn) {
+                this.ioHelpBtn.x = this.ioFilters.x - IoMr3Filters.size - 6;
+                this.ioHelpBtn.y = this.ioFilters.y;
+            }
             this.ioFilters.panelRight = this.m_OptionButtonsBar.x + this.m_OptionButtonsBar.width - this.ioFilters.x;
         }
         if (this.ioMinimap) {
@@ -993,6 +1008,11 @@ export class MapRoom3WindowHUD extends Sprite {
     }
 
     private OnBookmarksButtonClicked(param1: MouseEvent): void {
+        // (Inferno-only, 19 December, #33: Map Room 2's kind of list: named, sorted, what is there now)
+        if (GLOBAL.INFERNO_ONLY) {
+            IoMr3Bookmarks.Show();
+            return;
+        }
         this.m_BookmarksPopup.Show(BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM));
     }
 
@@ -1021,6 +1041,9 @@ export class MapRoom3WindowHUD extends Sprite {
         }
         MapRoom3.mapRoom3Window.NavigateToCell(_loc3_);
         this.DisplayCoordinatesOfCell(_loc3_);
+        if (GLOBAL.INFERNO_ONLY) {
+            IoQuests.once("map_jump"); // (19 December, #47: as Map Room 2's)
+        }
     }
 
     /** Inferno-only: Find My Yard, from the keys (H). */

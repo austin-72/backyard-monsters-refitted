@@ -1,3 +1,4 @@
+import { mr3LeaveOldWorld } from "../../../services/maproom/v3/ioMr3.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import { checkPrice } from "../../../services/anticheat/requestChecks.js";
 import { User } from "../../../database/models/user.model.js";
@@ -104,6 +105,9 @@ const migrateBaseLocked: KoaController = async (ctx) => {
     // (17 December, admintester's #141: Map Room 3 left as it was, on the same world when it has room)
     await leaveWorld(currentUser, userSave, { keepMr3: !!infernoOnlyConfig.enabled });
     await joinOrCreateWorld(currentUser, userSave, postgres.em, true, infernoOnlyConfig.enabled ? oldWorld : null);
+    // (Inferno-only, 19 December, the list's #10: landed on another world (the old one full): Map Room 3 there let go,
+    // not left behind where the player can't see it)
+    if (infernoOnlyConfig.enabled && oldWorld && userSave.worldid !== oldWorld) await mr3LeaveOldWorld(currentUser.userid, oldWorld);
 
     if (infernoOnlyConfig.enabled && oldWorld && userSave.worldid === oldWorld && oldBookmarks) {
       currentUser.bookmarks = oldBookmarks;

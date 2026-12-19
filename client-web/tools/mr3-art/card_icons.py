@@ -56,6 +56,30 @@ def share():
         f.ellipse([x - r, y - r, x + r, y + r], fill=255)
     return fill, detail, blank()
 
+def move():
+    """(19 December, the pre-launch list's #47: Relocate on one's own home's card) four arrows out from the middle."""
+    fill = blank()
+    f = ImageDraw.Draw(fill)
+    c = 18 * S
+    f.rectangle([c - 1.6 * S, 8.5 * S, c + 1.6 * S, 27.5 * S], fill=255)
+    f.rectangle([8.5 * S, c - 1.6 * S, 27.5 * S, c + 1.6 * S], fill=255)
+    for dx, dy in [(0, -1), (0, 1), (-1, 0), (1, 0)]:
+        tip = (c + dx * 12.5 * S, c + dy * 12.5 * S)
+        bx, by = c + dx * 7.0 * S, c + dy * 7.0 * S
+        px, py = -dy, dx
+        f.polygon([tip, (bx + px * 5.0 * S, by + py * 5.0 * S), (bx - px * 5.0 * S, by - py * 5.0 * S)], fill=255)
+    return fill, blank(), blank()
+
+def flag():
+    """(#47: Abandon on one's own place's card) a flag on its pole."""
+    fill = blank()
+    f = ImageDraw.Draw(fill)
+    f.rectangle([10 * S, 7 * S, 12.8 * S, 29.5 * S], fill=255)
+    f.ellipse([8.6 * S, 27 * S, 14.2 * S, 30.5 * S], fill=255)
+    pts = [(12.5 * S, 8 * S), (27 * S, 9.5 * S), (22.5 * S, 14.2 * S), (27 * S, 19 * S), (12.5 * S, 20 * S)]
+    f.polygon(pts, fill=255)
+    return fill, blank(), blank()
+
 def render(masks, style):
     fill, detail, glint = [np.asarray(m, float) / 255 for m in masks]
     yy, xx = np.mgrid[0:N, 0:N] / N
@@ -94,7 +118,10 @@ def render(masks, style):
     out = np.where(al > 0, arr[..., :3] / np.maximum(al, 1e-6), 0)
     return Image.fromarray(np.dstack([np.clip(out, 0, 255), arr[..., 3]]).astype(np.uint8), "RGBA")
 
-for name, make in [("button_view", eye), ("button_share", share)]:
+WANT = sys.argv[2].split(",") if len(sys.argv) > 2 else None
+for name, make in [("button_view", eye), ("button_share", share), ("button_move", move), ("button_abandon", flag)]:
+    if WANT and name not in WANT:
+        continue
     masks = make()
     for suffix, style in STYLES.items():
         render(masks, style).save(f"{OUT}/{name}{suffix}.png")

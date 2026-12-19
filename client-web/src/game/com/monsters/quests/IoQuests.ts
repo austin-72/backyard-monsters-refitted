@@ -6,7 +6,7 @@ import { GlowFilter } from "flash/filters";
 import { SharedObject } from "flash/net";
 import { TextField, TextFormatAlign } from "flash/text";
 import { getTimer, setTimeout } from "flash/utils";
-import { IoWin, ALLIANCEWINDOW, ArcadeWindow, BASE, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOWER, BUILDING14, BUILDINGOPTIONS, BUILDINGS, BYMChat, CASINO, CREATURES, CasinoUI, CasinoWindow, Chat, GLOBAL, HOUSING, InstanceManager, IoAttackLogs, IoChangelog, IoGauntlet, IoHfoIce, IoLeaderboards, IoOutpostsPopup, IoQuestArt, IoQuestBook, IoReplayPlayer, IoSiege, IoTd, IoUnderworld, KEYS, LOGGER, LOGIN, MAILBOX, MAP, MapRoomCell, PLANNER, UI2, UI_TOP, URLLoaderApi, WMATTACK, IoToast, SOUNDS, BUILDINGSPOPUP } from "@game";
+import { IoWin, MapRoom3Cell, ALLIANCEWINDOW, ArcadeWindow, BASE, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOWER, BUILDING14, BUILDINGOPTIONS, BUILDINGS, BYMChat, CASINO, CREATURES, CasinoUI, CasinoWindow, Chat, GLOBAL, HOUSING, InstanceManager, IoAttackLogs, IoChangelog, IoGauntlet, IoHfoIce, IoLeaderboards, IoOutpostsPopup, IoQuestArt, IoQuestBook, IoReplayPlayer, IoSiege, IoTd, IoUnderworld, KEYS, LOGGER, LOGIN, MAILBOX, MAP, MapRoomCell, PLANNER, UI2, UI_TOP, URLLoaderApi, WMATTACK, IoToast, SOUNDS, BUILDINGSPOPUP } from "@game";
 
 /**
  * Inferno-only: the quest book's data (the user's design of 2 October). The server keeps every count and
@@ -468,6 +468,12 @@ export class IoQuests extends ASObject {
 
     private static currentCellLevel(): int {
         try {
+            // (Inferno-only, 19 December, the pre-launch list's #27: a Map Room 3 place's level too, so its Moloch and tribe
+            // yards' wins count for the Moloch quests and the tribes' "at their top" ones; it read Map Room 2's cells only)
+            let c3: MapRoom3Cell = as3.as(GLOBAL._currentCell, MapRoom3Cell);
+            if (c3) {
+                return c3.baseLevel | 0;
+            }
             let cell: MapRoomCell = as3.as(GLOBAL._currentCell, MapRoomCell);
             return cell ? cell.ioLevel : 0;
         } catch (e) {
@@ -888,6 +894,10 @@ export class IoQuests extends ASObject {
                     } else {
                         GLOBAL.ShowMap();
                     }
+                    break;
+                // (19 December, #31: Map Room 3's quests: Map Room 3)
+                case "mr3":
+                    GLOBAL.ioShowMap3();
                     break;
                 case "chat":
                     IoQuests.openChat(arg == "alliance" ? BYMChat.IO_ALLIANCE : BYMChat.IO_GLOBAL);

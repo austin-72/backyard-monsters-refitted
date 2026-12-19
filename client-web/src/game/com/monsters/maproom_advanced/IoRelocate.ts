@@ -1,7 +1,9 @@
 import * as as3 from "as3";
-import { ASObject, int } from "as3";
+import { ASObject, int, uint } from "as3";
 import { IOErrorEvent } from "flash/events";
-import { GAME, GLOBAL, IoTextPrompt, KEYS, MapRoomManager, PLEASEWAIT, URLLoaderApi } from "@game";
+import { MovieClip, Sprite } from "flash/display";
+import { TextField } from "flash/text";
+import { EnumYardType, GAME, GLOBAL, IoMapUi, IoScrollPane, IoTextPrompt, IoWin, KEYS, MapRoomManager, PLEASEWAIT, SecNum, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: Relocate (MR2), from the Map Room building. Warns first: the main yard is placed somewhere
@@ -60,32 +62,192 @@ export class IoRelocate extends ASObject {
         if (IoRelocate._busy) {
             return;
         }
-        GLOBAL.ioDanger(KEYS.Get("io_mr3_rl_body"), KEYS.Get("io_t3m_rl_btn"), (): void => {
+        // (19 December, the pre-launch list's #19, #28 and #32: what a move costs is asked first (worldmapv3/iomoveinfo):
+        // the places held, named before anything is chosen; then three ways to move: somewhere new or next to an alliance
+        // member (free; every place held goes back to the wild, as Relocate), or next to one of your own places, keeping
+        // everything, for 30M of each resource)
+        IoRelocate._busy = true;
+        PLEASEWAIT.Show(KEYS.Get("msg_loading"));
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iomoveinfo", [], (info: any): void => {
+            PLEASEWAIT.Hide();
+            IoRelocate._busy = false;
+            if (!info || (info.error && info.error !== 0)) {
+                GLOBAL.Message(info && typeof info.error == "string" ? info.error : KEYS.Get("io_mr3_move_failed"));
+                return;
+            }
+            IoRelocate.Choose3(info);
+        }, (e: any): void => {
+            PLEASEWAIT.Hide();
+            IoRelocate._busy = false;
+            GLOBAL.Message(KEYS.Get("io_mr3_move_failed"));
+        });
+    }
+
+    /** (#19) "2 strongholds (up to level 40), 5 resource outposts and 3 defenders", or "" for none. */
+    private static lost3(info: any): string {
+        let parts: any[] = [];
+        if ((info.s | 0) > 0) {
+            parts.push(KEYS.Get("io_mr3_rl_lose_s", { "v1": info.s | 0, "v2": info.stop | 0 }));
+        }
+        if ((info.r | 0) > 0) {
+            parts.push(KEYS.Get("io_mr3_rl_lose_r", { "v1": info.r | 0, "v2": info.rtop | 0 }));
+        }
+        if ((info.d | 0) > 0) {
+            parts.push(KEYS.Get("io_mr3_rl_lose_d", { "v1": info.d | 0 }));
+        }
+        return parts.join(", ");
+    }
+
+    private static Choose3(info: any): void {
+        let mates: any[] = as3.as(info.mates, Array) || [];
+        let own: any[] = as3.as(info.own, Array) || [];
+        let lost: string = IoRelocate.lost3(info);
+        let W: int = 560;
+        let H: int = 470;
+        let win: any = IoWin.openPanel("ioMr3Move", W, H, KEYS.Get("io_mr3_rl_panel"));
+        let mc: MovieClip = win.mc;
+        let x0: int = (win.left + 22) | 0;
+        let y: int = (win.top + 50) | 0;
+        let inner: int = W - 44;
+        let text = (t: string, size: int, colour: uint, bold: boolean = false): TextField => {
+            let f: TextField = IoMapUi.label(t, size, colour, bold, inner);
+            f.multiline = true;
+            f.wordWrap = true;
+            f.htmlText = t;
+            f.height = f.textHeight + 6;
+            f.x = x0;
+            f.y = y;
+            mc.addChild(f);
+            y += f.height + 2;
+            return f;
+        };
+        if ((info.wait | 0) > 0) {
+            text(KEYS.Get("io_mr3_rl_wait", { "v1": info.wait | 0 }), 11, 0xFFB347);
+        }
+        text(lost ? KEYS.Get("io_mr3_rl_holding", { "v1": lost }) : KEYS.Get("io_mr3_rl_holding_none"), 11, 0xF2E6D0);
+        y += 4;
+        // somewhere new
+        text("<b>" + KEYS.Get("io_mr3_rl_new_t") + "</b> " + KEYS.Get(lost ? "io_mr3_rl_new_lose" : "io_mr3_rl_new_free"), 11, 0xE8C8A0);
+        let bNew: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_new_btn"), 180, 24, (e: any): void => {
+            win.close();
+            IoRelocate.Confirm3(lost, [], KEYS.Get("io_mr3_rl_new_t"));
+        });
+        bNew.name = "ioMr3MoveNew";
+        bNew.x = x0;
+        bNew.y = y;
+        mc.addChild(bNew);
+        y += 32;
+        // next to an alliance member
+        text("<b>" + KEYS.Get("io_mr3_rl_ally_t") + "</b> " + KEYS.Get(mates.length ? (lost ? "io_mr3_rl_ally_lose" : "io_mr3_rl_ally_free") : "io_mr3_rl_ally_none"), 11, 0xE8C8A0);
+        let list = (rows: any[], label: Function, pick: Function, name: string): void => {
+            if (!rows.length) {
+                return;
+            }
+            let shown: int = Math.min(3, rows.length) | 0;
+            let pane: IoScrollPane = new IoScrollPane(inner, shown * 26);
+            pane.x = x0;
+            pane.y = y;
+            mc.addChild(pane);
+            for (let i: int = 0; i < rows.length; i++) {
+                let r: any = rows[i];
+                let line: Sprite = new Sprite();
+                line.y = i * 26;
+                if (i % 2 == 0) {
+                    line.graphics.beginFill(0xFFFFFF, 0.05);
+                    line.graphics.drawRect(0, 0, pane.innerWidth, 26);
+                    line.graphics.endFill();
+                }
+                let t: TextField = IoMapUi.label(String(label(r)), 11, 0xF2E6D0, false, pane.innerWidth - 90);
+                t.x = 6;
+                t.y = 4;
+                line.addChild(t);
+                let go: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_go"), 70, 20, (e: any): void => {
+                    if (pane.dragged) {
+                        return;
+                    }
+                    win.close();
+                    pick(r);
+                });
+                go.name = name + i;
+                go.x = pane.innerWidth - 76;
+                go.y = 3;
+                line.addChild(go);
+                pane.content.addChild(line);
+            }
+            pane.refresh(rows.length * 26);
+            y += shown * 26 + 8;
+        };
+        list(mates, (m: any): string => KEYS.Get("io_mr3_rl_ally_row", { "v1": String(m.n), "v2": GLOBAL.ioCoord(m.x | 0) + ", " + GLOBAL.ioCoord(m.y | 0) }), (m: any): void => {
+            IoRelocate.Confirm3(lost, [["mode", "ally"], ["uid", m.uid | 0]], KEYS.Get("io_mr3_rl_ally_to", { "v1": String(m.n) }));
+        }, "ioMr3MoveAlly");
+        y += 4;
+        // next to one of your own places, keeping everything (#32)
+        let price: number = Number(info.price) || 30000000;
+        text("<b>" + KEYS.Get("io_mr3_rl_own_t") + "</b> " + KEYS.Get(own.length ? "io_mr3_rl_own_d" : "io_mr3_rl_own_none", { "v1": GLOBAL.FormatNumber(price) }), 11, 0xE8C8A0);
+        list(own, (o: any): string => KEYS.Get("io_mr3_rl_own_row", { "v1": KEYS.Get((o.t | 0) == EnumYardType.STRONGHOLD ? "mr3_stronghold_cell_name" : "mr3_resource_cell_name"), "v2": o.l | 0, "v3": GLOBAL.ioCoord(o.x | 0) + ", " + GLOBAL.ioCoord(o.y | 0) }), (o: any): void => {
+            for (let k: int = 1; k <= 4; k++) {
+                if (GLOBAL._resources["r" + k].Get() < price) {
+                    GLOBAL.Message(KEYS.Get("io_mr3_rl_own_cant", { "v1": GLOBAL.FormatNumber(price) }));
+                    return;
+                }
+            }
+            GLOBAL.Message(KEYS.Get("io_mr3_rl_own_ask", { "v1": GLOBAL.FormatNumber(price), "v2": GLOBAL.ioCoord(o.x | 0) + ", " + GLOBAL.ioCoord(o.y | 0) }), KEYS.Get("io_mr3_rl_own_btn"), (): void => {
+                IoRelocate.Send3([["mode", "own"], ["x", o.x | 0], ["y", o.y | 0]], price);
+            });
+        }, "ioMr3MoveOwn");
+    }
+
+    /** (#19) Relocate's danger and the typed RELOCATE (only when places would go: else straight on), then the move. */
+    private static Confirm3(lost: string, params: any[], where: string): void {
+        if (!lost) {
+            IoRelocate.Send3(params, 0);
+            return;
+        }
+        GLOBAL.ioDanger(KEYS.Get("io_mr3_rl_body2", { "v1": where, "v2": lost }), KEYS.Get("io_t3m_rl_btn"), (): void => {
             IoTextPrompt.Show(KEYS.Get("io_mr3_rl_title"), KEYS.Get("io_t3m_rl_type"), "", 12, KEYS.Get("io_t3m_rl_btn"), (typed: string): void => {
                 if (String(typed).replace(/^\s+|\s+$/g, "").toUpperCase() != "RELOCATE") {
                     GLOBAL.Message(KEYS.Get("io_mr3_rl_not_moved"));
                     return;
                 }
-                if (IoRelocate._busy) {
-                    return;
-                }
-                IoRelocate._busy = true;
-                PLEASEWAIT.Show(KEYS.Get("wait_relocating"));
-                new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "relocate", [], (data: any): void => {
-                    PLEASEWAIT.Hide();
-                    IoRelocate._busy = false;
-                    if (!data || (data.error && data.error !== 0)) {
-                        GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_move_failed"));
-                        return;
-                    }
-                    MapRoomManager.instance.ioMr3Moved();
-                }, (e: any): void => {
-                    PLEASEWAIT.Hide();
-                    IoRelocate._busy = false;
-                    GLOBAL.Message(KEYS.Get("io_mr3_move_failed"));
-                });
+                IoRelocate.Send3(params, 0);
             });
         }, null, KEYS.Get("io_danger_stay"));
+    }
+
+    private static Send3(params: any[], price: number): void {
+        if (IoRelocate._busy) {
+            return;
+        }
+        IoRelocate._busy = true;
+        PLEASEWAIT.Show(KEYS.Get("wait_relocating"));
+        new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "relocate", params, (data: any): void => {
+            PLEASEWAIT.Hide();
+            IoRelocate._busy = false;
+            if (!data || (data.error && data.error !== 0)) {
+                GLOBAL.Message(data && typeof data.error == "string" ? data.error : KEYS.Get("io_mr3_move_failed"));
+                return;
+            }
+            // (#32: the price taken here too, as the attack's price is (the server took it), so the yard's next save
+            // doesn't put it back)
+            let paid: number = Number(data.paid) || 0;
+            if (paid > 0) {
+                for (let k: int = 1; k <= 4; k++) {
+                    let have: SecNum = as3.cast(GLOBAL._resources["r" + k], SecNum);
+                    GLOBAL._resources["r" + k] = new SecNum(Math.max(0, have.Get() - paid));
+                }
+            }
+            // (#19: what happened, said)
+            let at: string = data.home && data.home.length == 2 ? GLOBAL.ioCoord(data.home[0] | 0) + ", " + GLOBAL.ioCoord(data.home[1] | 0) : "";
+            GLOBAL.Message((data.released | 0) > 0 ? KEYS.Get("io_mr3_rl_done_lost", { "v1": data.released | 0, "v2": at }) : KEYS.Get("io_mr3_rl_done", { "v1": at }));
+            MapRoomManager.instance.ioMr3Moved();
+        }, (e: any): void => {
+            // (#19: no answer: the move may well have happened; Map Room 3 opened again to see, not "try again" (a second
+            // move), as Map Room 2's Relocate (QoL #449))
+            PLEASEWAIT.Hide();
+            IoRelocate._busy = false;
+            GLOBAL.Message(KEYS.Get("io_mr3_rl_no_answer"));
+            MapRoomManager.instance.ioMr3Moved();
+        });
     }
 
     private static Go(): void {

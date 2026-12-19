@@ -4,7 +4,7 @@ import { DisplayObject, MovieClip, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, CellData, CREATURELOCKER, SecNum, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
+import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, CellData, CREATURELOCKER, SecNum, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, IoMr3Stance, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
 
 export class UI_VISITOR extends UI_VISITOR_CLIP {
     static {
@@ -308,6 +308,14 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             GLOBAL.Message(KEYS.Get("newmap_dp"));
             return;
         }
+        // (Inferno-only, 19 December, the list's #11-#13: asked first: an alliance-mate's or a friendly alliance's place,
+        // the server's check, your own protection)
+        if (GLOBAL.INFERNO_ONLY && !UI_VISITOR.ioCleared(_loc2_)) {
+            UI_VISITOR.ioMr3Before(_loc2_, (): void => {
+                this.AttackMR3(param1);
+            });
+            return;
+        }
         if (_loc2_.isInAttackRange) {
             this.loadAttack();
         } else if (GLOBAL.INFERNO_ONLY && !_loc2_.ioPrice) {
@@ -359,6 +367,63 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         }
     }
 
+    /** Inferno-only (#11-#13): the place whose attack's questions were answered yes, and when (a minute: then asked again). */
+    private static s_ioClearedCell: MapRoom3Cell = null;
+    private static s_ioClearedAt: number = 0;
+
+    private static ioCleared(cell: MapRoom3Cell): boolean {
+        return UI_VISITOR.s_ioClearedCell == cell && getTimer() - UI_VISITOR.s_ioClearedAt < 60000;
+    }
+
+    /**
+     * Inferno-only (19 December, the pre-launch list's #11, #12 and #13): before an attack on a Map Room 3 place leaves
+     * the map, as Map Room 2's does:
+     *  - #11: a place of your alliance's or a friendly alliance's asks first (map_attack_ally, map_attack_allyfriend:
+     *    PopupInfoEnemy); attacking it is still allowed (anyone may attack anything), and 90% takes it;
+     *  - #13: the server's check (worldmapv3/iocanattack, as canattack, QoL #69): a place protected, being attacked
+     *    now, or a wild place someone else is attacking, is refused here, on the map, not after the yard has loaded at
+     *    home; no answer lets the attack go on (its load checks again);
+     *  - #12: your own main yard's damage protection, which any attack ends, asked about first (io_attack_prot_ask,
+     *    QoL #70).
+     * Then `then`, with the place marked as cleared for a minute (the price's popup comes after).
+     */
+    public static ioMr3Before(cell: MapRoom3Cell, then: Function): void {
+        let done = (): void => {
+            UI_VISITOR.s_ioClearedCell = cell;
+            UI_VISITOR.s_ioClearedAt = getTimer();
+            then();
+        };
+        let check = (): void => {
+            PLEASEWAIT.Show(KEYS.Get("wait_processing"));
+            new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iocanattack", [["baseid", cell.baseID]], (data: any): void => {
+                PLEASEWAIT.Hide();
+                if (data && data.error == 0 && (data.ok | 0) == 0) {
+                    GLOBAL.Message(KEYS.Get("io_attack_refused", { "v1": UI_VISITOR.ioCellName(cell), "v2": String(data.message || "") }));
+                    return;
+                }
+                if (data && (data.prot | 0) == 1) {
+                    GLOBAL.Message(KEYS.Get("io_attack_prot_ask", { "v1": KEYS.Get("io_attack_prot_main") }), KEYS.Get("map_attack_btn"), done);
+                    return;
+                }
+                done();
+            }, (e: any): void => {
+                PLEASEWAIT.Hide();
+                done();
+            });
+        };
+        let st: int = IoMr3Stance.of(cell);
+        if (st == IoMr3Stance.ALLY || st == IoMr3Stance.FRIENDLY) {
+            GLOBAL.Message(KEYS.Get(st == IoMr3Stance.ALLY ? "map_attack_ally" : "map_attack_allyfriend", { "v1": UI_VISITOR.ioCellName(cell) }), KEYS.Get("map_attack_btn"), check);
+            return;
+        }
+        check();
+    }
+
+    private static ioCellName(cell: MapRoom3Cell): string {
+        let n: string = String(cell.name || "");
+        return n.replace(/^\[[^\]]{1,12}\]\s*/, "");
+    }
+
     /** The attack-cost popup of an attack started from Map Room 3's card (ioAttackMr3Cell). */
     private static s_ioCostPopup: Maproom3AttackCostPopup = null;
 
@@ -382,6 +447,13 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         }
         if (cell.hasDamageProtection) {
             GLOBAL.Message(KEYS.Get("newmap_dp"));
+            return;
+        }
+        // (19 December, the list's #11-#13: asked first, ioMr3Before)
+        if (!UI_VISITOR.ioCleared(cell)) {
+            UI_VISITOR.ioMr3Before(cell, (): void => {
+                UI_VISITOR.ioAttackMr3Cell(cell);
+            });
             return;
         }
         let go: Function = (params: any): void => {

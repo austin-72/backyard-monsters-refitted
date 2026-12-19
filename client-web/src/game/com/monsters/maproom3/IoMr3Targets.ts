@@ -3,7 +3,7 @@ import { int, uint, Vector } from "as3";
 import { MovieClip, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFormat } from "flash/text";
-import { EnumBaseRelationship, EnumYardType, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, IoMr3Wrap } from "@game";
+import { EnumBaseRelationship, EnumYardType, IoFormat, IoMapUi, IoScrollPane, KEYS, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, IoMr3Wrap, IoMr3Filters, UI_VISITOR } from "@game";
 
 /**
  * Inferno-only (16 December, the user's: "all of the QOL features that MR2 has in our MR3"): Map Room 3's Targets, as
@@ -49,7 +49,7 @@ export class IoMr3Targets extends Sprite {
         title.y = 6;
         this.addChild(title);
         this._count = IoMapUi.label("", 10, 0xC8A880, false, 120, "right");
-        this._count.x = IoMr3Targets.W - 156;
+        this._count.x = IoMr3Targets.W - 108;
         this._count.y = 8;
         this.addChild(this._count);
         let close: Sprite = new Sprite();
@@ -288,9 +288,10 @@ export class IoMr3Targets extends Sprite {
     }
 
     private static Key(all: any[]): string {
-        let k: string = String(all.length);
+        // (19 December, #26: the filters' changes too)
+        let k: string = String(all.length) + ",f" + IoMr3Filters.version;
         for (let r of all) {
-            k += "|" + r[0].cellX + "," + r[0].cellY + "," + r[0].damage + "," + (r[0].isInAttackRange ? 1 : 0) + "," + r[0].relationship + "," + r[0].userID + "," + (r[0].hasDamageProtection ? 1 : 0);
+            k += "|" + r[0].cellX + "," + r[0].cellY + "," + r[0].damage + "," + (r[0].isInAttackRange ? 1 : 0) + "," + r[0].relationship + "," + r[0].userID + "," + (r[0].hasDamageProtection ? 1 : 0) + "," + (r[0].isLocked ? 1 : 0);
         }
         return k;
     }
@@ -316,6 +317,12 @@ export class IoMr3Targets extends Sprite {
             if (IoMr3Targets.s_inReach && !c.isInAttackRange) {
                 return false;
             }
+            // (19 December, the pre-launch list's #26: the Filters' settings (whose, which, levels, protected, under
+            // attack, wrecked, in reach) apply to the list too, as Map Room 2's (IoMapFilters.targetOk); your own places'
+            // tab stays whole)
+            if (IoMr3Filters.look(c) < 1) {
+                return false;
+            }
             return !IoMr3Targets.s_damaged || c.damage > 0;
         });
         // (loop 5, the critics': "Best" first: the places worth taking (resource places, strongholds) before tribe yards,
@@ -333,6 +340,10 @@ export class IoMr3Targets extends Sprite {
             this._sortBtn.setText(KEYS.Get("io_mr3_sort_" + IoMr3Targets.s_sort));
         }
         this._count.text = rows.length == 1 ? KEYS.Get("io_map3_targets_one") : rows.length > 150 ? KEYS.Get("io_mr3_targets_of", { "v1": 150, "v2": rows.length }) : KEYS.Get("io_map3_targets_n", { "v1": rows.length });
+        // (#26: said when the filters leave some out)
+        if (IoMr3Targets.s_kind != 3 && IoMr3Filters.active) {
+            this._count.text += "  ·  " + KEYS.Get("io_mr3_targets_filtered");
+        }
         while (this._list.content.numChildren) {
             this._list.content.removeChildAt(0);
         }
@@ -355,7 +366,7 @@ export class IoMr3Targets extends Sprite {
             row.addChild(dot);
             // (a place with no name, a stronghold or a resource place no one holds: its kind)
             let top: string = c.isOwnedByWildMonster || !c.name ? IoMr3Targets.kindName(c) : c.name + "  " + c.baseLevel;
-            let name: TextField = IoMapUi.label(top, 12, 0xFFF3E2, true, IoMr3Targets.W - 96);
+            let name: TextField = IoMapUi.label(top, 12, 0xFFF3E2, true, IoMr3Targets.W - 108);
             name.x = 16;
             name.y = 2;
             row.addChild(name);
@@ -377,21 +388,46 @@ export class IoMr3Targets extends Sprite {
             if (c.hasDamageProtection) {
                 bits.push(KEYS.Get("io_mr3_targets_protected"));
             }
-            let where: TextField = IoMapUi.label(bits.join("  ·  "), 11, 0xD8B890, false, IoMr3Targets.W - 96);
+            if (c.isLocked || c.ioUnderAttack) {
+                bits.push(KEYS.Get("io_mr3_targets_busy"));
+            }
+            let where: TextField = IoMapUi.label(bits.join("  ·  "), 11, 0xD8B890, false, IoMr3Targets.W - 108);
             // (17 December: a longer language's line a size smaller, then cut with "…", so it ends before Go: it ran
             // under the button)
             IoMr3Targets.fitLine(where, bits, 11);
             where.x = 16;
             where.y = 19;
             row.addChild(where);
-            let go: MovieClip = IoMapUi.button(KEYS.Get("io_tr_maps_go"), 46, 24, (e: MouseEvent): void => {
+            // (#26: Go and Attack one over the other, so the place's words keep their room)
+            let canAtk: boolean = IoMr3Targets.s_kind != 3 && !c.isOwnedByPlayer && c.relationship != EnumBaseRelationship.k_RELATIONSHIP_SELF && !c.isDestroyed;
+            let go: MovieClip = IoMapUi.button(KEYS.Get("io_tr_maps_go"), 56, canAtk ? 17 : 24, (e: MouseEvent): void => {
                 if (MapRoom3.mapRoom3Window) {
                     MapRoom3.mapRoom3Window.ioShowCell(c);
                 }
             }, "dark", 11);
-            go.x = IoMr3Targets.W - 30 - 52;
-            go.y = 7;
+            go.x = IoMr3Targets.W - 30 - 60;
+            go.y = canAtk ? 20 : 7;
             row.addChild(go);
+            // (19 December, the pre-launch list's #26: Attack from the row, as Map Room 2's Targets: the place's card's own
+            // Attack (its questions, its price), greyed while it is protected or being attacked; not on your own places)
+            if (canAtk) {
+                let atk: MovieClip = IoMapUi.button(KEYS.Get("map_attack_btn"), 56, 17, (e: MouseEvent): void => {
+                    if (c.hasDamageProtection || c.isLocked) {
+                        return;
+                    }
+                    if (MapRoom3.mapRoom3Window) {
+                        MapRoom3.mapRoom3Window.ioShowCell(c);
+                    }
+                    UI_VISITOR.ioAttackMr3Cell(c);
+                }, "gold", 11);
+                atk.name = "ioMr3TargetAttack";
+                atk.x = IoMr3Targets.W - 30 - 60;
+                atk.y = 2;
+                if (c.hasDamageProtection || c.isLocked) {
+                    atk.setEnabled(false);
+                }
+                row.addChild(atk);
+            }
             this._list.content.addChild(row);
             y += 42;
         }

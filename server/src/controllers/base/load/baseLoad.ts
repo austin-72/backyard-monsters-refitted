@@ -68,6 +68,7 @@ import { shopEnabled, shopOf, shopView, statueOf, takeShopNotices, treatsUntil }
 import { replayYard, startReplay } from "../../../services/replays/replays.js";
 import { liveAttacksOn, liveWatchFor, noteLiveAttack } from "../../../services/replays/liveAttacks.js";
 import { permissionErr } from "../../../errors/errors.js";
+import { logAttackViolation } from "../../../services/base/reportManager.js";
 import { designInfo, endTryIt, isDesignBaseId, parseDesignBaseId, tryItYard } from "../../../services/admin/designs.js";
 import { isTdBaseId, parseTdBaseId, tdInfo } from "../../../services/td/hellgate.js";
 import { td2Info } from "../../../services/td/hellgate2.js";
@@ -164,6 +165,7 @@ const baseLoadOne: KoaController = async (ctx) => {
 
     case BaseMode.ATTACK:
       if (!ctx.meetsDiscordAgeCheck) throw discordAgeErr();
+      await refuseMr3PlaceOffMr3(user, baseid, mapversion);
 
       // (Inferno-only: Map Room 3's attack payment can't come from an Inferno game: services/anticheat)
       if (!isGauntletBaseId(baseid) && !isSiegeBaseId(baseid) && !(await checkAttackLoad(user, mapversion, attackcost, baseid))) throw permissionErr();
@@ -206,6 +208,7 @@ const baseLoadOne: KoaController = async (ctx) => {
 
     case BaseMode.WMVIEW:
       await refusePlayerYardAsWild(baseid);
+      await refuseMr3PlaceOffMr3(user, baseid, mapversion);
       if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3 && !(await mr3Allowed(user))) throw mr3Refusal("Map Room 3 isn't open yet.");
       baseSave = await baseModeView(baseid, mapversion, user.save!.worldid, user);
       break;
@@ -213,7 +216,8 @@ const baseLoadOne: KoaController = async (ctx) => {
     case BaseMode.WMATTACK:
       if (!ctx.meetsDiscordAgeCheck && !MR1_TRIBE_IDS.has(baseid)) throw discordAgeErr();
       await refusePlayerYardAsWild(baseid);
-      
+      await refuseMr3PlaceOffMr3(user, baseid, mapversion);
+
       // (Inferno-only: Map Room 3's attack payment can't come from an Inferno game: services/anticheat)
       if (!isGauntletBaseId(baseid) && !isSiegeBaseId(baseid) && !(await checkAttackLoad(user, mapversion, attackcost, baseid))) throw permissionErr();
       await validateAttack(user, attackData, mapversion);
@@ -620,7 +624,9 @@ const baseLoadOne: KoaController = async (ctx) => {
     const wasWmid = replayView.tribe ? replayView.wmid || (baseSave.type === BaseType.TRIBE ? Number(baseSave.wmid) || 0 : 0) : 0;
     if (wasWmid > 0) view.wmid = wasWmid;
     if (replayView.defenderName) response.name = replayView.defenderName;
-    if (baseSave.type !== BaseType.MAIN && baseSave.worldid) {
+    // (19 December, the pre-launch list's #47: not a Map Room 3 place's: its x and y are Map Room 3's, and Map Room 2's
+    // cell there gave it another ground; Map Room 3's places stand on lava, as when they are attacked)
+    if (baseSave.type !== BaseType.MAIN && baseSave.worldid && !isMr3BaseId(baseSave.baseid)) {
       const id = String(baseSave.baseid);
       const x = parseInt(id.slice(-6, -3), 10);
       const y = parseInt(id.slice(-3), 10);
@@ -736,6 +742,17 @@ const baseLoadOne: KoaController = async (ctx) => {
 
   ctx.status = Status.OK;
   ctx.body = response;
+};
+
+/**
+ * Inferno-only (19 December, the pre-launch list's #1): a Map Room 3 place (its 15-digit id starting with 3) attacked
+ * only as Map Room 3's (mapversion 3), so its reach, price, no-catapult rule and the defenders' bonus all apply; a
+ * load naming another map with such an id is refused and noted (it went down Map Room 2's checks before).
+ */
+const refuseMr3PlaceOffMr3 = async (user: User, baseid: string, mapversion: MapRoomVersion | undefined) => {
+  if (!infernoOnlyConfig.enabled || !isMr3BaseId(baseid) || mapversion === MapRoomVersion.V3) return;
+  await logAttackViolation(user, `Map Room 3 place ${baseid} attacked as map version ${mapversion}`).catch(() => null);
+  throw permissionErr();
 };
 
 /**

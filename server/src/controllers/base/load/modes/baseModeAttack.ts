@@ -1,3 +1,4 @@
+import { ATTACK_TIMEOUT } from "../../../../services/base/isAttackActive.js";
 import { redis } from "../../../../server.js";
 import { isMR3Structure } from "../../../../services/maproom/v3/utils/isMR3Structure.js";
 import { mr3WildGen } from "../../../../services/maproom/v3/mr3Wild.js";
@@ -28,7 +29,7 @@ import { registerAttacker } from "../../../../services/maproom/v1/registerAttack
 import { isShinyLocked } from "../../../../services/user/shinyLock.js";
 import { checkAttackTarget } from "../../../../services/maproom/v2/attackRefusal.js";
 import { isTestMode } from "../../../../services/admin/testMode.js";
-import { mr3Allowed, mr3AttackPrice, mr3Refusal, ioMr3Target, type Mr3Price } from "../../../../services/maproom/v3/ioMr3.js";
+import { mr3Allowed, mr3AttackPrice, mr3AttackingKey, mr3Refusal, ioMr3Target, type Mr3Price } from "../../../../services/maproom/v3/ioMr3.js";
 import {
   generateNoise,
   getTerrainHeight,
@@ -131,6 +132,17 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
         mr3PayShiny = Boolean(attackCost && Number(attackCost.shiny) > 0);
         const paying = attackCost && (mr3PayShiny || Array.isArray(attackCost.resources));
         if (!paying) throw mr3Refusal("That yard is out of reach: open it again on Map Room 3 to see what attacking it costs.");
+        // (19 December, the list's #7: never more than the price the player said yes to: the game sends what its card
+        // showed (kept up to a minute); a price grown since (reach or storage changed) is refused, with the new one.
+        // A game that sends no amount (older) pays the server's as before.)
+        const agreed = mr3PayShiny ? Number(attackCost!.shiny) || 0 : Array.isArray(attackCost!.resources) ? Math.max(0, ...attackCost!.resources.map((v: unknown) => Number(v) || 0)) : 0;
+        const asked = mr3PayShiny ? mr3Price.shiny : mr3Price.each;
+        if (agreed > 0 && asked > agreed)
+          throw mr3Refusal(
+            mr3PayShiny
+              ? `The price went up to ${asked.toLocaleString("en-US")} shiny since you looked: open the place again to see it.`
+              : `The price went up to ${asked.toLocaleString("en-US")} each since you looked: open the place again to see it.`,
+          );
         if (mr3PayShiny) {
           if (isShinyLocked(user)) throw shinyLockedErr();
           if ((Number(userSave.credits) || 0) < mr3Price.shiny) throw mr3Refusal(`Attacking that yard costs ${mr3Price.shiny} shiny.`);
@@ -173,9 +185,24 @@ export const baseModeAttack = async ({ user, baseid, mapversion, attackCost }: B
   // map's check before an attack leaves it uses too. No truces: they were taken out of the game, 4 October.)
   if (save.type !== BaseType.TRIBE && !practice) await checkAttackTarget(save);
 
+  // (Inferno-only, 19 December, the list's #6: one attack at a time on a wild Map Room 3 place or tribe yard, as a
+  // player's yard has (checkAttackTarget): two at once, the first to take it left the other's saves refused halfway
+  // (their monsters and any price paid lost). Held by a short Redis key, cleared at the attack's end (baseSave).)
+  if (infernoOnlyConfig.enabled && !practice && ioMr3 && save.type === BaseType.TRIBE) {
+    const key = mr3AttackingKey(save.baseid);
+    const got = await redis.set(key, String(user.userid), "EX", String(ATTACK_TIMEOUT), "NX").catch(() => "OK");
+    if (got !== "OK") {
+      const who = await redis.get(key).catch(() => null);
+      if (who !== String(user.userid))
+        throw mr3Refusal("Someone else is attacking that place right now. Try again in a few minutes.");
+      await redis.set(key, String(user.userid), "EX", String(ATTACK_TIMEOUT)).catch(() => null);
+    }
+  }
+
   // (Inferno-only, 18 December, the pre-launch list's #5, "sure, fix": who held a Map Room 3 place when this attack on it
   // began (0 wild), so a takeover after someone else took it meanwhile is refused (takeoverCellMR3))
-  if (infernoOnlyConfig.enabled && !practice && isMR3Structure(save.wmid)) {
+  // (19 December, the list's #1: only from a Map Room 3 attack (mapversion 3); the takeover needs this key)
+  if (infernoOnlyConfig.enabled && !practice && isMR3Structure(save.wmid) && mapversion === MapRoomVersion.V3) {
     await redis.set(`mr3:atkholder:${user.userid}:${save.baseid}`, String(Math.max(0, Number(save.saveuserid) || 0)), "EX", 7200).catch(() => null);
   }
 

@@ -2,8 +2,8 @@ import * as as3 from "as3";
 import { int } from "as3";
 import { DisplayObject, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
-import { Rectangle } from "flash/geom";
-import { IoDesigner, BASE, Button_CLIP, SOUNDS, EnumYardType, GLOBAL, IoGauntlet, IoSiege, KEYS, MAPROOM_DESCENT, MapRoom3Cell, MapRoom3OutpostSecured, MapRoomCell, MapRoomManager, POPUPS, com_monsters_maproom_advanced_MapRoom as MapRoom, popup_attackend_CLIP } from "@game";
+import { Point, Rectangle } from "flash/geom";
+import { IoDesigner, BASE, Button_CLIP, SOUNDS, EnumYardType, GLOBAL, IoGauntlet, IoSiege, KEYS, MAPROOM_DESCENT, MapRoom3, MapRoom3Cell, MapRoom3OutpostSecured, MapRoomCell, MapRoomManager, POPUPS, com_monsters_maproom_advanced_MapRoom as MapRoom, popup_attackend_CLIP } from "@game";
 
 export class popup_attackend extends popup_attackend_CLIP {
     [key: string]: any;
@@ -143,9 +143,11 @@ export class popup_attackend extends popup_attackend_CLIP {
             return;
         }
         let cell: any = GLOBAL._currentCell;
-        // (Map Room 3: taken already, or not; back to Map Room 3, or home)
+        // (Map Room 3: taken already, or not; back to Map Room 3, or home. 19 December, the list's #21: lost, Attack again
+        // (back to Map Room 3 on the place and its Attack, its questions and price as ever); won a place, Enter it too,
+        // once the save says it is the player's (Tick))
         if (this._ioMr3Type) {
-            this._ioAct = "map";
+            this._ioAct = !this._success && (this._ioMr3Type == EnumYardType.RESOURCE || this._ioMr3Type == EnumYardType.STRONGHOLD || this._ioMr3Type == EnumYardType.FORTIFICATION || this._ioMr3Type == EnumYardType.OUTPOST || this._ioMr3Type == EnumYardType.PLAYER) ? "again3" : "map";
         } else if (this._success && (cell._base | 0) != 2) {
             this._ioAct = "takeover";
         } else if (this._success) {
@@ -156,14 +158,21 @@ export class popup_attackend extends popup_attackend_CLIP {
         let y0: number = this.bAction.y;
         // (centred in the frame: the one button sat right of the middle)
         let mid: number = this.mcFrame ? this.mcFrame.x + this.mcFrame.width / 2 : this.bAction.x + this.bAction.width / 2;
-        this.bAction.Setup(KEYS.Get(this._ioAct == "takeover" ? "io_end_takeover" : (this._ioAct == "again" ? "io_end_again" : "io_end_map")), false, 110, 0);
+        this.bAction.Setup(KEYS.Get(this._ioAct == "takeover" ? "io_end_takeover" : (this._ioAct == "again" || this._ioAct == "again3" ? "io_end_again" : "io_end_map")), false, 110, 0);
         this.bAction.name = "ioEndMain";
         let labels: string[] = this._ioAct == "map" ? ["io_end_home"] : ["io_end_map", "io_end_home"];
+        // (#21: a place won on Map Room 3: Enter it, shown once it is the player's)
+        if (this._ioAct == "map" && this._ioMr3Type && this._success && (this._ioMr3Type == EnumYardType.RESOURCE || this._ioMr3Type == EnumYardType.STRONGHOLD || this._ioMr3Type == EnumYardType.FORTIFICATION)) {
+            labels = ["io_end_enter", "io_end_home"];
+        }
         this._ioExtra = [];
         for (let k of labels) {
             let b: Button_CLIP = new Button_CLIP();
             b.Setup(KEYS.Get(k), false, k == "io_end_home" ? 66 : 100, 0);
-            b.name = k == "io_end_home" ? "ioEndHome" : "ioEndMap";
+            b.name = k == "io_end_home" ? "ioEndHome" : k == "io_end_enter" ? "ioEndEnter" : "ioEndMap";
+            if (k == "io_end_enter") {
+                b.visible = false;
+            }
             b.y = y0;
             b.Enabled = false;
             this.addChild(b);
@@ -336,6 +345,16 @@ export class popup_attackend extends popup_attackend_CLIP {
         if (popup_attackend.ioOpen == this) {
             popup_attackend.ioOpen = null;
         }
+        // (19 December, #21: Attack again: Map Room 3 again on the place, and its Attack; Enter it: on it, and into its yard)
+        let at3: MapRoom3Cell = this._ioMr3Type ? as3.as(GLOBAL._currentCell, MapRoom3Cell) : null;
+        if (this._ioMr3Type && at3 && (what == "enter" || (what == "main" && this._ioAct == "again3"))) {
+            MapRoom3.ioFocus = new Point(at3.cellX, at3.cellY);
+            if (what == "enter") {
+                MapRoom3.ioEnterAt = new Point(at3.cellX, at3.cellY);
+            } else {
+                MapRoom3.ioAttackAt = new Point(at3.cellX, at3.cellY);
+            }
+        }
         // (from Map Room 3: home, then Map Room 3 again, as the attack's own end does (ATTACK))
         if (this._ioMr3Type && what != "home") {
             MapRoomManager.instance.ioOpenMr3WhenHome = true;
@@ -419,7 +438,11 @@ export class popup_attackend extends popup_attackend_CLIP {
                 this.bAction.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => this.ioStep("main"));
                 for (let b of this._ioExtra) {
                     b.Enabled = true;
-                    b.addEventListener(MouseEvent.CLICK, b.name == "ioEndHome" ? (e: MouseEvent): void => this.ioStep("home") : (e: MouseEvent): void => this.ioStep("map"));
+                    // (#21: Enter it only once the place is the player's)
+                    if (b.name == "ioEndEnter") {
+                        b.visible = Boolean(BASE.ioMr3Taken);
+                    }
+                    b.addEventListener(MouseEvent.CLICK, b.name == "ioEndHome" ? (e: MouseEvent): void => this.ioStep("home") : b.name == "ioEndEnter" ? (e: MouseEvent): void => this.ioStep("enter") : (e: MouseEvent): void => this.ioStep("map"));
                 }
             } else {
                 this.bAction.addEventListener(MouseEvent.CLICK, as3.bind(this, this.End));

@@ -406,6 +406,42 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
   );
   v.outposts = Number(held[0]?.n ?? 0);
 
+  // (19 December, the pre-launch list's #31: Map Room 3's quests: whether the player has it, their home there, and what
+  // they hold: resource outposts, strongholds (a level 50 one), defenders, and what the outposts send an hour)
+  if (infernoOnlyConfig.enabled) {
+    try {
+      const { mr3Allowed } = await import("../maproom/v3/ioMr3.js");
+      v.mr3 = (await mr3Allowed(user)) ? 1 : 0;
+      const m3 = await sql<{ t: number; n: string; top: number | null; rate: string | null }>(
+        `SELECT c.base_type AS t, count(*) AS n, max(s.level) AS top, sum(CASE WHEN c.base_type = 102 THEN coalesce(s.level, 0) ELSE 0 END) AS rate
+           FROM bym.world_map_cell c LEFT JOIN bym.save s ON s.baseid = c.baseid AND s.saveuserid = c.uid
+          WHERE c.uid = ? AND c.map_version = 3 AND c.destroyed_at IS NULL GROUP BY c.base_type`,
+        [userid],
+        em
+      );
+      const row3 = (t: number) => m3.find((r) => Number(r.t) === t);
+      v.mr3_home = row3(101) ? 1 : 0;
+      v.mr3_res = Number(row3(102)?.n ?? 0);
+      v.mr3_sh = Number(row3(103)?.n ?? 0);
+      v.mr3_def = Number(row3(104)?.n ?? 0);
+      v.mr3_sh50 = Number(row3(103)?.top ?? 0) >= 50 ? 1 : 0;
+      if (v.mr3_res > 0) {
+        const { IO_MR3_ECONOMY } = await import("../../config/MapRoom3Config.js");
+        const lv = await sql<{ l: number }>(
+          `SELECT coalesce(s.level, 0) AS l FROM bym.world_map_cell c LEFT JOIN bym.save s ON s.baseid = c.baseid AND s.saveuserid = c.uid
+            WHERE c.uid = ? AND c.map_version = 3 AND c.base_type = 102 AND c.destroyed_at IS NULL`,
+          [userid],
+          em
+        );
+        v.mr3_rate = lv.reduce((n, r) => n + (IO_MR3_ECONOMY.perHour[Number(r.l)] ?? 0), 0);
+      } else {
+        v.mr3_rate = 0;
+      }
+    } catch (err) {
+      logger.warn(`Quests: Map Room 3 values for ${userid}: ${err}`);
+    }
+  }
+
   if (user.alliance_id) {
     v.alliance = 1;
     try {
@@ -703,6 +739,9 @@ const canDo = (d: DailyDef, v: Record<string, number>, user: User, day = questDa
         : // (QoL #119, 15 October: "Hold off the wild" only when an attack can still come before the day ends)
           n === "wildtoday"
           ? wildToday(v, day)
+          : // (19 December, #31: Map Room 3's daily quests, for those who have it)
+            n === "mr3"
+            ? (v.mr3 ?? 0) >= 1
           : n.startsWith("b")
             ? (v[n] ?? 0) >= 1
             : true
@@ -788,6 +827,8 @@ interface Computed {
   bonus: QuestState;
   /** Yesterday's daily quests done but not collected (QoL #4). */
   yesterday: { def: DailyDef; value: number; state: QuestState }[];
+  /** (#31) Whether the player has Map Room 3. */
+  mr3?: boolean;
 }
 
 const compute = (row: Row, v: Record<string, number>): Computed => {
@@ -855,6 +896,7 @@ const computeAll = async (user: User, row: Row, em?: Em, known?: { v: Record<str
       base.yesterday.push({ def, value: def.target, state: "ready" });
     }
   }
+  base.mr3 = (v.mr3 ?? 0) >= 1;
   return base;
 };
 
@@ -896,7 +938,8 @@ export const questStatus = async (user: User) => {
   const ready = c.quests.filter((x) => x.state === "ready").length + c.chests.filter((x) => x.state === "ready").length +
     c.daily.filter((x) => x.state === "ready").length + (c.bonus === "ready" ? 1 : 0) + c.yesterday.length;
   return {
-    categories: QUEST_CATEGORIES,
+    // (#31: Map Room 3's category only for those who have Map Room 3)
+    categories: QUEST_CATEGORIES.filter((cat) => cat !== "mr3" || c.mr3),
     quests: c.quests.map(({ def, target, value, state }) =>
       state === "classified"
         ? // (classified: what it is, what it needs and what it pays stay secret)

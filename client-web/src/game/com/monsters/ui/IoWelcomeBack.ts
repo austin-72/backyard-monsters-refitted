@@ -270,7 +270,7 @@ export class IoWelcomeBack {
         for (let n of as3.values(as3.as(row[11], Array) || [])) {
             loot.push(Number(n));
         }
-        return { "id": row[0] | 0, "at": row[1] | 0, "name": String(row[2]), "uid": row[3] | 0, "type": String(row[4]), "x": row[5] | 0, "y": row[6] | 0, "damage": row[8] | 0, "ended": (row[10] | 0) == 1, "loot": loot, "replay": row.length > 12 ? String(row[12] || "") : "", "hx": row.length > 14 ? row[13] | 0 : -1, "hy": row.length > 14 ? row[14] | 0 : -1, "mv": row.length > 15 ? row[15] | 0 : 2 };
+        return { "id": row[0] | 0, "at": row[1] | 0, "name": String(row[2]), "uid": row[3] | 0, "type": String(row[4]), "x": row[5] | 0, "y": row[6] | 0, "damage": row[8] | 0, "ended": (row[10] | 0) == 1, "loot": loot, "replay": row.length > 12 ? String(row[12] || "") : "", "hx": row.length > 14 ? row[13] | 0 : -1, "hy": row.length > 14 ? row[14] | 0 : -1, "mv": row.length > 15 ? row[15] | 0 : 2, "took": row.length > 16 ? (row[16] | 0) == 1 : false };
     }
 
     /** The card is shown for an attack, damage, an injury or a duel waiting (not for a reward alone). */
@@ -532,6 +532,10 @@ export class IoWelcomeBack {
         one.y = 4;
         let going: boolean = !log.ended && now - log.at < 3600;
         let detail: string = going ? KEYS.Get("io_away_wb_going") : KEYS.Get("io_away_wb_detail", { "v1": log.damage, "v2": IoWelcomeBack.lootText(log.loot) });
+        // (19 December, the pre-launch list's #43: a place taken from you, said)
+        if (!going && log.took) {
+            detail = KEYS.Get("io_away_wb_lost_place") + "  " + detail;
+        }
         let two: TextField = as3.as(row.addChild(CasinoUI.label(detail, 11, (log.damage >= 50 ? CasinoUI.LOSS : CasinoUI.ASH) >>> 0, false, textW, TextFormatAlign.LEFT)), TextField);
         two.name = "ioWbAttackDetail:" + i;
         GLOBAL.ioFitText(two, 8);
@@ -542,7 +546,7 @@ export class IoWelcomeBack {
             bx -= 82;
             let rev: Sprite = as3.as(row.addChild(CasinoUI.button(KEYS.Get("io_away_wb_revenge"), 80, 26, (e: MouseEvent): void => {
                 POPUPS.Next();
-                IoMapShare.OpenOwnWorld(log.hx | 0, log.hy | 0);
+                IoAttackLogs.ioRevengeGo(log);
             }, true, 11)), Sprite);
             rev.name = "ioWbRevenge:" + i;
             rev.x = bx;

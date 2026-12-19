@@ -6,14 +6,18 @@ import { Bookmark, EnumYardType, IMapRoomCell, KEYS, LOGIN, PLEASEWAIT, MapRoom3
 
 export class MapRoom3Data extends ASObject {
     static {
-        as3.fields(this, { ioFromCache: false, ioHeader: null, m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0 });
+        as3.fields(this, { ioFromCache: false, ioHeader: null, m_Width: 0, m_Height: 0, m_BorderCell: null, m_MapRoom3Cells: null, m_PlayerOwnedCells: null, m_AllianceDataById: null, m_PendingCellDataRequest: null, m_ExpiryTimeByCellId: null, m_CreatingMapData: null, m_CellCreationIndexX: -1, m_CellCreationIndexY: -1, m_InitialCellData: null, m_InitialPlayerCellData: null, m_InitialCentrePoint: null, ioInitPairs: null, ioInitTries: 0, ioCellsRetryAt: 0, ioCellsFails: 0 });
     }
 
     private static readonly CELL_LOAD_BUFFER_X: int = 30;
 
     private static readonly CELL_LOAD_BUFFER_Y: int = 30;
 
-    private static readonly MAX_CELLS_TO_REQUEST: int = 500;
+    // (Inferno-only, 19 December, the list's #3: 1500 a request (the server takes up to 4250), as Map Room 2 asks for up to
+    // 16 zones at once; 500 took several requests for a zoomed-out view)
+    private static get MAX_CELLS_TO_REQUEST(): int {
+        return GLOBAL.INFERNO_ONLY ? 1500 : 500;
+    }
 
     private static readonly DEFAULT_CELL_EXPIRIY_TIME: int = 120000;
 
@@ -258,6 +262,8 @@ export class MapRoom3Data extends ASObject {
     private ioInitPairs: any[];
     private ioInitTries: int;
     private ioCellsRetryAt: int;
+    /** Inferno-only (#3): cell requests refused or unanswered in a row. */
+    private ioCellsFails: int;
     private static readonly IO_INIT_TRIES: int = 3;
 
     /** The first data failed (no answer, or an answer without cells): asked again twice, then the opening is given up. */
@@ -664,7 +670,16 @@ export class MapRoom3Data extends ASObject {
             }
         } catch (e) {
         }
-        this.ioCellsRetryAt = getTimer() + 4000;
+        // (19 December, the list's #3: after the wait a limit's refusal asks for, else 4, 8, then 15 s, as Map Room 2's
+        // backing off; it was every 4 s, each refused again until the minute was over)
+        this.ioCellsFails++;
+        let asked: number = 0;
+        try {
+            asked = Number((param1 && param1.wait) || (param1 && param1.errorDetails && param1.errorDetails.data && param1.errorDetails.data.wait) || 0);
+        } catch (e) {
+        }
+        let back: int = [4000, 8000, 15000][Math.min(2, this.ioCellsFails - 1)] | 0;
+        this.ioCellsRetryAt = getTimer() + Math.max(back, asked > 0 ? Math.min(60, asked) * 1000 : 0);
         // (Map Room 3 closed to the player meanwhile (the panel's switch): said once, and no more asking)
         let refused: any = param1 && param1.errorDetails && param1.errorDetails.data ? param1.errorDetails.data.io_refused : null;
         if (refused == "mr3") {
@@ -682,6 +697,7 @@ export class MapRoom3Data extends ASObject {
             return;
         }
         this.ioCellsRetryAt = 0;
+        this.ioCellsFails = 0;
         this.m_PendingCellDataRequest = null;
         this.ParseCellData(serverData);
     }

@@ -6,11 +6,11 @@ import { GlowFilter } from "flash/filters";
 import { ColorTransform, Matrix, Point, Rectangle } from "flash/geom";
 import { Timer, getTimer } from "flash/utils";
 import { pick as pickAt } from "flash/display/core";
-import { ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoMr3Wrap, IoMr3Lava, IoMr3Filters, IoMr3Relief, MapRoom3AssetCache, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
+import { IoQuests, ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoMr3Wrap, IoMr3Lava, IoMr3Filters, IoMr3Relief, MapRoom3AssetCache, IoPinchZoom, MapRoom3, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseover, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Tutorial, Quad, TweenLite } from "@game";
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { ioLavaRedo: false, ioSettleId: 0, ioDragMoved: false, ioAnim: null, ioAnimDirty: true, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioMarkWhere: null, ioMarkRing: null, ioLavaRedo: false, ioSettleId: 0, ioDragMoved: false, ioAnim: null, ioAnimDirty: true, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
@@ -707,6 +707,12 @@ export class MapRoom3Window extends Sprite {
             } else {
                 this.m_KeyScrollVelocity = MapRoom3Window.KEY_SCROLL_MAX_VELOCITY;
             }
+            // (Inferno-only, 19 December, the pre-launch list's #24: zoomed out, the far view moves, as Map Room 2's world
+            // map does; the hidden near map under it moved and loaded cells for nothing)
+            if (GLOBAL.INFERNO_ONLY && this.ioLod) {
+                this.ioLod.panBy(_loc1_, _loc2_);
+                return;
+            }
             this.SetMousedoverCellGraphic(null);
             this.SetSelectedCellGraphic(null);
             this.m_ScrollingCanvas.x = this.AdjustHorizontalBounds((this.m_ScrollingCanvas.x + _loc1_) | 0);
@@ -983,6 +989,10 @@ export class MapRoom3Window extends Sprite {
         if (MapRoom3.mapRoom3WindowHUD) {
             MapRoom3.mapRoom3WindowHUD.DisplayCoordinatesOfCell(this.m_MapData.GetMapRoom3Cell(at.x, at.y));
         }
+        // (#35: the place jumped to ringed, unless it is the minimap being dragged)
+        if (where) {
+            this.ioMarkSpot(at);
+        }
     }
 
     // ---- Inferno-only (16 December): Back, as Map Room 2's (QoL #77, IoMapHistory): where the map was before each jump
@@ -1067,13 +1077,64 @@ export class MapRoom3Window extends Sprite {
             _loc2_ = this.AdjustHorizontalBounds((-(param1.x * MapRoom3CellGraphic.HEX_WIDTH + (param1.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) + MapRoom3CellGraphic.HEX_WIDTH * 0.5) * s + (GLOBAL.StageX + GLOBAL.StageWidth * 0.5)) | 0);
             _loc3_ = this.AdjustVerticalBounds((-(param1.y * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT * 0.5) * s + (GLOBAL.StageY + GLOBAL.StageHeight * 0.5)) | 0);
         }
+        // (Inferno-only, 19 December, #35: the place gone to ringed when the move ends)
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioMarkWhere = new Point(param1.x, param1.y);
+        }
         TweenLite.to(this.m_ScrollingCanvas, 1, { "x": _loc2_, "y": _loc3_, "ease": Quad.easeInOut, "onUpdate": as3.bind(this, this.UpdateMap), "onComplete": as3.bind(this, this.OnNavigationComplete) });
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);
     }
 
+    /** Inferno-only (#35): the place the move under way goes to, ringed at its end. */
+    private ioMarkWhere: Point;
+    private ioMarkRing: Sprite;
+
+    /**
+     * Inferno-only (19 December, the pre-launch list's #35): a gold ring on the place the map has just gone to (Find, a
+     * bookmark, a link from chat, the lists, Jump), for two and a half seconds, as Map Room 2's (ioMarkSpot): on a busy
+     * hex map it was hard to tell which place was meant.
+     */
+    public ioMarkSpot(at: Point): void {
+        if (this.ioCleared || !at || !this.m_ScrollingCanvas) {
+            return;
+        }
+        if (this.ioMarkRing && this.ioMarkRing.parent) {
+            TweenLite.killTweensOf(this.ioMarkRing);
+            this.ioMarkRing.parent.removeChild(this.ioMarkRing);
+        }
+        let ring: Sprite = new Sprite();
+        ring.mouseEnabled = false;
+        ring.mouseChildren = false;
+        let r: number = MapRoom3CellGraphic.HEX_WIDTH * 0.62;
+        ring.graphics.lineStyle(6, 0x3A2408, 0.55);
+        ring.graphics.drawCircle(0, 0, r);
+        ring.graphics.lineStyle(3.5, 0xFFD24A, 1);
+        ring.graphics.drawCircle(0, 0, r);
+        ring.x = at.x * MapRoom3CellGraphic.HEX_WIDTH + (at.y % 2 != 0 ? MapRoom3CellGraphic.HEX_WIDTH * 0.5 : 0) + MapRoom3CellGraphic.HEX_WIDTH * 0.5;
+        ring.y = at.y * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT * 0.5;
+        this.m_ScrollingCanvas.addChild(ring);
+        this.ioMarkRing = ring;
+        ring.scaleX = ring.scaleY = 1.6;
+        TweenLite.to(ring, 0.35, { "scaleX": 1, "scaleY": 1 });
+        TweenLite.to(ring, 0.6, {
+            "alpha": 0,
+            "delay": 2.2,
+            "onComplete": (): void => {
+                if (ring.parent) {
+                    ring.parent.removeChild(ring);
+                }
+            },
+        });
+    }
+
     private OnNavigationComplete(): void {
         this.m_CenterPointForLoadingLocked = false;
+        if (GLOBAL.INFERNO_ONLY && this.ioMarkWhere) {
+            let at: Point = this.ioMarkWhere;
+            this.ioMarkWhere = null;
+            this.ioMarkSpot(at);
+        }
         if (GLOBAL.INFERNO_ONLY && this.ioPendingCard) {
             this.ioOpenPendingCard();
         }
@@ -1578,6 +1639,7 @@ export class MapRoom3Window extends Sprite {
 
     /** Inferno-only: the low-detail map over the view, at a zoom, about a cell; the map under it hidden. */
     private ioOpenLod(zoom: number, centre: Point): void {
+        IoQuests.once("map_world"); // (19 December, #47: as Map Room 2's world view)
         TweenLite.killTweensOf(this.m_ScrollingCanvas, true);
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);

@@ -219,6 +219,38 @@ export const startRepairSweep = () => {
   timer.unref?.();
 };
 
+/**
+ * Inferno-only (19 December, the pre-launch list's #16): Repair all, as Map Room 2's "Heal all": the repairs started on
+ * every damaged place the player holds on Map Room 3 that isn't being attacked and isn't repairing already (each
+ * building on its own timer, as looking at it does). How many places started.
+ */
+export const mr3RepairAll = async (user: User): Promise<number> => {
+  const worldid = user.save?.worldid;
+  if (!worldid) throw mr3Refusal("Your yard is not on the map yet.");
+  const cells = await postgres.em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3, uid: user.userid, base_type: { $in: MR3_PLACES } }, { fields: ["baseid"] as never });
+  const ids = cells.map((c) => c.baseid).filter((b): b is string => !!b);
+  if (!ids.length) return 0;
+  const saves = await postgres.em.find(Save, { baseid: { $in: ids }, saveuserid: user.userid });
+  const now = Math.floor(Date.now() / 1000);
+  let started = 0;
+  const changed: Save[] = [];
+  for (const save of saves) {
+    if (await applyDueRepair(save, now)) changed.push(save);
+    if (placeDamage(save) <= 0 || isAttackActive(save) || repairingCount(save) > 0) continue;
+    if ((await legacyUntil(String(save.baseid))) > now) continue;
+    if (markRepairing(save, now)) {
+      changed.push(save);
+      started++;
+    }
+  }
+  if (changed.length) {
+    postgres.em.persist(changed);
+    await postgres.em.flush();
+  }
+  for (const save of changed) await schedule(save);
+  return started;
+};
+
 export interface RepairState {
   damage: number;
   /** how many of its buildings are repairing, each on its own timer */

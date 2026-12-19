@@ -3,7 +3,7 @@ import { int } from "as3";
 import { Bitmap, BitmapData, MovieClip, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { TextField, TextFormatAlign } from "flash/text";
-import { GLOBAL, ImageCache, IoMapUi, IoWin, KEYS } from "@game";
+import { IoMr3Help, GLOBAL, ImageCache, IoMapUi, IoWin, KEYS } from "@game";
 
 /**
  * Inferno-only (18 December, night, the user's: "set the release timing for MR3 to be this Sunday at noon Chicago time.
@@ -122,6 +122,15 @@ export class IoMr3Countdown {
         go.y = y;
         go.visible = false;
         mc.addChild(go);
+        // (Inferno-only, 19 December, the pre-launch list's #20: read up before it opens: the help's pages (IoMr3Help), which
+        // have the full guide's link)
+        let how: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_soon_guide"), 200, 26, (e: MouseEvent): void => {
+            IoMr3Help.Show(0);
+        }, "dark", 12);
+        how.name = "ioMr3SoonGuide";
+        how.x = (-100) | 0;
+        how.y = y + 1;
+        mc.addChild(how);
         let last: number = -1;
         let tick = (e: Event = null): void => {
             if (win.closed) {
@@ -139,6 +148,7 @@ export class IoMr3Countdown {
             } else if (rest <= 0) {
                 big.text = KEYS.Get("io_mr3_soon_now");
                 go.visible = enter != null;
+                how.visible = !go.visible;
             } else {
                 big.text = KEYS.Get("io_mr3_soon_in", { "v1": IoMr3Countdown.left(rest) });
             }

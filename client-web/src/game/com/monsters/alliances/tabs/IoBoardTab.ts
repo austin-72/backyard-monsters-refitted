@@ -157,13 +157,19 @@ export class IoBoardTab extends AllianceTabBase {
             py = pin.y | 0;
             world = pin.world_id ? String(pin.world_id) : "";
             let elsewhere: boolean = Boolean(world && this._myWorld && world != this._myWorld);
-            let place: string = KEYS.Get("io_alliance_pin_place", { "v1": IoAllianceUi.coord(px, py) });
+            // (19 December, the pre-launch list's #44: a Map Room 3 place: "MR3 x, y", and Jump opens Map Room 3 there)
+            let mr3: boolean = (pin.map | 0) == 3;
+            let place: string = KEYS.Get("io_alliance_pin_place", { "v1": (mr3 ? "MR3 " : "") + IoAllianceUi.coord(px, py) });
             if (pin.world_name) {
                 place += " (" + String(pin.world_name) + ")";
             }
             IoAllianceUi.addText(c, place, 14, (y + 5) | 0, 12, AllianceConstants.IO_INK, true, (w - 160) | 0);
             let jump: MovieClip = IoAllianceUi.button(KEYS.Get("io_alliance_jump"), 110, 26, (e: MouseEvent): void => {
-                IoAllianceUi.jump(px, py, world);
+                if (mr3) {
+                    IoAllianceUi.jump3(px, py, world);
+                } else {
+                    IoAllianceUi.jump(px, py, world);
+                }
             }, "gold");
             jump.x = w - 124;
             jump.y = y;

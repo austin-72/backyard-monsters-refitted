@@ -3,13 +3,13 @@ import { int } from "as3";
 import { DisplayObject, Graphics, MovieClip, Shape, Sprite } from "flash/display";
 import { Event, FocusEvent, MouseEvent } from "flash/events";
 import { TextField } from "flash/text";
-import { EnumBaseRelationship, EnumYardType, IoMapUi, KEYS, MapRoom3, MapRoom3Cell, SOUNDS } from "@game";
+import { IoQuests, EnumBaseRelationship, EnumYardType, IoMapUi, IoMr3Stance, KEYS, MapRoom3, MapRoom3Cell, SOUNDS } from "@game";
 
 /**
  * Inferno-only (17 December, the user's: "Add a filters button to the top where the - + and full screen button are, it
  * should work like the filters button in MR2"): Map Room 3's filters, as Map Room 2's (IoMapFilters, IoMapFiltersPopup):
  * a round gold button with a funnel left of the zoom and full screen buttons; a panel under it in two columns.
- *  - Show: whose places (yours, your alliance and friends, hostile players, neutral players, the wild tribes); which
+ *  - Show: whose places (yours, your alliance, friendly, hostile, other alliances, no alliance, the wild tribes); which
  *    places (homes, strongholds, resource cells, defenders, tribe yards); on the map: my reach, bookmarks.
  *  - Targets: a level range, hide protected places, hide places under attack, hide wrecked places, only in my reach;
  *    and what happens to the places these leave out: faded (as Map Room 2's) or hidden.
@@ -21,8 +21,8 @@ export class IoMr3Filters extends Sprite {
         as3.fields(this, { _button: null, _mark: null, _panel: null });
     }
 
-    /** Whose: you, alliance and friends, hostile, neutral, tribes. */
-    public static whose: any[] = [true, true, true, true, true];
+    /** Whose (19 December, #9: Map Room 2's six stances, IoMr3Stance): you, your alliance, friendly, hostile, other alliances, no alliance, tribes. */
+    public static whose: any[] = [true, true, true, true, true, true, true];
     /** Which: homes, strongholds, resource cells, defenders, tribe yards. */
     public static kinds: any[] = [true, true, true, true, true];
     public static reach: boolean = true;
@@ -96,28 +96,16 @@ export class IoMr3Filters extends Sprite {
     }
 
     public static reset(): void {
-        IoMr3Filters.whose = [true, true, true, true, true];
+        IoMr3Filters.whose = [true, true, true, true, true, true, true];
         IoMr3Filters.kinds = [true, true, true, true, true];
         IoMr3Filters.minLevel = IoMr3Filters.maxLevel = 0;
         IoMr3Filters.hideProtected = IoMr3Filters.hideAttacked = IoMr3Filters.hideWrecked = IoMr3Filters.inReachOnly = false;
         ++IoMr3Filters.version;
     }
 
-    /** Whose a place is: 0 yours, 1 alliance and friends, 2 hostile, 3 neutral, 4 a tribe's. */
+    /** Whose a place is: its stance (IoMr3Stance: 0 yours ... 5 no alliance, 6 a tribe's). */
     private static whoseOf(c: MapRoom3Cell): int {
-        if (c.relationship == EnumBaseRelationship.k_RELATIONSHIP_SELF || c.isOwnedByPlayer) {
-            return 0;
-        }
-        if (c.isOwnedByWildMonster || !(c.userID > 0)) {
-            return 4;
-        }
-        if (c.relationship == EnumBaseRelationship.k_RELATIONSHIP_ALLY) {
-            return 1;
-        }
-        if (c.relationship == EnumBaseRelationship.k_RELATIONSHIP_NEUTRAL) {
-            return 3;
-        }
-        return 2;
+        return IoMr3Stance.of(c);
     }
 
     /** What a place is: 0 a home, 1 a stronghold, 2 a resource cell, 3 a defender, 4 a tribe yard. */
@@ -152,7 +140,7 @@ export class IoMr3Filters extends Sprite {
         }
         let level: int = c.baseLevel | 0;
         let out: boolean = (IoMr3Filters.minLevel > 0 && level < IoMr3Filters.minLevel) || (IoMr3Filters.maxLevel > 0 && level > IoMr3Filters.maxLevel)
-            || (IoMr3Filters.hideProtected && c.hasDamageProtection) || (IoMr3Filters.hideAttacked && Boolean(c.ioUnderAttack))
+            || (IoMr3Filters.hideProtected && c.hasDamageProtection) || (IoMr3Filters.hideAttacked && (Boolean(c.ioUnderAttack) || c.isLocked))
             || (IoMr3Filters.hideWrecked && (c.isDestroyed || (c.damage | 0) >= 90)) || (IoMr3Filters.inReachOnly && !c.isInAttackRange);
         if (!out) {
             return 1;
@@ -215,6 +203,7 @@ export class IoMr3Filters extends Sprite {
     }
 
     private open(): void {
+        IoQuests.once("map_filters"); // (19 December, #47)
         this.Close();
         this._panel = new Sprite();
         this._panel.name = "ioMr3FiltersPanel";
@@ -237,7 +226,7 @@ export class IoMr3Filters extends Sprite {
         this._panel.addChild(close);
         y += 20;
         y += this.heading(KEYS.Get("io_mr3_filt_whose"), y);
-        let whoseKeys: any[] = ["io_mr3_filt_you", "io_mr3_filt_friends", "io_mr3_filt_hostile", "io_mr3_filt_neutral", "io_mr3_filt_tribes"];
+        let whoseKeys: any[] = ["io_mr3_filt_you", "io_mr3_filt_ally", "io_mr3_filt_friendly", "io_mr3_filt_hostile", "io_mr3_filt_others", "io_mr3_filt_none", "io_mr3_filt_tribes"];
         // (the you row: always shown, as Map Room 2's; greyed by being on)
         for (let i: int = 1; i < whoseKeys.length; i++) {
             let k: int = i;

@@ -19,6 +19,11 @@ import { logger } from "../../../utils/logger.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { infernoOnlyConfig } from "../../../config/InfernoOnlyConfig.js";
 import { questCellTaken } from "../../quests/questHooks.js";
+import { questBump } from "../../quests/questProgress.js";
+import { recordTakeover } from "../../alliance/allianceOutposts.js";
+import { markAttackLogTook } from "../../base/createAttackLog.js";
+import { mr3CellTribe } from "./mr3Tribes.js";
+import { mr3SettleLoser } from "./ioMr3.js";
 
 interface ResourceTakeover {
   level: number;
@@ -79,6 +84,12 @@ export const takeoverCellMR3 = async (baseSave: Save, user: User, userSave: Save
     const began = await redis.get(`mr3:atkholder:${user.userid}:${baseid}`).catch(() => null);
     const holderNow = Math.max(0, Number(fresh?.uid) || 0);
     if (holderNow === user.userid) return null;
+    // (19 December, the list's #1: a takeover only by an attack begun on Map Room 3 (its key is written then), never
+    // one loaded as another map's with this place's id)
+    if (began === null) {
+      logger.warn(`MR3 takeover of ${baseid} by ${user.userid} refused: no Map Room 3 attack on it began`);
+      return null;
+    }
     if (began !== null && Math.max(0, Number(began) || 0) !== holderNow) {
       logger.info(`MR3 takeover of ${baseid} by ${user.userid} refused: taken by ${holderNow} meanwhile (was ${began})`);
       return null;
@@ -103,6 +114,12 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
   }
 
   const previousSaveUserId = baseSave.saveuserid;
+  // (Inferno-only, 19 December, the pre-launch list's #18: a resource outpost taken from a player: what it made for them
+  // since their last banking (or since they took it) kept for their next load, before it changes hands)
+  if (infernoOnlyConfig.enabled && wmid === EnumYardType.RESOURCE && Number(previousSaveUserId) > 0 && Number(previousSaveUserId) !== user.userid) {
+    const since = baseSave.takeoverDate ? Math.floor(new Date(baseSave.takeoverDate as unknown as string).getTime() / 1000) : 0;
+    await mr3SettleLoser(Number(previousSaveUserId), Number(level) || 0, since).catch((e) => logger.error(`MR3 settle: ${e}`));
+  }
 
   // Transfer ownership of the save
   baseSave.saveuserid = user.userid;
@@ -150,6 +167,32 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
     logger.info(`MR3 takeover: ${user.userid} took ${baseid} (${wmid}, level ${level}) from ${previousSaveUserId > 0 ? previousSaveUserId : "the wild"}`);
     // (Map Room 3's places told apart from Map Room 2's in the quests' "lost and found" list: x past 10000)
     await questCellTaken(user.userid, { x: cell.x + 10000, y: cell.y }, { tribe: previousSaveUserId <= 0, level, owner: previousSaveUserId > 0 ? previousSaveUserId : 0 }, false);
+    // (19 December, the pre-launch list's #22: a resource outpost or stronghold taken counts for the quest book's
+    // captures (the daily "take an outpost", the outposts chain) as Map Room 2's takeovers do; not a defender (small and
+    // quick, it would make them trivial). And the alliance's Outposts history, gained and lost, with Map Room 3's
+    // places told apart by an x past 10000 (the game opens Map Room 3 for those).)
+    const fromPlayer = previousSaveUserId > 0 && previousSaveUserId !== user.userid && !!previousOwner;
+    if (wmid !== EnumYardType.FORTIFICATION) {
+      void questBump(user.userid, "captures");
+      if (fromPlayer) void questBump(user.userid, "captures_player");
+    }
+    // (#31: Map Room 3's own quests: places taken there, from players, defenders)
+    void questBump(user.userid, "mr3_takes");
+    if (fromPlayer) void questBump(user.userid, "mr3_take_player");
+    if (wmid === EnumYardType.FORTIFICATION) void questBump(user.userid, "mr3_def_takes");
+    const t = mr3CellTribe(cell.x, cell.y);
+    const { MR3_TRIBE_NAMES } = await import("./mr3Layouts.js");
+    await recordTakeover({
+      worldId: String(userSave.worldid ?? ""),
+      x: cell.x + 10000,
+      y: cell.y,
+      baseid: String(baseid),
+      taker: user,
+      previous: fromPlayer ? previousOwner : null,
+      tribeName: t.moloch ? "Moloch" : (MR3_TRIBE_NAMES[t.index] ?? null),
+    });
+    // (#43: the attack's log says it took the place)
+    await markAttackLogTook(user.userid, String(baseid));
   } else if (previousOwner?.save) {
     const { outposts } = previousOwner.save;
     

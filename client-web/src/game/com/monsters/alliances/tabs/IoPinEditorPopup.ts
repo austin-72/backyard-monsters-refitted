@@ -143,6 +143,10 @@ export class IoPinEditorPopup extends ASObject {
                 if (world && (Number(xs) | 0) == (pin.x | 0) && (Number(ys) | 0) == (pin.y | 0)) {
                     data.world = world;
                 }
+                // (19 December, #44: one pinned from Map Room 3 stays on Map Room 3 while its place is unchanged)
+                if (pin && (pin.map | 0) == 3 && (Number(xs) | 0) == (pin.x | 0) && (Number(ys) | 0) == (pin.y | 0)) {
+                    data.map = 3;
+                }
             }
             busy = true;
             Object(save).setEnabled(false);

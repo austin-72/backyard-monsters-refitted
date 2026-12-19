@@ -23,8 +23,11 @@ import { calculateStructureLevel } from "./calculateStructureLevel.js";
 import { getDefenderCoords } from "./getDefenderCoords.js";
 import { relocated, relocateWait, relocateWaitText } from "../relocateLimit.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
+import { placeDamage, repairsDoneBy } from "./mr3Repair.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
+import { isTestMode } from "../../admin/testMode.js";
+import { addToPlayerLog, logPlayerAction } from "../../user/playerLog.js";
 
 /**
  * Inferno-only Map Room 3 (15 December, the user's): a third map, beside Map Room 1 and 2, that everyone is on at
@@ -111,9 +114,38 @@ export const findMr3Home = async (userid: number, worldid: string) =>
  * A free place for a home: inside the map's margin, on terrain or a tribe outpost, at least MIN_PLAYER_DISTANCE from
  * any other player's home. Tries random places, then walks the map from a random one.
  */
-const findHomePlace = async (worldid: string, notUser: number): Promise<{ x: number; y: number }> => {
+/**
+ * Inferno-only (19 December, the pre-launch list's #28 and #32): a free cell for a home near (x, y): the nearest ring
+ * from `minR` out to `maxR` cells that has one (a cell picked at random within it), keeping every rule of a home's
+ * place (free ground, not a lava lake or spire, MIN_PLAYER_DISTANCE from the other homes); null when none is.
+ */
+const nearPlace = (ok: (x: number, y: number) => boolean, cx: number, cy: number, minR: number, maxR: number): { x: number; y: number } | null => {
+  const W = MapRoom3.WIDTH;
+  const H = MapRoom3.HEIGHT;
+  for (let r = Math.max(1, minR); r <= maxR; r++) {
+    const ring: { x: number; y: number }[] = [];
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r - 1; dx <= r + 1; dx++) {
+        const x = (((cx + dx) % W) + W) % W;
+        const y = (((cy + dy) % H) + H) % H;
+        if (getHexDistance(cx, cy, cx + dx, cy + dy) !== r) continue;
+        if (ok(x, y)) ring.push({ x, y });
+      }
+    }
+    if (ring.length) return ring[Math.floor(Math.random() * ring.length)];
+  }
+  return null;
+};
+
+/**
+ * Where a new home goes (19 December, the pre-launch list's #28, as Map Room 2's findFreeCell near its anchors): near the
+ * player's alliance's homes, else the friend who invited them (QoL #193), else near the players already there, so
+ * players meet; 7 to 16 cells off (just past the closest a home may be, about one reach), wider if crowded; anywhere
+ * when the map has no one yet. `near` (a move next to a chosen place or player) comes first.
+ */
+const findHomePlace = async (worldid: string, notUser: number, near: { x: number; y: number; maxR?: number } | null = null): Promise<{ x: number; y: number }> => {
   const em = postgres.em.fork();
-  const homes = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3, base_type: EnumYardType.PLAYER, uid: { $gt: 0, $ne: notUser } }, { fields: ["x", "y"] });
+  const homes = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3, base_type: EnumYardType.PLAYER, uid: { $gt: 0, $ne: notUser } }, { fields: ["x", "y", "uid"] });
   const taken = await em.find(WorldMapCell, { world: worldid, map_version: MapRoomVersion.V3 }, { fields: ["x", "y", "base_type", "uid"] });
   const byKey = new Map(taken.map((c) => [cellKey(c.x, c.y), c]));
   // (17 December: the map wraps round, so it has no edge to keep off: anywhere on it)
@@ -121,6 +153,34 @@ const findHomePlace = async (worldid: string, notUser: number): Promise<{ x: num
   const H = MapRoom3.HEIGHT;
   const ok = (x: number, y: number) =>
     freeForHome(byKey.get(cellKey(x, y)), x, y) && homes.every((h) => getHexDistance(h.x, h.y, x, y) >= MIN_PLAYER_DISTANCE);
+  if (near) {
+    const spot = nearPlace(ok, near.x, near.y, 1, near.maxR ?? 30);
+    if (spot) return spot;
+    throw mr3Refusal("There's no free place near there for your home. Try somewhere else.");
+  }
+  if (infernoOnlyConfig.enabled && homes.length) {
+    const anchors: { x: number; y: number }[] = [];
+    try {
+      const me = await em.findOne(User, { userid: notUser }, { fields: ["alliance_id", "referred_by"] as never });
+      const aid = Number(me?.alliance_id) || 0;
+      if (aid > 0) {
+        const mates = new Set(
+          (await em.find(User, { alliance_id: aid, userid: { $ne: notUser } }, { fields: ["userid"] as never })).map((u) => u.userid),
+        );
+        anchors.push(...homes.filter((h) => mates.has(h.uid)));
+      }
+      const inviter = Number((me as unknown as { referred_by?: number } | null)?.referred_by) || 0;
+      if (!anchors.length && inviter > 0) anchors.push(...homes.filter((h) => h.uid === inviter));
+    } catch (err) {
+      logger.warn(`MR3 home: no anchors for ${notUser}: ${err}`);
+    }
+    if (!anchors.length) anchors.push(...homes);
+    for (let tries = 0; tries < 6; tries++) {
+      const a = anchors[Math.floor(Math.random() * anchors.length)];
+      const spot = nearPlace(ok, a.x, a.y, MIN_PLAYER_DISTANCE, tries < 3 ? 16 : 30);
+      if (spot) return spot;
+    }
+  }
   for (let i = 0; i < 400; i++) {
     const x = Math.floor(Math.random() * W);
     const y = Math.floor(Math.random() * H);
@@ -218,9 +278,36 @@ export const mr3Home = async (user: User, save: Save): Promise<WorldMapCell> => 
 export const MR3_MOVE_COOLDOWN = 60;
 
 /** `byAdmin`: moved from the panel, whenever (no wait, and the player's own wait isn't started). */
-export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Promise<WorldMapCell> => {
+/**
+ * How a move goes (19 December): `near` a place (x, y) to land beside (#28: an alliance member's home; #32: one of the
+ * player's own places), and `keep` the places held (#32's paid move; else they all go back to the wild, as Relocate).
+ */
+export interface Mr3MoveHow {
+  near?: { x: number; y: number; maxR?: number } | null;
+  keep?: boolean;
+}
+
+/** (#32) A paid move next to one of the player's own places costs this much of each resource (the user's: 30M each). */
+export const MR3_MOVE_NEAR_OWN_PRICE = 30_000_000;
+
+export const moveMr3Home = async (user: User, save: Save, byAdmin = false, how: Mr3MoveHow = {}): Promise<WorldMapCell> => {
   if (!save.worldid) throw mr3Refusal("Your yard is not on the map yet.");
   if (!byAdmin && isAttackActive(save)) throw mr3Refusal("Your yard is being attacked: try again once it's over.");
+  // (19 December, the pre-launch list's #19: not in the admin's test mode, as Map Room 2's Relocate; and not while one of
+  // the places it would let go is being attacked: that attack's saves and takeover would hit a place no longer there)
+  if (!byAdmin && (await isTestMode(user).catch(() => false))) throw mr3Refusal("Not while you're in test mode.");
+  if (!byAdmin && !how.keep) {
+    const heldCells = await postgres.em.find(
+      WorldMapCell,
+      { uid: user.userid, world: save.worldid, map_version: MapRoomVersion.V3, base_type: { $in: [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION] } },
+      { fields: ["baseid"] as never },
+    );
+    const ids = heldCells.map((c) => c.baseid).filter((b): b is string => !!b);
+    if (ids.length) {
+      const busy = await postgres.em.find(Save, { baseid: { $in: ids } }, { fields: ["baseid", "attackid", "attacks"] as never });
+      if (busy.some((b) => isAttackActive(b))) throw mr3Refusal("One of your places is being attacked: move once the attack is over.");
+    }
+  }
   // (17 December, late, the user's "Relocation in MR2 or MR3 should be limited to 1 per minute": admins too; the
   // panel's moves don't count)
   if (!byAdmin) {
@@ -242,17 +329,22 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Prom
     const home = await mr3Home(user, save);
     const worldid = save.worldid;
     return await withWorldHomeLock(worldid, async () => {
-      const { x, y } = await findHomePlace(worldid, user.userid);
+      const { x, y } = await findHomePlace(worldid, user.userid, how.near ?? null);
       // (17 December, admintester's #141: the player's own move is Map Room 3's Relocate, and costs what Map Room 2's
       // does there: every place held on Map Room 3 (resource outposts, strongholds, the defenders taken) goes back to the
       // wild; Map Room 2's outposts and the resources stay. What the resource outposts made so far is banked first.)
-      if (!byAdmin) {
+      let logId = 0;
+      if (!byAdmin && !how.keep) {
         await ioMr3Bank(user, save).catch((err) => logger.warn(`MR3 relocate: no bank for ${user.userid}: ${err}`));
+        // (19 December, the pre-launch list's #19: logged before anything goes, as Map Room 2's Relocate (QoL #494): the
+        // old home and every place let go, with their yards kept, so an admin can see it and put it back)
+        logId = await mr3LogMove(user, worldid, home);
         released = await mr3Release(user.userid, worldid);
       }
       postgres.em.remove(home);
       await postgres.em.flush();
       const moved = await placeHome(user, save, x, y);
+      if (logId) await addToPlayerLog(logId, { newHome: [x, y], released });
       if (!byAdmin) await redis.set(key, String(now), "EX", MR3_MOVE_COOLDOWN);
       if (!byAdmin) await relocated("mr3", user.userid);
       (moved as unknown as { ioReleased?: number }).ioReleased = released;
@@ -260,6 +352,36 @@ export const moveMr3Home = async (user: User, save: Save, byAdmin = false): Prom
     });
   } finally {
     await redis.del(lock);
+  }
+};
+
+/**
+ * Inferno-only (19 December, #19): a Map Room 3 Relocate written to the player's log (the panel's Actions) before it
+ * happens: the world, the old home, every place held (where, what, level) and the yards of those places kept with it
+ * (bym.player_log_save). Never stops the move (errors are only logged). The log row's id (0 when not written).
+ */
+const mr3LogMove = async (user: User, worldid: string, home: WorldMapCell): Promise<number> => {
+  try {
+    const held = await postgres.em.find(
+      WorldMapCell,
+      { uid: user.userid, world: worldid, map_version: MapRoomVersion.V3, base_type: { $in: [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD, EnumYardType.FORTIFICATION] } },
+      { populate: ["save"], fields: ["x", "y", "base_type", "baseid", "save.level"] as never },
+    );
+    const id = await logPlayerAction(user.userid, user.username, "mr3-relocate", {
+      world: worldid,
+      home: [home.x, home.y],
+      places: held.map((c) => [c.x, c.y, c.base_type, Number(c.save?.level) || 0]),
+    });
+    const ids = held.map((c) => c.baseid).filter((b): b is string => !!b);
+    if (id && ids.length) {
+      await postgres.em
+        .getConnection()
+        .execute(`INSERT INTO bym.player_log_save (log_id, baseid, row) SELECT ?, s.baseid, to_jsonb(s) FROM bym.save s WHERE s.baseid IN (${ids.map(() => "?").join(",")}) AND s.userid = ?`, [id, ...ids, user.userid]);
+    }
+    return id;
+  } catch (err) {
+    logger.error(`MR3 relocate log for ${user.userid}: ${err}`);
+    return 0;
   }
 };
 
@@ -284,10 +406,37 @@ export const mr3Release = async (userid: number, worldid: string): Promise<numbe
   return cells.length;
 };
 
+/** Inferno-only (19 December, #6): the Redis key holding who is attacking a wild Map Room 3 place right now. */
+export const mr3AttackingKey = (baseid: string) => `mr3:attacking:${baseid}`;
+
+/**
+ * Inferno-only (19 December, the pre-launch list's #10): a player whose Map Room 2 yard went to another world (a move
+ * that found the old world full) lets go of their Map Room 3 there too: their places back to the wild and their home
+ * gone, not left behind on a world they can no longer see (still taking cells, no longer banking). Their next Map Room 3
+ * opening makes a home on the new world. The count of places let go.
+ */
+export const mr3LeaveOldWorld = async (userid: number, oldWorld: string | null | undefined): Promise<number> => {
+  if (!oldWorld) return 0;
+  const released = await mr3Release(userid, oldWorld);
+  await postgres.em.nativeDelete(WorldMapCell, { uid: userid, world: oldWorld, map_version: MapRoomVersion.V3, base_type: EnumYardType.PLAYER });
+  logger.info(`MR3: ${userid} left world ${oldWorld} (${released} place(s) let go)`);
+  return released;
+};
+
+/** The player's Map Room 3 home and places on a world: [has a home, places held] (#10: said before a move to another world). */
+export const mr3HoldingsCount = async (userid: number, worldid: string | null | undefined): Promise<[boolean, number]> => {
+  if (!worldid) return [false, 0];
+  const cells = await postgres.em.find(WorldMapCell, { uid: userid, world: worldid, map_version: MapRoomVersion.V3 }, { fields: ["base_type"] });
+  return [cells.some((c) => c.base_type === EnumYardType.PLAYER), cells.filter((c) => c.base_type !== EnumYardType.PLAYER).length];
+};
+
 /** Seconds left before the home may move again (0: now). */
 export const mr3MoveWait = async (userid: number): Promise<number> => {
-  const last = Number(await redis.get(`mr3:moved:${userid}`)) || 0;
-  return last ? Math.max(0, MR3_MOVE_COOLDOWN - (getCurrentDateTime() - last)) : 0;
+  const last = Number(await redis.get(`mr3:moved:${userid}`).catch(() => null)) || 0;
+  // (19 December: and the once-a-minute limit's own wait (relocateLimit), which moveMr3Home checks first: the Relocate
+  // panel said no wait while a move was still refused)
+  const limit = await relocateWait("mr3", userid).catch(() => 0);
+  return Math.max(limit, last ? Math.max(0, MR3_MOVE_COOLDOWN - (getCurrentDateTime() - last)) : 0);
 };
 
 // ---- holdings, range and the price of an attack --------------------------------------------------------------------
@@ -298,6 +447,8 @@ export interface Mr3Holding {
   baseid: string;
   type: number;
   level: number;
+  /** (19 December, #18) when the player took it (epoch seconds; 0 unknown). */
+  since?: number;
 }
 
 /** The resource cells and strongholds a player holds on Map Room 3 (their cells there, with their yards' levels). */
@@ -305,9 +456,12 @@ export const mr3Holdings = async (userid: number, worldid: string): Promise<Mr3H
   const cells = await postgres.em.find(
     WorldMapCell,
     { uid: userid, world: worldid, map_version: MapRoomVersion.V3, base_type: { $in: [EnumYardType.RESOURCE, EnumYardType.STRONGHOLD] } },
-    { populate: ["save"], fields: ["x", "y", "baseid", "base_type", "save.level"] as never },
+    { populate: ["save"], fields: ["x", "y", "baseid", "base_type", "save.level", "save.takeoverDate"] as never },
   );
-  return cells.map((c) => ({ x: c.x, y: c.y, baseid: c.baseid, type: c.base_type, level: Number(c.save?.level) || 0 }));
+  return cells.map((c) => {
+    const taken = c.save?.takeoverDate ? new Date(c.save.takeoverDate as unknown as string).getTime() : 0;
+    return { x: c.x, y: c.y, baseid: c.baseid, type: c.base_type, level: Number(c.save?.level) || 0, since: taken > 0 ? Math.floor(taken / 1000) : 0 };
+  });
 };
 
 /** The original's attack price per cell out of reach, by the attacker's Under Hall level (MapRoom3Cell.ts). */
@@ -445,8 +599,11 @@ export const mr3TribeWmid = (baseid: string): number => {
 // ---- bookmarks -----------------------------------------------------------------------------------------------------
 
 let columnsReady = false;
-/** Map Room 3's bookmarks column (migration 20261216_Mr3), for a server whose migrations are run by hand. */
-const ensureMr3Columns = async () => {
+/**
+ * Map Room 3's bookmarks column (migration 20261216_Mr3), for a server whose migrations are run by hand. (19 December,
+ * the pre-launch list's #38: at startup too, server.ts, so the first bookmark read doesn't wait for it.)
+ */
+export const ensureMr3Columns = async () => {
   if (columnsReady) return;
   await postgres.em.getConnection().execute(`ALTER TABLE bym."user" ADD COLUMN IF NOT EXISTS io_mr3_bookmarks jsonb NULL`);
   columnsReady = true;
@@ -549,17 +706,49 @@ export const mr3StorageOf = async (userid: number): Promise<number> => {
  * already over it is left as it is.) Returns what the game is told (io_mr3: the hourly rate and the storage it adds),
  * or null with no resource cells.
  */
+/** Inferno-only (19 December, #18): what a player's places made before they lost them, waiting for their next load. */
+export const mr3PendingKey = (userid: number) => `mr3:pending:${userid}`;
+
+/**
+ * Inferno-only (19 December, the pre-launch list's #18): what a resource outpost made for the player losing it, from
+ * their last banking (or when they took it, if later) to now: kept for their next main-yard load (ioMr3Bank), not
+ * written into their yard now (they may be playing: their next save would undo it). For takeoverCellMR3.
+ */
+export const mr3SettleLoser = async (userid: number, level: number, since: number): Promise<number> => {
+  if (!(userid > 0)) return 0;
+  const now = getCurrentDateTime();
+  const last = Number(await redis.get(`mr3:bank:${userid}`).catch(() => null)) || 0;
+  const start = Math.max(last, since || 0);
+  if (!(last > 0) || !(start > 0) || start >= now) return 0;
+  const each = Math.floor(((IO_MR3_ECONOMY.perHour[level] ?? 0) * (now - start)) / 3600);
+  if (each > 0) await redis.send("INCRBY", [mr3PendingKey(userid), String(each)]).catch(() => 0);
+  return each;
+};
+
 export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | null> => {
   if (!save.worldid) return null;
-  const eco = mr3Economy(await mr3Holdings(user.userid, save.worldid));
+  const holdings = await mr3Holdings(user.userid, save.worldid);
+  const eco = mr3Economy(holdings);
   const key = `mr3:bank:${user.userid}`;
   const now = getCurrentDateTime();
   // (16 December, loop 5, the critics': the clock taken in one step, so two loads at once can't both be paid the same hours)
   const last = Number(await redis.getset(key, String(now))) || 0;
-  if (!eco.cells) return null;
-  if (last > 0 && eco.perHour > 0) {
-    const hours = Math.max(0, now - last) / 3600;
-    const each = Math.floor(eco.perHour * hours);
+  // (19 December, #18: what places lost since made for the player before they went, kept for this load)
+  const pending = Number(await redis.getdel(mr3PendingKey(user.userid)).catch(() => null)) || 0;
+  if (!eco.cells && !pending) return null;
+  if ((last > 0 && eco.perHour > 0) || pending > 0) {
+    // (19 December, the pre-launch list's #18, "fix": each place pays for the time the player has held it, from their last
+    // banking or from when they took it if later; all of them paid back to the last banking let a place taken a minute
+    // ago pay for the hours before)
+    let made = 0;
+    if (last > 0) {
+      for (const h of holdings) {
+        if (h.type !== EnumYardType.RESOURCE) continue;
+        const from = Math.max(last, h.since || 0);
+        if (from < now) made += ((IO_MR3_ECONOMY.perHour[h.level] ?? 0) * (now - from)) / 3600;
+      }
+    }
+    const each = Math.floor(made) + pending;
     const magma = Math.floor(each * IO_MR3_ECONOMY.magmaShare);
     if (each > 0) {
       const res = (save.resources ?? {}) as Record<string, number>;
@@ -583,7 +772,7 @@ export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | nu
       }
     }
   }
-  return eco;
+  return eco.cells ? eco : null;
 };
 
 /** The panel's player card: the Map Room 3 home and holdings. */
@@ -666,6 +855,12 @@ export interface Mr3HeldRow {
   defenders?: number;
   /** A defender's place: where, what, how high, and whether it is the player's too (then it guards it: +100%). */
   guards?: { x: number; y: number; type: number; level: number; mine: boolean } | null;
+  /** (19 December, #16) when its repairs are done (epoch seconds; absent: none under way). */
+  repairUntil?: number;
+  /** (#16) when its damage protection ends (epoch seconds; absent: none). */
+  protectedUntil?: number;
+  /** (#16) 1 while it is being attacked. */
+  attacked?: number;
 }
 
 /**
@@ -677,7 +872,14 @@ export const mr3HeldList = async (userid: number, kind: "s" | "r" | "d"): Promis
   const type = kind === "s" ? EnumYardType.STRONGHOLD : kind === "r" ? EnumYardType.RESOURCE : EnumYardType.FORTIFICATION;
   const cells = await postgres.em.find(WorldMapCell, { uid: userid, map_version: MapRoomVersion.V3, base_type: type });
   if (!cells.length) return [];
-  const saves = await postgres.em.find(Save, { baseid: { $in: cells.map((c) => c.baseid).filter((b) => !!b) } }, { fields: ["baseid", "level", "damage"] as never });
+  // (19 December, #16: what tells its true damage (a place taken keeps its wrecked buildings), its repairs, its
+  // protection and an attack on it)
+  const saves = await postgres.em.find(
+    Save,
+    { baseid: { $in: cells.map((c) => c.baseid).filter((b) => !!b) } },
+    { fields: ["baseid", "level", "damage", "destroyed", "buildingdata", "buildinghealthdata", "savetime", "protected", "attackid", "attacks"] as never },
+  );
+  const now = getCurrentDateTime();
   const byId = new Map(saves.map((s) => [String(s.baseid), s]));
   const { MR3_TRIBE_NAMES } = await import("./mr3Layouts.js");
   const tribeName = (x: number, y: number) => {
@@ -705,9 +907,15 @@ export const mr3HeldList = async (userid: number, kind: "s" | "r" | "d"): Promis
         y: c.y,
         baseid: String(c.baseid),
         level: Number(save?.level) || g?.level || (kind !== "d" ? calculateStructureLevel(c.x, c.y, type) : 0),
-        damage: Math.max(0, Math.min(100, Number(save?.damage) || 0)),
+        damage: save ? placeDamage(save) : 0,
         tribe: tribeName(c.x, c.y),
       };
+      if (save) {
+        const until = repairsDoneBy(save);
+        if (until > now && row.damage > 0) row.repairUntil = until;
+        if (Number(save.protected) > now) row.protectedUntil = Number(save.protected);
+        if (isAttackActive(save)) row.attacked = 1;
+      }
       if (kind === "s") row.range = STRUCTURE_RANGE[EnumYardType.STRONGHOLD]?.[row.level] ?? 0;
       if (kind === "r") row.perHour = IO_MR3_ECONOMY.perHour[row.level] ?? 0;
       if (mineDefenders) row.defenders = getDefenderCoords(c.x, c.y, type).filter(([dx, dy]) => mineDefenders.has(cellKey(dx, dy))).length;

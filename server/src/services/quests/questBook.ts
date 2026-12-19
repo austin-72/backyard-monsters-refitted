@@ -19,9 +19,10 @@
  *   `reveal.key` reaches `reveal.at`. Classified quests are optional: whether they ever show is up to chance.
  */
 
-export type QuestCategory = "start" | "yard" | "monsters" | "battles" | "map" | "outposts" | "alliances" | "social" | "events" | "arcade" | "pit";
+export type QuestCategory = "start" | "yard" | "monsters" | "battles" | "map" | "outposts" | "mr3" | "alliances" | "social" | "events" | "arcade" | "pit";
 
-export const QUEST_CATEGORIES: QuestCategory[] = ["start", "yard", "monsters", "battles", "map", "outposts", "alliances", "social", "events", "arcade", "pit"];
+// (19 December, the pre-launch list's #31: Map Room 3's own, after the outposts'; shown only to those who have Map Room 3)
+export const QUEST_CATEGORIES: QuestCategory[] = ["start", "yard", "monsters", "battles", "map", "outposts", "mr3", "alliances", "social", "events", "arcade", "pit"];
 
 export type Reward = [number, number, number, number];
 
@@ -344,6 +345,18 @@ export const QUESTS: QuestDef[] = [
   q({ id: "o_tribe40", cat: "outposts", parent: "o_hold10", key: "capture_tribe40", target: 1, tmpl: "tribe40", vars: [40], icon: "skull", go: "map", r: T4 }),
   q({ id: "o_kitsave3", cat: "outposts", parent: "o_kitsave", key: "kit_saved", target: 3, tmpl: "kits_save_n", vars: [3], icon: "scroll", go: "outposts", r: T2 }),
 
+  // ---- Map Room 3 (19 December, the pre-launch list's #31, "do": goals and rewards of its own from the first day;
+  // what is held is read from the map (questValues: mr3_*), what is taken counted by the server (takeoverCellMR3))
+  q({ id: "m3_home", cat: "mr3", parent: null, key: "mr3_home", target: 1, tmpl: "m3_home", icon: "map", go: "mr3", r: T1 }),
+  q({ id: "m3_res1", cat: "mr3", parent: "m3_home", key: "mr3_res", target: 1, tmpl: "m3_res", vars: [1], icon: "outpost", go: "mr3", r: T2, shiny: 5 }),
+  q({ id: "m3_sh1", cat: "mr3", parent: "m3_home", key: "mr3_sh", target: 1, tmpl: "m3_sh", vars: [1], icon: "tower", go: "mr3", r: T3, shiny: 5 }),
+  q({ id: "m3_def3", cat: "mr3", parent: "m3_res1", key: "mr3_def", target: 3, tmpl: "m3_def", vars: [3], icon: "shield", go: "mr3", r: T2 }),
+  q({ id: "m3_player", cat: "mr3", parent: "m3_res1", key: "mr3_take_player", target: 1, tmpl: "m3_player", icon: "sword", go: "mr3", r: T3, shiny: 5 }),
+  q({ id: "m3_res10", cat: "mr3", parent: "m3_res1", key: "mr3_res", target: 10, tmpl: "m3_res", vars: [10], icon: "outpost", go: "mr3", r: T4, shiny: 10 }),
+  q({ id: "m3_sh50", cat: "mr3", parent: "m3_sh1", key: "mr3_sh50", target: 1, tmpl: "m3_sh50", vars: [50], icon: "tower", go: "mr3", r: T5, shiny: 10 }),
+  q({ id: "m3_takes25", cat: "mr3", parent: "m3_player", key: "mr3_takes", target: 25, tmpl: "m3_takes", vars: [25], icon: "flag", go: "mr3", r: T4 }),
+  q({ id: "m3_rate", cat: "mr3", parent: "m3_res10", key: "mr3_rate", target: 1_000_000, tmpl: "m3_rate", vars: ["1,000,000"], icon: "coin", go: "mr3", r: T5, shiny: 10 }),
+
   // ---- Alliances
   q({ id: "a_officer", cat: "alliances", parent: "a_join", key: "promote_any", target: 1, tmpl: "promote", icon: "banner", go: "alliances", r: T1, optional: true }),
   q({ id: "a_posts10", cat: "alliances", parent: "a_pin", key: "pin", target: 10, tmpl: "posts", vars: [10], icon: "scroll", go: "alliances:6", r: T2 }),
@@ -441,6 +454,7 @@ export const CHESTS: ChestDef[] = [
   { id: "chest_battles", cat: "battles", r: res(15_000_000), shiny: 75 },
   { id: "chest_map", cat: "map", r: res(500_000), shiny: 15 },
   { id: "chest_outposts", cat: "outposts", r: res(20_000_000), shiny: 100 },
+  { id: "chest_mr3", cat: "mr3", r: res(15_000_000), shiny: 75 },
   { id: "chest_alliances", cat: "alliances", r: res(5_000_000), shiny: 50 },
   { id: "chest_social", cat: "social", r: res(1_000_000), shiny: 20 },
   { id: "chest_events", cat: "events", r: res(10_000_000), shiny: 50 },
@@ -487,6 +501,9 @@ export const DAILY_POOL: DailyDef[] = [
   { id: "d_pit", needs: ["b141", "shiny"], key: "pit_rounds", target: 5, tmpl: "d_pit", icon: "dice", go: "pit", r: res(100_000), shiny: 1 },
   { id: "d_juice", needs: ["b9"], key: "juice_housing", target: 100, tmpl: "d_juice", icon: "flask", go: "build:128", r: res(200_000), shiny: 1 },
   { id: "d_capture", needs: ["b5"], key: "captures", target: 1, tmpl: "d_capture", icon: "outpost", go: "map", r: res(500_000), shiny: 1 },
+  // (19 December, #31: Map Room 3's, for those who have it)
+  { id: "d_mr3_take", needs: ["mr3"], key: "mr3_takes", target: 2, tmpl: "d_mr3_take", icon: "flag", go: "mr3", r: res(400_000), shiny: 1 },
+  { id: "d_mr3_def", needs: ["mr3"], key: "mr3_def_takes", target: 1, tmpl: "d_mr3_def", icon: "shield", go: "mr3", r: res(300_000), shiny: 1 },
 ];
 
 export const DAILY_COUNT = 3;

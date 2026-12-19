@@ -77,7 +77,7 @@ export class IoQuestBook extends ASObject {
             IoQuestBook.NODE_R = 22;
             IoQuestBook.NODE_DX = 88;
             IoQuestBook.LEVEL_DY = 86;
-            IoQuestBook.GLYPHS = { "daily": "star", "start": "flag", "yard": "hall", "monsters": "egg", "battles": "sword", "map": "map", "outposts": "outpost", "alliances": "banner", "social": "chat", "events": "gift", "arcade": "joystick", "pit": "dice" };
+            IoQuestBook.GLYPHS = { "daily": "star", "start": "flag", "yard": "hall", "monsters": "egg", "battles": "sword", "map": "map", "outposts": "outpost", "alliances": "banner", "social": "chat", "events": "gift", "arcade": "joystick", "pit": "dice", "mr3": "map" };
             IoQuestBook._open = null;
             IoQuestBook._cat = "start";
             IoQuestBook._hideDone = false;
@@ -425,7 +425,8 @@ export class IoQuestBook extends ASObject {
             row.y = y;
             this._catLayer.addChild(row);
             this._catRows[cat] = row;
-            y += cat == "daily" ? 38 : 34;
+            // (19 December, #31: a thirteenth (Map Room 3's) a little closer, so all fit)
+            y += cat == "daily" ? 38 : (cats.length > 12 ? 31 : 34);
         }
     }
 

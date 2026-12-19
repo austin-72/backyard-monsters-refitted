@@ -282,6 +282,10 @@ export class MapRoom extends ASObject implements IMapRoom {
             }
             count = serverData.outposts | 0;
             warning = KEYS.Get("io_t3m_mr_cross", { "v1": count > 0 ? KEYS.Get(count == 1 ? "io_t3m_mr_cross_lose_one" : "io_t3m_mr_cross_lose_n", { "v1": count }) : KEYS.Get("io_t3m_mr_cross_keep") });
+            // (Inferno-only, 19 December, the list's #10: the Map Room 3 home and places on the old world go too)
+            if (GLOBAL.INFERNO_ONLY && ((serverData.mr3home | 0) > 0 || (serverData.mr3places | 0) > 0)) {
+                warning += "<br><br>" + KEYS.Get((serverData.mr3places | 0) > 0 ? "io_t3m_mr_cross_mr3" : "io_t3m_mr_cross_mr3_home", { "v1": serverData.mr3places | 0 });
+            }
             GLOBAL.Message(warning, KEYS.Get("io_t3m_mr_move_anyway"), (): void => {
                 MapRoom.openRelocateForInvite(container);
             });

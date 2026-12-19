@@ -1,5 +1,6 @@
 import { mr3WildDown } from "../../../services/maproom/v3/mr3Wild.js";
 import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
+import { mr3AttackingKey } from "../../../services/maproom/v3/ioMr3.js";
 import { rewardCredits } from "../../../game-data/store/purchaseKeys.js";
 import { acceptedInvites } from "../../../services/user/referrals.js";
 import { flushWithFreshTotals, trackTotals } from "../../../services/base/freshTotals.js";
@@ -547,6 +548,11 @@ export const baseSave: KoaController = async (ctx) => {
   // (Only a main yard or an outpost: the Gauntlet's, Hellgate's and the arcade's yards are attacked by their owner.)
   const othersAttack = baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST;
   if (saveData.over && (isAttack || !othersAttack || !isAttackActive(baseSave))) baseSave.attackid = 0;
+  // (Inferno-only, 19 December, #6: the attack on a wild Map Room 3 place over: others may attack it now)
+  if (saveData.over && isAttack && infernoOnlyConfig.enabled && isMr3BaseId(String(baseSave.baseid))) {
+    const key = mr3AttackingKey(String(baseSave.baseid));
+    if ((await redis.get(key).catch(() => null)) === String(user.userid)) await redis.del(key).catch(() => 0);
+  }
 
   const now = getCurrentDateTime();
 

@@ -281,7 +281,7 @@ export const alliancesLimiter = RateLimit.middleware({
  */
 export const getCellsLimiter = RateLimit.middleware({
   interval: { min: 1 },
-  max: 60,
+  max: 240, // (19 December, the list's #3: as Map Room 2's area loading (QoL #537); 60 left the map blank while panning)
   prefixKey: "getcells",
   keyGenerator: byUser("getcells"),
   handler: async (ctx: Context) => {
@@ -506,3 +506,27 @@ export const forgotPasswordLimiter = RateLimit.middleware({
     refuse(ctx, Status.TOO_MANY_REQUESTS, { message: "Too many password reset requests. Please try again in a few minutes." }); // (QoL #533: with how long to wait)
   },
 });
+
+/**
+ * Inferno-only (19 December, the pre-launch list's #38): limits on Map Room 3's other reads, as Map Room 2's map reads
+ * have (getarea, mapdata, snapshot): per player a minute, well above what the game itself asks for (the minimap every 5
+ * minutes and when the map opens, Find as one types (400 ms apart), a place's art when the pointer rests on it, its price
+ * once a minute), so only a script or a stuck game meets them.
+ */
+const mr3Limiter = (prefixKey: string, max: number) =>
+  RateLimit.middleware({
+    interval: { min: 1 },
+    max,
+    prefixKey,
+    keyGenerator: byUser(prefixKey),
+    handler: async (ctx: Context) => {
+      refuse(ctx, Status.TOO_MANY_REQUESTS, { error: "Too many Map Room 3 requests. Please slow down." });
+    },
+  });
+
+export const mr3MinimapLimiter = mr3Limiter("mr3minimap", 30);
+export const mr3FindLimiter = mr3Limiter("mr3find", 120);
+export const mr3ArtLimiter = mr3Limiter("mr3art", 240);
+export const mr3PriceLimiter = mr3Limiter("mr3price", 120);
+export const mr3HeaderLimiter = mr3Limiter("mr3header", 60);
+export const mr3ReadLimiter = mr3Limiter("mr3read", 90);

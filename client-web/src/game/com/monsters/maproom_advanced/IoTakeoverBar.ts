@@ -4,7 +4,7 @@ import { Shape, Sprite } from "flash/display";
 import { Event } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { BASE, GLOBAL, IoGauntlet, IoSiege, KEYS, MAPROOM_DESCENT, MapRoomManager } from "@game";
+import { BASE, EnumYardType, MapRoom3Cell, GLOBAL, IoGauntlet, IoSiege, KEYS, MAPROOM_DESCENT, MapRoomManager } from "@game";
 
 /**
  * Inferno-only (QoL #82, 14 October): the destruction bar with its 90% line in every map attack on a yard that is
@@ -41,6 +41,13 @@ export class IoTakeoverBar {
         let mode: string = GLOBAL.mode;
         if (mode != GLOBAL.e_BASE_MODE.ATTACK && mode != GLOBAL.e_BASE_MODE.WMATTACK) {
             return false;
+        }
+        // (Inferno-only, 19 December, the pre-launch list's #25: an attack from Map Room 3 on a resource outpost, stronghold
+        // or defender (wild or a player's), which 90% takes; not a tribe yard (wrecked, not taken) nor a home)
+        if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
+            let c3: MapRoom3Cell = as3.as(GLOBAL._currentCell, MapRoom3Cell);
+            let t: int = c3 ? c3.cellType : BASE.yardType;
+            return t == EnumYardType.RESOURCE || t == EnumYardType.STRONGHOLD || t == EnumYardType.FORTIFICATION;
         }
         if (!MapRoomManager.instance.isInMapRoom2 || IoGauntlet.isGauntletBase(BASE._loadedBaseID) || IoSiege.inAttack() || MAPROOM_DESCENT.InDescent) {
             return false;

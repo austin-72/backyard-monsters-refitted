@@ -173,7 +173,8 @@ const recentOnMe = async (em: Em, userid: number) => {
       damage: l.damage ?? 0,
       ended: l.ended ? 1 : 0,
       taken: l.type === "outpost" && l.baseid && owner !== userid ? 1 : 0,
-      mv: maps.get(Number(l.id)) ?? 2,
+      mv: mvOf(maps, l.id),
+      took: tookOf(maps, l.id),
     };
   });
 };
@@ -190,9 +191,15 @@ const mapsOf = async (em: Em, logs: LogRow[]) => {
   const ids = [...new Set(logs.map((l) => Number(l.id)).filter((n) => n > 0))];
   const out = new Map<number, number>();
   if (ids.length) {
-    const rows = await em.getConnection().execute<{ id: number; mv: string | null }[]>(
-      `SELECT id, attackreport->>'mv' AS mv FROM bym.attack_logs WHERE id IN (${ids.map(() => "?").join(",")})`, ids);
-    for (const r of rows) if (Number(r.mv) === 3) out.set(Number(r.id), 3);
+    // (19 December, the pre-launch list's #43: and whether the attack took the place (attackreport.took, set by the
+    // Map Room 3 takeover): 10 more (12 a Map Room 2 place taken, 13 a Map Room 3 one); mvOf and tookOf read it)
+    const rows = await em.getConnection().execute<{ id: number; mv: string | null; took: string | null }[]>(
+      `SELECT id, attackreport->>'mv' AS mv, attackreport->>'took' AS took FROM bym.attack_logs WHERE id IN (${ids.map(() => "?").join(",")})`, ids);
+    for (const r of rows) {
+      const mv = Number(r.mv) === 3 ? 3 : 2;
+      const took = Number(r.took) > 0 ? 10 : 0;
+      if (mv === 3 || took) out.set(Number(r.id), mv + took);
+    }
   }
   return out;
 };
@@ -218,6 +225,10 @@ const homesOf = async (em: Em, logs: LogRow[]) => {
 };
 
 /** A log as the game lists it (see the top). */
+/** (#43) The map a log's place is on (2 or 3), and whether the attack took it, from mapsOf's value. */
+const mvOf = (maps: Map<number, number>, id: number) => (maps.get(Number(id)) ?? 2) % 10 || 2;
+const tookOf = (maps: Map<number, number>, id: number) => ((maps.get(Number(id)) ?? 0) >= 10 ? 1 : 0);
+
 const rowOf = (l: LogRow, attacker: boolean, replays: Map<number, string>, homes: Map<number, [number, number]>, maps: Map<number, number> = new Map()) => [
   l.id,
   seconds(l.attacktime),
@@ -232,9 +243,11 @@ const rowOf = (l: LogRow, attacker: boolean, replays: Map<number, string>, homes
   l.ended ? 1 : 0,
   lootOf(l.loot),
   replays.get(l.id) ?? "",
-  ...(attacker ? [-1, -1] : ((maps.get(Number(l.id)) ?? 2) === 3 ? homes.get(-Number(l.attacker_userid)) : homes.get(Number(l.attacker_userid))) ?? [-1, -1]),
-  // (17 December night: the map the place is on, last: 3 a Map Room 3 place, whose x, y are Map Room 3's)
-  maps.get(Number(l.id)) ?? 2,
+  ...(attacker ? [-1, -1] : (mvOf(maps, l.id) === 3 ? homes.get(-Number(l.attacker_userid)) : homes.get(Number(l.attacker_userid))) ?? [-1, -1]),
+  // (17 December night: the map the place is on: 3 a Map Room 3 place, whose x, y are Map Room 3's)
+  mvOf(maps, l.id),
+  // (19 December, #43: 1 when the attack took the place, last)
+  tookOf(maps, l.id),
 ];
 
 /** The most logs read for the 24 hours' totals (a side), far more than anyone attacks in a day. */

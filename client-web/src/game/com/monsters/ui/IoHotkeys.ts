@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { int } from "as3";
 import { Event, KeyboardEvent } from "flash/events";
 import { TextField, TextFieldType } from "flash/text";
-import { ArcadeWindow, ArrowKeyState, ATTACK, BUILDINGS, CasinoWindow, com_monsters_maproom_advanced_MapRoom as MapRoom, CREATUREBUTTON, GLOBAL, IoTd, IoTdUi, KEYS, MAP, MapRoomManager, MESSAGE, PLANNER, QUESTS, IoTilt, MapRoom3, MapRoom3Window, UI2, UI_BOTTOM, WMATTACK } from "@game";
+import { IoMr3Help, ArcadeWindow, ArrowKeyState, ATTACK, BUILDINGS, CasinoWindow, com_monsters_maproom_advanced_MapRoom as MapRoom, CREATUREBUTTON, GLOBAL, IoTd, IoTdUi, KEYS, MAP, MapRoomManager, MESSAGE, PLANNER, QUESTS, IoTilt, MapRoom3, MapRoom3Window, UI2, UI_BOTTOM, WMATTACK } from "@game";
 
 /**
  * Inferno-only (15 October, QoL #35 and #38): keys in the player's own yard.
@@ -135,7 +135,8 @@ export class IoHotkeys {
         }
         // (16 December, loop 3: and Map Room 3's own keys, on it)
         if (k == 191 && e.shiftKey && !(e as any).repeat && MapRoomManager.instance.isOpen && MapRoomManager.instance.ioInMr3 && IoHotkeys.nothingOpen()) {
-            GLOBAL.Message(KEYS.Get("io_mr3_keys_list"));
+            // (19 December, #20: the help, at its keys' page)
+            IoMr3Help.Show(-1);
             return;
         }
         if (CasinoWindow.isOpen && GLOBAL.INFERNO_ONLY) {

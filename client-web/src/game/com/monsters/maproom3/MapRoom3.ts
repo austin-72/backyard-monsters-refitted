@@ -4,7 +4,7 @@ import { Event, IOErrorEvent, SecurityErrorEvent } from "flash/events";
 import { Point } from "flash/geom";
 import { URLLoader, URLRequest, URLRequestHeader, URLRequestMethod, URLVariables } from "flash/net";
 import { Dictionary } from "flash/utils";
-import { BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, MapRoomManager, UI2 , KEYS, MESSAGE, URLLoaderApi } from "@game";
+import { IoMr3Help, IoQuests, UI_VISITOR, BASE, BookmarksManager, FriendPicker, GLOBAL, IMapRoom, IMapRoomCell, LOGIN, MapRoom3AssetCache, MapRoom3Cell, MapRoom3Data, MapRoom3TileSetManager, MapRoom3Window, MapRoom3WindowHUD, MapRoomManager, UI2 , KEYS, MESSAGE, URLLoaderApi } from "@game";
 
 export class MapRoom3 extends ASObject implements IMapRoom {
     static {
@@ -26,16 +26,12 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         this.m_CurrentBookmarkData = {};
         super.$ctor();
         if (headerUrl != null) {
-            let req: URLRequest = new URLRequest(headerUrl);
-            req.method = URLRequestMethod.POST;
-            req.data = new URLVariables();
-            req.requestHeaders.push(new URLRequestHeader("Authorization", "Bearer " + LOGIN.token));
-
-            this.m_HeightMapLoader = new URLLoader(req);
-            this.m_HeightMapLoader.addEventListener(Event.COMPLETE, as3.bind(this, this.OnHeightMapLoaded), false, 0, true);
-            this.m_HeightMapLoader.addEventListener(IOErrorEvent.IO_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
-            this.m_HeightMapLoader.addEventListener(IOErrorEvent.NETWORK_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
-            this.m_HeightMapLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
+            // (Inferno-only, 19 December, the list's #2: asked again on no answer or a refusal (the opening's rush, a
+            // restart), 4 more times over about 20 s, as Map Room 2's reads are, before the map is made without it)
+            MapRoom3.ioBookmarksLoaded = false;
+            this.ioHeaderUrl = headerUrl;
+            this.ioHeaderTries = 0;
+            this.ioAskHeader();
             // (Inferno-only, admintester's #187: with a kept copy of the last opening, the map is made from it now, not
             // once the header has come; the header, when it comes, brings it up to date, OnHeightMapLoaded)
             if (GLOBAL.INFERNO_ONLY) {
@@ -47,12 +43,49 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         }
     }
 
+    /** Inferno-only (19 December, #2): the header's address, and how many times it has been asked for. */
+    private ioHeaderUrl: string = null;
+    private ioHeaderTries: int = 0;
+    private static readonly IO_HEADER_WAITS: any[] = [1500, 3000, 6000, 10000];
+
+    /**
+     * Inferno-only (19 December, the list's #2): the player's Map Room 3 bookmarks came from the server (the header, or
+     * the kept copy of an opening that had them). Until then a bookmark added or taken away isn't saved: the empty list
+     * of a header that never came would have replaced every bookmark kept on the server (BookmarksManager.SaveBookmarks).
+     */
+    public static ioBookmarksLoaded: boolean = false;
+
+    private ioAskHeader(): void {
+        let req: URLRequest = new URLRequest(this.ioHeaderUrl);
+        req.method = URLRequestMethod.POST;
+        req.data = new URLVariables();
+        req.requestHeaders.push(new URLRequestHeader("Authorization", "Bearer " + LOGIN.token));
+        this.ioHeaderTries++;
+        this.m_HeightMapLoader = new URLLoader(req);
+        this.m_HeightMapLoader.addEventListener(Event.COMPLETE, as3.bind(this, this.OnHeightMapLoaded), false, 0, true);
+        this.m_HeightMapLoader.addEventListener(IOErrorEvent.IO_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
+        this.m_HeightMapLoader.addEventListener(IOErrorEvent.NETWORK_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
+        this.m_HeightMapLoader.addEventListener(SecurityErrorEvent.SECURITY_ERROR, as3.bind(this, this.OnHeightMapLoadFailed), false, 0, true);
+    }
+
+    /** Inferno-only (#2): asks for the header again after a wait, if tries are left; false when none are. */
+    private ioRetryHeader(): boolean {
+        if (!GLOBAL.INFERNO_ONLY || !this.ioHeaderUrl || this.ioHeaderTries > MapRoom3.IO_HEADER_WAITS.length) {
+            return false;
+        }
+        let wait: int = MapRoom3.IO_HEADER_WAITS[this.ioHeaderTries - 1] | 0;
+        setTimeout(() => {
+            this.ioAskHeader();
+        }, wait);
+        return true;
+    }
+
     /** Inferno-only (#187): made from the kept copy; the header asked for still. */
     private ioCachedOpen: boolean;
 
     private ioHeaderFrom(serverData: any): void {
         this.m_CurrentBookmarkData = serverData.io_bookmarks || {};
-        MapRoom3.ioWorld = String(serverData.world || "");
+        MapRoom3.ioSetWorld(String(serverData.world || ""));
         MapRoom3.ioRules = serverData.io_rules || null;
     }
 
@@ -63,6 +96,8 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         }
         this.ioCachedOpen = true;
         this.ioHeaderFrom(header);
+        // (#2: the kept copy's bookmarks are the server's of an earlier opening, kept as they changed since)
+        MapRoom3.ioBookmarksLoaded = header.io_bookmarks != null;
         this.m_MapRoom3Data = new MapRoom3Data(header);
         this.m_MapRoom3Data.LoadInitialCellData(this.m_LastCenterPoint);
     }
@@ -85,7 +120,7 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         }
         let fresh: any = serverData.io_bookmarks || {};
         let changed: boolean = JSON.stringify(fresh) != JSON.stringify(this.m_CurrentBookmarkData || {});
-        MapRoom3.ioWorld = String(serverData.world || "");
+        MapRoom3.ioSetWorld(String(serverData.world || ""));
         MapRoom3.ioRules = serverData.io_rules || null;
         this.m_CurrentBookmarkData = fresh;
         if (changed && this.m_Open && this.m_MapRoom3Data) {
@@ -143,8 +178,32 @@ export class MapRoom3 extends ASObject implements IMapRoom {
      */
     public static ioEnterAt: Point = null;
 
+    /**
+     * Inferno-only (19 December, the pre-launch list's #21): a place to attack again once the map has opened on it (the
+     * attack's result's "Attack again"): its card's own Attack (UI_VISITOR.ioAttackMr3Cell, with its questions and the
+     * price's popup), when its cell has come (10 s at most).
+     */
+    public static ioAttackAt: Point = null;
+
     /** Inferno-only: the world Map Room 3 is on (its header), for places shared in chat (IoMapShare.Token3). */
     public static ioWorld: string = "";
+
+    /**
+     * Inferno-only (19 December, the pre-launch list's #47): a Map Room 3 link's world tag, opened before the game knew
+     * its own world (a fresh session: no map loaded yet), checked once the header says it (ioSetWorld).
+     */
+    public static ioPendingTag: string = null;
+
+    public static ioSetWorld(w: string): void {
+        MapRoom3.ioWorld = w;
+        let want: string = MapRoom3.ioPendingTag;
+        if (want && w) {
+            MapRoom3.ioPendingTag = null;
+            if (want != w.replace(/[^0-9a-zA-Z]/g, "").substr(0, 6)) {
+                GLOBAL.Message(KEYS.Get("io_mr3_link_other_world"));
+            }
+        }
+    }
 
     /** Inferno-only (16 December, loop 3): the server's rules the card tells (ioheader's io_rules: a resource place's
      * yield an hour by level, its storage, and the damage that takes a place over). */
@@ -168,19 +227,30 @@ export class MapRoom3 extends ASObject implements IMapRoom {
     }
 
     public OnHeightMapLoaded(param1: Event): void {
-        let serverData: any = JSON.parse(as3.str(this.m_HeightMapLoader.data));
+        let serverData: any = null;
+        try {
+            serverData = JSON.parse(as3.str(this.m_HeightMapLoader.data));
+        } catch (e) {
+            serverData = { error: "bad answer" };
+        }
         // (Inferno-only: the map's header is worldmapv3/ioheader (services/maproom/v3/ioMr3.ts): its size, the home, and
         // Map Room 3's own bookmarks, kept apart from Map Room 2's)
         if (GLOBAL.INFERNO_ONLY && serverData) {
             if (serverData.error && serverData.error !== 0) {
+                // (#2: asked again first; the refusal said only once no tries are left)
+                if (this.ioRetryHeader()) {
+                    return;
+                }
                 GLOBAL.Message(as3.str(serverData.error));
+            } else {
+                MapRoom3.ioBookmarksLoaded = true;
             }
             // (#187: a map made from the kept copy already)
             if (this.ioCachedOpen && !(serverData.error && serverData.error !== 0) && this.ioHeaderBehindCache(serverData)) {
                 return;
             }
             this.m_CurrentBookmarkData = serverData.io_bookmarks || {};
-            MapRoom3.ioWorld = String(serverData.world || "");
+            MapRoom3.ioSetWorld(String(serverData.world || ""));
             MapRoom3.ioRules = serverData.io_rules || null;
         }
         this.m_MapRoom3Data = new MapRoom3Data(serverData);
@@ -188,6 +258,10 @@ export class MapRoom3 extends ASObject implements IMapRoom {
     }
 
     public OnHeightMapLoadFailed(param1: Event): void {
+        // (Inferno-only, #2: asked again first)
+        if (this.ioRetryHeader()) {
+            return;
+        }
         // (#187: a map made from the kept copy already: it stays as it is)
         if (GLOBAL.INFERNO_ONLY && this.ioCachedOpen && this.m_MapRoom3Data) {
             return;
@@ -197,6 +271,9 @@ export class MapRoom3 extends ASObject implements IMapRoom {
     }
 
     public Setup(): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            IoQuests.once("map_open"); // (19 December, #47: the map opened counts, as Map Room 2's)
+        }
         if (this.m_MapRoom3Data != null) {
             this.m_MapRoom3Data.LoadInitialCellData(this.m_LastCenterPoint);
         }
@@ -255,6 +332,25 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             };
             setTimeout(tryEnter, 250);
         }
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.ioAttackAt) {
+            let atk: Point = MapRoom3.ioAttackAt;
+            MapRoom3.ioAttackAt = null;
+            let until2: number = Date.now() + 10000;
+            let tryAttack = (): void => {
+                if (!this.m_Open || this.m_MapRoom3Data == null) {
+                    return;
+                }
+                let cell: MapRoom3Cell = this.m_MapRoom3Data.GetMapRoom3Cell(atk.x | 0, atk.y | 0);
+                if (cell && cell.isDataLoaded) {
+                    UI_VISITOR.ioAttackMr3Cell(cell);
+                    return;
+                }
+                if (Date.now() < until2) {
+                    setTimeout(tryAttack, 250);
+                }
+            };
+            setTimeout(tryAttack, 400);
+        }
         MapRoom3.m_MapRoom3Window.Init(this.m_LastCenterPoint);
         // (Inferno-only, admintester's #187: opened from the kept copy: its answers asked for again now, behind it)
         if (GLOBAL.INFERNO_ONLY) {
@@ -281,11 +377,11 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             // (unless it was never dismissed)": it showed every time the game started, its "seen" kept with the yard's
             // next save, but none is sent while the map is open and the yard loaded after it hadn't it: now kept by
             // the server when it is closed (worldmapv3/iointro), and never kept if it isn't)
-            let msg: MESSAGE = GLOBAL.Message(KEYS.Get("io_mr3_intro"));
-            msg.ioOnHide = (): void => {
+            // (19 December, the pre-launch list's #20: the help's pages, not one paragraph; seen once closed)
+            IoMr3Help.Show(0, (): void => {
                 GLOBAL.StatSet("io_mr3_intro", 1, false);
                 new URLLoaderApi().load(MapRoomManager.instance.mapRoom3URL + "iointro", [], (): void => {}, (): void => {});
-            };
+            });
         }
     }
 

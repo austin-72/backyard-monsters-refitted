@@ -30,7 +30,7 @@ import { endMySessions, mySessions } from "./controllers/auth/accountSessions.js
 import { casinoEnabled } from "./config/CasinoConfig.js";
 import { casinoOneAtATime } from "./middleware/casinoQueue.js";
 import { chatPoll } from "./chat/chatHttpBridge.js";
-import { adminApiLimiter, adminSignInLimiter, chatPollAddressLimiter, chatPollLimiter, forgotPasswordLimiter } from "./middleware/rateLimiters.js";
+import { adminApiLimiter, adminSignInLimiter, chatPollAddressLimiter, chatPollLimiter, forgotPasswordLimiter, mr3MinimapLimiter, mr3FindLimiter, mr3ArtLimiter, mr3PriceLimiter, mr3HeaderLimiter, mr3ReadLimiter } from "./middleware/rateLimiters.js";
 import Router from "@koa/router";
 
 import { logRequest } from "./middleware/logRequest.js";
@@ -72,7 +72,7 @@ import {
 import { Status } from "./enums/StatusCodes.js";
 import { alliancesEnabled, infernoOnlyConfig, mapRoom3Enabled } from "./config/InfernoOnlyConfig.js";
 import { requireMr3 } from "./services/maproom/v3/ioMr3.js";
-import { ioMr3ArmyCtl, ioMr3ArtCtl, ioMr3HeldCtl, ioMr3IntroCtl, ioMr3RepairCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl } from "./controllers/maproom/v3/ioMr3.js";
+import { ioMr3ArmyCtl, ioMr3ArtCtl, ioMr3HeldCtl, ioMr3IntroCtl, ioMr3RepairCtl, ioMr3AbandonCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl, ioMr3CanAttackCtl } from "./controllers/maproom/v3/ioMr3.js";
 import { permissionErr } from "./errors/errors.js";
 
 import { init } from "./controllers/init.js";
@@ -133,7 +133,7 @@ import { saveBookmarks } from "./controllers/maproom/v2/saveBookmarks.js";
 
 import { initialPlayerCellData } from "./controllers/maproom/v3/initialPlayerCellData.js";
 import { getMapRoomCells } from "./controllers/maproom/v3/getCells.js";
-import { relocate } from "./controllers/maproom/v3/relocate.js";
+import { relocate, ioMr3MoveInfoCtl } from "./controllers/maproom/v3/relocate.js";
 import { getFriendInfo } from "./controllers/maproom/v3/getFriendInfo.js";
 
 import { getMessageTargets } from "./controllers/mail/getMessageTargets.js";
@@ -463,34 +463,37 @@ router.use("/worldmapv3", async (_ctx, next) => {
   await next();
 });
 
-router.get("/worldmapv3/ioheader", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3Header);
-router.post("/worldmapv3/ioheader", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3Header);
-router.post("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, initialPlayerCellData);
-router.get("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, initialPlayerCellData);
+router.get("/worldmapv3/ioheader", verifyUserAuth, verifyAccountStatus, requireMr3, mr3HeaderLimiter, ioMr3Header);
+router.post("/worldmapv3/ioheader", verifyUserAuth, verifyAccountStatus, requireMr3, mr3HeaderLimiter, ioMr3Header);
+router.post("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMr3, mr3HeaderLimiter, logRequest, initialPlayerCellData);
+router.get("/worldmapv3/initworldmap", verifyUserAuth, verifyAccountStatus, requireMr3, mr3HeaderLimiter, logRequest, initialPlayerCellData);
 router.post("/worldmapv3/getcells", verifyUserAuth, verifyAccountStatus, requireMr3, getCellsLimiter, logRequest, getMapRoomCells);
 router.get("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
 router.post("/worldmapv3/relocate", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, relocate);
-router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3PriceCtl);
+router.post("/worldmapv3/iomoveinfo", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3MoveInfoCtl);
+router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, mr3PriceLimiter, ioMr3PriceCtl);
+router.post("/worldmapv3/iocanattack", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3CanAttackCtl);
 router.post("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
 router.get("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArmyCtl);
 // (16 December evening, bug report #116: Map Room 1's attacks take the same army: the main yard's housed monsters)
 router.post("/worldmapv2/ioarmy", verifyUserAuth, verifyAccountStatus, ioMr3ArmyCtl);
 router.get("/worldmapv2/ioarmy", verifyUserAuth, verifyAccountStatus, ioMr3ArmyCtl);
 router.post("/worldmapv3/iobookmarks", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3BookmarksCtl);
-router.get("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3MinimapCtl);
-router.get("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3FindCtl);
-router.post("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3FindCtl);
-router.post("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3MinimapCtl);
+router.get("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, mr3MinimapLimiter, ioMr3MinimapCtl);
+router.get("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, mr3FindLimiter, ioMr3FindCtl);
+router.post("/worldmapv3/iofind", verifyUserAuth, verifyAccountStatus, requireMr3, mr3FindLimiter, ioMr3FindCtl);
+router.post("/worldmapv3/iominimap", verifyUserAuth, verifyAccountStatus, requireMr3, mr3MinimapLimiter, ioMr3MinimapCtl);
 // (17 December: a place's buildings, for the game to load their pictures while its card is read)
-router.post("/worldmapv3/ioart", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3ArtCtl);
+router.post("/worldmapv3/ioart", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ArtLimiter, ioMr3ArtCtl);
 // (17 December: one's own Map Room 3 place repaired: services/maproom/v3/mr3Repair.ts)
 router.post("/worldmapv3/iorepair", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3RepairCtl);
+router.post("/worldmapv3/ioabandon", verifyUserAuth, verifyAccountStatus, requireMr3, logRequest, ioMr3AbandonCtl);
 // (17 December, admintester's #157: Map Room 3's welcome closed, so it isn't shown again)
 router.post("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3IntroCtl);
 router.get("/worldmapv3/iointro", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3IntroCtl);
 // (17 December, admintester's #161: the strongholds and defenders held, for their lists by the Outposts counter)
-router.get("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3HeldCtl);
-router.post("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, ioMr3HeldCtl);
+router.get("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3HeldCtl);
+router.post("/worldmapv3/ioheld", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3HeldCtl);
 router.get("/worldmapv3/getfriendinfo", verifyUserAuth, verifyAccountStatus, requireMr3, getFriendInfo);
 router.get("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
 router.post("/worldmapv3/setmapversion", verifyUserAuth, verifyAccountStatus, logRequest, setMapVersion);
