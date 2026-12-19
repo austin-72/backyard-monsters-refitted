@@ -1164,13 +1164,14 @@ export class BasePlannerPopup extends Sprite {
         let out: any[] = [];
         let node: PlannerNode = null;
         for (node of (this._plannerTemplate.displayData ?? [])) {
-            if (node.category != PlannerNode.TYPE_DECORATION) {
+            // (#222: a Map Room 3 place's heart isn't any layout's to place)
+            if (node.category != PlannerNode.TYPE_DECORATION && !IoTd.ioMr3HeartLocked(node.type)) {
                 out.push(node);
             }
         }
         if (!placedOnly) {
             for (node of (this._plannerTemplate.inventoryData ?? [])) {
-                if (node.category != PlannerNode.TYPE_DECORATION) {
+                if (node.category != PlannerNode.TYPE_DECORATION && !IoTd.ioMr3HeartLocked(node.type)) {
                     out.push(node);
                 }
             }
@@ -1308,6 +1309,11 @@ export class BasePlannerPopup extends Sprite {
         if (!rows || !rows.length || !this.designView) {
             return;
         }
+        // (#222: a Map Room 3 place's heart stays where it stands: the layout's place for it is left out)
+        rows = rows.filter((r: any): boolean => !(as3.is(r, Array) && IoTd.ioMr3HeartLocked(r[0])));
+        if (!rows.length) {
+            return;
+        }
         // a layout with buildings that overlap, or past the edge of this yard, isn't taken at all
         let refused: string = this.ioCheckLayout(rows);
         if (refused) {
@@ -1365,7 +1371,7 @@ export class BasePlannerPopup extends Sprite {
         for (node of (display ?? [])) {
             if (used.get(node)) {
                 keep.push(node);
-            } else if (this.ioOverlapsAny(node, taken)) {
+            } else if (!IoTd.plannerLocked(node) && this.ioOverlapsAny(node, taken)) {
                 node.store();
                 inventory.push(node);
                 stored++;
@@ -1403,7 +1409,7 @@ export class BasePlannerPopup extends Sprite {
             let moved: int = 0;
             for (let w: int = (wrong.length - 1) | 0; w >= 0; w--) {
                 node = as3.cast(wrong[w], PlannerNode);
-                if (taken.indexOf(node) < 0 && wrongBefore.indexOf(node) >= 0) {
+                if (taken.indexOf(node) < 0 && wrongBefore.indexOf(node) >= 0 || IoTd.plannerLocked(node)) {
                     continue;
                 }
                 if (pass > 0 || taken.indexOf(node) < 0) {

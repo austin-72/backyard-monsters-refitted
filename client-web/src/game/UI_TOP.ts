@@ -1291,6 +1291,8 @@ export class UI_TOP extends UI_TOP_CLIP {
      * places of that kind and level (BasePlanner.ioMr3Place).
      */
     private ioMakePlanButton(): MovieClip {
+        // (#223: drawn as the round buttons above it are (the Gauntlet's): a picture in the forged ring, lit when pointed
+        // at; its tip from ButtonInfoShow, beside it as theirs are)
         let C: number = 20.75;
         let b: MovieClip = new MovieClip();
         b.name = "ioPlanBtn";
@@ -1298,42 +1300,44 @@ export class UI_TOP extends UI_TOP_CLIP {
         b.mouseChildren = false;
         let hit: Shape = new Shape();
         hit.graphics.beginFill(16777215, 0);
-        hit.graphics.drawCircle(C, C, 27);
+        hit.graphics.drawCircle(C, C, 31);
         hit.graphics.endFill();
         b.addChild(hit);
         b.graphics.lineStyle(3, 0x6B4A1E, 1);
-        b.graphics.beginFill(0xF3E2B3, 1);
-        b.graphics.drawCircle(C, C, 23);
+        b.graphics.beginFill(0x3A2A1A, 1);
+        b.graphics.drawCircle(C, C, 25);
         b.graphics.endFill();
         let picture: Sprite = new Sprite();
         let round: Shape = new Shape();
         round.graphics.beginFill(16711680, 1);
-        round.graphics.drawCircle(C, C, 20);
+        round.graphics.drawCircle(C, C, 21);
         round.graphics.endFill();
+        let back: Shape = new Shape();
+        back.graphics.beginFill(0xE9D8A6, 1);
+        back.graphics.drawCircle(C, C, 21);
+        back.graphics.endFill();
+        picture.addChild(back);
         b.addChild(picture);
         b.addChild(round);
         picture.mask = round;
         ImageCache.GetImageWithCallBack("buildingthumbs/10.png", (key: string, bmd: BitmapData, args: any[] = null): void => {
             let image: Bitmap = new Bitmap(bmd);
             image.smoothing = true;
-            let k: number = 46 / Math.max(1, bmd.width, bmd.height);
+            let k: number = 50 / Math.max(1, bmd.width, bmd.height);
             image.width = bmd.width * k;
             image.height = bmd.height * k;
             image.x = C - image.width / 2;
-            image.y = C - image.height / 2 + 1;
+            image.y = C - image.height / 2 + 2;
             picture.addChild(image);
         });
+        UI_TOP.ioRingArt(b, C, false);
         b.visible = false;
         b.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
-            UI_WORKERS.PopupHide();
+            this.ButtonInfoHide(null);
             PLANNER.Show();
         });
-        b.addEventListener(MouseEvent.MOUSE_OVER, (e: MouseEvent): void => {
-            UI_WORKERS.ioShowTip(b, KEYS.Get("io_mr3_planner_tip", { "v1": BasePlanner.ioMr3KindName() }));
-        });
-        b.addEventListener(MouseEvent.MOUSE_OUT, (e: MouseEvent): void => {
-            UI_WORKERS.PopupHide();
-        });
+        b.addEventListener(MouseEvent.MOUSE_OVER, as3.bind(this, this.ButtonInfoShow));
+        b.addEventListener(MouseEvent.MOUSE_OUT, as3.bind(this, this.ButtonInfoHide));
         IoWin.longPress(b);
         this.mc.addChild(b);
         this._ioPlanBtn = b;
@@ -3183,6 +3187,9 @@ export class UI_TOP extends UI_TOP_CLIP {
                 break;
             case "bInbox":
                 _loc4_ = KEYS.Get("pop_mailbox");
+                break;
+            case "ioPlanBtn":
+                _loc4_ = KEYS.Get("io_mr3_planner_tip", { "v1": BasePlanner.ioMr3KindName() });
                 break;
             case "ioGauntlet":
                 _loc4_ = UI_TOP.ioGauntletTip();

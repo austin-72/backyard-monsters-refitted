@@ -610,7 +610,18 @@ export class IoTd extends ASObject {
      * In the planner: the arena's own walls and the Hall stay where they are. The run's walls and its towers
      * move (towers since 7 October, the user's); see plannerKept for what may be stored.
      */
+    /**
+     * Inferno-only (19 December, admintester's #222): in one's own Map Room 3 place, its heart (the Stronghold, the
+     * Resource Outpost, the Defender) stays where it is: the Yard Planner can't move it, store it or clear it.
+     */
+    public static ioMr3HeartLocked(type: any): boolean {
+        return GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 && BASE.isOutpost && BASE.ioMr3HeartType(type);
+    }
+
     public static plannerLocked(node: PlannerNode): boolean {
+        if (node && IoTd.ioMr3HeartLocked(node.type)) {
+            return true;
+        }
         if (!IoTd.on || !node) {
             return false;
         }
@@ -622,7 +633,7 @@ export class IoTd extends ASObject {
 
     /** In the planner: what can't be put into storage (or cleared): what is locked, and the towers (sold from their panel). */
     public static plannerKept(node: PlannerNode): boolean {
-        return Boolean(IoTd.on && node && (IoTd.plannerLocked(node) || IoTd.isTowerType(node.type)));
+        return Boolean(node && IoTd.ioMr3HeartLocked(node.type)) || Boolean(IoTd.on && node && (IoTd.plannerLocked(node) || IoTd.isTowerType(node.type)));
     }
 
     /** The planner opens only between waves. */

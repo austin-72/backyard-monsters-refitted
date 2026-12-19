@@ -100,6 +100,21 @@
           "area": "Interface",
           "title": "Map Room 1's list arrow",
           "text": "The next-page arrow in Map Room 1's player list no longer has a pale square around it covering the buttons."
+        },
+        {
+          "area": "Map",
+          "title": "Map Room 3 places' hearts stay put",
+          "text": "In the Yard Planner, a stronghold's, resource outpost's or defender's own building can't be moved, stored or cleared, and loading a layout never moves it."
+        },
+        {
+          "area": "Map",
+          "title": "Yard Planner button",
+          "text": "The Yard Planner button in your Map Room 3 places matches the buttons above it, and its tip shows beside it."
+        },
+        {
+          "area": "Map",
+          "title": "Map Room 3 yard grounds",
+          "text": "Yards opened from Map Room 3 stand on the ground of their cell there: ember crust, bone fields, black rock, cracked basalt or the lava fields."
         }
       ]
     },

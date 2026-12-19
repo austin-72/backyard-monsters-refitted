@@ -502,6 +502,33 @@ export class BASE extends ASObject {
     public static ioFromMr3: boolean = false;
     /** Inferno-only (#219/#220): the loaded yard's kind of Map Room 3 place (102 resource outpost, 103 stronghold, 104 defender), 0 otherwise. */
     public static ioMr3Kind: int = 0;
+    /** Inferno-only (#224): the altitude of the Map Room 3 cell the yard was loaded from (-1: not from Map Room 3). */
+    public static ioMr3CellHeight: int = -1;
+
+    /**
+     * Inferno-only (19 December, admintester's #224, "the background of yards should depend on what they are on top of
+     * in the mr3 map"): the yard ground for a Map Room 3 cell's altitude, as the map draws it: open ground the lava
+     * fields, ember patches Ember Crust, bone fields Bone Field / Bone Wastes, boulders Black Rock, obsidian Cracked
+     * Basalt.
+     */
+    public static ioMr3Ground(h: int): string {
+        if (h < 32) {
+            return "lava";
+        }
+        if (h < 50) {
+            return "hell_land1";
+        }
+        if (h < 55) {
+            return "hell_sand1";
+        }
+        if (h < 60) {
+            return "hell_sand2";
+        }
+        if (h < 70) {
+            return "hell_land5";
+        }
+        return "hell_land6";
+    }
 
     /** Inferno-only (16 December evening): what the last attack from Map Room 3 took, { type, data } (the save's takeover). */
     public static ioMr3Taken: any = null;
@@ -545,6 +572,8 @@ export class BASE extends ASObject {
             }
             // (known now, before the yard's buttons are made (GLOBAL.Setup, before the request): UI_VISITOR)
             BASE.ioFromMr3 = fromMr3;
+            // (#224: the Map Room 3 cell's altitude, for the ground the yard stands on)
+            BASE.ioMr3CellHeight = fromMr3 ? (GLOBAL._currentCell as MapRoom3Cell).cellHeight | 0 : -1;
             if (fromMr3) {
                 BASE.ioMr3Next = true;
                 // (18 December, the user's "Make them buildable", and admintester's #194, "while in an MR3 outpost, show the
@@ -1003,6 +1032,11 @@ export class BASE extends ASObject {
             // Inferno-only (10 October): a main yard stands on the ground its owner chose in the D.A.V.E. Club
             if (GLOBAL.INFERNO_ONLY && BASE.isMainYardOrInfernoMainYard && !BASE.isOutpost && IoTerrainPopup.ground()) {
                 terrainType = IoTerrainPopup.ground();
+            }
+            // (#224: a yard opened from Map Room 3 (a place, a tribe's yard, a player's home there) stands on the ground of
+            // its cell there; not a replay, whose ground is its own)
+            if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 && BASE.ioMr3CellHeight >= 0 && !ioReplayed) {
+                terrainType = BASE.ioMr3Ground(BASE.ioMr3CellHeight);
             }
             // Hell Freezes Over: from Day 3 until the curse breaks, the player's main yard is frozen over
             if (IoHfo.frozenGround()) {
@@ -5649,6 +5683,10 @@ export class BASE extends ASObject {
             let twice: any[] = [];
             for (_loc3_ of (param1.nodes ?? [])) {
                 _loc5_ = BASE.getBuildingFromNode(_loc3_);
+                // (#222: a Map Room 3 place's heart is never moved by a plan)
+                if (_loc5_ && IoTd.ioMr3HeartLocked(_loc5_._type)) {
+                    continue;
+                }
                 if (_loc5_) {
                     if (claimed.get(_loc5_)) {
                         twice.push("type " + _loc5_._type + " #" + _loc5_._id + " at " + _loc3_.x + "," + _loc3_.y + " (first at " + claimed.get(_loc5_) + ")");

@@ -97,6 +97,12 @@ export class PlannerTemplate extends ASObject {
                 _loc2_.push(_loc6_);
             } else {
                 _loc8_ = new PlannerNode(_loc7_, _loc6_.x, _loc6_.y);
+                // (#222: a Map Room 3 place's heart stays where it stands, whatever the layout says)
+                if (IoTd.ioMr3HeartLocked(_loc7_._type)) {
+                    let at: Point = GRID.FromISO(_loc7_.x, _loc7_.y);
+                    _loc8_.x = at.x;
+                    _loc8_.y = at.y;
+                }
                 this.displayData.push(_loc8_);
             }
             _loc3_++;
@@ -104,7 +110,7 @@ export class PlannerTemplate extends ASObject {
         let _loc4_: Vector<PlannerNode> = this.getNodesFromUnusedBuildings(param1);
         _loc3_ = 0;
         while (_loc3_ < _loc4_.length) {
-            if ((_loc9_ = as3.vget(_loc4_, _loc3_)).category == "misc") {
+            if ((_loc9_ = as3.vget(_loc4_, _loc3_)).category == "misc" || _loc9_.building && IoTd.ioMr3HeartLocked(_loc9_.building._type)) {
                 _loc10_ = GRID.FromISO(_loc9_.building.x, _loc9_.building.y);
                 _loc9_.x = _loc10_.x;
                 _loc9_.y = _loc10_.y;
@@ -216,7 +222,8 @@ export class PlannerTemplate extends ASObject {
 
                     _loc7_ = 0;
                     while (_loc7_ < _loc6_) {
-                        (_loc8_ = {}).t = _loc5_;
+                        _loc8_ = {};
+                        _loc8_.t = _loc5_;
                         _loc8_.x = 0;
                         _loc8_.y = 0;
                         _loc8_.id = PlannerTemplate._DECORATION_ID;
