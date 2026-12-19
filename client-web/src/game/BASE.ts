@@ -1033,9 +1033,10 @@ export class BASE extends ASObject {
             if (GLOBAL.INFERNO_ONLY && BASE.isMainYardOrInfernoMainYard && !BASE.isOutpost && IoTerrainPopup.ground()) {
                 terrainType = IoTerrainPopup.ground();
             }
-            // (#224: a yard opened from Map Room 3 (a place, a tribe's yard, a player's home there) stands on the ground of
-            // its cell there; not a replay, whose ground is its own)
-            if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 && BASE.ioMr3CellHeight >= 0 && !ioReplayed) {
+            // (#224: a yard opened from Map Room 3 (a place, a tribe's yard) stands on the ground of its cell there; not a
+            // replay, whose ground is its own. 19 December, the user's: not a player's yard either: its ground is the one
+            // its owner set)
+            if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3 && BASE.ioMr3CellHeight >= 0 && !ioReplayed && !BASE.isMainYardOrInfernoMainYard) {
                 terrainType = BASE.ioMr3Ground(BASE.ioMr3CellHeight);
             }
             // Hell Freezes Over: from Day 3 until the curse breaks, the player's main yard is frozen over
