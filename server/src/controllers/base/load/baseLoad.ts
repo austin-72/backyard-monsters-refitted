@@ -21,7 +21,7 @@ import { ATTACK_MODES, BaseMode, BaseType } from "../../../enums/Base.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
 import { WORLD_SIZE } from "../../../config/MapRoom2Config.js";
-import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, DEFENDER_TOWER_BONUS, DEFENDER_ATTACK_BONUS, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
+import { RESOURCE_PRODUCTION_RATES, RESOURCE_CAPACITIES, defenderTowerBonus, DEFENDER_ATTACK_BONUS, STRONGHOLD_BONUSES, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { getDefenderCoords, isDefensiveStructure } from "../../../services/maproom/v3/getDefenderCoords.js";
 import { mr3WildGen } from "../../../services/maproom/v3/mr3Wild.js";
@@ -571,7 +571,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   }
 
   if (defendersHeld > 0) {
-    (response as Record<string, unknown>).io_mr3_defenders = { count: defendersHeld, towers: defendersHeld * DEFENDER_TOWER_BONUS, wild: defendersWild ? 1 : 0 };
+    (response as Record<string, unknown>).io_mr3_defenders = { count: defendersHeld, towers: defenderTowerBonus(defendersHeld), wild: defendersWild ? 1 : 0 };
   }
 
   // Inferno-only Map Room 3: the owner's resource cells' production banked, and their storage, for the game (the user's

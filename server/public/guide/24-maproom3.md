@@ -129,10 +129,10 @@ The bonus doesn't add up: where two of your strongholds reach the same place, th
 
 Each resource outpost and stronghold has 3 defenders around it, and whoever holds them decides how hard the place is to take.
 
-- **Hold a place and its defenders:** each defender you hold beside it gives that place's towers **+100% damage**, up to **+300%** with all 3. Defenders still in the wild guard a wild place the same way.
+- **Hold a place and its defenders:** the defenders you hold beside it make that place's towers stronger: **+25% damage** with one, **+75%** with two and **+150%** with all 3, so the full set counts most. Defenders still in the wild guard a wild place the same way.
 - **Take another player's defenders:** each of them you hold gives your monsters **+10% damage** when you attack the place they surround, up to **+30%** with all 3. Their holder also loses those defenders' tower bonus.
 
-So before attacking a well-guarded place, take its defenders first: its towers get weaker and your monsters hit harder. A place's card shows its towers' bonus with how many of its 3 defenders back it ("+300% tower damage (3/3 defenders)"), and your monsters' bonus there when some of them are yours ("+20% monster damage").
+So before attacking a well-guarded place, take its defenders first: its towers get weaker and your monsters hit harder. A place's card shows its towers' bonus with how many of its 3 defenders back it ("+150% tower damage (3/3 defenders)"), and your monsters' bonus there when some of them are yours ("+20% monster damage").
 
 ## Moving your home {#mr3-relocate}
 

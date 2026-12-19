@@ -309,7 +309,7 @@ export class MapRoom3CellMouseover extends Sprite {
                 if (!c.isDestroyed && (c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.PLAYER)) {
                     let guards: int = c.ioDefendersGuarding();
                     if (guards > 0) {
-                        lines.push(col("tower", KEYS.Get("io_mr3_card_defense", { "v1": guards * 100, "v2": guards })));
+                        lines.push(col("tower", KEYS.Get("io_mr3_card_defense", { "v1": MapRoom3CellMouseover.ioDefenseFor(guards), "v2": guards })));
                     }
                 }
             } else if (key == "bonus") {
@@ -432,7 +432,7 @@ export class MapRoom3CellMouseover extends Sprite {
         if (c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.PLAYER) {
             let guards: int = c.ioDefendersGuarding();
             if (guards > 0) {
-                bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_defense", { "v1": guards * 100, "v2": guards }) + "</font>");
+                bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_defense", { "v1": MapRoom3CellMouseover.ioDefenseFor(guards), "v2": guards }) + "</font>");
             }
         }
         // (loop 5: a defender says what it's for; and is taken at 90% too: baseSave's isMR3Structure)
@@ -864,6 +864,15 @@ export class MapRoom3CellMouseover extends Sprite {
         if (GLOBAL.INFERNO_ONLY && this.ioPanel) {
             this.ioLayoutCard();
         }
+    }
+
+    /**
+     * Inferno-only (19 December, the user's "25/50/75 it is"): what a place's towers get (%) from 0 to 3 of its defenders:
+     * +25%, +75%, +150% (the server's DEFENDER_TOWER_BONUSES, config/MapRoom3Config.ts, which the attack really gets).
+     */
+    public static ioDefenseFor(defenders: int): int {
+        let table: int[] = [0, 25, 75, 150];
+        return table[Math.max(0, Math.min(3, defenders | 0))] | 0;
     }
 
     /** (#47) Relocate for one's own home, Abandon for one's own resource outpost, stronghold or defender; else null. */

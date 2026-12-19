@@ -160,6 +160,15 @@ export const TRIBE_REGEN_TIME = 3 * 24 * 60 * 60 * 1000;
 export const DEFENDER_TOWER_BONUS = 100;
 
 /**
+ * Inferno-only (19 December, the user's "25/50/75 it is": "Goal is 2.5x damage but to reward having all three more
+ * than just one"): what the towers get (%) for 0, 1, 2 and 3 defenders: +25% for the first, +50% more for the second,
+ * +75% more for the third (+150% in all, 2.5x). Replaces DEFENDER_TOWER_BONUS's flat +100% each (+300%, 4x). The game's
+ * card says the same (MapRoom3CellMouseover.ioDefenseFor).
+ */
+export const DEFENDER_TOWER_BONUSES = [0, 25, 75, 150];
+export const defenderTowerBonus = (defenders: number) => DEFENDER_TOWER_BONUSES[Math.max(0, Math.min(3, Math.floor(defenders) || 0))];
+
+/**
  * Inferno-only (18 December, the user's "if you take the defenders around a stronghold or resource outpost you gain
  * additional damage bonus to that stronghold or resource outpost: 1 defender: +10%, 2: +20%, 3: +30%"): each defender
  * round an attacked resource outpost or stronghold that the attacker holds adds this much (%) to the attacker's
