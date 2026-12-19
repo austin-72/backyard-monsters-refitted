@@ -883,7 +883,7 @@ export class MapRoom3CellMouseover extends Sprite {
                 this.ioMoveButton.name = "ioMr3Move";
                 this.ioMoveButton.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
                     e.stopPropagation();
-                    IoRelocate.Ask3();
+                    IoRelocate.Ask3(true);
                 });
             }
             return this.ioMoveButton;

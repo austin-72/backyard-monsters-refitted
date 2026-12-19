@@ -416,6 +416,10 @@ export class BASE extends ASObject {
         GLOBAL._layerWindows.mouseEnabled = false;
         GLOBAL._layerMessages.mouseEnabled = false;
         GLOBAL._layerTop.mouseEnabled = false;
+        // (Inferno-only, admintester's #210: a cover over the home yard's loading on the way back to Map Room 3, kept)
+        if (GLOBAL.INFERNO_ONLY) {
+            MapRoomManager.ioReattachCover();
+        }
         let _loc1_: Vector<any> = InstanceManager.getInstancesByClass(BFOUNDATION);
         while (_loc1_.length) {
             (as3.as(as3.vget(_loc1_, 0), BFOUNDATION)).clear();

@@ -513,7 +513,8 @@ export class IoDevil {
             return;
         }
         IoDevil._offerShown = Number(s.offerAt);
-        IoDevilWindow.Show();
+        // (19 December, admintester's #216: the book no longer forced open at sign-in (it opened slowly and held the
+        // player for seconds): the pill says "Contract Available" (pill) and opens it)
     }
 
     /** The waiting offer's contracts (ids), or []. */
@@ -615,8 +616,10 @@ export class IoDevil {
                 }
             }
         }
+        // (admintester's #216: a contract on offer: the pill says so, over the ones in force, and opens the offer)
+        let offering: boolean = on && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && IoDevil.offer().length > 0 && IoDevil.ownMainBuild() && !GLOBAL.ioDesignMode();
         let top: any = UI2._top;
-        if (!live.length || !top) {
+        if ((!live.length && !offering) || !top) {
             if (IoDevil._pill && IoDevil._pill.parent) {
                 IoDevil._pill.parent.removeChild(IoDevil._pill);
             }
@@ -632,7 +635,11 @@ export class IoDevil {
             t.height = 18;
             p.addChild(t);
             p.addEventListener(MouseEvent.CLICK, (ev: MouseEvent): void => {
-                IoDevilWindow.ShowLedger();
+                if (IoDevil.offer().length > 0 && IoDevil.ownMainBuild()) {
+                    IoDevilWindow.Show();
+                } else {
+                    IoDevilWindow.ShowLedger();
+                }
             });
             IoDevil._pill = p;
         }
@@ -646,7 +653,7 @@ export class IoDevil {
                 ends = until | 0;
             }
         }
-        let text: string = live.length == 1 ? KEYS.Get("io_dv_pill", { "v1": KEYS.Get("io_dv_name_" + live[0].id), "v2": GLOBAL.ioDuration(ends - now) }) : KEYS.Get("io_dv_pill_many", { "v1": live.length, "v2": GLOBAL.ioDuration(ends - now) });
+        let text: string = offering ? KEYS.Get("io_dv_pill_offer") : live.length == 1 ? KEYS.Get("io_dv_pill", { "v1": KEYS.Get("io_dv_name_" + live[0].id), "v2": GLOBAL.ioDuration(ends - now) }) : KEYS.Get("io_dv_pill_many", { "v1": live.length, "v2": GLOBAL.ioDuration(ends - now) });
         let t: TextField = as3.as(IoDevil._pill.getChildByName("t"), TextField);
         if (t.text != text) {
             t.text = text;

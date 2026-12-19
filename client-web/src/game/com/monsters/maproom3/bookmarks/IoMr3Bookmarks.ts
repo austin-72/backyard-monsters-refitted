@@ -35,7 +35,8 @@ export class IoMr3Bookmarks {
         }
         let shown: int = Math.max(1, Math.min(IoMr3Bookmarks.ROWS, list.length)) | 0;
         let h: int = (54 + 30 + shown * IoMr3Bookmarks.ROW_H + 50) | 0;
-        let win: any = IoWin.openPanel("ioMr3Bookmarks", IoMr3Bookmarks.W, h, KEYS.Get("io_mr3_bm_title", { "v1": list.length, "v2": BookmarksManager.maxCustom }));
+        // (admintester's #215, "remove the 1 of 500 text": the title alone)
+        let win: any = IoWin.openPanel("ioMr3Bookmarks", IoMr3Bookmarks.W, h, KEYS.Get("mr3_bookmarks_popup_title"));
         IoMr3Bookmarks.s_win = win;
         let mc: MovieClip = win.mc;
         let left: int = (win.left + 18) | 0;
@@ -64,11 +65,6 @@ export class IoMr3Bookmarks {
                 none.height = 40;
                 none.y = 6;
                 pane.content.addChild(none);
-            }
-            // (the overnight hunt: the title's count follows the list as bookmarks are removed)
-            let tt: any = mc.getChildByName("ioMr3BookmarksTitle");
-            if (tt) {
-                tt.text = KEYS.Get("io_mr3_bm_title", { "v1": list.length, "v2": BookmarksManager.maxCustom });
             }
             let rows: Bookmark[] = IoMr3Bookmarks.sorted(list);
             for (let i: int = 0; i < rows.length; i++) {

@@ -1,4 +1,5 @@
 import * as as3 from "as3";
+import { Sprite } from "flash/display";
 import { ASObject, Vector, int } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { Dictionary } from "flash/utils";
@@ -112,6 +113,8 @@ export class MapRoomManager extends ASObject {
         MapRoom3Data.ioCacheDrop();
         GLOBAL._currentCell = null;
         BASE.ioFromMr3 = false;
+        // (#210: and the home yard's loading out of sight, as for an attack's Back to the map)
+        MapRoomManager.ioShowCover();
         this.ioOpenMr3WhenHome = true;
         BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
     }
@@ -246,6 +249,61 @@ export class MapRoomManager extends ASObject {
      * Inferno-only (QoL #677): Open Map from a yard you were looking at: the map, with that yard's window open
      * again (its Attack, Take over, Message), not the map alone.
      */
+    /**
+     * Inferno-only (admintester's #210, "back to map button opens your yard first before the map, it should just open
+     * the map (same for some other buttons too)"): from a yard that came from Map Room 3 (an attack's end, its Back to
+     * the map, Enter it, Attack again; a place taken), Map Room 3 straight over it, as Map Room 2's attacks do; the
+     * home yard first only when it doesn't open so.
+     */
+    public ioBackToMr3(): void {
+        // (Map Room 3 opened straight over the attacked yard kept that attack's bars on screen (its "destroyed" bar, its
+        // monsters, its loot for resources): the home yard is still loaded under it, as the map's own rules need, but
+        // out of sight: the map's ground covers the screen until Map Room 3 is up (ioHideCover, MapRoom3))
+        MapRoomManager.ioShowCover();
+        this.ioOpenMr3WhenHome = true;
+        BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+    }
+
+    private static _ioCover: Sprite = null;
+
+    /** (#210) the screen covered in the map's ground colour (under the "please wait"), at most 20 seconds. */
+    public static ioShowCover(): void {
+        MapRoomManager.ioHideCover();
+        let c: Sprite = new Sprite();
+        c.name = "ioMr3Cover";
+        c.graphics.beginFill(0x2A140C, 1);
+        c.graphics.drawRect(-4000, -4000, 12000, 12000);
+        c.graphics.endFill();
+        c.mouseEnabled = true;
+        // (on the top layer, under what is there (the "please wait"): the yard's loading clears the UI layer)
+        GLOBAL._layerTop.addChildAt(c, 0);
+        MapRoomManager._ioCover = c;
+        setTimeout((): void => {
+            if (MapRoomManager._ioCover === c) {
+                MapRoomManager.ioHideCover();
+            }
+        }, 20000);
+    }
+
+    /** (#210) the cover put back on the new top layer when the yard's layers are made again (BASE.Cleanup). */
+    public static ioReattachCover(): void {
+        let c: Sprite = MapRoomManager._ioCover;
+        if (c && c.parent !== GLOBAL._layerTop) {
+            if (c.parent) {
+                c.parent.removeChild(c);
+            }
+            GLOBAL._layerTop.addChildAt(c, 0);
+        }
+    }
+
+    public static ioHideCover(): void {
+        let c: Sprite = MapRoomManager._ioCover;
+        MapRoomManager._ioCover = null;
+        if (c && c.parent) {
+            c.parent.removeChild(c);
+        }
+    }
+
     public ioSetupAndShowYard(): void {
         this.ioPickMap();
         this.m_CurrentMapRoom.Setup();

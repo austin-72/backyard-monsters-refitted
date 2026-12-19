@@ -3,7 +3,8 @@ import { ASObject, int, uint } from "as3";
 import { IOErrorEvent } from "flash/events";
 import { MovieClip, Sprite } from "flash/display";
 import { TextField } from "flash/text";
-import { EnumYardType, GAME, GLOBAL, IoMapUi, IoScrollPane, IoTextPrompt, IoWin, KEYS, MapRoomManager, PLEASEWAIT, SecNum, URLLoaderApi } from "@game";
+import { Point } from "flash/geom";
+import { EnumYardType, GAME, GLOBAL, IoMapUi, IoScrollPane, IoTextPrompt, IoWin, KEYS, MapRoom3, MapRoomManager, PLEASEWAIT, SecNum, URLLoaderApi } from "@game";
 
 /**
  * Inferno-only: Relocate (MR2), from the Map Room building. Warns first: the main yard is placed somewhere
@@ -58,10 +59,14 @@ export class IoRelocate extends ASObject {
      * (resource outposts, strongholds, defenders) goes back to the wild; the resources and Map Room 2's outposts stay
      * (POST worldmapv3/relocate: services/maproom/v3/ioMr3.ts moveMr3Home). Then Map Room 3 opens at the new home.
      */
-    public static Ask3(): void {
+    /** (admintester's #212) the move window opened from the map (a home's card): no "somewhere new" there. */
+    private static _fromMap: boolean = false;
+
+    public static Ask3(fromMap: boolean = false): void {
         if (IoRelocate._busy) {
             return;
         }
+        IoRelocate._fromMap = fromMap;
         // (19 December, the pre-launch list's #19, #28 and #32: what a move costs is asked first (worldmapv3/iomoveinfo):
         // the places held, named before anything is chosen; then three ways to move: somewhere new or next to an alliance
         // member (free; every place held goes back to the wild, as Relocate), or next to one of your own places, keeping
@@ -126,17 +131,19 @@ export class IoRelocate extends ASObject {
         }
         text(lost ? KEYS.Get("io_mr3_rl_holding", { "v1": lost }) : KEYS.Get("io_mr3_rl_holding_none"), 11, 0xF2E6D0);
         y += 4;
-        // somewhere new
-        text("<b>" + KEYS.Get("io_mr3_rl_new_t") + "</b> " + KEYS.Get(lost ? "io_mr3_rl_new_lose" : "io_mr3_rl_new_free"), 11, 0xE8C8A0);
-        let bNew: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_new_btn"), 180, 24, (e: any): void => {
-            win.close();
-            IoRelocate.Confirm3(lost, [], KEYS.Get("io_mr3_rl_new_t").replace(/\s*[:\uFF1A]\s*$/, ""));
-        });
-        bNew.name = "ioMr3MoveNew";
-        bNew.x = x0;
-        bNew.y = y;
-        mc.addChild(bNew);
-        y += 32;
+        // somewhere new (admintester's #212: only from the Map Room building in the main yard, not from the map)
+        if (!IoRelocate._fromMap) {
+            text("<b>" + KEYS.Get("io_mr3_rl_new_t") + "</b> " + KEYS.Get(lost ? "io_mr3_rl_new_lose" : "io_mr3_rl_new_free"), 11, 0xE8C8A0);
+            let bNew: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_new_btn"), 180, 24, (e: any): void => {
+                win.close();
+                IoRelocate.Confirm3(lost, [], KEYS.Get("io_mr3_rl_new_t").replace(/\s*[:\uFF1A]\s*$/, ""));
+            });
+            bNew.name = "ioMr3MoveNew";
+            bNew.x = x0;
+            bNew.y = y;
+            mc.addChild(bNew);
+            y += 32;
+        }
         // next to an alliance member
         text("<b>" + KEYS.Get("io_mr3_rl_ally_t") + "</b> " + KEYS.Get(mates.length ? (lost ? "io_mr3_rl_ally_lose" : "io_mr3_rl_ally_free") : "io_mr3_rl_ally_none"), 11, 0xE8C8A0);
         let list = (rows: any[], label: Function, pick: Function, name: string): void => {
@@ -157,10 +164,22 @@ export class IoRelocate extends ASObject {
                     line.graphics.drawRect(0, 0, pane.innerWidth, 26);
                     line.graphics.endFill();
                 }
-                let t: TextField = IoMapUi.label(String(label(r)), 11, 0xF2E6D0, false, pane.innerWidth - 90);
+                let t: TextField = IoMapUi.label(String(label(r)), 11, 0xF2E6D0, false, pane.innerWidth - 170);
                 t.x = 6;
                 t.y = 4;
                 line.addChild(t);
+                // (admintester's #211: Show me: the map at that place, to see roughly where the new home would be)
+                let show: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_show"), 74, 20, (e: any): void => {
+                    if (pane.dragged) {
+                        return;
+                    }
+                    win.close();
+                    IoRelocate.showAt(r.x | 0, r.y | 0);
+                });
+                show.name = name + "Show" + i;
+                show.x = pane.innerWidth - 156;
+                show.y = 3;
+                line.addChild(show);
                 let go: MovieClip = IoMapUi.button(KEYS.Get("io_mr3_rl_go"), 70, 20, (e: any): void => {
                     if (pane.dragged) {
                         return;
@@ -195,6 +214,17 @@ export class IoRelocate extends ASObject {
                 IoRelocate.Send3([["mode", "own"], ["x", o.x | 0], ["y", o.y | 0]], price);
             });
         }, "ioMr3MoveOwn");
+    }
+
+    /** (admintester's #211) Map Room 3 at (x, y): moved there when open, else opened there. */
+    private static showAt(x: int, y: int): void {
+        let w: any = MapRoom3.mapRoom3Window;
+        if (GLOBAL.isMapOpen() && MapRoomManager.instance.isInMapRoom3 && w) {
+            w.ioJumpTo(new Point(x, y));
+            return;
+        }
+        MapRoom3.ioFocus = new Point(x, y);
+        GLOBAL.ShowMap(null, 3);
     }
 
     /** (#19) Relocate's danger and the typed RELOCATE (only when places would go: else straight on), then the move. */

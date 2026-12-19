@@ -306,6 +306,8 @@ export class MapRoom3 extends ASObject implements IMapRoom {
         MapRoom3.m_MapRoom3WindowHUD = new MapRoom3WindowHUD();
         GLOBAL._layerUI.addChild(MapRoom3.m_MapRoom3Window);
         GLOBAL._layerUI.addChild(MapRoom3.m_MapRoom3WindowHUD);
+        // (admintester's #210: the cover over the home yard's loading gone, the map up)
+        MapRoomManager.ioHideCover();
         UI2.SetupHUD();
         if (GLOBAL._currentCell == null) {
             GLOBAL._currentCell = this.m_MapRoom3Data.homeCell;

@@ -46,8 +46,8 @@ export class MapRoom3OutpostSecured extends popup_outpost_secured {
         // (Inferno-only, 16 December: taken from Map Room 3: home, then Map Room 3 again, as the attack's own Open Map
         // (ATTACK); this opened Map Room 2)
         if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
-            MapRoomManager.instance.ioOpenMr3WhenHome = true;
-            BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+            // (admintester's #210: Map Room 3 straight away)
+            MapRoomManager.instance.ioBackToMr3();
             return;
         }
         if (TUTORIAL._stage > 120) {

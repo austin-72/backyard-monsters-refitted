@@ -683,6 +683,9 @@ export interface Mr3Price {
  * (the user's "keep it as it is": for each cell past, the attacker's Under Hall level's price of each of bone, coal and
  * sulfur, in the game's shiny for all of it).
  */
+/** (admintester's #214) the Shiny for an attack past reach: this many for each cell past it. */
+export const MR3_SHINY_PER_CELL = 2;
+
 export const mr3AttackPrice = async (user: User, save: Save, x: number, y: number): Promise<Mr3Price> => {
   const home = await mr3Home(user, save);
   let past = Math.max(0, getHexDistance(home.x, home.y, x, y) - PLAYER_RANGE);
@@ -696,7 +699,10 @@ export const mr3AttackPrice = async (user: User, save: Save, x: number, y: numbe
   // as it is")
   const base = past * ATTACK_COST_BY_HALL[hall];
   const storage = await mr3PriceStorage(user, save);
-  return { past, each: mr3PriceEach(past, storage), shiny: base > 0 ? shinyForResources(base * 3) : 0, percent: mr3PricePercent(past), storage };
+  // (19 December, admintester's #214: "shiny cost for out of range should always be the amount of cells * 2. So if its 60
+  // cells out of range, 120 shiny.")
+  void base;
+  return { past, each: mr3PriceEach(past, storage), shiny: past * MR3_SHINY_PER_CELL, percent: mr3PricePercent(past), storage };
 };
 
 /**

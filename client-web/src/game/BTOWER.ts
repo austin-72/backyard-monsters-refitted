@@ -425,7 +425,53 @@ export class BTOWER extends BFOUNDATION {
         this._jarAnimation.render();
     }
 
+    /** (Inferno-only, admintester's #206/#207) when the jars were last checked: ioBreakLastJars, a few times a second. */
+    private static _ioLastJarCheck: number = 0;
+
+    /**
+     * Inferno-only (admintester's #206/#207): in an attack, when the only buildings left standing, walls, decorations
+     * and traps aside, are jarred towers, their jars break at once: the monsters had nothing left to hit, went home,
+     * and the attack failed for a jar's timer.
+     */
+    public static ioBreakLastJars(): void {
+        let now: number = getTimer();
+        if (now - BTOWER._ioLastJarCheck < 250) {
+            return;
+        }
+        BTOWER._ioLastJarCheck = now;
+        let m: string = GLOBAL.mode;
+        let e: any = GLOBAL.e_BASE_MODE;
+        if (m != e.ATTACK && m != e.WMATTACK && m != e.IATTACK && m != e.IWMATTACK) {
+            return;
+        }
+        let jarred: BTOWER[] = [];
+        let b: any = null;
+        for (b of as3.values(BASE._buildingsMain)) {
+            if (!b || b.health <= 0 || b._destroyed || b._class == "decoration" || b._class == "immovable" || b._class == "enemy" || b._class == "wall" || b._class == "trap") {
+                continue;
+            }
+            let t: BTOWER = as3.as(b, BTOWER) as BTOWER;
+            if (t && t.isJard) {
+                jarred.push(t);
+                continue;
+            }
+            // (a building the monsters can't hit yet (a resource outpost's or stronghold's core while towers stand) is
+            // no work for them either)
+            if (!b.isTargetable) {
+                continue;
+            }
+            // (something else still stands: the monsters have work to do)
+            return;
+        }
+        for (const t of jarred) {
+            t.KillJar();
+        }
+    }
+
     protected TickJar(): void {
+        if (GLOBAL.INFERNO_ONLY && Boolean(this._jarHealth)) {
+            BTOWER.ioBreakLastJars();
+        }
         if (this._ioJarMs > 0 && Boolean(this._jarHealth)) {
             this.ioTickTimedJar();
         }

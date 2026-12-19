@@ -1284,9 +1284,8 @@ export class ATTACK extends ASObject {
                     MAPROOM_INFERNO.ioOpenWhenHome = true;
                     BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
                 } else if (GLOBAL.INFERNO_ONLY && BASE.ioFromMr3) {
-                    // (and from Map Room 3: home, then Map Room 3 again)
-                    MapRoomManager.instance.ioOpenMr3WhenHome = true;
-                    BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+                    // (and from Map Room 3: Map Room 3 again, straight away (admintester's #210))
+                    MapRoomManager.instance.ioBackToMr3();
                 } else {
                     GLOBAL.ShowMap();
                 }

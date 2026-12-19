@@ -37,6 +37,11 @@ export class GuardTower extends BTOWER implements ICoreBuilding {
     }
 
     public override ApplyJar(param1: int, ioSeconds: number = 0): void {
+        // (Inferno-only, admintester's #208: a Map Room 3 stronghold can be jarred as a tower can: its teslas stop
+        // while it is, TickAttack)
+        if (GLOBAL.INFERNO_ONLY) {
+            super.ApplyJar(param1, ioSeconds);
+        }
     }
 
     protected override onEnterFrame(param1: Event): void {
@@ -116,8 +121,10 @@ export class GuardTower extends BTOWER implements ICoreBuilding {
 
     public override TickAttack(): void {
         super.TickAttack();
-        if (Boolean(this.m_teslas) && this.canAttack) {
+        if (Boolean(this.m_teslas) && this.canAttack && !(GLOBAL.INFERNO_ONLY && this.isJard)) {
             this.updateTeslas();
+        } else if (GLOBAL.INFERNO_ONLY && this.isJard) {
+            this.m_isAttacking = false;
         }
     }
 

@@ -68,7 +68,9 @@ export class UI_BOTTOM extends ASObject {
     }
 
     public static clickedStore(param1: MouseEvent): void {
-        if (MapRoomManager.instance.isInMapRoom3 && !BASE.isMainYardOrInfernoMainYard) {
+        // (admintester's #205: greyed in one's own Map Room 3 place (#203) but still opened: entered from the held list,
+        // Map Room 3 isn't the map room then)
+        if ((MapRoomManager.instance.isInMapRoom3 && !BASE.isMainYardOrInfernoMainYard) || (GLOBAL.INFERNO_ONLY && BASE.ioMr3Own)) {
             return;
         }
         // (Inferno-only, QoL #468: on the tab it was left on this session)

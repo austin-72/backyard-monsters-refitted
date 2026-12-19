@@ -357,9 +357,9 @@ export class popup_attackend extends popup_attackend_CLIP {
         }
         // (from Map Room 3: home, then Map Room 3 again, as the attack's own end does (ATTACK))
         if (this._ioMr3Type && what != "home") {
-            MapRoomManager.instance.ioOpenMr3WhenHome = true;
-            BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+            // (admintester's #210: Map Room 3 straight away, not the home yard first)
             POPUPS.Next();
+            MapRoomManager.instance.ioBackToMr3();
             return;
         }
         if (what == "home") {
@@ -389,6 +389,14 @@ export class popup_attackend extends popup_attackend_CLIP {
         // (19 December, the overnight hunt: a long title (Turkish) lost its end: one line, shrunk to fit)
         GLOBAL.ioFitText(this.tTitle, 14);
         this.tMessage.htmlText = t[1];
+        // (admintester's #209: no Enter button: the buttons were made ready (Tick) on a save that came back before the
+        // one that took the place: Enter shown here too, as the place is now the player's)
+        for (let b of (this._ioExtra ?? [])) {
+            if (b.name == "ioEndEnter" && !b.visible) {
+                b.visible = true;
+                b.Enabled = BASE._saveCounterA == BASE._saveCounterB;
+            }
+        }
         this.ioTallBox();
     }
 

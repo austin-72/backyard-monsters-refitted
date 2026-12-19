@@ -4,7 +4,7 @@
   "entries": [
     {
       "date": "2026-12-19",
-      "headline": "Learn how Map Room 3 works before it opens, the leaderboards' MR3 tab shows each player's alliance, and Map Room 2's Heal all works again",
+      "headline": "Learn how Map Room 3 works before it opens, go straight back to the map after a Map Room 3 attack, and the Devil's offers wait behind a Contract Available button",
       "items": [
         {
           "area": "Map",
@@ -35,6 +35,51 @@
           "area": "Quests",
           "title": "Map Room 3 bookmarks count",
           "text": "Places bookmarked on Map Room 3 count toward the bookmark quests."
+        },
+        {
+          "area": "Map",
+          "title": "Back to the map after an attack",
+          "text": "After attacking from Map Room 3, Back to map takes you straight back to the map, without your yard showing in between."
+        },
+        {
+          "area": "Map",
+          "title": "Enter after taking a place",
+          "text": "The Enter button at the end of an attack that takes a Map Room 3 place always shows and works."
+        },
+        {
+          "area": "Map",
+          "title": "Show me in Relocate",
+          "text": "Each place in Map Room 3's Relocate list has a Show me button that centres the map on it. Opened from the map, Relocate offers only the spots next to an alliance member or one of your places."
+        },
+        {
+          "area": "Map",
+          "title": "Shiny for far attacks",
+          "text": "Paying Shiny for an attack past your reach on Map Room 3 now always costs 2 Shiny for each cell past it: 60 cells past costs 120 Shiny."
+        },
+        {
+          "area": "Map",
+          "title": "Bookmarks title",
+          "text": "The Map Room 3 bookmarks window is titled just Bookmarks."
+        },
+        {
+          "area": "Interface",
+          "title": "No Store in your Map Room 3 places",
+          "text": "The Store button is greyed out and does nothing while you're in one of your Map Room 3 places."
+        },
+        {
+          "area": "Battles",
+          "title": "Candy Jars",
+          "text": "When only jarred towers are left standing, their jars break at once so the attack can finish. Stronghold towers can be jarred too."
+        },
+        {
+          "area": "Battles",
+          "title": "The catapult menu",
+          "text": "The catapult menu no longer shows half drawn when opened in the first moments of an attack."
+        },
+        {
+          "area": "Yard",
+          "title": "The Devil's offer waits for you",
+          "text": "The Devil's ledger no longer opens on its own. When he has an offer, a Contract Available button shows at the top right; click it to see his bargains."
         }
       ]
     },

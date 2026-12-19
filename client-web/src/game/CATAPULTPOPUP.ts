@@ -87,7 +87,30 @@ export class CATAPULTPOPUP extends CATAPULTPOPUP_view {
             GLOBAL._ROOT.stage.addEventListener(KeyboardEvent.KEY_DOWN, CATAPULTPOPUP.ioOnKey, false, 50);
         }
         this.Update();
+        // (Inferno-only, admintester's #213, "the catapult menu loads in weird at first": opened in the attack's first
+        // moments it showed only its rows' names, its art and pictures still on their way: drawn once, all but unseen
+        // and not in the way, while the attack starts, so its first opening is whole)
+        if (GLOBAL.INFERNO_ONLY) {
+            this._mc.alpha = 0.01;
+            this._mc.mouseEnabled = false;
+            this._mc.mouseChildren = false;
+            this.addChild(this._mc);
+            setTimeout((): void => {
+                this.ioWarmed();
+                if (!this._open) {
+                    this.Hide();
+                }
+            }, 2000);
+            return;
+        }
         this.Hide();
+    }
+
+    /** (#213) the menu as it is meant to be once its first, unseen drawing is over (or it is opened before). */
+    private ioWarmed(): void {
+        this._mc.alpha = 1;
+        this._mc.mouseEnabled = true;
+        this._mc.mouseChildren = true;
     }
 
     private downBomb(param1: CATAPULTITEM): Function {
@@ -228,6 +251,9 @@ export class CATAPULTPOPUP extends CATAPULTPOPUP_view {
             ResourceBombs.BombRemove();
             this._imageContainer.txtName.htmlText = "<font color=\"#FFFFFF\">" + (GLOBAL.INFERNO_ONLY ? KEYS.Get("#b_catapult#") : "Catapult") + "</font>";
             return;
+        }
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioWarmed();
         }
         this.addChild(this._mc);
         this._t.start();
