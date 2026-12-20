@@ -9165,7 +9165,7 @@
     "io_mr3_help_t5": "Défenseurs",
     "io_mr3_help_5": "Chaque avant-poste de ressources et chaque forteresse a <b>3 défenseurs</b> autour. Ceux que son propriétaire tient aussi augmentent les dégâts des tours du lieu : <b>+25 %</b> pour un, <b>+75 %</b> pour deux, <b>+150 %</b> pour les 3.<br><br>Prends d'abord les défenseurs d'un autre joueur : chacun donne à tes monstres <b>+10 % de dégâts</b> contre le lieu qu'ils entourent, et son propriétaire perd ce bonus de tours.",
     "io_mr3_help_t6": "Déplacer ta base",
-    "io_mr3_help_6": "Depuis le bâtiment Observatoire (ou la fiche de ta base) tu peux déplacer ta base de l'Observatoire 3 une fois par minute : <b>ailleurs</b> ou <b>à côté d'un membre de ton alliance</b>, gratuitement, mais <b>chaque lieu que tu tiens retourne à l'état sauvage</b> ; ou <b>à côté d'un de tes lieux</b>, en gardant tout, pour 30 millions de chaque ressource.<br><br>Couleurs : toi bleu, ton alliance bleu clair, amis vert, hostiles rouge, autres alliances jaune, sans alliance blanc.",
+    "io_mr3_help_6": "Depuis le bâtiment Observatoire tu peux déplacer ta base de l'Observatoire 3 une fois par minute : <b>ailleurs</b> (au hasard) ou <b>à côté d'un membre de ton alliance</b>, gratuitement, mais <b>chaque lieu que tu tiens retourne à l'état sauvage</b> ; ou <b>à côté d'un de tes lieux</b>, en gardant tout, pour 30 millions de chaque ressource. La fiche de ta base sur la carte propose les deux derniers.<br><br>Couleurs : toi bleu, ton alliance bleu clair, amis vert, hostiles rouge, autres alliances jaune, sans alliance blanc.",
     "io_quest_cat_mr3": "Observ. 3",
     "io_qt_m3_home": "Une base sur l'Observatoire 3",
     "io_qd_m3_home": "Ouvre l'Observatoire 3 : ta base y est créée la première fois.",

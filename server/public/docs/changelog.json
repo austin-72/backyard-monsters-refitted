@@ -115,6 +115,31 @@
           "area": "Map",
           "title": "Map Room 3 yard grounds",
           "text": "Map Room 3's places and wild yards stand on the ground of their cell there: ember crust, bone fields, black rock, cracked basalt or the lava fields. Players' yards keep the ground their owners chose."
+        },
+        {
+          "area": "Interface",
+          "title": "Messages no longer vanish",
+          "text": "Once any message at the top of the screen had timed out, later messages could disappear the moment they showed. They now stay their full time."
+        },
+        {
+          "area": "Battles",
+          "title": "The Defended message",
+          "text": "While the catapult menu is open, the Defended message sits under it instead of over it."
+        },
+        {
+          "area": "Interface",
+          "title": "No free worker",
+          "text": "The \"no free worker\" window shows its worker picture again."
+        },
+        {
+          "area": "Map",
+          "title": "Map Room 3 help",
+          "text": "The help page on moving your home says what each place offers: the Map Room building has all three moves, your home's card the two next to someone or something."
+        },
+        {
+          "area": "Interface",
+          "title": "Turkish",
+          "text": "More of the Map Room 3 texts in Turkish use ü, ö and ç."
         }
       ]
     },

@@ -9165,7 +9165,7 @@
     "io_mr3_help_t5": "Defenders",
     "io_mr3_help_5": "Every resource outpost and stronghold has <b>3 defenders</b> around it. Those its holder also holds add to the place's towers' damage: <b>+25%</b> for one, <b>+75%</b> for two, <b>+150%</b> for all 3.<br><br>Take another player's defenders first: each gives your monsters <b>+10% damage</b> against the place they surround, and its holder loses that tower bonus.",
     "io_mr3_help_t6": "Moving your home",
-    "io_mr3_help_6": "From the Map Room building (or your home's card) you can move your Map Room 3 home once a minute: <b>somewhere new</b> or <b>next to an alliance member</b>, for free, but <b>every place you hold goes back to the wild</b>; or <b>next to one of your own places</b>, keeping everything, for 30 million of each resource.<br><br>Colours: you blue, your alliance light blue, friendly green, hostile red, other alliances yellow, no alliance white.",
+    "io_mr3_help_6": "From the Map Room building you can move your Map Room 3 home once a minute: <b>somewhere new</b> (at random) or <b>next to an alliance member</b>, for free, but <b>every place you hold goes back to the wild</b>; or <b>next to one of your own places</b>, keeping everything, for 30 million of each resource. Your home's card on the map offers the last two.<br><br>Colours: you blue, your alliance light blue, friendly green, hostile red, other alliances yellow, no alliance white.",
     "io_quest_cat_mr3": "Map Room 3",
     "io_qt_m3_home": "A home on Map Room 3",
     "io_qd_m3_home": "Open Map Room 3: your home there is made the first time.",

@@ -5,7 +5,7 @@ import { Event, MouseEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { getTimer } from "flash/utils";
-import { GLOBAL, IoMapUi } from "@game";
+import { GLOBAL, IoMapUi, UI2 } from "@game";
 
 /**
  * Inferno-only (14 October, QoL #115): a line over the top of the yard for a few seconds, that blocks nothing
@@ -20,6 +20,28 @@ export class IoToast {
     private static _bar: Sprite = null;
 
     /** `button` and `onButton`: a button at its end (the line then stays `ms`, and blocks nothing else). */
+    /**
+     * (19 December: the "Defended" message lay over the catapult menu's top right) while the catapult menu is open, the
+     * message sits under it; back in its place when it closes.
+     */
+    private static ioClearMenus(bar: Sprite): void {
+        let home: number = Math.round(GLOBAL._SCREEN.y + 110);
+        let y: number = home;
+        try {
+            let cat: any = UI2._top ? (UI2._top as any)._catapult : null;
+            let mc: any = cat && cat._open ? cat._mc : null;
+            if (mc && mc.stage && mc.alpha > 0.5 && bar.parent) {
+                let r: any = mc.getBounds(bar.parent);
+                if (r.right > bar.x && r.left < bar.x + bar.width && r.bottom > home) {
+                    y = Math.round(r.bottom + 8);
+                }
+            }
+        } catch (err) {}
+        if (bar.y != y) {
+            bar.y = y;
+        }
+    }
+
     public static Show(text: string, ms: int = 4000, button: string = null, onButton: Function = null): void {
         IoToast.Hide();
         let bar: Sprite = new Sprite();
@@ -68,14 +90,23 @@ export class IoToast {
         bar.x = Math.round(GLOBAL._SCREENCENTER.x - w / 2);
         bar.y = Math.round(GLOBAL._SCREEN.y + 110);
         let until: int = (getTimer() + ms) | 0;
-        bar.addEventListener(Event.ENTER_FRAME, (e: Event): void => {
+        // (19 December: frames reach a message after it's gone too: an old message's clock, once out, hid every later
+        // message within a frame. Each listens only while it is the one shown)
+        let tick: Function = (e: Event): void => {
+            if (IoToast._bar !== bar) {
+                bar.removeEventListener(Event.ENTER_FRAME, tick as any);
+                return;
+            }
+            IoToast.ioClearMenus(bar);
             let left: int = (until - getTimer()) | 0;
             if (left <= 0) {
+                bar.removeEventListener(Event.ENTER_FRAME, tick as any);
                 IoToast.Hide();
             } else if (left < 500) {
                 bar.alpha = left / 500;
             }
-        });
+        };
+        bar.addEventListener(Event.ENTER_FRAME, tick as any);
         GLOBAL._layerTop.addChild(bar);
         IoToast._bar = bar;
     }

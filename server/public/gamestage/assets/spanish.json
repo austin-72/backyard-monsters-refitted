@@ -9166,7 +9166,7 @@
     "io_mr3_help_t5": "Defensores",
     "io_mr3_help_5": "Cada puesto de recursos y fortaleza tiene <b>3 defensores</b> alrededor. Los que su dueño también tiene aumentan el daño de sus torres: <b>+25%</b> con uno, <b>+75%</b> con dos, <b>+150%</b> con los 3.<br><br>Toma primero los defensores de otro jugador: cada uno da a tus monstruos <b>+10% de daño</b> contra el lugar que rodean, y su dueño pierde ese bonus de torres.",
     "io_mr3_help_t6": "Mover tu base",
-    "io_mr3_help_6": "Desde el edificio del Centro de observación (o la ficha de tu base) puedes mover tu base del Centro de observación 3 una vez por minuto: <b>a otro lugar</b> o <b>junto a un miembro de tu alianza</b>, gratis, pero <b>cada lugar que tienes vuelve a ser salvaje</b>; o <b>junto a uno de tus lugares</b>, conservando todo, por 30 millones de cada recurso.<br><br>Colores: tú azul, tu alianza azul claro, amigos verde, hostiles rojo, otras alianzas amarillo, sin alianza blanco.",
+    "io_mr3_help_6": "Desde el edificio del Centro de observación puedes mover tu base del Centro de observación 3 una vez por minuto: <b>a otro lugar</b> (al azar) o <b>junto a un miembro de tu alianza</b>, gratis, pero <b>cada lugar que tienes vuelve a ser salvaje</b>; o <b>junto a uno de tus lugares</b>, conservando todo, por 30 millones de cada recurso. La ficha de tu base en el mapa ofrece los dos últimos.<br><br>Colores: tú azul, tu alianza azul claro, amigos verde, hostiles rojo, otras alianzas amarillo, sin alianza blanco.",
     "io_quest_cat_mr3": "C. obs. 3",
     "io_qt_m3_home": "Una base en el Centro de observación 3",
     "io_qd_m3_home": "Abre el Centro de observación 3: tu base allí se crea la primera vez.",

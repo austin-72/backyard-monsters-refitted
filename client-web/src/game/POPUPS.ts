@@ -1160,7 +1160,9 @@ export class POPUPS extends ASObject {
             }
             POPUPS.Next();
         };
-        let workerImage: string = BASE.isInfernoMainYardOrOutpost ? "BYM_WorkerGuy2.png" : "helpinghand.png";
+        // (Inferno-only, 19 December: the Inferno's own picture, BYM_WorkerGuy2.png, was never in the game's files (a 404
+        // each time, the popup without a picture): the worker's, as anywhere else)
+        let workerImage: string = GLOBAL.INFERNO_ONLY || !BASE.isInfernoMainYardOrOutpost ? "helpinghand.png" : "BYM_WorkerGuy2.png";
         let mc: MovieClip = new popup_noworker();
         if (!BASE.isMainYard) {
             mc.tA.htmlText = KEYS.Get("worker_busy");

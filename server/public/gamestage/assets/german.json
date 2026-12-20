@@ -9254,7 +9254,7 @@
     "io_mr3_help_t5": "Verteidiger",
     "io_mr3_help_5": "Jeder Ressourcen-Posten und jede Festung hat <b>3 Verteidiger</b> drumherum. Die, die der Halter auch hält, erhöhen den Schaden der Türme des Ortes: <b>+25 %</b> für einen, <b>+75 %</b> für zwei, <b>+150 %</b> für alle 3.<br><br>Nimm zuerst die Verteidiger eines anderen Spielers ein: Jeder gibt deinen Monstern <b>+10 % Schaden</b> gegen den Ort, den sie umgeben, und dessen Halter verliert diesen Turmbonus.",
     "io_mr3_help_t6": "Deine Basis verlegen",
-    "io_mr3_help_6": "Im Kartenraum-Gebäude (oder auf der Karte deiner Basis) kannst du deine Basis in Kartenraum 3 einmal pro Minute verlegen: <b>woanders hin</b> oder <b>neben ein Allianzmitglied</b>, kostenlos, aber <b>jeder Ort, den du hältst, wird wieder wild</b>; oder <b>neben einen deiner Orte</b>, du behältst alles, für 30 Millionen jeder Ressource.<br><br>Farben: du blau, deine Allianz hellblau, befreundet grün, feindlich rot, andere Allianzen gelb, ohne Allianz weiß.",
+    "io_mr3_help_6": "Im Kartenraum-Gebäude kannst du deine Basis in Kartenraum 3 einmal pro Minute verlegen: <b>woanders hin</b> (zufällig) oder <b>neben ein Allianzmitglied</b>, kostenlos, aber <b>jeder Ort, den du hältst, wird wieder wild</b>; oder <b>neben einen deiner Orte</b>, du behältst alles, für 30 Millionen jeder Ressource. Das Infofeld deiner Basis auf der Karte bietet die letzten beiden.<br><br>Farben: du blau, deine Allianz hellblau, befreundet grün, feindlich rot, andere Allianzen gelb, ohne Allianz weiß.",
     "io_quest_cat_mr3": "Kartenr. 3",
     "io_qt_m3_home": "Eine Basis in Kartenraum 3",
     "io_qd_m3_home": "Öffne Kartenraum 3: Deine Basis dort entsteht beim ersten Mal.",
