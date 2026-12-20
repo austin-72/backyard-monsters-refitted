@@ -33,11 +33,27 @@ export class Zombiefy extends Component {
     }
 
     protected override onUnregister(): void {
-        this.owner.attackDelayProperty.removeModifier(this.m_attackDelayModifier);
-        this.owner.moveSpeedProperty.removeModifier(this.m_moveSpeedModifier);
-        this.owner.maxHealthProperty.removeModifier(this.m_maxHealthModifier);
-        this.owner.damageProperty.removeModifier(this.m_damageModifier);
-        TweenMax.to(this.owner._graphicMC, 1, { "colorMatrixFilter": { "saturation": 1 } });
+        // (20 December, a launch-day error report: a monster dying with it, its properties already gone: "Cannot read
+        // properties of null (reading 'removeModifier')". Each one only if it's still there, as the other effects do)
+        let o: any = this.owner;
+        if (!o) {
+            return;
+        }
+        if (o.attackDelayProperty) {
+            o.attackDelayProperty.removeModifier(this.m_attackDelayModifier);
+        }
+        if (o.moveSpeedProperty) {
+            o.moveSpeedProperty.removeModifier(this.m_moveSpeedModifier);
+        }
+        if (o.maxHealthProperty) {
+            o.maxHealthProperty.removeModifier(this.m_maxHealthModifier);
+        }
+        if (o.damageProperty) {
+            o.damageProperty.removeModifier(this.m_damageModifier);
+        }
+        if (o._graphicMC) {
+            TweenMax.to(o._graphicMC, 1, { "colorMatrixFilter": { "saturation": 1 } });
+        }
     }
 
     public override tick(param1: int = 1): void {

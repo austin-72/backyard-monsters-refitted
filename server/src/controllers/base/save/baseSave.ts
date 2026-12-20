@@ -415,11 +415,16 @@ export const baseSave: KoaController = async (ctx) => {
         } catch (_) {
           lockerdata = value;
         }
+        // (20 December, launch day: 565 "unlock refused" warnings, every one from a player's own outpost or Map Room 3
+        // place: the game sends the player's locker, which a load serves from the main yard (mapSaveData), but it was
+        // checked against, and kept on, the outpost's own old copy: refused each save, and an unlock begun there lost.
+        // A player's own outpost: checked against the main yard's locker, and kept there)
+        const lockerSave = isOutpostOwner && infernoOnlyConfig.enabled ? userSave : baseSave;
         // Inferno-only: Korath, Drull, Rezghul and Ashkarr are unlocked in the Strongbox only (lockedMonsters.ts).
-        baseSave.lockerdata = (infernoOnlyConfig.enabled && !testMode
+        lockerSave.lockerdata = (infernoOnlyConfig.enabled && !testMode
           ? guardLockerData(
               lockerdata,
-              baseSave.lockerdata,
+              lockerSave.lockerdata,
               (id, why) => logger.warn(`Save ${baseSave.basesaveid} (${user.username}): ${id} unlock refused: ${why ?? "never started"}`),
               !isAttack ? unlockPayOf(saveData.purchase) : undefined,
               rimegraveFree,

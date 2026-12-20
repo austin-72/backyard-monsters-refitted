@@ -1328,6 +1328,9 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
             this.changeModeRetreat();
             // (#218: going home for want of targets: a jar breaking later turns it back)
             (this as any)._ioNoTarget = true;
+        } else if (!closestBuilding) {
+            // (20 December, a launch-day error report: chasing a monster with no building in view, e.g. a zombie: no
+            // building to head for ("Cannot read properties of null (reading 'building')"); the chase goes on as it is)
         } else {
             // Burrowing monsters move to a random side of their target
             if (this._movement == "burrow") {

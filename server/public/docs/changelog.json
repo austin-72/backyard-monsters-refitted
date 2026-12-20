@@ -3,6 +3,32 @@
   "updated": "2026-12-19",
   "entries": [
     {
+      "date": "2026-12-20",
+      "headline": "Map Room 3 is open: launch-day fixes",
+      "items": [
+        {
+          "area": "Map",
+          "title": "Map Room 3 building pictures",
+          "text": "The Resource Outpost, Stronghold and Defender have their pictures in their info windows."
+        },
+        {
+          "area": "Battles",
+          "title": "Two rare battle errors",
+          "text": "A monster chasing another monster with no building near no longer stops the battle with an error, nor does a zombie monster dying."
+        },
+        {
+          "area": "Interface",
+          "title": "Strongbox monsters in your outposts",
+          "text": "Saving in your outposts and Map Room 3 places no longer turns down the monsters you unlocked in the Strongbox; an unlock started there is kept."
+        },
+        {
+          "area": "Interface",
+          "title": "Spurtz Cannon pictures",
+          "text": "The Black Diamond Spurtz Cannon and Spurtz Tower have their locked pictures."
+        }
+      ]
+    },
+    {
       "date": "2026-12-19",
       "headline": "Learn how Map Room 3 works before it opens, go straight back to the map after a Map Room 3 attack, and the Devil's offers wait behind a Contract Available button",
       "items": [
