@@ -24,6 +24,9 @@ export class IoMr3Minimap extends Sprite {
     /** Folded away (its header clicked), for the session. */
     public static folded: boolean = false;
 
+    /** (21 December) The ground's picture (one pixel a cell) last made, for the attack plan's map (IoMr3AttackPlan). */
+    public static ioLastTerrain: BitmapData = null;
+
     private static readonly HEAD: int = 16;
 
     // (18 December evening, the pre-launch list's #16: every 5 minutes, as Map Room 2's snapshot (the server keeps it so long))
@@ -458,6 +461,8 @@ export class IoMr3Minimap extends Sprite {
         }
         this.ioTerrain = new BitmapData(this._w, this._h, false, IoMr3Minimap.GROUND);
         this.ioTerrain.setVector(new Rectangle(0, 0, this._w, this._h), terr);
+        // (21 December: kept for the attack plan's map, which may open after the map has closed: IoMr3AttackPlan)
+        IoMr3Minimap.ioLastTerrain = this.ioTerrain;
         // (who holds each place and their names: the server's who and names, for the far views' hover)
         let who: Map<int, any[]> = new Map();
         for (let c of as3.values(data.who ?? [])) {

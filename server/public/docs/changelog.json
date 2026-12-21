@@ -35,6 +35,16 @@
           "area": "Map",
           "title": "Strongholds rebuilt to the new layout",
           "text": "Strongholds already on the map, yours included, are rebuilt to the new stronghold layout with its incubators. Yours keeps its army and is at full health."
+        },
+        {
+          "area": "Map",
+          "title": "A better-looking attack plan",
+          "text": "The attack plan now uses the game's own window and cost tiles, shows Map Room 3's ground and lava on its map with each place's own picture, and only shows the parts that apply. Monsters show as portraits with their count (names on hover), your Catapult shows with the weapons it would fire, pointing at a stronghold lights it up on the map, and ticking one grows its reach out to the target."
+        },
+        {
+          "area": "Interface",
+          "title": "The Devil's Contract no longer lags",
+          "text": "The Devil's Contract book runs smoothly while it deals the bargains, turns a page, seals and burns."
         }
       ]
     },

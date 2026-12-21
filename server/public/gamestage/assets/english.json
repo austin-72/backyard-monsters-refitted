@@ -9249,5 +9249,6 @@
     "io_mr3_plan_attack": "Attack!",
     "io_mr3_plan_attack_each": "Attack · #v1# each",
     "io_mr3_plan_attack_shiny": "Attack · #v1# Shiny",
-    "io_mr3_plan_needres": "You need #v1# of each of bone, coal, sulfur and magma for this attack. Pay #v2# Shiny instead?"
+    "io_mr3_plan_needres": "You need #v1# of each of bone, coal, sulfur and magma for this attack. Pay #v2# Shiny instead?",
+    "io_mr3_plan_total_each": "Total: #v1# each"
 }

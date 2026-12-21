@@ -9338,5 +9338,6 @@
     "io_mr3_plan_attack": "Saldir!",
     "io_mr3_plan_attack_each": "Saldir · her biri #v1#",
     "io_mr3_plan_attack_shiny": "Saldir · #v1# Shiny",
-    "io_mr3_plan_needres": "Bu saldiri için kemik, kömür, kükürt ve magmadan #v1# gerekiyor. Onun yerine #v2# Shiny öde?"
+    "io_mr3_plan_needres": "Bu saldiri için kemik, kömür, kükürt ve magmadan #v1# gerekiyor. Onun yerine #v2# Shiny öde?",
+    "io_mr3_plan_total_each": "Toplam: her biri #v1#"
 }

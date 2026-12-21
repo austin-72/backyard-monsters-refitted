@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { int, uint } from "as3";
-import { GradientType, MovieClip, Sprite } from "flash/display";
+import { GradientType, MovieClip, Shape, Sprite } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { DropShadowFilter, GlowFilter } from "flash/filters";
 import { Matrix } from "flash/geom";
@@ -151,6 +151,13 @@ export class IoDevilWindow {
         let top: int = (-H / 2) | 0;
         let mc: MovieClip = new MovieClip();
         mc.name = "ioDevilWindow";
+        // (21 December, the user's "fix the lag that happens when in the devils contract ui": the book's shadow and
+        // glow were filters on the whole book, so every frame of its animations (the deal, a page turning, the seal,
+        // the burning) blurred the whole 724 x 520 book again (most of each frame's time: drawImage). They are on the
+        // leather alone now, a shape of its own under the pages that never changes, drawn once.)
+        let shell: Shape = as3.as(mc.addChild(new Shape()), Shape);
+        shell.x = left;
+        shell.y = top;
         let book: Sprite = as3.as(mc.addChild(new Sprite()), Sprite);
         book.x = left;
         book.y = top;
@@ -173,7 +180,7 @@ export class IoDevilWindow {
         IoDevilWindow._win = win;
 
         // leather, the two pages and the spine
-        let g: any = book.graphics;
+        let g: any = shell.graphics;
         g.lineStyle(3, 0x241008, 1);
         g.beginFill(0x4A1C10, 1);
         g.drawRoundRect(0, 0, W, H, 32, 32);
@@ -181,7 +188,7 @@ export class IoDevilWindow {
         g.lineStyle(2, 0x7A3A1C, 1);
         g.drawRoundRect(4, 4, W - 8, H - 8, 26, 26);
         g.lineStyle();
-        book.filters = [new DropShadowFilter(14, 90, 0, 0.7, 40, 40, 1, 2), new GlowFilter(0xFF4A00, 0.25, 30, 30, 2, 2)];
+        shell.filters = [new DropShadowFilter(14, 90, 0, 0.7, 40, 40, 1, 2), new GlowFilter(0xFF4A00, 0.25, 30, 30, 2, 2)];
         let PW: int = IoDevilWindow.PAGE_W;
         let pageH: int = H - 28;
         ui.leftPage = IoDevilWindow.page(book, 14, 14, PW, pageH, true);

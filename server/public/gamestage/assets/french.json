@@ -9249,5 +9249,6 @@
     "io_mr3_plan_attack": "Attaquer !",
     "io_mr3_plan_attack_each": "Attaquer · #v1# chacune",
     "io_mr3_plan_attack_shiny": "Attaquer · #v1# Shiny",
-    "io_mr3_plan_needres": "Il te faut #v1# de chaque ressource (os, charbon, soufre et magma) pour cette attaque. Payer #v2# Shiny à la place ?"
+    "io_mr3_plan_needres": "Il te faut #v1# de chaque ressource (os, charbon, soufre et magma) pour cette attaque. Payer #v2# Shiny à la place ?",
+    "io_mr3_plan_total_each": "Total : #v1# chacune"
 }

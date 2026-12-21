@@ -9338,5 +9338,6 @@
     "io_mr3_plan_attack": "Angreifen!",
     "io_mr3_plan_attack_each": "Angreifen · je #v1#",
     "io_mr3_plan_attack_shiny": "Angreifen · #v1# Shiny",
-    "io_mr3_plan_needres": "Du brauchst #v1# von jeder Ressource (Knochen, Kohle, Sulfur und Magma) für diesen Angriff. Stattdessen #v2# Shiny zahlen?"
+    "io_mr3_plan_needres": "Du brauchst #v1# von jeder Ressource (Knochen, Kohle, Sulfur und Magma) für diesen Angriff. Stattdessen #v2# Shiny zahlen?",
+    "io_mr3_plan_total_each": "Gesamt: je #v1#"
 }
