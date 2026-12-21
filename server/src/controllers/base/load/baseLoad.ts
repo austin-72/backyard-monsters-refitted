@@ -77,7 +77,7 @@ import { td2Info } from "../../../services/td/hellgate2.js";
 import { isSiegeBaseId, siegeYard } from "../../../services/arcade/siege.js";
 import { isAdmin } from "../../../services/admin/admin.js";
 import { withYardLock } from "../../../services/maproom/yardLock.js";
-import { ioMr3Bank, isMr3StructureWmid, mr3Allowed, mr3Refusal, mr3TribeWmid } from "../../../services/maproom/v3/ioMr3.js";
+import { ioMr3Bank, ioMr3Target, isMr3StructureWmid, mr3Allowed, mr3ArmyStrongholds, mr3Bought, mr3Refusal, mr3TribeWmid } from "../../../services/maproom/v3/ioMr3.js";
 
 type Stronghold = { level: number; cell?: { x: number; y: number } | null };
 
@@ -186,7 +186,20 @@ const baseLoadOne: KoaController = async (ctx) => {
       // (Inferno-only, 19 December: what the attack listed, for its takeover's check: services/anticheat/mr3Checks.ts)
       // (and the attacker's housing, for its saves' updates: progressChecks.ts applyMonsterUpdate)
       if (infernoOnlyConfig.enabled) await noteAttackHousing(user.userid, baseid);
-      if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3) await noteMr3Army(user.userid, baseid, attackData).catch(() => null);
+      if (infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3) {
+        // (20 December, the user's: the strongholds whose reach covers the target lend their armies, as the game was
+        // told by worldmapv3/ioarmy; an attack past every reach has the main yard's alone)
+        let strongholds: string[] = [];
+        try {
+          const at = await ioMr3Target(user, user.save!, baseSave as Save, baseid);
+          strongholds = (await mr3ArmyStrongholds(user.userid, String(user.save!.worldid), at.x, at.y)).map((h) => h.baseid);
+          // (21 December: and those this attack paid to bring in range: baseModeAttack, mr3Bought)
+          strongholds = [...new Set([...strongholds, ...(await mr3Bought(user.userid, baseid)).ext])];
+        } catch {
+          strongholds = [];
+        }
+        await noteMr3Army(user.userid, baseid, attackData, strongholds).catch(() => null);
+      }
       else if (infernoOnlyConfig.enabled) await clearMr3Army(user.userid, baseid);
       break;
 

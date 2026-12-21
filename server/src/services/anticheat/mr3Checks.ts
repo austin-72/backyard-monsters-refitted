@@ -22,7 +22,7 @@ const NOT_COUNTED = new Set([17, 24, 117]);
 export const mr3ArmyKey = (userid: number, baseid: string | number) => `mr3:atkarmy:${userid}:${baseid}`;
 
 /** At the attack's load: how many monsters and champions it listed. */
-export const noteMr3Army = async (userid: number, baseid: string | number, attackData: unknown) => {
+export const noteMr3Army = async (userid: number, baseid: string | number, attackData: unknown, strongholds: string[] = []) => {
   const data = (attackData && typeof attackData === "object" ? attackData : {}) as { monsters?: unknown; champions?: unknown };
   // (an array of { id, count }, or from older callers an object of counts)
   const monsters = Array.isArray(data.monsters)
@@ -39,9 +39,26 @@ export const noteMr3Army = async (userid: number, baseid: string | number, attac
     )) as { h: unknown }[];
     const h = rows[0]?.h;
     housed = h && typeof h === "object" && !Array.isArray(h) ? (h as Record<string, unknown>) : {};
+    // (20 December, the user's: and the armies of the player's strongholds whose reach covers the target)
+    if (strongholds.length) {
+      const more = (await postgres.em.getConnection().execute(
+        `SELECT monsters->'housed' AS h FROM bym.save WHERE saveuserid = ? AND baseid IN (${strongholds.map(() => "?").join(", ")})`,
+        [userid, ...strongholds],
+        "all",
+      )) as { h: unknown }[];
+      const sum: Record<string, number> = {};
+      const add = (o: unknown) => {
+        if (!o || typeof o !== "object" || Array.isArray(o)) return;
+        for (const [k, n] of Object.entries(o as Record<string, unknown>)) sum[k] = (sum[k] ?? 0) + (Array.isArray(n) ? n.length : Math.max(0, Number(n) || 0));
+      };
+      add(housed);
+      for (const r of more) add(r.h);
+      housed = sum;
+    }
   } catch {
     housed = {};
   }
+  await redis.set(`mr3:atkyards:${userid}:${baseid}`, JSON.stringify(strongholds), "EX", "7200").catch(() => null);
   const have = (k: string) => {
     const n = housed[k];
     return Array.isArray(n) ? n.length : Math.max(0, Number(n) || 0);
@@ -147,5 +164,5 @@ export const mr3ArmySpent = async (userid: number, baseid: string, housedNow: un
  * later Map Room 1/2 attack on the same yard, its loot refused) gone at any other attack's load and at an attack's end.
  */
 export const clearMr3Army = async (userid: number, baseid: string | number) => {
-  await redis.del(mr3ArmyKey(userid, baseid), `mr3:atkhoused:${userid}:${baseid}`, `mr3:spent:${userid}:${baseid}`, `mr3:catfar:${userid}:${baseid}`).catch(() => 0);
+  await redis.del(mr3ArmyKey(userid, baseid), `mr3:atkhoused:${userid}:${baseid}`, `mr3:spent:${userid}:${baseid}`, `mr3:catfar:${userid}:${baseid}`, `mr3:atkyards:${userid}:${baseid}`).catch(() => 0);
 };

@@ -72,7 +72,7 @@ import {
 import { Status } from "./enums/StatusCodes.js";
 import { alliancesEnabled, infernoOnlyConfig, mapRoom3Enabled } from "./config/InfernoOnlyConfig.js";
 import { requireMr3 } from "./services/maproom/v3/ioMr3.js";
-import { ioMr3ArmyCtl, ioMr3ArtCtl, ioMr3HeldCtl, ioMr3IntroCtl, ioMr3RepairCtl, ioMr3AbandonCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl, ioMr3CanAttackCtl } from "./controllers/maproom/v3/ioMr3.js";
+import { ioMr3ArmyCtl, ioMr3ArtCtl, ioMr3HeldCtl, ioMr3IntroCtl, ioMr3RepairCtl, ioMr3AbandonCtl, ioMr3BookmarksCtl, ioMr3FindCtl, ioMr3Header, ioMr3MinimapCtl, ioMr3PriceCtl, ioMr3CanAttackCtl, ioMr3PlanCtl } from "./controllers/maproom/v3/ioMr3.js";
 import { permissionErr } from "./errors/errors.js";
 
 import { init } from "./controllers/init.js";
@@ -476,6 +476,8 @@ router.post("/worldmapv3/iomoveinfo", verifyUserAuth, verifyAccountStatus, requi
 // (the overnight hunt: the game asks it with no fields, which goes as a GET: 405, and Relocate never opened)
 router.get("/worldmapv3/iomoveinfo", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3MoveInfoCtl);
 router.post("/worldmapv3/ioprice", verifyUserAuth, verifyAccountStatus, requireMr3, mr3PriceLimiter, ioMr3PriceCtl);
+// (21 December: the attack's plan: its price, the Catapult, strongholds to bring in range)
+router.post("/worldmapv3/ioplan", verifyUserAuth, verifyAccountStatus, requireMr3, mr3PriceLimiter, ioMr3PlanCtl);
 router.post("/worldmapv3/iocanattack", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ReadLimiter, ioMr3CanAttackCtl);
 router.post("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ArmyLimiter, ioMr3ArmyCtl);
 router.get("/worldmapv3/ioarmy", verifyUserAuth, verifyAccountStatus, requireMr3, mr3ArmyLimiter, ioMr3ArmyCtl);

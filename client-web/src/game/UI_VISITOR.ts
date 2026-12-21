@@ -4,7 +4,7 @@ import { DisplayObject, MovieClip, Shape } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
-import { ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, CellData, CREATURELOCKER, SecNum, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, IoMr3Stance, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
+import { IoMr3AttackPlan, ATTACK, BASE, BFOUNDATION, BUILDING11, BUILDINGS, CellData, CREATURELOCKER, SecNum, EnumYardType, GLOBAL, InstanceManager, IoSiege, KEYS, LOGIN, MAP, MAPROOM_DESCENT, MapRoom3Cell, IoMr3Stance, MapRoomCell, MapRoomManager, Maproom3AttackCostPopup, POPUPS, IoMapUi, IoVisitUi, Button_CLIP, ResourceBar1, ResourceBar2, ResourceBar3, ResourceBar4, UI2, UI_TOP, UI_VISITOR_CLIP, button_buildings, com_monsters_maproom_advanced_MapRoom as MapRoom, IoGauntlet , PLEASEWAIT, URLLoaderApi } from "@game";
 
 export class UI_VISITOR extends UI_VISITOR_CLIP {
     static {
@@ -316,6 +316,15 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             });
             return;
         }
+        // (Inferno-only, 21 December, the user's "Build 9": the attack's plan first, always (its price even when 0, the
+        // Catapult, the armies; strongholds and the Catapult bought in range): IoMr3AttackPlan)
+        if (GLOBAL.INFERNO_ONLY) {
+            IoMr3AttackPlan.Show(_loc2_, (params: any, ext: string): void => {
+                UI_VISITOR.s_ioExt = ext || "";
+                this.loadAttack(params);
+            });
+            return;
+        }
         if (_loc2_.isInAttackRange) {
             this.loadAttack();
         } else if (GLOBAL.INFERNO_ONLY && !_loc2_.ioPrice) {
@@ -366,6 +375,9 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             POPUPS.Push(this.attackCostPopup.graphic);
         }
     }
+
+    /** Inferno-only (21 December): the strongholds the attack's plan bought in range (base ids, "a,b"), for its army. */
+    private static s_ioExt: string = "";
 
     /** Inferno-only (#11-#13): the place whose attack's questions were answered yes, and when (a minute: then asked again). */
     private static s_ioClearedCell: MapRoom3Cell = null;
@@ -472,13 +484,16 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
             });
             return;
         }
-        let go: Function = (params: any): void => {
+        let go: Function = (params: any, ext: string = ""): void => {
             UI_VISITOR.ioArmyFrom(MapRoomManager.instance.mapRoom3URL + "ioarmy", (): void => {
                 let id: int = MapRoomManager.instance.CalculateCellId(cell.cellX, cell.cellY);
                 GLOBAL._currentCell = cell;
                 BASE.LoadBase(null, 0, cell.baseID, !cell.userID ? GLOBAL.e_BASE_MODE.WMATTACK : GLOBAL.e_BASE_MODE.ATTACK, false, cell.cellType, id, params ? ["attackcost", JSON.stringify(params)] : null);
-            });
+            }, { "x": cell.cellX, "y": cell.cellY, "ext": ext });
         };
+        // (21 December, the user's "Build 9": the attack's plan first, always: IoMr3AttackPlan)
+        IoMr3AttackPlan.Show(cell, go);
+        return;
         if (cell.isInAttackRange) {
             go(null);
             return;
@@ -541,9 +556,11 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
     private loadAttack(param1: any = null): void {
         // (Inferno-only: the army first, ioArmy)
         if (GLOBAL.INFERNO_ONLY) {
+            let ioAt: MapRoom3Cell = as3.as(GLOBAL._currentCell, MapRoom3Cell);
             UI_VISITOR.ioArmyFrom(MapRoomManager.instance.mapRoom3URL + "ioarmy", (): void => {
                 this.loadAttackNow(param1);
-            });
+            }, ioAt ? { "x": ioAt.cellX, "y": ioAt.cellY, "ext": UI_VISITOR.s_ioExt } : null);
+            UI_VISITOR.s_ioExt = "";
             return;
         }
         this.loadAttackNow(param1);
@@ -559,42 +576,56 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
     // (16 December evening: Map Room 1's attacks too (PlayerHandler.onAttackB, worldmapv2/ioarmy): they had no army of
     // their own, and took whatever an earlier Map Room 2 attack had left counted, with no yard in range to take the
     // monsters used off ("BASE.Save: No Cells in Range", bug report #116))
-    public static ioArmyFrom(url: string, then: Function): void {
+    // (20 December, the user's: `at`, the Map Room 3 target: the strongholds whose reach covers it lend their armies too
+    // (the server's `yards`, nearest first), as Map Room 2's outposts in range do; theirs are flung first)
+    public static ioArmyFrom(url: string, then: Function, at: any = null): void {
         PLEASEWAIT.Show(KEYS.Get("wait_processing"));
-        new URLLoaderApi().load(url, [], (data: any): void => {
+        // (21 December: and the strongholds bought in range for this attack, IoMr3AttackPlan)
+        new URLLoaderApi().load(url, at ? [["x", at.x | 0], ["y", at.y | 0]].concat(at.ext ? [["ext", String(at.ext)]] : []) : [], (data: any): void => {
             PLEASEWAIT.Hide();
             let home: any = data ? data.home : null;
             if (!home) {
                 GLOBAL.Message(KEYS.Get("io_op3_gnt_army_nohome"));
                 return;
             }
-            let cell: MapRoomCell = new MapRoomCell();
-            cell.X = home.x | 0;
-            cell.Y = home.y | 0;
-            cell.Setup(home);
-            if (!cell._flingerRange || cell._flingerRange.Get() < 1) {
-                cell._flingerRange = new SecNum(1);
-            }
             let any: boolean = false;
             ATTACK._curCreaturesAvailable = new Array();
-            for (let monsterType in cell.monsters) {
-                let count: int = cell.monsters[monsterType].Get() | 0;
-                if (count > 0) {
-                    ATTACK._curCreaturesAvailable[monsterType] = count;
-                    any = true;
+            let lend = (yard: any): MapRoomCell => {
+                let c: MapRoomCell = new MapRoomCell();
+                c.X = yard.x | 0;
+                c.Y = yard.y | 0;
+                c.Setup(yard);
+                if (!c._flingerRange || c._flingerRange.Get() < 1) {
+                    c._flingerRange = new SecNum(1);
                 }
-            }
-            // (17 December, admintester's #127: the card's Attack asks while Map Room 3 is open, where a cell reads its
-            // monsters Map Room 3's way (none counted): the main yard's housed counts taken as they are)
-            if (!any && home.m && home.m.housed && typeof home.m.housed == "object") {
-                for (let id in home.m.housed) {
-                    let n: int = Number(home.m.housed[id]) | 0;
-                    if (n > 0) {
-                        ATTACK._curCreaturesAvailable[id] = n;
-                        any = true;
+                let counted: boolean = false;
+                for (let monsterType in c.monsters) {
+                    let count: int = c.monsters[monsterType].Get() | 0;
+                    if (count > 0) {
+                        ATTACK._curCreaturesAvailable[monsterType] = (Number(ATTACK._curCreaturesAvailable[monsterType]) | 0) + count;
+                        counted = true;
                     }
                 }
+                // (17 December, admintester's #127: the card's Attack asks while Map Room 3 is open, where a cell reads
+                // its monsters Map Room 3's way (none counted): the yard's housed counts taken as they are)
+                if (!counted && yard.m && yard.m.housed && typeof yard.m.housed == "object") {
+                    for (let id in yard.m.housed) {
+                        let n: int = Number(yard.m.housed[id]) | 0;
+                        if (n > 0) {
+                            ATTACK._curCreaturesAvailable[id] = (Number(ATTACK._curCreaturesAvailable[id]) | 0) + n;
+                            counted = true;
+                        }
+                    }
+                }
+                any = any || counted;
+                return c;
+            };
+            let cells: CellData[] = [];
+            for (let yard of (data.yards ?? [])) {
+                cells.push(new CellData(lend(yard), 0));
             }
+            let cell: MapRoomCell = lend(home);
+            cells.push(new CellData(cell, 0));
             for (let g: int = 0; g < GLOBAL._playerGuardianData.length; g++) {
                 if (as3.vget(GLOBAL._playerGuardianData, g) && as3.vget(GLOBAL._playerGuardianData, g).hp.Get() > 0) {
                     any = true;
@@ -612,7 +643,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
                 return;
             }
             GLOBAL._attackerMapResources = { "r1": GLOBAL._resources.r1.Get(), "r2": GLOBAL._resources.r2.Get(), "r3": GLOBAL._resources.r3.Get(), "catapult": new SecNum(Number(GLOBAL._playerCatapultLevel ? GLOBAL._playerCatapultLevel.Get() : 0)), "flinger": new SecNum(Number(cell._flingerLevel ? cell._flingerLevel.Get() : 0)) };
-            GLOBAL._attackerCellsInRange = Vector.from([new CellData(cell, 0)], CellData);
+            GLOBAL._attackerCellsInRange = Vector.from(cells, CellData);
             then();
         }, (e: any): void => {
             PLEASEWAIT.Hide();

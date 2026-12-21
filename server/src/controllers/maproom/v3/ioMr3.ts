@@ -10,6 +10,7 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomCell, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { userCell } from "../v2/cells/userCell.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
+import { getHexDistance } from "../../../services/maproom/v3/getHexNeighborOffsets.js";
 import { getGeneratedCells } from "../../../services/maproom/v3/generateCells.js";
 import { mr3CellTribe } from "../../../services/maproom/v3/mr3Tribes.js";
 import { IO_MR3_ECONOMY, MR3_TAKEOVER_DAMAGE, STRUCTURE_RANGE } from "../../../config/MapRoom3Config.js";
@@ -21,7 +22,7 @@ import { mr3Repair, mr3RepairAll } from "../../../services/maproom/v3/mr3Repair.
 import { onDesignsChanged } from "../../../services/admin/designStore.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { calculateStructureLevel } from "../../../services/maproom/v3/calculateStructureLevel.js";
-import { mr3HeldList, mr3AttackPrice, mr3AttackingKey, mr3Allowed, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
+import { MR3_BUY_REACH, mr3AttackPlan, mr3Holdings, mr3ArmyStrongholds, mr3HeldList, mr3AttackPrice, mr3AttackingKey, mr3Allowed, mr3Bookmarks, mr3Home, mr3MoveWait, mr3Public, mr3Refusal, saveMr3Bookmarks } from "../../../services/maproom/v3/ioMr3.js";
 import { checkAttackTarget } from "../../../services/maproom/v2/attackRefusal.js";
 import { isTestMode } from "../../../services/admin/testMode.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
@@ -79,6 +80,30 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
   // (18 December: far: 16 cells or more past the nearest reach, out of range)
   // (18 December, second form: percent, the share of the storage, and the storage it was taken of)
   ctx.body = { error: 0, past: price.past, each: price.each, shiny: price.shiny, ...(price.far ? { far: 1 } : {}), ...(price.percent ? { percent: price.percent, storage: price.storage } : {}) };
+};
+
+/**
+ * Inferno-only (21 December, the user's "Build 9"): the attack's plan before it leaves Map Room 3 (services/maproom/v3/
+ * ioMr3.ts, mr3AttackPlan): its own price, the Catapult (in range, or its price), the player's strongholds with their
+ * armies (in reach, can be bought in range, too far), the main yard's army. Nothing is written.
+ */
+export const ioMr3PlanCtl: KoaController = async (ctx) => {
+  const { x, y } = PriceSchema.parse(ctx.request.body);
+  const user: User = ctx.authUser;
+  await postgres.em.populate(user, ["save"]);
+  if (!user.save) throw mr3Refusal("No main yard.");
+  const plan = await mr3AttackPlan(user, user.save, x, y);
+  ctx.status = Status.OK;
+  ctx.body = {
+    error: 0,
+    x: plan.x,
+    y: plan.y,
+    home: plan.home,
+    attack: { past: plan.attack.past, each: plan.attack.each, shiny: plan.attack.shiny },
+    catapult: { inRange: plan.catapult.inRange ? 1 : 0, each: plan.catapult.each, shiny: plan.catapult.shiny },
+    strongholds: plan.strongholds,
+    housed: plan.housed,
+  };
 };
 
 const CanAttackSchema = z.object({ baseid: z.string().min(1).max(32) });
@@ -333,14 +358,38 @@ export const ioMr3ArmyCtl: KoaController = async (ctx) => {
       )
     : null;
   let home: Record<string, unknown> | null = null;
+  ctx.state.lastSeen = new Map();
   if (cell) {
-    ctx.state.lastSeen = new Map();
     const data = await userCell(ctx, cell as never, new Map());
     if (data) home = { ...data, x: cell.x, y: cell.y };
   }
+  // (20 December, the user's: Map Room 3's strongholds have compounds and incubators: those whose reach covers the
+  // target (x, y, when the game says where) lend their housed monsters too, nearest first, as Map Room 2's outposts in
+  // range do. The load counts the same ones (baseLoad: noteMr3Army), and the attack's saves take the used ones off them)
+  const yards: Record<string, unknown>[] = [];
+  const at = ArmySchema.safeParse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
+  if (worldid && at.success && at.data.x !== undefined && at.data.y !== undefined) {
+    // (21 December: and those the player is buying in range for this attack (the plan's `ext`, base ids): only their own
+    // strongholds; the attack's load says whether they were paid for (baseModeAttack))
+    const ext = String(at.data.ext ?? "").split(",").map((v) => v.trim()).filter((v) => /^\d{6,20}$/.test(v)).slice(0, MR3_BUY_REACH);
+    const inReach = await mr3ArmyStrongholds(user.userid, String(worldid), at.data.x, at.data.y);
+    const extra = ext.length
+      ? (await mr3Holdings(user.userid, String(worldid)))
+          .filter((h) => h.type === EnumYardType.STRONGHOLD && ext.includes(String(h.baseid)) && !inReach.some((r) => r.baseid === h.baseid))
+          .map((h) => ({ ...h, d: getHexDistance(h.x, h.y, at.data.x!, at.data.y!) }))
+      : [];
+    for (const h of [...inReach, ...extra].sort((a, b) => a.d - b.d)) {
+      const c = await postgres.em.findOne(WorldMapCell, { baseid: h.baseid, uid: user.userid, map_version: MapRoomVersion.V3 }, { populate: ["save"] });
+      if (!c) continue;
+      const data = await userCell(ctx, c as never, new Map());
+      if (data) yards.push({ ...data, x: c.x, y: c.y, d: h.d });
+    }
+  }
   ctx.status = Status.OK;
-  ctx.body = { error: 0, home };
+  ctx.body = { error: 0, home, yards };
 };
+
+const ArmySchema = z.object({ x: z.coerce.number().int().min(0).max(1000).optional(), y: z.coerce.number().int().min(0).max(1000).optional(), ext: z.string().max(400).optional() });
 
 const ArtSchema = z.object({ x: z.coerce.number().int().min(0).max(1000), y: z.coerce.number().int().min(0).max(1000) });
 

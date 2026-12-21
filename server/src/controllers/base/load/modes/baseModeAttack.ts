@@ -30,7 +30,7 @@ import { registerAttacker } from "../../../../services/maproom/v1/registerAttack
 import { isShinyLocked } from "../../../../services/user/shinyLock.js";
 import { checkAttackTarget } from "../../../../services/maproom/v2/attackRefusal.js";
 import { isTestMode } from "../../../../services/admin/testMode.js";
-import { mr3Allowed, mr3AttackPrice, mr3AttackingKey, mr3Refusal, ioMr3Target, type Mr3Price } from "../../../../services/maproom/v3/ioMr3.js";
+import { mr3Allowed, mr3AttackPlan, mr3PlanTotal, mr3BoughtKey, mr3AttackPrice, mr3AttackingKey, mr3Refusal, ioMr3Target, type Mr3Price } from "../../../../services/maproom/v3/ioMr3.js";
 import {
   generateNoise,
   getTerrainHeight,
@@ -50,7 +50,7 @@ interface BaseModeAttack {
   user: User;
   baseid: string;
   mapversion?: MapRoomVersion;
-  attackCost?: { resources?: number[]; shiny?: number };
+  attackCost?: { resources?: number[]; shiny?: number; ext?: unknown[]; cat?: number };
 }
 
 /**
@@ -141,6 +141,9 @@ const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: Ba
   // Map Room 2 range)
   const ioMr3 = infernoOnlyConfig.enabled && mapversion === MapRoomVersion.V3;
   let mr3Price: Mr3Price | null = null;
+  // (21 December: what this attack is charged: its own price and what it bought in range)
+  let mr3Charge: { each: number; shiny: number; ext: string[]; cat: boolean } | null = null;
+  let mr3FarNoCat = false;
   let mr3PayShiny = false;
   if (ioMr3) {
     if (!(await mr3Allowed(user))) throw mr3Refusal("Map Room 3 isn't open yet.");
@@ -151,13 +154,29 @@ const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: Ba
       await applyDueRepair(save);
     }
     if (!practice) {
-      mr3Price = await mr3AttackPrice(user, userSave, at.x, at.y);
+      // (21 December, the user's "Build 9": the attack's plan may buy strongholds (`ext`, base ids) and the Catapult
+      // (`cat`) in range, paid with the attack's own price: services/maproom/v3/ioMr3.ts, mr3AttackPlan)
+      const ext: string[] = Array.isArray(attackCost?.ext) ? (attackCost!.ext as unknown[]).map(String).slice(0, 10) : [];
+      const wantCat = Boolean(attackCost && Number(attackCost.cat) > 0);
+      if (ext.length || wantCat) {
+        const plan = await mr3AttackPlan(user, userSave, at.x, at.y);
+        mr3Price = plan.attack;
+        mr3Charge = mr3PlanTotal(plan, ext, wantCat);
+      } else {
+        mr3Price = await mr3AttackPrice(user, userSave, at.x, at.y);
+        mr3Charge = { each: mr3Price.each, shiny: mr3Price.shiny, ext: [], cat: false };
+      }
       // (18 December, the user's: 16 cells or more past the nearest reach was out of range; the price as a share of the
       // storage that came after it goes on past every distance, so this isn't given now)
       if (mr3Price.far) throw mr3Refusal("That yard is out of range: it's 16 cells or more outside your reach.");
-      if (mr3Price.past > 0) {
-        // (18 December, the user's "if you are attacking outside of range you cannot use catapults": told to the load)
+      // (18 December, the user's "if you are attacking outside of range you cannot use catapults": told to the load;
+      // 21 December: unless the Catapult was bought in range)
+      if (mr3Price.past > 0 && !mr3Charge.cat) {
         mr3FarAttacks.set(`${user.userid}:${baseid}`, Date.now());
+        mr3FarNoCat = true;
+      }
+      if (mr3Charge.each > 0 || mr3Charge.shiny > 0) {
+        const charge = mr3Charge;
         mr3PayShiny = Boolean(attackCost && Number(attackCost.shiny) > 0);
         const paying = attackCost && (mr3PayShiny || Array.isArray(attackCost.resources));
         if (!paying) throw mr3Refusal("That yard is out of reach: open it again on Map Room 3 to see what attacking it costs.");
@@ -165,7 +184,7 @@ const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: Ba
         // showed (kept up to a minute); a price grown since (reach or storage changed) is refused, with the new one.
         // A game that sends no amount (older) pays the server's as before.)
         const agreed = mr3PayShiny ? Number(attackCost!.shiny) || 0 : Array.isArray(attackCost!.resources) ? Math.max(0, ...attackCost!.resources.map((v: unknown) => Number(v) || 0)) : 0;
-        const asked = mr3PayShiny ? mr3Price.shiny : mr3Price.each;
+        const asked = mr3PayShiny ? charge.shiny : charge.each;
         if (agreed > 0 && asked > agreed)
           throw mr3Refusal(
             mr3PayShiny
@@ -182,12 +201,12 @@ const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: Ba
         trackTotals(userSave);
         if (mr3PayShiny) {
           if (isShinyLocked(user)) throw shinyLockedErr();
-          if ((Number(userSave.credits) || 0) < mr3Price.shiny) throw mr3Refusal(`Attacking that yard costs ${mr3Price.shiny} shiny.`);
+          if ((Number(userSave.credits) || 0) < charge.shiny) throw mr3Refusal(`Attacking that yard costs ${charge.shiny} shiny.`);
         } else {
           const res = (userSave.resources ?? {}) as Record<string, number>;
           // (18 December, the user's: all four resources)
-          if (["r1", "r2", "r3", "r4"].some((k) => (Number(res[k]) || 0) < mr3Price!.each))
-            throw mr3Refusal(`Attacking that yard costs ${mr3Price.each.toLocaleString("en-US")} each of bone, coal, sulfur and magma.`);
+          if (["r1", "r2", "r3", "r4"].some((k) => (Number(res[k]) || 0) < charge.each))
+            throw mr3Refusal(`Attacking that yard costs ${charge.each.toLocaleString("en-US")} each of bone, coal, sulfur and magma.`);
         }
       }
     }
@@ -309,11 +328,12 @@ const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: Ba
   // (19 December, the overnight hunt: "a paid MR3 attack load asked again (the game's own retry when an answer is lost)
   // is charged again": one payment for one attack, noted until it ends (baseSave clears it) or its 7 minutes are up)
   const paidKey = `mr3:paid:${user.userid}:${save.baseid}`;
-  const paidAlready = ioMr3 && !practice && mr3Price !== null && mr3Price.past > 0 && Boolean(await redis.exists(paidKey).catch(() => false));
+  const toPay = ioMr3 && !practice && mr3Charge !== null && (mr3Charge.each > 0 || mr3Charge.shiny > 0);
+  const paidAlready = toPay && Boolean(await redis.exists(paidKey).catch(() => false));
   if (ioMr3) {
-    if (mr3Price && mr3Price.past > 0 && !paidAlready) {
-      if (mr3PayShiny) userSave.credits = Math.max(0, (Number(userSave.credits) || 0) - mr3Price.shiny);
-      else updateResources({ r1: mr3Price.each, r2: mr3Price.each, r3: mr3Price.each, r4: mr3Price.each }, userSave.resources!, Operation.SUBTRACT);
+    if (toPay && !paidAlready) {
+      if (mr3PayShiny) userSave.credits = Math.max(0, (Number(userSave.credits) || 0) - mr3Charge!.shiny);
+      else updateResources({ r1: mr3Charge!.each, r2: mr3Charge!.each, r3: mr3Charge!.each, r4: mr3Charge!.each }, userSave.resources!, Operation.SUBTRACT);
     }
   } else if (mapversion === MapRoomVersion.V3 && attackCost) {
     if (attackCost.resources) {
@@ -346,6 +366,11 @@ const baseModeAttackLocked = async ({ user, baseid, mapversion, attackCost }: Ba
   if (held.key) await flushWithFreshTotals(postgres.em, [userSave]);
   else await postgres.em.flush();
   if (held.key && !paidAlready) await redis.set(paidKey, "1", "EX", String(ATTACK_TIMEOUT)).catch(() => null);
+  // (21 December: what it bought in range, for its army (baseLoad, ioarmy) and its saves; and a far attack without the
+  // Catapult noted, for the save's check of catapult shots (baseSave: noteMr3FarCatapult))
+  if (ioMr3 && !practice && mr3Charge && (mr3Charge.ext.length || mr3Charge.cat))
+    await redis.set(mr3BoughtKey(user.userid, save.baseid), JSON.stringify({ ext: mr3Charge.ext, cat: mr3Charge.cat }), "EX", "7200").catch(() => null);
+  if (ioMr3 && !practice && mr3FarNoCat) await redis.set(`mr3:farnocat:${user.userid}:${save.baseid}`, "1", "EX", "7200").catch(() => null);
 
   // Create an attack log and update neighbour attack counters
   if (save.type !== BaseType.TRIBE) {

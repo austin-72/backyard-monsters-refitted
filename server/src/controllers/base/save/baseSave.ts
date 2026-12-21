@@ -1,6 +1,6 @@
 import { mr3WildDown } from "../../../services/maproom/v3/mr3Wild.js";
 import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
-import { mr3AttackingKey } from "../../../services/maproom/v3/ioMr3.js";
+import { mr3ArmyYards, mr3AttackingKey } from "../../../services/maproom/v3/ioMr3.js";
 import { rewardCredits } from "../../../game-data/store/purchaseKeys.js";
 import { acceptedInvites } from "../../../services/user/referrals.js";
 import { flushWithFreshTotals, trackTotals } from "../../../services/base/freshTotals.js";
@@ -460,7 +460,7 @@ export const baseSave: KoaController = async (ctx) => {
           // script's empty attack emptied any player's housing)
           if ((await redis.get(`mr3:atkarmy:${user.userid}:${baseSave.baseid}`).catch(() => null)) === "0") break;
           // (nor before the attack has flung any of them: mr3Checks.ts mr3ArmySpent)
-          if ((await mr3ArmySpent(user.userid, String(baseSave.baseid), [userSave.monsters, mainMonsterUpdate(saveData.monsterupdate, userSave.baseid)]).catch(() => null)) === false) break;
+          if ((await mr3ArmySpent(user.userid, String(baseSave.baseid), await mr3HousedNow(user.userid, String(baseSave.baseid), userSave, saveData.monsterupdate)).catch(() => null)) === false) break;
           const left = sentHoused as Record<string, unknown>;
           // (counts, or, from an attack's save, one entry per surviving monster: Player.ioExportDefenders)
           const count = (n: unknown) => (Array.isArray(n) ? n.length : Math.max(0, Math.floor(Number(n) || 0)));
@@ -539,8 +539,11 @@ export const baseSave: KoaController = async (ctx) => {
       const before = userSave.monsters;
       // (Inferno-only, 19 December, the overnight hunt: a Map Room 3 attack is flung from the main yard only: its
       // update's entries for the attacker's other yards (a place held, written as sent) are left out)
-      if (infernoOnlyConfig.enabled && Array.isArray(saveData.monsterupdate) && (await redis.exists(`mr3:atkarmy:${user.userid}:${baseSave.baseid}`).catch(() => false)))
-        saveData.monsterupdate = (saveData.monsterupdate as { baseid?: unknown }[]).filter((e) => e && String(e.baseid) === String(userSave.baseid)) as typeof saveData.monsterupdate;
+      // (20 December, the user's: and the strongholds whose armies the load counted, their reach covering the target)
+      if (infernoOnlyConfig.enabled && Array.isArray(saveData.monsterupdate) && (await redis.exists(`mr3:atkarmy:${user.userid}:${baseSave.baseid}`).catch(() => false))) {
+        const lent = new Set([String(userSave.baseid), ...(await mr3ArmyYards(user.userid, String(baseSave.baseid)))]);
+        saveData.monsterupdate = (saveData.monsterupdate as { baseid?: unknown }[]).filter((e) => e && lent.has(String(e.baseid))) as typeof saveData.monsterupdate;
+      }
       await monsterUpdateHandler(saveData.monsterupdate, userSave);
       // (Inferno-only, 19 December, the overnight hunt: never more housing filled than the yard has)
       // (taken as a change on the attacker's housing at its load, never adding: progressChecks.ts applyMonsterUpdate)
@@ -566,7 +569,8 @@ export const baseSave: KoaController = async (ctx) => {
     // takeover's check (services/anticheat/mr3Checks.ts)
     if (infernoOnlyConfig.enabled && !gauntlet && saveData.attackloot && isMr3BaseId(String(baseSave.baseid))) {
       const spent = ["r1", "r2", "r3", "r4"].some((k) => Number((saveData.attackloot as Record<string, unknown>)[k]) < 0);
-      if (spent && (await redis.exists(`mr3:paid:${user.userid}:${baseSave.baseid}`).catch(() => false))) await noteMr3FarCatapult(user.userid, String(baseSave.baseid));
+      // (21 December: a far attack whose Catapult wasn't bought in range: baseModeAttack's mr3:farnocat)
+      if (spent && (await redis.exists(`mr3:farnocat:${user.userid}:${baseSave.baseid}`).catch(() => false))) await noteMr3FarCatapult(user.userid, String(baseSave.baseid));
     }
     if (saveData.attackloot) {
       // (more than the yard held: its gains left out, services/anticheat/lootChecks.ts)
@@ -660,7 +664,7 @@ export const baseSave: KoaController = async (ctx) => {
     const key = mr3AttackingKey(String(baseSave.baseid));
     if ((await redis.get(key).catch(() => null)) === String(user.userid)) await redis.del(key).catch(() => 0);
     // (the overnight hunt: and this attack's note of who held it when it began: a finished attack takes nothing later)
-    await redis.del(`mr3:atkholder:${user.userid}:${baseSave.baseid}`, `mr3:paid:${user.userid}:${baseSave.baseid}`).catch(() => 0);
+    await redis.del(`mr3:atkholder:${user.userid}:${baseSave.baseid}`, `mr3:paid:${user.userid}:${baseSave.baseid}`, `mr3:farnocat:${user.userid}:${baseSave.baseid}`, `mr3:bought:${user.userid}:${baseSave.baseid}`).catch(() => 0);
   }
   // (and its army's notes (mr3Checks.ts), whatever yard: a later attack on it is judged by its own)
   if (saveData.over && isAttack && infernoOnlyConfig.enabled) await clearMr3Army(user.userid, String(baseSave.baseid));
@@ -727,6 +731,33 @@ const gauntletSpending = (loot: object): Record<string, number> => {
     if (Number.isFinite(value) && value < 0) spent[key] = Math.trunc(value);
   }
   return spent;
+};
+
+/**
+ * (Inferno-only) the attacker's housing now, for mr3ArmySpent: as stored, and as this save's update says, the main yard's
+ * and (20 December, the user's) those of the strongholds the attack's load counted, added up (one record each way).
+ */
+const mr3HousedNow = async (userid: number, baseid: string, userSave: Save, update: unknown): Promise<unknown[]> => {
+  const yards = await mr3ArmyYards(userid, baseid);
+  if (!yards.length) return [userSave.monsters, mainMonsterUpdate(update, userSave.baseid)];
+  const rows = await postgres.em.find(Save, { baseid: { $in: yards }, saveuserid: userid }, { fields: ["baseid", "monsters"] });
+  const housed = (m: unknown) => {
+    const h = m && typeof m === "object" ? (m as { housed?: unknown }).housed : null;
+    return h && typeof h === "object" && !Array.isArray(h) ? (h as Record<string, unknown>) : {};
+  };
+  const add = (into: Record<string, number>, m: unknown) => {
+    for (const [k, n] of Object.entries(housed(m))) into[k] = (into[k] ?? 0) + (Array.isArray(n) ? n.length : Math.max(0, Number(n) || 0));
+  };
+  const entry = (id: unknown) => (Array.isArray(update) ? update.find((e) => e && typeof e === "object" && String((e as { baseid?: unknown }).baseid) === String(id)) : null) as { m?: unknown } | null;
+  const stored: Record<string, number> = {};
+  const sent: Record<string, number> = {};
+  add(stored, userSave.monsters);
+  add(sent, entry(userSave.baseid)?.m ?? userSave.monsters);
+  for (const r of rows) {
+    add(stored, r.monsters);
+    add(sent, entry(r.baseid)?.m ?? r.monsters);
+  }
+  return [{ housed: stored }, { housed: sent }];
 };
 
 /** (Inferno-only) an attack save's `monsterupdate` entry for the attacker's main yard: its housing record, or null. */

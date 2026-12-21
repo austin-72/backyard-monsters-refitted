@@ -100,6 +100,16 @@ const forget = async (baseid: string) => {
   await redis.send("ZREM", [SET, baseid]).catch(() => 0);
 };
 
+/**
+ * (21 December, the user's: "in mr3 when you take a yard everything goes to full health as soon as you take it over")
+ * A place just taken: whole at once (its health data emptied, damage and destroyed 0, no repairs under way). For
+ * takeoverCellMR3.
+ */
+export const mr3WholeOnTakeover = async (save: Save) => {
+  makeWhole(save);
+  await forget(String(save.baseid));
+};
+
 const schedule = async (save: Save) => {
   const by = repairsDoneBy(save);
   if (by > 0) await redis.send("ZADD", [SET, String(by), String(save.baseid)]).catch(() => 0);

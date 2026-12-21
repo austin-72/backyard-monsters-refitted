@@ -86,6 +86,9 @@ export class BUILDINGINFO extends ASObject {
     public static readonly IO_PHONE_GAP: int = 16;
 
     /** The buttons that can't be taken back. */
+    /** (20 December) the buttons one's own Map Room 3 place doesn't show: nothing is upgraded there. */
+    public static readonly IO_MR3_NO_UPGRADE: string[] = ["btn_upgrade", "btn_upgradeall", "io_btn_wallsres", "btn_fortify"];
+
     public static readonly IO_DANGER: any[] = ["btn_stopbuild", "btn_stopupgrade", "btn_stopfortify", "io_btn_relocate", "io_btn_relocate3"];
 
     /** QoL #554: the dangerous ones moved last, the order kept otherwise. */
@@ -405,6 +408,11 @@ export class BUILDINGINFO extends ASObject {
                         }
                     }
                 }
+            }
+            // (Inferno-only, 20 December, the user's: in one's own Map Room 3 place (a stronghold, resource outpost or
+            // defender) nothing is upgraded: no Upgrade, Upgrade All, walls-for-resources or Fortify button)
+            if (GLOBAL.INFERNO_ONLY && BASE.ioMr3Own) {
+                _loc1_ = _loc1_.filter((ioB: any[]): boolean => BUILDINGINFO.IO_MR3_NO_UPGRADE.indexOf(String(ioB[0])) < 0);
             }
             // (Inferno-only, QoL #554: on a phone, Stop / Relocate last, after a gap)
             let ioPhone: boolean = BUILDINGINFO.ioPhone;

@@ -24,6 +24,7 @@ import { recordTakeover } from "../../alliance/allianceOutposts.js";
 import { markAttackLogTook } from "../../base/createAttackLog.js";
 import { mr3CellTribe } from "./mr3Tribes.js";
 import { mr3SettleLoser } from "./ioMr3.js";
+import { mr3WholeOnTakeover } from "./mr3Repair.js";
 
 interface ResourceTakeover {
   level: number;
@@ -140,6 +141,8 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
     }
     baseSave.buildingdata = kept as never;
   }
+  // (Inferno-only, 21 December, the user's: everything at full health as soon as it is taken)
+  if (infernoOnlyConfig.enabled) await mr3WholeOnTakeover(baseSave);
   baseSave.resources = {};
   baseSave.monsters = {};
   baseSave.attacks = [];

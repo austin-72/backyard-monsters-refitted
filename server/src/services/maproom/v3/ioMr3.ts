@@ -621,6 +621,32 @@ export const mr3Holdings = async (userid: number, worldid: string): Promise<Mr3H
   });
 };
 
+/**
+ * Inferno-only (20 December, the user's: strongholds get compounds and incubators, "players can then build an army to
+ * send into battle for however far that stronghold reaches"): the player's strongholds whose reach covers x, y, nearest
+ * first. Their housed monsters join an attack there, beside the main yard's (as Map Room 2's outposts in range do); an
+ * attack past every reach goes with the main yard's alone.
+ */
+export const mr3ArmyStrongholds = async (userid: number, worldid: string, x: number, y: number): Promise<(Mr3Holding & { d: number })[]> =>
+  (await mr3Holdings(userid, worldid))
+    .filter((h) => h.type === EnumYardType.STRONGHOLD)
+    .map((h) => ({ ...h, d: getHexDistance(h.x, h.y, x, y) }))
+    .filter((h) => h.d <= (STRUCTURE_RANGE[h.type]?.[h.level] ?? 0))
+    .sort((a, b) => a.d - b.d);
+
+/** (20 December) the strongholds whose armies an attack's load counted (their base ids), for its saves. */
+export const mr3ArmyYardsKey = (userid: number, baseid: string | number) => `mr3:atkyards:${userid}:${baseid}`;
+
+export const mr3ArmyYards = async (userid: number, baseid: string | number): Promise<string[]> => {
+  try {
+    const raw = await redis.get(mr3ArmyYardsKey(userid, baseid));
+    const list = raw ? JSON.parse(String(raw)) : [];
+    return Array.isArray(list) ? list.map(String) : [];
+  } catch {
+    return [];
+  }
+};
+
 /** The original's attack price per cell out of reach, by the attacker's Under Hall level (MapRoom3Cell.ts). */
 export const ATTACK_COST_BY_HALL = [0, 100, 200, 400, 800, 1600, 4000, 10000, 25000, 75000, 225000];
 
@@ -1101,4 +1127,121 @@ export const mr3HeldList = async (userid: number, kind: "s" | "r" | "d"): Promis
       return row;
     })
     .sort((a, b) => a.y - b.y || a.x - b.x);
+};
+
+// ---- the attack's plan: strongholds and the Catapult bought in range (21 December) ---------------------------------
+
+/**
+ * Inferno-only (21 December, the user's, from the attack-confirmation previews, "Build 9"): before an attack from Map Room
+ * 3 the game shows its plan (worldmapv3/ioplan): what it costs, whether the Catapult is in range, and the armies of the
+ * main yard and of each stronghold. And the player may pay to bring more in range:
+ *  - the 3 closest of their strongholds whose reach doesn't cover the target: each priced as an attack past reach is
+ *    (mr3PriceEach, MR3_SHINY_PER_CELL) on its own cells past its own reach; bought, its army goes too (flung first,
+ *    as one in reach: baseLoad's noteMr3Army, ioarmy's `ext`);
+ *  - the Catapult, when the attack is past reach (the far attack's no-catapult rule): half the attack's own price
+ *    (resources and Shiny), the user's "catapult is half the price (shiny too)".
+ * "Both should be charged": the attack's own price (as before: by the nearest reach of the main yard or any place held,
+ * the user's "main yard charge matches the cheapest stronghold") and what is bought on top. All paid at once, in
+ * resources (each of the four) or in Shiny, when the attack loads (baseModeAttack).
+ */
+export const MR3_BUY_REACH = 3;
+
+export interface Mr3PlanPlace {
+  baseid: string;
+  x: number;
+  y: number;
+  level: number;
+  /** cells from the target, its reach, and cells past it (0: in reach) */
+  d: number;
+  reach: number;
+  over: number;
+  /** in: its reach covers the target (goes free); buy: one of the 3 closest that don't (can be bought); far: neither */
+  state: "in" | "buy" | "far";
+  each: number;
+  shiny: number;
+  /** its housed monsters ({id: how many}) */
+  housed: Record<string, number>;
+}
+
+export interface Mr3Plan {
+  x: number;
+  y: number;
+  home: { x: number; y: number; d: number; reach: number };
+  attack: Mr3Price;
+  catapult: { inRange: boolean; each: number; shiny: number };
+  strongholds: Mr3PlanPlace[];
+  housed: Record<string, number>;
+}
+
+const housedOf = (monsters: unknown): Record<string, number> => {
+  const h = monsters && typeof monsters === "object" ? (monsters as Record<string, unknown>).housed : null;
+  const out: Record<string, number> = {};
+  if (h && typeof h === "object") for (const [k, v] of Object.entries(h as Record<string, unknown>)) if ((Number(v) || 0) > 0) out[k] = Math.floor(Number(v));
+  return out;
+};
+
+export const mr3AttackPlan = async (user: User, save: Save, x: number, y: number): Promise<Mr3Plan> => {
+  const home = await mr3Home(user, save);
+  const attack = await mr3AttackPrice(user, save, x, y);
+  const holds = (await mr3Holdings(user.userid, save.worldid!)).filter((h) => h.type === EnumYardType.STRONGHOLD);
+  const saves = holds.length
+    ? await postgres.em.fork().find(Save, { baseid: { $in: holds.map((h) => h.baseid) } } as never, { fields: ["baseid", "monsters"] as never })
+    : [];
+  const housedBy = new Map(saves.map((s) => [String(s.baseid), housedOf(s.monsters)]));
+  let storage = attack.storage ?? 0;
+  const places: Mr3PlanPlace[] = holds
+    .map((h) => {
+      const d = getHexDistance(h.x, h.y, x, y);
+      const reach = STRUCTURE_RANGE[h.type]?.[h.level] ?? 0;
+      return { baseid: String(h.baseid), x: h.x, y: h.y, level: h.level, d, reach, over: Math.max(0, d - reach), state: "far" as Mr3PlanPlace["state"], each: 0, shiny: 0, housed: housedBy.get(String(h.baseid)) ?? {} };
+    })
+    .sort((a, b) => a.d - b.d || a.baseid.localeCompare(b.baseid));
+  let offered = 0;
+  for (const p of places) {
+    if (p.over === 0) p.state = "in";
+    else if (offered < MR3_BUY_REACH) {
+      offered++;
+      p.state = "buy";
+      if (!storage) storage = await mr3PriceStorage(user, save);
+      p.each = mr3PriceEach(p.over, storage);
+      p.shiny = p.over * MR3_SHINY_PER_CELL;
+    }
+  }
+  const far = attack.past > 0;
+  return {
+    x,
+    y,
+    home: { x: home.x, y: home.y, d: getHexDistance(home.x, home.y, x, y), reach: PLAYER_RANGE },
+    attack,
+    catapult: { inRange: !far, each: far ? Math.ceil(attack.each / 2) : 0, shiny: far ? Math.ceil(attack.shiny / 2) : 0 },
+    strongholds: places,
+    housed: housedOf(save.monsters),
+  };
+};
+
+/** What the plan costs with these strongholds (base ids, of those it offers) and the Catapult bought. */
+export const mr3PlanTotal = (plan: Mr3Plan, ext: string[], cat: boolean): { each: number; shiny: number; ext: string[]; cat: boolean } => {
+  const want = [...new Set(ext.map(String))];
+  const bought = plan.strongholds.filter((p) => p.state === "buy" && want.includes(p.baseid));
+  if (bought.length !== want.length) throw mr3Refusal("That stronghold can't be brought in range any more: open the attack again to see why.");
+  const catBought = cat && !plan.catapult.inRange;
+  return {
+    each: plan.attack.each + bought.reduce((t, p) => t + p.each, 0) + (catBought ? plan.catapult.each : 0),
+    shiny: plan.attack.shiny + bought.reduce((t, p) => t + p.shiny, 0) + (catBought ? plan.catapult.shiny : 0),
+    ext: bought.map((p) => p.baseid),
+    cat: catBought,
+  };
+};
+
+/** What an attack's load bought ({ext: base ids, cat}), kept for its army and its saves until it ends. */
+export const mr3BoughtKey = (userid: number, baseid: string | number) => `mr3:bought:${userid}:${baseid}`;
+
+export const mr3Bought = async (userid: number, baseid: string | number): Promise<{ ext: string[]; cat: boolean }> => {
+  try {
+    const raw = await redis.get(mr3BoughtKey(userid, baseid));
+    const v = raw ? JSON.parse(String(raw)) : null;
+    return { ext: Array.isArray(v?.ext) ? v.ext.map(String) : [], cat: Boolean(v?.cat) };
+  } catch {
+    return { ext: [], cat: false };
+  }
 };

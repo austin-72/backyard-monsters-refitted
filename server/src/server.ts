@@ -56,6 +56,8 @@ import { startDice } from "./services/casino/diceRounds.js";
 import { startTribeReset } from "./services/maproom/v2/tribeReset.js";
 import { startIdleHeal } from "./services/yard/idleHeal.js";
 import { startRepairSweep } from "./services/maproom/v3/mr3Repair.js";
+// (21 December: players' strongholds follow the Designer's stronghold layout; it listens for the designs being read)
+import "./services/maproom/v3/mr3StrongholdSync.js";
 import { cleanDuplicateYards } from "./services/maproom/v2/duplicateYards.js";
 import { startWartBloom } from "./services/events/wartBloom.js";
 import { startReplayCleanup } from "./services/replays/replays.js";

@@ -1,7 +1,43 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-19",
+  "updated": "2026-12-21",
   "entries": [
+    {
+      "date": "2026-12-21",
+      "headline": "Map Room 3: an attack plan, stronghold armies, and taken places at full health",
+      "items": [
+        {
+          "area": "Map",
+          "title": "See your attack before it starts",
+          "text": "Attacking from Map Room 3 now opens a plan first: what it costs (even when it's free), whether your Catapult is in range, a small map of your main yard's and strongholds' reach, and the monsters in your main yard and in each stronghold. Pay with resources or Shiny, then Attack."
+        },
+        {
+          "area": "Map",
+          "title": "Buy reach for your strongholds and Catapult",
+          "text": "In the plan, your 3 closest strongholds that don't reach the target can be brought in range for this attack, priced by how far past their reach they are, like an attack past reach. Past your reach, the Catapult can be brought in range for half the attack's price, in resources or Shiny."
+        },
+        {
+          "area": "Map",
+          "title": "Stronghold armies",
+          "text": "Monsters housed in your strongholds join your attacks on anything within that stronghold's reach, beside your main yard's, and are flung first. An attack past every reach goes with your main yard's army alone. Monsters in a stronghold also defend it."
+        },
+        {
+          "area": "Map",
+          "title": "No upgrades in Map Room 3 places",
+          "text": "Buildings in your strongholds, resource outposts and defenders have no Upgrade or Fortify buttons: they stay at the level the place comes with."
+        },
+        {
+          "area": "Map",
+          "title": "Taken places at full health",
+          "text": "A resource outpost, stronghold or defender you take over is at full health as soon as it's yours, with nothing left to repair."
+        },
+        {
+          "area": "Map",
+          "title": "Strongholds rebuilt to the new layout",
+          "text": "Strongholds already on the map, yours included, are rebuilt to the new stronghold layout with its incubators. Yours keeps its army and is at full health."
+        }
+      ]
+    },
     {
       "date": "2026-12-20",
       "headline": "Map Room 3 is open: launch-day fixes",
