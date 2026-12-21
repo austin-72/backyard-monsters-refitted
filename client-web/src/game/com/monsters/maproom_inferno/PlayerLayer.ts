@@ -107,6 +107,11 @@ export class PlayerLayer extends Sprite {
             let serverData: any = param1;
             try {
                 GLOBAL.WaitHide();
+                // (Inferno-only, 21 December, automatic report #119: the answer came after the map was closed (a phone
+                // whose answers took 35 s): Clear had let its things go, and filling it failed: nothing to fill)
+                if (GLOBAL.INFERNO_ONLY && this.player == null) {
+                    return;
+                }
                 if (serverData.error == 0) {
                     serverData.wmbases = [];
                     // (Inferno-only, 15 December: Map Room 1 has players only, no wild monster yards)
@@ -159,6 +164,13 @@ export class PlayerLayer extends Sprite {
         };
         let handleLoadError: Function = (param1: IOErrorEvent): void => {
             GLOBAL.WaitHide();
+            // (#119: the map closed meanwhile, or this only its refresh, every 15 s, with its players already shown: not
+            // worth the Oops window, which ends the game; asked again at the next refresh)
+            if (GLOBAL.INFERNO_ONLY && (this.player == null || this._lastUpdated > 0)) {
+                this._getting = false;
+                this._lastUpdated = GLOBAL.Timestamp() | 0;
+                return;
+            }
             LOGGER.Log("err", "MAPROOMPOPUP.Get HTTP");
             GLOBAL.ErrorMessage("MAPROOMPOPUP.Get 2");
         };

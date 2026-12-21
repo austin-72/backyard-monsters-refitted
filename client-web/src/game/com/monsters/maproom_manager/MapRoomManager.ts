@@ -2,8 +2,8 @@ import * as as3 from "as3";
 import { Sprite } from "flash/display";
 import { ASObject, Vector, int } from "as3";
 import { IOErrorEvent } from "flash/events";
-import { Dictionary } from "flash/utils";
-import { ALLIANCES, BASE, EnumYardType, BUILDINGS, CModifiableProperty, com_monsters_maproom_advanced_MapRoom as MapRoom, GLOBAL, IMapRoom, IMapRoomCell, INFERNO_DESCENT_POPUPS, IoMr3Minimap, ImageCache, KEYS, MapRoom3Data, LOGGER, MapRoom3, MapRoom3Cell, MONSTERBAITER, PLEASEWAIT, SingletonLock, URLLoaderApi, WMATTACK } from "@game";
+import { Dictionary, clearInterval, getTimer, setInterval } from "flash/utils";
+import { ALLIANCES, BASE, EnumYardType, BUILDINGS, CModifiableProperty, com_monsters_maproom_advanced_MapRoom as MapRoom, GLOBAL, IMapRoom, IMapRoomCell, INFERNO_DESCENT_POPUPS, IoMr3Minimap, IoReplayPlayer, ImageCache, KEYS, MapRoom3Data, LOGGER, MapRoom3, MapRoom3Cell, MONSTERBAITER, PLEASEWAIT, SingletonLock, URLLoaderApi, WMATTACK } from "@game";
 
 export class MapRoomManager extends ASObject {
     static {
@@ -278,11 +278,69 @@ export class MapRoomManager extends ASObject {
         // (on the top layer, under what is there (the "please wait"): the yard's loading clears the UI layer)
         GLOBAL._layerTop.addChildAt(c, 0);
         MapRoomManager._ioCover = c;
-        setTimeout((): void => {
-            if (MapRoomManager._ioCover === c) {
-                MapRoomManager.ioHideCover();
+        MapRoomManager.ioWatchCover(c);
+    }
+
+    /**
+     * Inferno-only (21 December, 72's #228, "My game broke": after a take's "Enter it" the home yard was loaded and Map
+     * Room 3 never asked for, the cover all he saw, up to its 20 seconds): the way back watched on its own timer, not the
+     * yard's steps. The home yard up 2.5 s and no map on its way: Map Room 3 asked for again; still none 4 s later, or
+     * a tribe's raid on the yard (the map can't open during one): the cover goes, and what the game was doing is
+     * reported.
+     */
+    private static ioWatchCover(c: Sprite): void {
+        let started: number = getTimer();
+        let homeAt: number = 0;
+        let askedAt: number = 0;
+        let timer: any = null;
+        let giveUp = (why: string): void => {
+            clearInterval(timer);
+            MapRoomManager.ioHideCover();
+            MapRoomManager.instance.ioOpenMr3WhenHome = false;
+            MapRoom3.ioFocus = null;
+            MapRoom3.ioEnterAt = null;
+            MapRoom3.ioAttackAt = null;
+            if (why) {
+                LOGGER.Log("err", "Map Room 3 didn't open on the way back (" + why + "): " + MapRoomManager.ioWayBackState());
             }
-        }, 20000);
+        };
+        timer = setInterval((): void => {
+            if (MapRoomManager._ioCover !== c) {
+                clearInterval(timer);
+                return;
+            }
+            let now: number = getTimer();
+            if (now - started > 30000) {
+                giveUp("30 s");
+                return;
+            }
+            if (GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD || BASE._loading || !BASE.isMainYard) {
+                homeAt = 0;
+                return;
+            }
+            homeAt = homeAt || now;
+            if (WMATTACK._inProgress) {
+                giveUp("");
+                return;
+            }
+            // (on its way: the save waited for, or the map's data: its own "please wait" is over the cover)
+            if (GLOBAL.ioMapOpening()) {
+                return;
+            }
+            if (!askedAt && now - homeAt > 2500) {
+                askedAt = now;
+                LOGGER.Log("log", "Map Room 3 asked for again on the way back: " + MapRoomManager.ioWayBackState());
+                MapRoomManager.instance.ioOpenMr3WhenHome = false;
+                GLOBAL.ShowMap(null, 3);
+            } else if (askedAt && now - askedAt > 4000) {
+                giveUp("asked twice");
+            }
+        }, 250);
+    }
+
+    /** (#228) what the game was doing, for the report. */
+    private static ioWayBackState(): string {
+        return JSON.stringify({ "halted": GLOBAL.isHalted, "render": GLOBAL._render, "catchup": GLOBAL._catchup, "saving": BASE._saving, "unsaved": BASE._saveCounterA != BASE._saveCounterB, "held": BASE._blockSave, "asked": MapRoomManager.instance.ioOpenMr3WhenHome, "open": GLOBAL.isMapOpen(), "replay": Boolean((IoReplayPlayer as any)._on), "raid": WMATTACK._inProgress });
     }
 
     /** (#210) the cover put back on the new top layer when the yard's layers are made again (BASE.Cleanup). */

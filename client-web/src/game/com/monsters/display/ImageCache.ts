@@ -226,10 +226,19 @@ export class ImageCache extends ASObject {
         if (skin) {
             ImageCache.load.push(l);
             ImageCache.GetImageWithCallBack(String(skin.base), (k: string, bmd: BitmapData): void => {
-                IoSkins.recolour(bmd, String(skin.skin), (made: BitmapData): void => {
-                    l.ioBmd = made;
-                    this.onAssetComplete(l);
-                });
+                // (21 December, automatic report #126: a phone out of memory couldn't make the skin ("Out of memory at ImageData
+                // creation"), and the picture never came: the champion's own colours then)
+                try {
+                    IoSkins.recolour(bmd, String(skin.skin), (made: BitmapData): void => {
+                        l.ioBmd = made;
+                        this.onAssetComplete(l);
+                    });
+                } catch (e) {
+                    if (!l.ioBmd) {
+                        l.ioBmd = bmd;
+                        this.onAssetComplete(l);
+                    }
+                }
             }, l.shouldPrepend, l.priority);
             return;
         }

@@ -100,6 +100,13 @@ export class BUILDING51 extends BFOUNDATION {
     }
 
     public LoadEffects(): void {
+        // (Inferno-only, 21 December, the review of admintester's #213: the menu's own pictures too, so on a slow
+        // connection it doesn't open with empty boxes in the first attack)
+        if (GLOBAL.INFERNO_ONLY) {
+            for (const name of ["siegebuttons/decoy.png", "siegebuttons/jars.png", "bombbuttons/sulfur1.png", "bombbuttons/sulfur2.png", "bombbuttons/sulfur3.png", "bombbuttons/sulfur4.png"]) {
+                ImageCache.GetImageWithCallBack(name, null, true, 6);
+            }
+        }
         ImageCache.GetImageWithCallBack("effects/pebble.png", null, true, 6);
         ImageCache.GetImageWithCallBack("effects/pebblehit.png", null, true, 6);
         ImageCache.GetImageWithCallBack("effects/twigs.png", null, true, 6);

@@ -2529,6 +2529,12 @@ export class GLOBAL extends ASObject {
                 _loc5_ = getTimer();
                 if (!MapRoomManager.instance.isOpen) {
                     _loc7_ = 0;
+                    // (Inferno-only, 21 December: _render is off for all of a frame's steps but the last, and nothing runs while
+                    // it is off (above): one error in an earlier step left it off for good, the yard standing still until the page
+                    // was loaded again, and Map Room 3's way back (IoReplayPlayer.step) with it. Put back on; the error is
+                    // reported as before)
+                    let ioDone: boolean = false;
+                    try {
                     while (_loc7_ < GLOBAL._loops) {
                         GLOBAL._render = false;
                         if (_loc7_ == GLOBAL._loops - 1) {
@@ -2593,6 +2599,12 @@ export class GLOBAL extends ASObject {
                             IoReplayPlayer.step();
                         }
                         _loc7_++;
+                    }
+                    ioDone = true;
+                    } finally {
+                        if (!ioDone && GLOBAL.INFERNO_ONLY) {
+                            GLOBAL._render = true;
+                        }
                     }
                     if (GLOBAL._loops > 0) {
                         // Running average of what one simulation step costs, in milliseconds.

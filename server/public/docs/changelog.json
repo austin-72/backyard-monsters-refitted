@@ -50,6 +50,21 @@
           "area": "Map",
           "title": "Strongholds keep hatching while you're away",
           "text": "Monsters queued in a stronghold's incubators now keep hatching into its Compounds while you are elsewhere, as they would with the stronghold open, so its army is ready for your next attack without opening the stronghold first."
+        },
+        {
+          "area": "Fixes",
+          "title": "Windows and menus that opened half drawn",
+          "text": "The Catapult menu, and any other window closed and opened again, could show only parts of itself for a few seconds. They are now drawn whole every time, and the Catapult's pictures are loaded before your attack."
+        },
+        {
+          "area": "Fixes",
+          "title": "Back to Map Room 3 without getting stuck",
+          "text": "If Map Room 3 doesn't open after an attack or \"Enter it\", the game now tries again, then shows your yard, instead of leaving the brown screen up."
+        },
+        {
+          "area": "Fixes",
+          "title": "Fewer crashes",
+          "text": "An error in a battle no longer freezes the yard, and a yard that can't be opened takes you home with a message instead of stopping the game. Closing Map Room 1 while it loads no longer causes an error."
         }
       ]
     },

@@ -564,6 +564,12 @@ export class BASE extends ASObject {
             let mr3Cell: boolean = GLOBAL._currentCell instanceof MapRoom3Cell;
             let ownHome: boolean = (baseMode == GLOBAL.e_BASE_MODE.BUILD || baseMode == GLOBAL.e_BASE_MODE.IBUILD) && (baseId == 0 || baseId == GLOBAL._homeBaseID || baseType == EnumYardType.PLAYER);
             let fromMr3: boolean = !ownHome && mr3Cell && (mm.ioInMr3 || BASE.ioFromMr3);
+            // (21 December, automatic report #118: a Designer's draft, a replay or another map's yard opened while in a Map Room 3
+            // place was asked for as Map Room 3's: refused, or loaded by the wrong rules. Map Room 3's are the place on
+            // the current cell, or an id of its own (15 digits, 3 first))
+            if (fromMr3 && baseId > 0 && baseId != Number((GLOBAL._currentCell as MapRoom3Cell).baseID) && !(baseId >= 300000000000000 && baseId < 400000000000000)) {
+                fromMr3 = false;
+            }
             if (mm.ioInMr3) {
                 if (mm.isOpen) {
                     mm.Hide();
@@ -800,6 +806,11 @@ export class BASE extends ASObject {
         ResourceBombs.Clear();
         CREATURES.Clear();
         PROJECTILES.Clear();
+        // (Inferno-only, 21 December, automatic report #123: fireballs still flying when a yard was left went on in the next
+        // one and hit buildings already cleared away ("reading 'push'"), a second after Home from an attack)
+        if (GLOBAL.INFERNO_ONLY) {
+            FIREBALLS.Clear();
+        }
         ATTACK.Setup();
         ResourcePackages.Clear();
         GIBLETS.Clear();
@@ -992,6 +1003,11 @@ export class BASE extends ASObject {
             return;
         }
         GLOBAL.Message(text);
+    }
+
+    /** Inferno-only (21 December): the yard asked for is the player's own main yard (nowhere to go back to when it fails). */
+    private static ioOwnHome(): boolean {
+        return GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && (!BASE._baseID || BASE._baseID == GLOBAL._homeBaseID);
     }
 
     /** Inferno-only: the server's mark on a refused attack (errorDetails.data.io_refused: "protected", "range" ...). */
@@ -1815,6 +1831,13 @@ export class BASE extends ASObject {
                 // (this load is over: LoadBase starts no other while it is set)
                 BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
                 BASE.ioSayAtHome(String(serverData.error || serverData.message), 0);
+            } else if (GLOBAL.INFERNO_ONLY && serverData.error && !BASE.ioOwnHome()) {
+                // (21 December, automatic reports #118, #122: a yard to look at that the server can't show (gone, its replay
+                // gone, not allowed): said at home, as an attack's refusal; it stopped the game with the Oops window)
+                PLEASEWAIT.Hide();
+                BASE._loading = false;
+                BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+                BASE.ioSayAtHome(String(serverData.error), 0);
             } else {
                 GLOBAL.ErrorMessage(as3.str(serverData.error), GLOBAL.ERROR_ORANGE_BOX_ONLY);
                 PLEASEWAIT.Hide();
@@ -4141,6 +4164,18 @@ export class BASE extends ASObject {
                 }
                 QUESTS.Check();
             } else {
+                // (Inferno-only, 21 December, automatic report #121, as #117 on the 16th: a yard gone while it was looked at (a
+                // wrecked tribe yard moves on after 12 hours) stopped the game with the Oops window: said at home. In an
+                // attack: nothing, its own saves say what happened to it)
+                if (GLOBAL.INFERNO_ONLY && !BASE.ioOwnHome()) {
+                    BASE._paging = false;
+                    LOGGER.Log("log", "Base.Page: " + JSON.stringify(serverData).slice(0, 300));
+                    if (!GLOBAL.isInAttackMode && !BASE._loading) {
+                        BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+                        BASE.ioSayAtHome(String(serverData.error), 0);
+                    }
+                    return;
+                }
                 LOGGER.Log("err", "Base.Page: " + JSON.stringify(serverData));
                 GLOBAL.ErrorMessage("Base.Page: " + serverData.error);
             }

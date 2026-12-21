@@ -1809,6 +1809,18 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
       }
     }
     if (player.debug.visitLog && !record && player.debug.visitLog.length < 20000) player.debug.visitLog.push(damageName(k) + (!kcur ? " | not drawn last" : k.$dk === visitEpoch ? " | marked" : !(k as any).$rd ? " | new" : " | moved"));
+    // (21 December, the review of admintester's #213, "the catapult menu loads in weird": a child put back (taken off the
+    // screen, then added again as it was: a menu or window closed and opened again) still had the record of when it was
+    // last drawn, the same look in the same place, so it counted as unchanged and was not drawn: only what had changed
+    // in it since showed (the Catapult menu's row names), until the next whole drawing. New here, it is drawn whole.)
+    if (!record && !same && oldKids && !was!.has(k)) {
+      const kr = (k as any).$rd as RedrawRec | undefined;
+      if (kr && kr.box) pushDamage(kr.box); // (moved here from another parent: its old place)
+      const b = visitRedraw(k, km, true, false);
+      if (b) { pushDamage(b); if (player.debug.damageLog) player.debug.damageLog.push([damageName(k), b.map(Math.round), "added"]); }
+      box = unionBox(box, b);
+      continue;
+    }
     box = unionBox(box, visitRedraw(k, km, record, kcur));
   }
   damageClip = outerClip;

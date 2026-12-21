@@ -1962,6 +1962,15 @@ export class BFOUNDATION extends GameObject {
         }
         try {
             this._ioPutDown = false;
+            // (Inferno-only, 21 December, automatic report #120: the click after a building was put back still reached it,
+            // already cleared ("setting 'value'"))
+            if (GLOBAL.INFERNO_ONLY && this.m_isCleared) {
+                MAP._GROUND.removeEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.Place));
+                if (GLOBAL._newBuilding === this) {
+                    GLOBAL._newBuilding = null;
+                }
+                return;
+            }
             this.ioPlaceInner(param1);
             if (this._ioPutDown) {
                 this._ioPutDown = false;
