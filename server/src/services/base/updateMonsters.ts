@@ -42,7 +42,13 @@ export const updateMonsters = async (monsterupdates: MonsterUpdate[], saveuserid
           const keep = Math.min(count(stored[k]), count(sent[k]));
           if (keep > 0) housed[k] = Array.isArray(stored[k]) ? (stored[k] as unknown[]).slice(0, keep) : keep;
         }
-        save.monsters = { ...(monsterUpdate.m as object), housed } as unknown as Save["monsters"];
+        // (21 December, suggestion #227: the server hatches a stronghold's queue (mr3Hatch): its incubators, its
+        // Control Station's queue and when they were caught up are the server's, kept; an attack doesn't change them,
+        // and the game's copy is from before the attack, so it would hatch the attack's minutes again or lose some)
+        const kept: Record<string, unknown> = {};
+        const was = (save.monsters ?? {}) as Record<string, unknown>;
+        if (Array.isArray(was.h)) for (const k of ["h", "hid", "hstage", "hcc", "hcount", "saved", "space"]) if (k in was) kept[k] = was[k];
+        save.monsters = { ...(monsterUpdate.m as object), ...kept, housed } as unknown as Save["monsters"];
       } else {
         save.monsters = monsterUpdate.m;
       }

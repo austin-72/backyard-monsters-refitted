@@ -45,6 +45,11 @@
           "area": "Interface",
           "title": "The Devil's Contract no longer lags",
           "text": "The Devil's Contract book runs smoothly while it deals the bargains, turns a page, seals and burns."
+        },
+        {
+          "area": "Map",
+          "title": "Strongholds keep hatching while you're away",
+          "text": "Monsters queued in a stronghold's incubators now keep hatching into its Compounds while you are elsewhere, as they would with the stronghold open, so its army is ready for your next attack without opening the stronghold first."
         }
       ]
     },

@@ -1,4 +1,5 @@
 import { mr3WildMoves } from "../../../services/maproom/v3/mr3Wild.js";
+import { mr3HatchStrongholds } from "../../../services/maproom/v3/mr3Hatch.js";
 import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
 import { z } from "zod";
 import type { KoaController } from "../../../utils/KoaController.js";
@@ -378,6 +379,8 @@ export const ioMr3ArmyCtl: KoaController = async (ctx) => {
           .filter((h) => h.type === EnumYardType.STRONGHOLD && ext.includes(String(h.baseid)) && !inReach.some((r) => r.baseid === h.baseid))
           .map((h) => ({ ...h, d: getHexDistance(h.x, h.y, at.data.x!, at.data.y!) }))
       : [];
+    // (21 December, suggestion #227: their incubators' queues hatched up to now first, as if each had been opened)
+    await mr3HatchStrongholds(user.userid, user.save?.academy as Record<string, any>, [...inReach, ...extra].map((h) => String(h.baseid)));
     for (const h of [...inReach, ...extra].sort((a, b) => a.d - b.d)) {
       const c = await postgres.em.findOne(WorldMapCell, { baseid: h.baseid, uid: user.userid, map_version: MapRoomVersion.V3 }, { populate: ["save"] });
       if (!c) continue;

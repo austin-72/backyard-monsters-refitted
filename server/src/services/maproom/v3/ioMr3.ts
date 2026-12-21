@@ -25,6 +25,7 @@ import { relocated, relocateWait, relocateWaitText } from "../relocateLimit.js";
 import { withYardLock } from "../yardLock.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { placeDamage, repairsDoneBy } from "./mr3Repair.js";
+import { mr3HatchStrongholds } from "./mr3Hatch.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { isTestMode } from "../../admin/testMode.js";
@@ -1184,6 +1185,8 @@ export const mr3AttackPlan = async (user: User, save: Save, x: number, y: number
   const home = await mr3Home(user, save);
   const attack = await mr3AttackPrice(user, save, x, y);
   const holds = (await mr3Holdings(user.userid, save.worldid!)).filter((h) => h.type === EnumYardType.STRONGHOLD);
+  // (21 December, suggestion #227: their incubators' queues hatched up to now first, as if each had been opened)
+  if (holds.length) await mr3HatchStrongholds(user.userid, save.academy as Record<string, any>, holds.map((h) => String(h.baseid)));
   const saves = holds.length
     ? await postgres.em.fork().find(Save, { baseid: { $in: holds.map((h) => h.baseid) } } as never, { fields: ["baseid", "monsters"] as never })
     : [];
