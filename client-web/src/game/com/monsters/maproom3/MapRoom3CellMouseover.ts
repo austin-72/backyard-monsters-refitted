@@ -274,10 +274,9 @@ export class MapRoom3CellMouseover extends Sprite {
         if (!c || !this.ioPanel) {
             return;
         }
-        let rules: any = MapRoom3.ioRules;
         let esc = (t: string): string => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
         let col = (key: string, t: string): string => "<font color=\"" + (C.colors[key] || "#FFFFFF") + "\">" + t + "</font>";
-        let rate: number = c.cellType == EnumYardType.RESOURCE && !c.isDestroyed && rules && rules.perHour ? Number(rules.perHour[c.baseLevel]) || 0 : 0;
+        let rate: number = c.isDestroyed ? 0 : c.ioPerHour;
         let rateText: string = C.rateShort ? MapRoom3CellMouseover.ioShortNum(rate) : GLOBAL.FormatNumber(rate);
         let lines: any[] = [];
         for (let key of C.order) {
@@ -425,8 +424,8 @@ export class MapRoom3CellMouseover extends Sprite {
         if (mine > 0) {
             bits.push("<font color=\"#9FE0FF\">" + KEYS.Get("io_mr3_card_mydef", { "v1": mine * 10, "v2": mine }) + "</font>");
         }
-        if (c.cellType == EnumYardType.RESOURCE && rules.perHour && rules.perHour[c.baseLevel]) {
-            bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_gives", { "v1": GLOBAL.FormatNumber(rules.perHour[c.baseLevel]) }) + "</font>");
+        if (c.ioPerHour > 0) {
+            bits.push("<font color=\"#FFD27A\">" + KEYS.Get("io_mr3_card_gives", { "v1": GLOBAL.FormatNumber(c.ioPerHour) }) + "</font>");
         }
         // (17 December, admintester's #155, "in the popup say +300% defense": a place says what its defenders add now)
         if (c.cellType == EnumYardType.RESOURCE || c.cellType == EnumYardType.STRONGHOLD || c.cellType == EnumYardType.PLAYER) {

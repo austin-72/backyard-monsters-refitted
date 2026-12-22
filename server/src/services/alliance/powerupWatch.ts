@@ -1,4 +1,4 @@
-import { AllianceMessageType } from "../../enums/Alliance.js";
+import { AllianceMessageType, AlliancePowerupType } from "../../enums/Alliance.js";
 import { Alliance } from "../../database/models/alliance.model.js";
 import { AlliancePowerup } from "../../database/models/alliancepowerup.model.js";
 import { User } from "../../database/models/user.model.js";
@@ -9,6 +9,7 @@ import { logger } from "../../utils/logger.js";
 import { announceShout } from "./allianceMessages.js";
 import { runPlannedPowerups } from "./powerups.js";
 import { endDueWars } from "./war.js";
+import { noteHarvestRun } from "../maproom/v3/mr3Powerups.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 
 /** Events older than this when first seen (a server down a while, the first start) are not announced. */
@@ -60,6 +61,9 @@ export const checkPowerups = async (): Promise<number> => {
 /** Notes that a power-up was started (so its end, seen later from the resting row, is announced). */
 export const notePowerupRan = async (allianceId: number, powerup: string, until: number): Promise<void> => {
   await redis.set(`alliance:pwran:${allianceId}:${powerup}`, String(until), "EX", String(30 * 86_400)).catch(() => null);
+  // (22 December: Harvest Moon's hours, for Map Room 3's resource outposts)
+  if (powerup === AlliancePowerupType.HARVEST_MOON && infernoOnlyConfig.enabled)
+    await noteHarvestRun(allianceId, getCurrentDateTime(), until).catch((err) => logger.warn(`Harvest Moon's run: ${err}`));
 };
 
 export const startPowerupWatch = (): void => {

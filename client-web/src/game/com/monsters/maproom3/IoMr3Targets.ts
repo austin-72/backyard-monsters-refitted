@@ -376,9 +376,8 @@ export class IoMr3Targets extends Sprite {
                 bits.push(KEYS.Get(c.isInAttackRange ? "io_mr3_card_inreach" : "io_mr3_card_outreach"));
             }
             // (a resource place's yield an hour: what it's worth)
-            let rules: any = MapRoom3.ioRules;
-            if (c.cellType == EnumYardType.RESOURCE && rules && rules.perHour && rules.perHour[c.baseLevel]) {
-                bits.push(KEYS.Get("io_mr3_targets_hour", { "v1": IoMr3Targets.short(rules.perHour[c.baseLevel]) }));
+            if (c.ioPerHour > 0) {
+                bits.push(KEYS.Get("io_mr3_targets_hour", { "v1": IoMr3Targets.short(c.ioPerHour) }));
             }
             if (!c.isOwnedByWildMonster && c.cellType != EnumYardType.PLAYER) {
                 bits.push(IoMr3Targets.kindName(c));

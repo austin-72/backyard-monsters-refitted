@@ -26,6 +26,7 @@ import { withYardLock } from "../yardLock.js";
 import { isAttackActive } from "../../base/isAttackActive.js";
 import { placeDamage, repairsDoneBy } from "./mr3Repair.js";
 import { mr3HatchStrongholds } from "./mr3Hatch.js";
+import { harvestRuns, harvestSeconds, mr3Perks, type Mr3Perks } from "./mr3Powerups.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { isTestMode } from "../../admin/testMode.js";
@@ -614,6 +615,12 @@ export interface Mr3Holding {
   since?: number;
 }
 
+/** A held place's reach, `more` cells further with the alliance's Declare War (mr3Perks); a place without a reach has none. */
+export const mr3PlaceReach = (type: number, level: number, more: number): number => {
+  const range = STRUCTURE_RANGE[type]?.[level] ?? 0;
+  return range > 0 ? range + more : 0;
+};
+
 /** The resource cells and strongholds a player holds on Map Room 3 (their cells there, with their yards' levels). */
 export const mr3Holdings = async (userid: number, worldid: string): Promise<Mr3Holding[]> => {
   const cells = await postgres.em.find(
@@ -633,12 +640,14 @@ export const mr3Holdings = async (userid: number, worldid: string): Promise<Mr3H
  * first. Their housed monsters join an attack there, beside the main yard's (as Map Room 2's outposts in range do); an
  * attack past every reach goes with the main yard's alone.
  */
-export const mr3ArmyStrongholds = async (userid: number, worldid: string, x: number, y: number): Promise<(Mr3Holding & { d: number })[]> =>
-  (await mr3Holdings(userid, worldid))
+export const mr3ArmyStrongholds = async (userid: number, worldid: string, x: number, y: number): Promise<(Mr3Holding & { d: number })[]> => {
+  const { reach } = await mr3Perks(userid);
+  return (await mr3Holdings(userid, worldid))
     .filter((h) => h.type === EnumYardType.STRONGHOLD)
     .map((h) => ({ ...h, d: getHexDistance(h.x, h.y, x, y) }))
-    .filter((h) => h.d <= (STRUCTURE_RANGE[h.type]?.[h.level] ?? 0))
+    .filter((h) => h.d <= mr3PlaceReach(h.type, h.level, reach))
     .sort((a, b) => a.d - b.d);
+};
 
 /** (20 December) the strongholds whose armies an attack's load counted (their base ids), for its saves. */
 export const mr3ArmyYardsKey = (userid: number, baseid: string | number) => `mr3:atkyards:${userid}:${baseid}`;
@@ -717,8 +726,8 @@ export const mr3PriceStorage = async (user: User, save: Save): Promise<number> =
   return Math.max(10_000, cap);
 };
 
-/** Each resource's price: the share of the storage, rounded up. */
-export const mr3PriceEach = (past: number, storage: number): number => Math.ceil((mr3PricePercent(past) / 100) * storage);
+/** Each resource's price: the share of the storage, rounded up (`cost`: Conquest's three quarters of it). */
+export const mr3PriceEach = (past: number, storage: number, cost: number = 1): number => Math.ceil((mr3PricePercent(past) / 100) * storage * cost);
 
 export interface Mr3Price {
   /** Cells the target is past the nearest reach (0: in reach, free). */
@@ -744,11 +753,15 @@ export interface Mr3Price {
 /** (admintester's #214) the Shiny for an attack past reach: this many for each cell past it. */
 export const MR3_SHINY_PER_CELL = 2;
 
-export const mr3AttackPrice = async (user: User, save: Save, x: number, y: number): Promise<Mr3Price> => {
+export const mr3PriceShiny = (past: number, cost: number = 1): number => Math.ceil(past * MR3_SHINY_PER_CELL * cost);
+
+export const mr3AttackPrice = async (user: User, save: Save, x: number, y: number, perks?: Mr3Perks): Promise<Mr3Price> => {
   const home = await mr3Home(user, save);
-  let past = Math.max(0, getHexDistance(home.x, home.y, x, y) - PLAYER_RANGE);
+  // (22 December, the user's: the alliance's Declare War, 2 cells more reach everywhere; Conquest, a quarter off)
+  const { reach, cost } = perks ?? (await mr3Perks(user.userid));
+  let past = Math.max(0, getHexDistance(home.x, home.y, x, y) - PLAYER_RANGE - reach);
   for (const h of await mr3Holdings(user.userid, save.worldid!)) {
-    const range = STRUCTURE_RANGE[h.type]?.[h.level] ?? 0;
+    const range = mr3PlaceReach(h.type, h.level, reach);
     past = Math.min(past, Math.max(0, getHexDistance(h.x, h.y, x, y) - range));
   }
   if (past <= 0) return { past: 0, each: 0, shiny: 0 };
@@ -760,7 +773,7 @@ export const mr3AttackPrice = async (user: User, save: Save, x: number, y: numbe
   // (19 December, admintester's #214: "shiny cost for out of range should always be the amount of cells * 2. So if its 60
   // cells out of range, 120 shiny.")
   void base;
-  return { past, each: mr3PriceEach(past, storage), shiny: past * MR3_SHINY_PER_CELL, percent: mr3PricePercent(past), storage };
+  return { past, each: mr3PriceEach(past, storage, cost), shiny: mr3PriceShiny(past, cost), percent: mr3PricePercent(past) * cost, storage };
 };
 
 /**
@@ -920,7 +933,8 @@ export const mr3SettleLoser = async (userid: number, level: number, since: numbe
   const last = Number(await redis.get(`mr3:bank:${userid}`).catch(() => null)) || 0;
   const start = Math.max(last, since || 0);
   if (!(last > 0) || !(start > 0) || start >= now) return 0;
-  const each = Math.floor(((IO_MR3_ECONOMY.perHour[level] ?? 0) * (now - start)) / 3600);
+  // (22 December, the user's: a quarter more for the hours the alliance's Harvest Moon ran)
+  const each = Math.floor(((IO_MR3_ECONOMY.perHour[level] ?? 0) * harvestSeconds(await harvestRuns(userid), start, now)) / 3600);
   if (each > 0) await redis.send("INCRBY", [mr3PendingKey(userid), String(each)]).catch(() => 0);
   return each;
 };
@@ -942,10 +956,12 @@ export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | nu
     // ago pay for the hours before)
     let made = 0;
     if (last > 0) {
+      // (22 December, the user's: a quarter more for the hours the alliance's Harvest Moon ran)
+      const runs = await harvestRuns(user.userid);
       for (const h of holdings) {
         if (h.type !== EnumYardType.RESOURCE) continue;
         const from = Math.max(last, h.since || 0);
-        if (from < now) made += ((IO_MR3_ECONOMY.perHour[h.level] ?? 0) * (now - from)) / 3600;
+        if (from < now) made += ((IO_MR3_ECONOMY.perHour[h.level] ?? 0) * harvestSeconds(runs, from, now)) / 3600;
       }
     }
     const each = Math.floor(made) + pending;
@@ -976,7 +992,7 @@ export const ioMr3Bank = async (user: User, save: Save): Promise<Mr3Economy | nu
       }
     }
   }
-  return eco.cells ? eco : null;
+  return eco.cells ? { ...eco, perHour: Math.floor(eco.perHour * (await mr3Perks(user.userid)).harvest) } : null;
 };
 
 /** The panel's player card: the Map Room 3 home and holdings. */
@@ -1083,6 +1099,8 @@ export const mr3HeldList = async (userid: number, kind: "s" | "r" | "d"): Promis
     { baseid: { $in: cells.map((c) => c.baseid).filter((b) => !!b) } },
     { fields: ["baseid", "level", "damage", "destroyed", "buildingdata", "buildinghealthdata", "savetime", "protected", "attackid", "attacks"] as never },
   );
+  // (22 December: with the alliance's Declare War and Harvest Moon, as they are on the map)
+  const perks = await mr3Perks(userid);
   const now = getCurrentDateTime();
   const byId = new Map(saves.map((s) => [String(s.baseid), s]));
   const { MR3_TRIBE_NAMES } = await import("./mr3Layouts.js");
@@ -1120,8 +1138,8 @@ export const mr3HeldList = async (userid: number, kind: "s" | "r" | "d"): Promis
         if (Number(save.protected) > now) row.protectedUntil = Number(save.protected);
         if (isAttackActive(save)) row.attacked = 1;
       }
-      if (kind === "s") row.range = STRUCTURE_RANGE[EnumYardType.STRONGHOLD]?.[row.level] ?? 0;
-      if (kind === "r") row.perHour = IO_MR3_ECONOMY.perHour[row.level] ?? 0;
+      if (kind === "s") row.range = mr3PlaceReach(EnumYardType.STRONGHOLD, row.level, perks.reach);
+      if (kind === "r") row.perHour = Math.floor((IO_MR3_ECONOMY.perHour[row.level] ?? 0) * perks.harvest);
       if (mineDefenders) row.defenders = getDefenderCoords(c.x, c.y, type).filter(([dx, dy]) => mineDefenders.has(cellKey(dx, dy))).length;
       if (kind === "d") {
         const k = g?.of;
@@ -1177,6 +1195,8 @@ export interface Mr3Plan {
   catapult: { inRange: boolean; each: number; shiny: number };
   strongholds: Mr3PlanPlace[];
   housed: Record<string, number>;
+  /** (22 December) the alliance's Conquest running: the percent it took off every price here. */
+  off?: number;
 }
 
 const housedOf = (monsters: unknown): Record<string, number> => {
@@ -1188,7 +1208,8 @@ const housedOf = (monsters: unknown): Record<string, number> => {
 
 export const mr3AttackPlan = async (user: User, save: Save, x: number, y: number): Promise<Mr3Plan> => {
   const home = await mr3Home(user, save);
-  const attack = await mr3AttackPrice(user, save, x, y);
+  const perks = await mr3Perks(user.userid);
+  const attack = await mr3AttackPrice(user, save, x, y, perks);
   const holds = (await mr3Holdings(user.userid, save.worldid!)).filter((h) => h.type === EnumYardType.STRONGHOLD);
   // (21 December, suggestion #227: their incubators' queues hatched up to now first, as if each had been opened)
   if (holds.length) await mr3HatchStrongholds(user.userid, save.academy as Record<string, any>, holds.map((h) => String(h.baseid)));
@@ -1200,7 +1221,7 @@ export const mr3AttackPlan = async (user: User, save: Save, x: number, y: number
   const places: Mr3PlanPlace[] = holds
     .map((h) => {
       const d = getHexDistance(h.x, h.y, x, y);
-      const reach = STRUCTURE_RANGE[h.type]?.[h.level] ?? 0;
+      const reach = mr3PlaceReach(h.type, h.level, perks.reach);
       return { baseid: String(h.baseid), x: h.x, y: h.y, level: h.level, d, reach, over: Math.max(0, d - reach), state: "far" as Mr3PlanPlace["state"], each: 0, shiny: 0, housed: housedBy.get(String(h.baseid)) ?? {} };
     })
     .sort((a, b) => a.d - b.d || a.baseid.localeCompare(b.baseid));
@@ -1211,15 +1232,16 @@ export const mr3AttackPlan = async (user: User, save: Save, x: number, y: number
       offered++;
       p.state = "buy";
       if (!storage) storage = await mr3PriceStorage(user, save);
-      p.each = mr3PriceEach(p.over, storage);
-      p.shiny = p.over * MR3_SHINY_PER_CELL;
+      p.each = mr3PriceEach(p.over, storage, perks.cost);
+      p.shiny = mr3PriceShiny(p.over, perks.cost);
     }
   }
   const far = attack.past > 0;
   return {
     x,
     y,
-    home: { x: home.x, y: home.y, d: getHexDistance(home.x, home.y, x, y), reach: PLAYER_RANGE },
+    home: { x: home.x, y: home.y, d: getHexDistance(home.x, home.y, x, y), reach: PLAYER_RANGE + perks.reach },
+    ...(perks.cost < 1 ? { off: Math.round((1 - perks.cost) * 100) } : {}),
     attack,
     catapult: { inRange: !far, each: far ? Math.ceil(attack.each / 2) : 0, shiny: far ? Math.ceil(attack.shiny / 2) : 0 },
     strongholds: places,

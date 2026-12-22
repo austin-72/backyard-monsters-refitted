@@ -24,6 +24,7 @@ import { recordTakeover } from "../../alliance/allianceOutposts.js";
 import { markAttackLogTook } from "../../base/createAttackLog.js";
 import { mr3CellTribe } from "./mr3Tribes.js";
 import { mr3SettleLoser } from "./ioMr3.js";
+import { mr3Perks } from "./mr3Powerups.js";
 import { mr3NoteStronghold } from "./mr3StrongholdSync.js";
 import { mr3WholeOnTakeover } from "./mr3Repair.js";
 
@@ -232,11 +233,13 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
       // (Inferno-only, 16 December: what the cell really gives here (IO_MR3_ECONOMY: of each resource an hour, banked
       // into the main yard, and storage), not the original's numbers, which the popup said and which don't apply)
       if (infernoOnlyConfig.enabled) {
+        // (22 December: with the alliance's Harvest Moon and Declare War, as the map then shows it)
+        const perks = await mr3Perks(user.userid);
         return {
           level,
-          productionRate: IO_MR3_ECONOMY.perHour[level] ?? 0,
+          productionRate: Math.floor((IO_MR3_ECONOMY.perHour[level] ?? 0) * perks.harvest),
           capacity: IO_MR3_ECONOMY.storage[level] ?? 0,
-          range: STRUCTURE_RANGE[EnumYardType.RESOURCE][level],
+          range: STRUCTURE_RANGE[EnumYardType.RESOURCE][level] + perks.reach,
           io: 1,
         };
       }
@@ -253,7 +256,7 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
         monsterBonus: STRONGHOLD_BONUSES[level],
         // (18 December, the user's: no tower damage from strongholds now)
         towerBonus: 0,
-        range: STRUCTURE_RANGE[EnumYardType.STRONGHOLD][level],
+        range: STRUCTURE_RANGE[EnumYardType.STRONGHOLD][level] + (await mr3Perks(user.userid)).reach,
       };
 
     case EnumYardType.FORTIFICATION: {

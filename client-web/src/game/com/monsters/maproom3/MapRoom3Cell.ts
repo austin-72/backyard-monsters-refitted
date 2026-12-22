@@ -1,12 +1,12 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int, uint } from "as3";
 import { Dictionary, getTimer } from "flash/utils";
-import { IoQuests, ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, IoMr3Wrap, PLEASEWAIT, TRIBES, URLLoaderApi } from "@game";
+import { IoQuests, ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GLOBAL, IMapRoomCell, KEYS, LOGIN, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3CellData, MapRoom3CellGraphic, MapRoom3Data, MapRoom3TileSetManager, MapRoomManager, IoMr3Wrap, PLEASEWAIT, POWERUPS, TRIBES, URLLoaderApi } from "@game";
 
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { ioPrice: null, ioPriceFar: false, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, ioReachLinked: -1, ioHoldLinked: -1, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioPrice: null, ioPriceFar: false, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioHarvest: 0, ioUnderAttack: 0, ioProtEnds: 0, ioReachLinked: -1, ioHoldLinked: -1, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -200,6 +200,19 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         return !(!this.m_CellData) ? this.m_CellData.attackRange : 0;
     }
 
+    /**
+     * Inferno-only: what a resource outpost makes an hour (0 for anything else): the server's rate for its level, and
+     * for one's own a quarter more while the alliance's Harvest Moon runs (22 December; the server's mark: playerCell, hm).
+     */
+    public get ioPerHour(): number {
+        let rules: any = MapRoom3.ioRules;
+        let rate: number = this.cellType == EnumYardType.RESOURCE && rules && rules.perHour ? Number(rules.perHour[this.baseLevel]) || 0 : 0;
+        if (rate > 0 && this.ioHarvest) {
+            rate = Math.floor(rate * POWERUPS.HARVEST_MOON_MUL);
+        }
+        return rate;
+    }
+
     public get attackCost(): any[] {
         // (Inferno-only, 16 December: the server's own price (worldmapv3/ioprice, UI_VISITOR.AttackMR3): worked out
         // here it came to 0 while another yard was on screen)
@@ -285,6 +298,9 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
      * alliance: the yard being attacked now, and when its protection ends (server: playerCell, it / ua / pe).
      */
     public ioIntel: int;
+
+    /** Inferno-only (22 December): 1 for one's own resource outpost while the alliance's Harvest Moon runs. */
+    public ioHarvest: int;
     public ioUnderAttack: int;
     public ioProtEnds: number;
 
@@ -304,6 +320,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
                 this.ioPriceFar = false;
             }
             this.ioIntel = cellData.it | 0;
+            this.ioHarvest = cellData.hm | 0;
             this.ioUnderAttack = cellData.ua | 0;
             this.ioProtEnds = Number(cellData.pe) || 0;
         }

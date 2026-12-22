@@ -6,6 +6,7 @@ import type { CellData } from "../../../../types/CellData.js";
 import { EnumBaseRelationship } from "../../../../enums/EnumBaseRelationship.js";
 import { cellRelationship } from "../../../../services/alliance/relationships.js";
 import { calculateBaseLevel } from "../../../../services/base/calculateBaseLevel.js";
+import { mr3Perks } from "../../../../services/maproom/v3/mr3Powerups.js";
 import { PLAYER_RANGE, STRUCTURE_RANGE } from "../../../../config/MapRoom3Config.js";
 import { EnumYardType } from "../../../../enums/EnumYardType.js";
 import { getCurrentDateTime } from "../../../../utils/getCurrentDateTime.js";
@@ -59,11 +60,22 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
   const structureRange = STRUCTURE_RANGE[cell.base_type];
 
   let range = 0;
+  let harvest = false;
 
   if (structureRange) {
     range = structureRange[structureLevel];
   } else if (cell.base_type === EnumYardType.PLAYER) {
     range = PLAYER_RANGE;
+  }
+  // (Inferno-only, 22 December, the user's: the alliance's Declare War: one's own places reach 2 cells further, as the
+  // server's price and armies count them (mr3AttackPrice); read once a request. Others' show their own reach: a rival's
+  // Declare War isn't given away)
+  if (infernoOnlyConfig.enabled && mine && range > 0) {
+    ctx.state.ioMr3Perks ??= mr3Perks(currentUser.userid);
+    const perks = await (ctx.state.ioMr3Perks as ReturnType<typeof mr3Perks>);
+    range += perks.reach;
+    // (and Harvest Moon: one's resource outposts make a quarter more, so the card's rate says so)
+    harvest = perks.harvest > 1 && cell.base_type === EnumYardType.RESOURCE;
   }
 
   const altitude = 5 + (cellX * 73 + cellY * 31) % 45;
@@ -122,6 +134,7 @@ export const playerCell = async (ctx: Context, cell: Cell, cellOwners: Map<numbe
     rel: relationship,
     aid: allianceId || undefined,
     pic_square: cellOwner.pic_square ?? undefined,
+    ...(harvest && { hm: 1 }),
     ...(intelOn && { it: 1, ua: isUnderAttack || (!homeCell && isAttackActive(cellSave)) ? 1 : 0, pe: isProtected ? Number(cellSave.protected) : 0 }),
   };
 };

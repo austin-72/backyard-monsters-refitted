@@ -25,6 +25,11 @@
           "area": "Buildings",
           "title": "A quicker Yard Planner",
           "text": "Tapping, undoing, zooming and importing a layout in the Yard Planner respond several times faster in big yards."
+        },
+        {
+          "area": "Alliances",
+          "title": "Power-ups work on Map Room 3",
+          "text": "Declare War adds 2 cells to the reach of your main yard, resource outposts and strongholds. Conquest takes 25% off attacks past your reach, in resources and Shiny. Harvest Moon makes your resource outposts give 25% more for the hours it runs."
         }
       ]
     },

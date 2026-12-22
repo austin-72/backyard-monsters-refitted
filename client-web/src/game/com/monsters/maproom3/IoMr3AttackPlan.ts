@@ -733,6 +733,8 @@ export class IoMr3AttackPlan {
                 let enough: boolean = BASE._credits && BASE._credits.Get() >= t.shiny;
                 C.place(b, C.text(KEYS.Get("io_mr3_plan_shiny", { "v1": C.fmt(t.shiny) }), 13, free ? C.SUB : enough ? C.INK : C.RED, true, w, TextFormatAlign.CENTER), 0, h / 2 + 4);
             };
+            // (22 December: the alliance's Conquest, a quarter off every price here (the server's: plan.off))
+            let payWith: string = KEYS.Get("io_mr3_plan_paywith") + (!free && (plan.off | 0) > 0 ? "  ·  " + KEYS.Get("io_mr3_plan_conquest", { "v1": plan.off | 0 }) : "");
             let label: string = free ? KEYS.Get("io_mr3_plan_attack") : payShiny ? KEYS.Get("io_mr3_plan_attack_shiny", { "v1": C.fmt(t.shiny) }) : KEYS.Get("io_mr3_plan_attack_each", { "v1": C.fmt(t.each) });
             let catEach: number = catOn && catOffered ? Number(plan.catapult.each) || 0 : 0;
             let parts: string = KEYS.Get("io_mr3_plan_parts", { "v1": C.fmt(plan.attack.each), "v2": C.fmt(t.each - (Number(plan.attack.each) || 0) - catEach), "v3": C.fmt(catEach) });
@@ -750,7 +752,7 @@ export class IoMr3AttackPlan {
                 C.place(pay, attack, x + 108, y);
             };
             if (wide) {
-                C.place(pay, C.text(KEYS.Get("io_mr3_plan_paywith"), 12, C.INK, true, 140), 0, 0);
+                C.place(pay, C.text(payWith, 12, C.INK, true, 320), 0, 0);
                 opt(0, 18, 190, 48, !payShiny, resFill, (): void => {
                     payShiny = false;
                 }, "ioMr3PlanPayRes");
@@ -764,7 +766,7 @@ export class IoMr3AttackPlan {
                 buttons(payW - 330, 20, 330);
                 return;
             }
-            C.place(pay, C.text(KEYS.Get("io_mr3_plan_paywith"), 13, C.INK, true, payW), 0, 0);
+            C.place(pay, C.text(payWith, 13, C.INK, true, payW), 0, 0);
             let resW: number = Math.max(190, payW - 8 - 110);
             opt(0, 20, resW, 58, !payShiny, resFill, (): void => {
                 payShiny = false;

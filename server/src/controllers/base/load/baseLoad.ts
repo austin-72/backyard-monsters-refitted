@@ -57,6 +57,7 @@ import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels
 import { allianceBannerOf, bannerOf } from "../../../services/alliance/allianceCrest.js";
 import { getAlliancePage } from "../../../services/alliance/allianceData.js";
 import { runningPowerups } from "../../../services/alliance/powerups.js";
+import { mr3Perks } from "../../../services/maproom/v3/mr3Powerups.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
 import { underworldConfig } from "../../../config/UnderworldConfig.js";
@@ -420,6 +421,8 @@ const baseLoadOne: KoaController = async (ctx) => {
         ),
       ]);
 
+      const moreReach = attackerStrongholds.length ? (await mr3Perks(user.userid)).reach : 0;
+
       const strongholdBonus = (strongholds: Stronghold[]) => {
         let bonus = 0;
 
@@ -428,7 +431,8 @@ const baseLoadOne: KoaController = async (ctx) => {
             
           // (Inferno-only, 18 December, the user's "the stronghold speed bonus does not stack and if there are
           // conflicting numbers it simply uses the higher of the two": the best one in range, not their sum)
-          if (distance && distance <= STRUCTURE_RANGE[EnumYardType.STRONGHOLD][level])
+          // (22 December: the alliance's Declare War: 2 cells further)
+          if (distance && distance <= STRUCTURE_RANGE[EnumYardType.STRONGHOLD][level] + moreReach)
             bonus = infernoOnlyConfig.enabled ? Math.max(bonus, STRONGHOLD_BONUSES[level] ?? 0) : bonus + STRONGHOLD_BONUSES[level];
         }
         return bonus;

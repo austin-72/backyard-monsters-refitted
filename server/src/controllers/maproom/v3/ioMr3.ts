@@ -115,6 +115,7 @@ export const ioMr3PlanCtl: KoaController = async (ctx) => {
     catapult: { inRange: plan.catapult.inRange ? 1 : 0, each: plan.catapult.each, shiny: plan.catapult.shiny },
     strongholds: plan.strongholds,
     housed: plan.housed,
+    ...(plan.off ? { off: plan.off } : {}),
   };
 };
 
