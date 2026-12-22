@@ -1,3 +1,4 @@
+import { newMapOf } from "../maproom/getNewMap.js";
 import { noteLogin } from "../../services/admin/loginHistory.js";
 import { noteClient } from "../../services/anticheat/clientChecks.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
@@ -262,9 +263,13 @@ export const login: KoaController = async (ctx) => {
   // reported in the admin panel's Reports tab, never refused (services/anticheat/clientChecks.ts)
   if (sessionType === "game") void noteClient(ctx, user, body);
 
+  // (22 December: what the game asked for next, bm/getnewmap, sent along: a trip less before the yard can load)
+  const iomap = sessionType === "game" ? await newMapOf(user).catch(() => null) : null;
+
   ctx.status = Status.OK;
   ctx.body = {
     error: 0,
+    ...(iomap ? { iomap } : {}),
     userId: filteredUser.userid,
     ...filteredUser,
     version: 128,

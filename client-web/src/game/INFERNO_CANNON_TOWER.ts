@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { int } from "as3";
 import { Point, Rectangle } from "flash/geom";
-import { ATTACK, BTOWER, GLOBAL, IAttackable, PROJECTILES, SOUNDS, Targeting } from "@game";
+import { ATTACK, BTOWER, GLOBAL, IAttackable, PROJECTILES, SOUNDS, Targeting, SPRITES } from "@game";
 
 export class INFERNO_CANNON_TOWER extends BTOWER {
     public static readonly TYPE: int = 130;
@@ -25,7 +25,7 @@ export class INFERNO_CANNON_TOWER extends BTOWER {
     public override AnimFrame(param1: boolean = true): void {
         if (this._animLoaded && GLOBAL._render) {
             this._animRect.x = this._animRect.width * this._animTick;
-            this._animContainerBMD.copyPixels(this._animBMD, this._animRect, this._nullPoint);
+            SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, this._animRect, this._nullPoint);
         }
     }
 

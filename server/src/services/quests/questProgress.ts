@@ -6,9 +6,11 @@ import { BaseType } from "../../enums/Base.js";
 import type { User } from "../../database/models/user.model.js";
 import { postgres, redis } from "../../server.js";
 import { logger } from "../../utils/logger.js";
-import { outpostTally } from "../alliance/allianceOutposts.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+import { allianceStandings } from "../alliance/allianceStandings.js";
 import { lastWildAttack } from "../user/wildAttacks.js";
+import { readTogether, type Read } from "../../utils/readTogether.js";
+import { pitLook, pitPlan, pitValues, type PitLook } from "./pitFeats.js";
 import {
   CHESTS,
   CLIENT_EVENTS,
@@ -91,6 +93,35 @@ export const questBump = async (userid: number, key: string, n = 1) => {
     );
   } catch (err) {
     logger.warn(`Quests: counting ${key} for player #${userid} failed: ${err}`);
+  }
+};
+
+/**
+ * (22 December) Several plain counts of one player's at once, in one write: the game reports a hatch as "hatch" and
+ * "hatch_<monster>", and each was a write of the row (and a wait for the disk) of its own. None of them a daily quest's
+ * count (those go by questBump, which rolls the day over).
+ */
+const questBumpMany = async (userid: number, counts: Map<string, number>) => {
+  const plain = [...counts].filter(([key]) => !DAILY_KEYS.has(key));
+  if (plain.length < 2) {
+    for (const [key, n] of counts) await questBump(userid, key, n);
+    return;
+  }
+  for (const [key, n] of counts) if (DAILY_KEYS.has(key)) await questBump(userid, key, n);
+  if (!enabled() || !userid) return;
+  try {
+    if (await inTestModeQuick(userid)) return;
+    const values = plain.map(() => "(?::text, ?::bigint)").join(", ");
+    const params = plain.flat();
+    await sql(
+      `INSERT INTO bym.quest_progress (userid, counters) SELECT ?, jsonb_object_agg(k, n) FROM (VALUES ${values}) a (k, n)
+       ON CONFLICT (userid) DO UPDATE SET
+         counters = quest_progress.counters || (SELECT jsonb_object_agg(k, COALESCE((quest_progress.counters->>k)::bigint, 0) + n) FROM (VALUES ${values}) b (k, n)),
+         updated_at = now()`,
+      [userid, ...params, ...params]
+    );
+  } catch (err) {
+    logger.warn(`Quests: counting ${plain.map(([key]) => key).join(", ")} for player #${userid} failed: ${err}`);
   }
 };
 
@@ -184,7 +215,22 @@ export const questInviteAccepted = async (inviteId: number, answeredBy: number, 
  * Something the game reports (POST /quests/event): only the kinds in CLIENT_EVENTS, each report held to its
  * most and to how often it may come.
  */
-export const questClientEvent = async (userid: number, type: string, n: number) => {
+export const questClientEvents = async (userid: number, events: { type: string; n: number }[]): Promise<number> => {
+  let counted = 0;
+  const counts = new Map<string, number>();
+  for (const { type, n } of events) {
+    try {
+      if (await questClientEvent(userid, type, n, counts)) counted++;
+    } catch (err) {
+      logger.warn(`Quests: event ${type} for player #${userid}: ${err}`);
+    }
+  }
+  await questBumpMany(userid, counts);
+  return counted;
+};
+
+/** One of them; a plain count is put in `counts`, to be written with the others'. */
+const questClientEvent = async (userid: number, type: string, n: number, counts: Map<string, number>) => {
   if (SPECIAL_EVENTS.has(type)) return questSpecialEvent(userid, type, Number(n) || 0);
   // (a hatch of any one kind of monster: the quests that name one, and "every kind")
   const rule = CLIENT_EVENTS[type] ?? (/^hatch_(IC\d{1,2}|C\d{1,2})$/.test(type) ? { max: 200, everyMs: 0 } : undefined);
@@ -204,7 +250,7 @@ export const questClientEvent = async (userid: number, type: string, n: number) 
     if ((await redis.set(key, "1", "PX", String(rule.everyMs), "NX")) !== "OK") return false;
   }
   if (rule.mode === "max") await questBest(userid, type, amount);
-  else await questBump(userid, type, amount);
+  else counts.set(type, (counts.get(type) ?? 0) + amount);
   return true;
 };
 
@@ -327,7 +373,10 @@ const readRow = async (userid: number, em?: Em, lock = false): Promise<Row> => {
     [userid],
     em
   );
-  const r = rows[0];
+  return rowOf(rows[0]);
+};
+
+const rowOf = (r: Partial<Row> | undefined): Row => {
   return {
     counters: (r?.counters as Record<string, number>) ?? {},
     claimed: (r?.claimed as Record<string, number>) ?? {},
@@ -353,8 +402,8 @@ const json = (v: unknown): Record<string, unknown> => {
 };
 
 /**
- * (21 December) Every alliance's rank in its world, read once for all for 30 seconds: the view adds up every member's
- * main yard and outposts whichever alliance is asked for (30 ms, thousands of rows), and the book is worked out again
+ * (21 December) Every alliance's rank in its world, read once for all for 30 seconds: every member's
+ * main yard and outposts are added up whichever alliance is asked for (thousands of rows), and the book is worked out again
  * for every player at every save of theirs.
  */
 let ranksKept: { at: number; ranks: Promise<Map<number, number>> } | null = null;
@@ -362,8 +411,7 @@ const allianceRanks = (): Promise<Map<number, number>> => {
   const now = Date.now();
   if (ranksKept && now - ranksKept.at < 30_000 && now >= ranksKept.at) return ranksKept.ranks;
   // (on a connection of its own: a failed query in the caller's transaction would end it)
-  const ranks = sql<{ id: number; r: number }>(`SELECT alliance_id AS id, value_world_rank AS r FROM bym.alliance_stats`, [], null)
-    .then((rows) => new Map(rows.map((x) => [Number(x.id), Number(x.r)])));
+  const ranks = allianceStandings().then((all) => new Map([...all].map(([id, s]) => [id, s.worldRank])));
   const kept = { at: now, ranks };
   ranksKept = kept;
   ranks.catch(() => {
@@ -372,19 +420,69 @@ const allianceRanks = (): Promise<Map<number, number>> => {
   return ranks;
 };
 
-/** Every value a quest can count, for one player (counters, then what is read from the yard and the database). */
-export const questValues = async (user: User, row: Row, em?: Em) => {
+/**
+ * (22 December) What the book is worked out from, read in one go (utils/readTogether.ts): 17 to 19 reads one after another
+ * before, for every quest event, look at the book and collection. `row`: the player's own row, as readRow has it.
+ */
+const readBook = async (user: User) => {
+  const userid = user.userid;
+  const today = questDay();
+  const plan = pitPlan(userid);
+  const mr3 = infernoOnlyConfig.enabled;
+  const got = await readTogether({
+    row: [`SELECT counters, claimed, daily, forced FROM bym.quest_progress WHERE userid = ?`, [userid]],
+    save: [`SELECT buildingdata, lockerdata, academy, points, basevalue FROM bym.save WHERE userid = ? AND type = ? LIMIT 1`, [userid, BaseType.MAIN]],
+    held: [`SELECT count(*) AS n FROM bym.world_map_cell WHERE uid = ? AND base_type = 3 AND map_version = 2 AND destroyed_at IS NULL`, [userid]],
+    ...(mr3 && {
+      m3: [
+        `SELECT c.base_type AS t, coalesce(s.level, 0) AS l, count(*) AS n
+           FROM bym.world_map_cell c LEFT JOIN bym.save s ON s.baseid = c.baseid AND s.saveuserid = c.uid
+          WHERE c.uid = ? AND c.map_version = 3 AND c.destroyed_at IS NULL GROUP BY 1, 2`,
+        [userid],
+        "optional",
+      ],
+      // (Inferno-only, 19 December, the overnight hunt: Map Room 3's bookmarks are kept apart (io_mr3_bookmarks) and didn't
+      // count) every place in its lists
+      marks3: [
+        `SELECT (SELECT coalesce(sum(jsonb_array_length(v)), 0) FROM jsonb_each(io_mr3_bookmarks) e(k, v) WHERE jsonb_typeof(v) = 'array') AS n FROM bym."user" WHERE userid = ? AND jsonb_typeof(io_mr3_bookmarks) = 'object'`,
+        [userid],
+        "optional",
+      ],
+    }),
+    ...(user.alliance_id && {
+      rel: [`SELECT count(*) AS n FROM bym.alliance_relationship WHERE alliance_id = ?`, [user.alliance_id], "optional"],
+      joined: [`SELECT floor(extract(epoch FROM now() - alliance_joined_at) / 86400) AS d FROM bym."user" WHERE userid = ? AND alliance_joined_at IS NOT NULL`, [userid], "optional"],
+      gained: [`SELECT count(*) AS n FROM bym.alliance_outpost_event WHERE alliance_id = ? AND kind = 'gained' AND created_at > now() - make_interval(days => 7)`, [user.alliance_id], "optional"],
+    }),
+    friends: [`SELECT count(*) AS n FROM bym."user" WHERE referred_by = ? AND referral_result = 'paid'`, [userid]],
+    pit: pitLook(userid, plan),
+    arcade: [`SELECT game, mode, period, best, best2, runs, wins FROM bym.arcade_score WHERE user_id = ?`, [userid], "optional"],
+    // the boards: the best rank on any all-time board (an arcade game's and mode's, Hellgate's waves)
+    ranked: [
+      // (22 December: those above the player on their own boards, from the boards' index; every board was ranked whole)
+      `SELECT min(1 + (SELECT count(*) FROM bym.arcade_score o WHERE o.game = m.game AND o.mode = m.mode AND o.period = '' AND (o.best, o.best2) > (m.best, m.best2))) AS r
+         FROM bym.arcade_score m WHERE m.user_id = ? AND m.period = '' AND m.best > 0`,
+      [userid],
+      "optional",
+    ],
+    td: [`SELECT best_wave AS w, runs, (SELECT count(*) FROM bym.td_score o WHERE o.best_wave > t.best_wave) AS above FROM bym.td_score t WHERE user_id = ?`, [userid], "optional"],
+    gate: [`SELECT max(stage) AS s FROM bym.gauntlet_claim WHERE userid = ?`, [userid], "optional"],
+    // the Pit's rounds today and the day before (UTC), for the daily quests
+    today: [`SELECT count(*) AS n FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded' AND created_at >= (now() AT TIME ZONE 'utc')::date`, [userid]],
+    before: [`SELECT count(*) AS n FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded' AND created_at >= ?::date AND created_at < ?::date + 1`, [userid, dayBefore(today), dayBefore(today)]],
+  } as Record<BookRead, Read>);
+  return { got, plan, before: dayBefore(today), row: rowOf(got.row[0] as Partial<Row> | undefined) };
+};
+type BookRead = "row" | "save" | "held" | "m3" | "marks3" | "rel" | "joined" | "gained" | "friends" | "pit" | "arcade" | "ranked" | "td" | "gate" | "today" | "before";
+type Book = Awaited<ReturnType<typeof readBook>>;
+
+/** Every value a quest can count, for one player (counters, then what was read from the yard and the database). */
+export const questValues = async (user: User, row: Row, { got, plan }: Book) => {
   const v: Record<string, number> = {};
   for (const [k, n] of Object.entries(row.counters)) v[k] = Number(n) || 0;
   const userid = user.userid;
 
-  const save = (
-    await sql<{ buildingdata: unknown; lockerdata: unknown; academy: unknown; points: string; basevalue: string }>(
-      `SELECT buildingdata, lockerdata, academy, points, basevalue FROM bym.save WHERE userid = ? AND type = ? LIMIT 1`,
-      [userid, BaseType.MAIN],
-      em
-    )
-  )[0];
+  const save = got.save[0] as { buildingdata: unknown; lockerdata: unknown; academy: unknown; points: string; basevalue: string } | undefined;
   if (save) {
     v.yard_level = calculateBaseLevel(String(save.points ?? "0"), String(save.basevalue ?? "0"));
     for (const b of Object.values(json(save.buildingdata)) as { t?: number; l?: number; cB?: number }[]) {
@@ -419,12 +517,7 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
   v.ammo_kinds = ["ammo_decoy", "ammo_jars", "ammo_sulfur"].filter((k) => (v[k] ?? 0) > 0).length;
   v.tribe_top_kinds = ["L", "K", "A", "D"].filter((t) => (v[`win_${t}_top`] ?? 0) > 0).length;
 
-  const held = await sql<{ n: string }>(
-    `SELECT count(*) AS n FROM bym.world_map_cell WHERE uid = ? AND base_type = 3 AND map_version = 2 AND destroyed_at IS NULL`,
-    [userid],
-    em
-  );
-  v.outposts = Number(held[0]?.n ?? 0);
+  v.outposts = Number(got.held[0]?.n ?? 0);
 
   // (19 December, the pre-launch list's #31: Map Room 3's quests: whether the player has it, their home there, and what
   // they hold: resource outposts, strongholds (a level 50 one), defenders, and what the outposts send an hour)
@@ -432,31 +525,15 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
     try {
       const { mr3Allowed } = await import("../maproom/v3/ioMr3.js");
       v.mr3 = (await mr3Allowed(user)) ? 1 : 0;
-      const m3 = await sql<{ t: number; n: string; top: number | null; rate: string | null }>(
-        `SELECT c.base_type AS t, count(*) AS n, max(s.level) AS top, sum(CASE WHEN c.base_type = 102 THEN coalesce(s.level, 0) ELSE 0 END) AS rate
-           FROM bym.world_map_cell c LEFT JOIN bym.save s ON s.baseid = c.baseid AND s.saveuserid = c.uid
-          WHERE c.uid = ? AND c.map_version = 3 AND c.destroyed_at IS NULL GROUP BY c.base_type`,
-        [userid],
-        em
-      );
-      const row3 = (t: number) => m3.find((r) => Number(r.t) === t);
-      v.mr3_home = row3(101) ? 1 : 0;
-      v.mr3_res = Number(row3(102)?.n ?? 0);
-      v.mr3_sh = Number(row3(103)?.n ?? 0);
-      v.mr3_def = Number(row3(104)?.n ?? 0);
-      v.mr3_sh50 = Number(row3(103)?.top ?? 0) >= 50 ? 1 : 0;
-      if (v.mr3_res > 0) {
-        const { IO_MR3_ECONOMY } = await import("../../config/MapRoom3Config.js");
-        const lv = await sql<{ l: number }>(
-          `SELECT coalesce(s.level, 0) AS l FROM bym.world_map_cell c LEFT JOIN bym.save s ON s.baseid = c.baseid AND s.saveuserid = c.uid
-            WHERE c.uid = ? AND c.map_version = 3 AND c.base_type = 102 AND c.destroyed_at IS NULL`,
-          [userid],
-          em
-        );
-        v.mr3_rate = lv.reduce((n, r) => n + (IO_MR3_ECONOMY.perHour[Number(r.l)] ?? 0), 0);
-      } else {
-        v.mr3_rate = 0;
-      }
+      const { IO_MR3_ECONOMY } = await import("../../config/MapRoom3Config.js");
+      const m3 = got.m3 as { t: number; l: number; n: number }[];
+      const count3 = (t: number) => m3.reduce((n, r) => n + (Number(r.t) === t ? Number(r.n) : 0), 0);
+      v.mr3_home = count3(101) ? 1 : 0;
+      v.mr3_res = count3(102);
+      v.mr3_sh = count3(103);
+      v.mr3_def = count3(104);
+      v.mr3_sh50 = m3.some((r) => Number(r.t) === 103 && Number(r.l) >= 50) ? 1 : 0;
+      v.mr3_rate = m3.reduce((n, r) => n + (Number(r.t) === 102 ? Number(r.n) * (IO_MR3_ECONOMY.perHour[Number(r.l)] ?? 0) : 0), 0);
     } catch (err) {
       logger.warn(`Quests: Map Room 3 values for ${userid}: ${err}`);
     }
@@ -464,20 +541,10 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
 
   if (user.alliance_id) {
     v.alliance = 1;
+    v.relations = Number(got.rel[0]?.n ?? 0);
+    v.alliance_days = Math.max(0, Number(got.joined[0]?.d ?? 0));
+    v.alliance_gain7 = Number(got.gained[0]?.n ?? 0);
     try {
-      const rel = await sql<{ n: string }>(`SELECT count(*) AS n FROM bym.alliance_relationship WHERE alliance_id = ?`, [user.alliance_id], em);
-      v.relations = Number(rel[0]?.n ?? 0);
-      const joined = await sql<{ d: number | null }>(
-        `SELECT floor(extract(epoch FROM now() - alliance_joined_at) / 86400) AS d FROM bym."user" WHERE userid = ? AND alliance_joined_at IS NOT NULL`,
-        [userid],
-        em
-      );
-      v.alliance_days = Math.max(0, Number(joined[0]?.d ?? 0));
-    } catch {
-      // (before migration 20261020)
-    }
-    try {
-      v.alliance_gain7 = (await outpostTally(user.alliance_id, 7)).gained;
       const rank = (await allianceRanks()).get(Number(user.alliance_id)) ?? 0;
       v.alliance_top3 = rank > 0 && rank <= 3 ? 1 : 0;
     } catch {
@@ -485,67 +552,16 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
     }
   }
 
-  const friends = await sql<{ n: string }>(
-    `SELECT count(*) AS n FROM bym."user" WHERE referred_by = ? AND referral_result = 'paid'`,
-    [userid],
-    em
-  );
-  v.referrals = Number(friends[0]?.n ?? 0);
+  v.referrals = Number(got.friends[0]?.n ?? 0);
 
   v.bookmarks = Number(json((user as unknown as { bookmarks?: unknown }).bookmarks).mbms ?? 0) || 0;
-  // (Inferno-only, 19 December, the overnight hunt: Map Room 3's bookmarks are kept apart (io_mr3_bookmarks) and didn't
-  // count) added in: every place in its lists
-  if (infernoOnlyConfig.enabled) {
-    const mr3 = await sql<{ n: string | null }>(
-      `SELECT (SELECT coalesce(sum(jsonb_array_length(v)), 0) FROM jsonb_each(io_mr3_bookmarks) e(k, v) WHERE jsonb_typeof(v) = 'array') AS n FROM bym."user" WHERE userid = ? AND jsonb_typeof(io_mr3_bookmarks) = 'object'`,
-      [userid],
-      em
-    ).catch(() => [] as { n: string | null }[]);
-    v.bookmarks += Number(mr3[0]?.n ?? 0) || 0;
-  }
+  if (infernoOnlyConfig.enabled) v.bookmarks += Number(got.marks3[0]?.n ?? 0) || 0;
 
-  // The Pit's values, kept while the player's bets are as they were (fps pass, 11 October: worked out from every
-  // bet each time the book was read or an event came, 160 ms for a player with 18,000 bets, more as they bet)
-  const pitSig = (
-    await sql<{ n: string; m: string | null; s: string | null; ns: string; nr: string }>(
-      `SELECT count(*) AS n, max(id) AS m, max(settled_at)::text AS s, count(*) FILTER (WHERE status = 'settled') AS ns,
-              count(*) FILTER (WHERE status = 'refunded') AS nr FROM bym.casino_bet WHERE user_id = ?`,
-      [userid],
-      em
-    )
-  )[0];
-  const sig = `${pitSig?.n}|${pitSig?.m}|${pitSig?.s}|${pitSig?.ns}|${pitSig?.nr}`;
-  let pit = pitCache.get(userid);
-  if (!pit || pit.sig !== sig) {
-    const pv: Record<string, number> = {};
-    // (21 December: counted from casino_bet_ledger_idx, the jackpots from theirs, casino_bet_jackpot_idx: the two in
-    // one read every bet's whole row)
-    const bets = await sql<{ game: string; n: string }>(
-      `SELECT game, count(*) AS n FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded' GROUP BY game`,
-      [userid],
-      em
-    );
-    pv.pit_rounds = 0;
-    for (const b of bets) {
-      pv[`pit_${b.game}`] = Number(b.n);
-      pv.pit_rounds += Number(b.n);
-    }
-    const jackpots = await sql<{ n: string }>(
-      `SELECT count(*) AS n FROM bym.casino_bet WHERE (outcome->>'line') = 'jackpot' AND user_id = ? AND status <> 'refunded' AND game IN ('slots', 'fortune', 'favor')`,
-      [userid],
-      em
-    );
-    pv.pit_jackpot = Number(jackpots[0]?.n ?? 0);
-    // (read outside the caller's transaction: a failed query there would end it)
-    await pitValues(userid, pv, null);
-    pit = { sig, v: pv };
-    pitCache.delete(userid);
-    pitCache.set(userid, pit);
-    if (pitCache.size > 2000) pitCache.delete(pitCache.keys().next().value!);
-  }
-  Object.assign(v, pit.v);
+  // The Pit's values, kept while the player's bets are as they were (fps pass, 11 October; since 22 December only the
+  // bets made since are read: pitFeats.ts)
+  Object.assign(v, await pitValues(userid, got.pit[0] as unknown as PitLook, plan));
 
-  await arcadeValues(userid, v, null);
+  await arcadeValues(userid, v, got);
 
   // (QoL #119, 15 October: when the next wild monster attack can start, in seconds: minHours after the last on any of
   // the player's yards, as the game plans it (WMATTACK.ioNextAttackTime); the daily "Hold off the wild" needs it today)
@@ -559,96 +575,12 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
   }
 
   v.streak = Math.max(v.streak ?? 0, Number(user.login_streak ?? 0));
-  try {
-    const gate = await sql<{ s: number | null }>(`SELECT max(stage) AS s FROM bym.gauntlet_claim WHERE userid = ?`, [userid], em);
-    v.gauntlet_best = Math.max(v.gauntlet_best ?? 0, Number(gate[0]?.s ?? 0));
-  } catch {
-    // (no Gauntlet table)
-  }
+  v.gauntlet_best = Math.max(v.gauntlet_best ?? 0, Number(got.gate[0]?.s ?? 0));
   return v;
 };
 
-/** The Pit's values by player, with the signature of the bets they came from (questValues). */
-const pitCache = new Map<number, { sig: string; v: Record<string, number> }>();
-
 /** Every monster on the Strongbox's pages (Rezghul only while he is enabled): "hatch every kind". */
 const allMonsters = () => Object.keys(STRONGBOX_PAGES).flatMap((p) => pageMonsters(Number(p)));
-
-/**
- * The Pit's feats (8 October), from the player's settled bets: a blackjack, a split's two hands won, the most
- * right guesses in one Higher or Lower game, The Undertaker's Offer kept to the end / a deal / a deal below what
- * the coffin held / 5x from the coffin, Devil's Dice banked after 5 throws or more, Balthazar's Ascent above 10x,
- * King Wormzer won on, the Derby won on the field's longest odds, Moloch's Favor days in a row, 10 rounds lost in
- * a row and a round won after that.
- */
-const pitValues = async (userid: number, v: Record<string, number>, em?: Em | null) => {
-  try {
-    const r = (
-      await sql<Record<string, string | null>>(
-        `SELECT
-           count(*) FILTER (WHERE game = 'blackjack' AND EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(outcome->'hands', '[]'::jsonb)) h WHERE h->>'result' = 'blackjack')) AS bj_natural,
-           count(*) FILTER (WHERE game = 'blackjack' AND jsonb_array_length(COALESCE(outcome->'hands', '[]'::jsonb)) = 2
-                             AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(outcome->'hands') h WHERE COALESCE(h->>'result', '') <> 'win')) AS bj_split2,
-           count(*) FILTER (WHERE game = 'deal' AND outcome->>'end' IN ('keep', 'swap')) AS deal_keep,
-           count(*) FILTER (WHERE game = 'deal' AND outcome->>'end' = 'deal') AS deal_deal,
-           count(*) FILTER (WHERE game = 'deal' AND outcome->>'end' = 'deal'
-                             AND (outcome->>'multiplier')::numeric < (outcome->'prizes'->>((outcome->>'kept')::int))::numeric) AS deal_under,
-           count(*) FILTER (WHERE game = 'deal' AND outcome->>'end' IN ('keep', 'swap') AND (outcome->>'multiplier')::numeric >= 5) AS deal_top,
-           count(*) FILTER (WHERE game = 'dice' AND outcome->>'cashed' IS NOT NULL AND (outcome->>'at')::int >= 5) AS dice_brave,
-           count(*) FILTER (WHERE game = 'ascent' AND outcome->>'cashed' IS NOT NULL AND (outcome->>'cashed')::numeric > 10) AS ascent_10,
-           count(*) FILTER (WHERE game = 'roulette' AND payout > 0 AND outcome->>'monster' = 'wormzer') AS roulette_king,
-           max(CASE WHEN game = 'hilo' THEN (SELECT count(*) FROM jsonb_array_elements(COALESCE(outcome->'guesses', '[]'::jsonb)) g
-                                              WHERE g->>0 <> 'skip' AND g->>1 = 'true') END) AS hilo_best
-         FROM bym.casino_bet WHERE user_id = ? AND status = 'settled'`,
-        [userid],
-        em
-      )
-    )[0];
-    for (const k of ["bj_natural", "bj_split2", "deal_keep", "deal_deal", "deal_under", "deal_top", "dice_brave", "ascent_10", "roulette_king", "hilo_best"]) {
-      v[k] = Number(r?.[k] ?? 0) || 0;
-    }
-    const derby = await sql<{ n: string }>(
-      `SELECT count(*) AS n FROM bym.casino_bet b JOIN bym.casino_round r ON r.id = b.round_id
-        WHERE b.user_id = ? AND b.game = 'derby' AND b.status = 'settled' AND b.payout > 0
-          AND (b.outcome->>'odds')::numeric >= (SELECT max((x->>'odds')::numeric) FROM jsonb_array_elements(r.params->'runners') x)`,
-      [userid],
-      em
-    );
-    v.derby_long = Number(derby[0]?.n ?? 0);
-    const days = await sql<{ d: string }>(
-      `SELECT DISTINCT to_char(created_at AT TIME ZONE 'utc', 'YYYY-MM-DD') AS d FROM bym.casino_bet WHERE user_id = ? AND game = 'favor' ORDER BY d`,
-      [userid],
-      em
-    );
-    let run = 0;
-    let best = 0;
-    let prev = 0;
-    for (const { d } of days) {
-      const t = Date.parse(`${d}T00:00:00Z`);
-      run = prev && t - prev === 86_400_000 ? run + 1 : 1;
-      best = Math.max(best, run);
-      prev = t;
-    }
-    v.favor_streak = best;
-    // (rounds: a win pays more than the stake; a push, or less, is no win)
-    const streaks = (
-      await sql<{ longest: string | null; comebacks: string | null }>(
-        `WITH b AS (SELECT id, payout > stake AS w FROM bym.casino_bet WHERE user_id = ? AND status = 'settled' AND game <> 'favor'),
-              g AS (SELECT id, w, row_number() OVER (ORDER BY id) - row_number() OVER (PARTITION BY w ORDER BY id) AS grp FROM b),
-              runs AS (SELECT max(id) AS e, count(*) AS n FROM g WHERE NOT w GROUP BY grp)
-         SELECT COALESCE(max(n), 0) AS longest,
-                count(*) FILTER (WHERE n >= 10 AND EXISTS (SELECT 1 FROM b WHERE b.w AND b.id > runs.e)) AS comebacks
-           FROM runs`,
-        [userid],
-        em
-      )
-    )[0];
-    v.pit_lose10 = Number(streaks?.longest ?? 0) >= 10 ? 1 : 0;
-    v.pit_comeback = Number(streaks?.comebacks ?? 0);
-  } catch (err) {
-    logger.warn(`Quests: the Pit's values for player #${userid}: ${err}`);
-  }
-};
 
 /**
  * The arcade's (8 October): from its records (bym.arcade_score: a solo run's best score and, kept by the quests'
@@ -656,13 +588,9 @@ const pitValues = async (userid: number, v: Record<string, number>, em?: Em | nu
  * Also the player's best rank on an all-time board, and how long they have been #1 (kept in Redis: reading the
  * book writes nothing to the database).
  */
-const arcadeValues = async (userid: number, v: Record<string, number>, em?: Em | null) => {
+const arcadeValues = async (userid: number, v: Record<string, number>, got: Book["got"]) => {
   try {
-    const rows = await sql<{ game: string; mode: string; period: string; best: string; best2: string; runs: string; wins: string }>(
-      `SELECT game, mode, period, best, best2, runs, wins FROM bym.arcade_score WHERE user_id = ?`,
-      [userid],
-      em
-    );
+    const rows = got.arcade as { game: string; mode: string; period: string; best: number; best2: number; runs: number; wins: number }[];
     const played = new Set<string>();
     const max = (k: string, n: number) => (v[k] = Math.max(v[k] ?? 0, n));
     const add = (k: string, n: number) => (v[k] = (v[k] ?? 0) + n);
@@ -709,21 +637,13 @@ const arcadeValues = async (userid: number, v: Record<string, number>, em?: Em |
     max("ar_runner_metres", s2("runner", "solo"));
     max("ar_golf_aces", s2("golf", "daily"));
     if (Number(v.ars_golf_daily_s1 ?? 0) >= 999 - 18) v.golf_daily_par = 1;
-    const td = (await sql<{ w: string; runs: string }>(`SELECT best_wave AS w, runs FROM bym.td_score WHERE user_id = ?`, [userid], em))[0];
+    const td = got.td[0] as { w: number; runs: number; above: number } | undefined;
     v.hg_wave = Number(td?.w ?? 0);
     if (Number(td?.runs ?? 0) > 0) played.add("hellgate");
     v.ar_games = played.size;
-    // the boards: the best rank on any all-time board (an arcade game's and mode's, Hellgate's waves)
-    const ranked = await sql<{ r: string | null }>(
-      `SELECT min(r) AS r FROM (SELECT user_id, rank() OVER (PARTITION BY game, mode ORDER BY best DESC, best2 DESC) AS r
-                                  FROM bym.arcade_score WHERE period = '' AND best > 0) x WHERE user_id = ?`,
-      [userid],
-      em
-    );
-    let rank = Number(ranked[0]?.r ?? 0) || 0;
+    let rank = Number(got.ranked[0]?.r ?? 0) || 0;
     if (v.hg_wave > 0) {
-      const above = await sql<{ n: string }>(`SELECT count(*) AS n FROM bym.td_score WHERE best_wave > ?`, [v.hg_wave], em);
-      const r2 = Number(above[0]?.n ?? 0) + 1;
+      const r2 = Number(td?.above ?? 0) + 1;
       rank = rank > 0 ? Math.min(rank, r2) : r2;
     }
     v.arcade_top10 = rank > 0 && rank <= 10 ? 1 : 0;
@@ -733,27 +653,24 @@ const arcadeValues = async (userid: number, v: Record<string, number>, em?: Em |
       await redis.set(sinceKey, String(Date.now()), "NX");
       await redis.set(seenKey, "1");
       v.arcade_top1_days = Math.floor((Date.now() - Number((await redis.get(sinceKey)) ?? Date.now())) / 86_400_000);
+      v.arcade_top1 = (await redis.get(seenKey)) ? 1 : 0;
     } else {
-      await redis.del(sinceKey);
+      // (22 December: the two sent together)
+      const [seen] = await Promise.all([redis.get(seenKey), redis.del(sinceKey)]);
       v.arcade_top1_days = 0;
+      v.arcade_top1 = seen ? 1 : 0;
     }
-    v.arcade_top1 = (await redis.get(seenKey)) ? 1 : 0;
   } catch (err) {
     logger.warn(`Quests: the arcade's values for player #${userid}: ${err}`);
   }
 };
 
 /** Today's values for the daily quests (the Pit's rounds are read from its bets). */
-const dailyValues = async (userid: number, row: Row, em?: Em) => {
+const dailyValues = (row: Row, { got }: Book) => {
   const day = questDay();
   const v: Record<string, number> = {};
   if (row.daily.date === day) for (const [k, n] of Object.entries(row.daily.c ?? {})) v[k] = Number(n) || 0;
-  const pit = await sql<{ n: string }>(
-    `SELECT count(*) AS n FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded' AND created_at >= (now() AT TIME ZONE 'utc')::date`,
-    [userid],
-    em
-  );
-  v.pit_rounds = Number(pit[0]?.n ?? 0);
+  v.pit_rounds = Number(got.today[0]?.n ?? 0);
   return v;
 };
 
@@ -803,12 +720,13 @@ export const dailyPick = (userid: number, v: Record<string, number>, user: User,
  * done only grows; what was collected is read under the row's lock, after.
  */
 const valuesBefore = async (user: User, today: string) => {
-  const row = await readRow(user.userid);
+  const book = await readBook(user);
+  const row = book.row;
   row.daily = rollDaily(row.daily, today);
   return {
-    v: await questValues(user, row),
-    dv: await dailyValues(user.userid, row),
-    pv: row.daily.prev ? await prevDailyValues(user.userid, row.daily.prev) : {},
+    v: await questValues(user, row, book),
+    dv: dailyValues(row, book),
+    pv: row.daily.prev ? prevDailyValues(row.daily.prev, book) : {},
   };
 };
 
@@ -922,9 +840,7 @@ const compute = (row: Row, v: Record<string, number>): Computed => {
 };
 
 /** The whole book for one player: computed, with today's daily quests. */
-const computeAll = async (user: User, row: Row, em?: Em, known?: { v: Record<string, number>; dv: Record<string, number>; pv?: Record<string, number> }): Promise<Computed> => {
-  const v = known?.v ?? (await questValues(user, row, em));
-  const dv = known?.dv ?? (await dailyValues(user.userid, row, em));
+const computeAll = (user: User, row: Row, { v, dv, pv }: { v: Record<string, number>; dv: Record<string, number>; pv: Record<string, number> }): Computed => {
   const base = compute(row, v);
   const today = questDay();
   const dailyClaimed = row.daily.date === today ? new Set(row.daily.claimed ?? []) : new Set<string>();
@@ -940,7 +856,6 @@ const computeAll = async (user: User, row: Row, em?: Em, known?: { v: Record<str
   // (yesterday's, done but not collected: still collectable today)
   const prev = row.daily.prev;
   if (prev && prev.date === dayBefore(today) && Array.isArray(prev.picked)) {
-    const pv = known?.pv ?? (await prevDailyValues(user.userid, prev, em));
     const prevClaimed = new Set(prev.claimed ?? []);
     for (const id of prev.picked) {
       const def = DAILY_POOL.find((d) => d.id === id);
@@ -953,16 +868,11 @@ const computeAll = async (user: User, row: Row, em?: Em, known?: { v: Record<str
 };
 
 /** The day before's counters (as dailyValues, for `prev`). */
-const prevDailyValues = async (userid: number, prev: DailyRow, em?: Em) => {
+const prevDailyValues = (prev: DailyRow, { got, before }: Book) => {
   const v: Record<string, number> = {};
   for (const [k, n] of Object.entries(prev.c ?? {})) v[k] = Number(n) || 0;
-  const pit = await sql<{ n: string }>(
-    `SELECT count(*) AS n FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded'
-       AND created_at >= ?::date AND created_at < ?::date + 1`,
-    [userid, prev.date, prev.date],
-    em
-  );
-  v.pit_rounds = Number(pit[0]?.n ?? 0);
+  // (only the day before's are ever asked for: computeAll)
+  v.pit_rounds = prev.date === before ? Number(got.before[0]?.n ?? 0) : 0;
   return v;
 };
 
@@ -974,9 +884,11 @@ const msToMidnight = () => {
 
 /** GET|POST /quests/status: the book, as the game draws it. */
 export const questStatus = async (user: User) => {
-  const row = await readRow(user.userid);
+  const book = await readBook(user);
+  const row = book.row;
   const before = JSON.stringify(row.daily.picked ?? null) + (row.daily.date ?? "");
-  const c = await computeAll(user, row);
+  const prev = rollDaily(row.daily, questDay()).prev;
+  const c = computeAll(user, row, { v: await questValues(user, row, book), dv: dailyValues(row, book), pv: prev ? prevDailyValues(prev, book) : {} });
   // (today's daily quests, kept once picked: a bump the same day keeps them, a new day picks again)
   if (JSON.stringify(row.daily.picked ?? null) + (row.daily.date ?? "") !== before) {
     await sql(
@@ -1089,7 +1001,7 @@ const questClaimInner = async (user: User, ids: string[] | "all") => {
     row.daily = rollDaily(row.daily, today);
     row.daily.claimed = row.daily.claimed ?? [];
     for (let pass = 0; pass < 20; pass++) {
-      const c = await computeAll(user, row, tx as Em, known);
+      const c = computeAll(user, row, known);
       let more = false;
       for (const x of c.quests) {
         if (x.state !== "ready" || (wanted && !wanted.has(x.def.id))) continue;

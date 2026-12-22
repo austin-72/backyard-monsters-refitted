@@ -3,7 +3,7 @@ import { int, uint } from "as3";
 import { Bitmap, BitmapData, MovieClip } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
-import { ACHIEVEMENTS, BASE, BFOUNDATION, CREATURES, GIBLETS, GLOBAL, IoQuests, KEYS, POPUPS, QUESTS, ResourcePackages, SOUNDS, popup_building } from "@game";
+import { ACHIEVEMENTS, BASE, BFOUNDATION, CREATURES, GIBLETS, GLOBAL, IoQuests, KEYS, POPUPS, QUESTS, ResourcePackages, SOUNDS, popup_building, SPRITES } from "@game";
 
 export class BUILDING9 extends BFOUNDATION {
     static {
@@ -89,7 +89,7 @@ export class BUILDING9 extends BFOUNDATION {
 
     public override AnimFrame(param1: boolean = true): void {
         if (this._animContainerBMD) {
-            this._animContainerBMD.copyPixels(this._animBMD, new Rectangle(60 * this._animTick, 0, 60, 39), new Point(0, 0));
+            SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, new Rectangle(60 * this._animTick, 0, 60, 39), new Point(0, 0));
         }
         ++this._animTick;
         let _loc2_: int = this._blend;

@@ -11,7 +11,7 @@ import { BASE, BasePlannerNodeEvent, BasePlannerPopup, BasePlannerPopup_xSpot, B
 
 export class PlannerDesignView extends Sprite {
     static {
-        as3.fields(this, { _canvas: null, _layerSelectBuildings: null, _layerSelectRanges: null, _layerShroud: null, _layerSetBuildings: null, _layerSetRanges: null, _layerGround: null, displayData: null, displayInventory: null, fontSize: null, xSpot: null, zoomMax: 2, zoomMin: 0.25, zoomStep: 0.25, rangeCheckboxesFlags: 0, _isAddingBuilding: false, _dragging: false, _dragged: false, _dragOffset: null, _dragPoint: null, _windowRect: null, GRASSCOLOR: 6723891, BOUNDS_LINE_COLOR: 16777215, BOUNDS_DASHEDLINE_COLOR: 15658734, BOUNDS_LINE_WEIGHT: 2, MAX_YARD_DIMENSIONS: null, YARD_EXPANSIONS: null, currentTool: "selectmove", toolTarget: null, _selectMoveDragging: false, _selectMoveTarget: null, _selectMoveInventoryBuilding: false, _selectMoveDragPoint: null, _ioDragW: NaN, _ioDragH: NaN, ioTakeWall: null, ioWallsLeft: null, ioPlacingLine: false, ioStatus: null, _ioSelection: null, _ioOverlay: null, _ioStart: null, _ioGroupDragging: false, _ioGroupAnchor: null, _ioGroupOffset: null, _ioGroupOrigins: null, _ioGroupMembers: null, _ioGroupLastDX: 0, _ioGroupLastDY: 0, _ioClickHandled: false, _ioWallSize: 0, _ioWallMode: "line", _ioGridOn: false, _ioGrid: null, _ioRulerOn: false, _ioRulerStart: null, _ioRulerLabel: null, _ioRuler: null, _ioRulerEnd: null, _ioRulerCells: NaN, _ioHoverItem: null, _ioHoverRange: null, _ioCoverOn: false, _ioCover: null, _ioCoverCounts: null, _ioCoverCols: 0, _ioCoverRows: 0, _ioCoverMissed: 0, _ioMovers: null, _ioMoversCount: 0, ioGhosts: null, ioGhostRoom: null, _ioGhostLayer: null, _ioGhostType: 0, _ioCompare: null, _ioCompareRows: null, _ioCompareCounts: null, _ioWallHover: null, _ioPathKind: null, _ioPathMarks: null, _ioPathResults: null, _ioPaths: null, _ioPathDirty: false, _ioPathLast: 0, _ioPathListening: false, _ioRemoved: false, _ioPathGen: 0, _ioPathShown: 0, _ioPathAsked: false });
+        as3.fields(this, { _canvas: null, _layerSelectBuildings: null, _layerSelectRanges: null, _layerShroud: null, _layerSetBuildings: null, _layerSetRanges: null, _layerGround: null, displayData: null, displayInventory: null, fontSize: null, xSpot: null, zoomMax: 2, zoomMin: 0.25, zoomStep: 0.25, rangeCheckboxesFlags: 0, _isAddingBuilding: false, _dragging: false, _dragged: false, _dragOffset: null, _dragPoint: null, _windowRect: null, GRASSCOLOR: 6723891, BOUNDS_LINE_COLOR: 16777215, BOUNDS_DASHEDLINE_COLOR: 15658734, BOUNDS_LINE_WEIGHT: 2, MAX_YARD_DIMENSIONS: null, YARD_EXPANSIONS: null, currentTool: "selectmove", toolTarget: null, _selectMoveDragging: false, _selectMoveTarget: null, _selectMoveInventoryBuilding: false, _selectMoveDragPoint: null, _ioDragW: NaN, _ioDragH: NaN, ioTakeWall: null, ioWallsLeft: null, ioPlacingLine: false, ioStatus: null, _ioSelection: null, _ioOverlay: null, _ioStart: null, _ioGroupDragging: false, _ioGroupAnchor: null, _ioGroupOffset: null, _ioGroupOrigins: null, _ioGroupMembers: null, _ioGroupLastDX: 0, _ioGroupLastDY: 0, _ioClickHandled: false, _ioWallSize: 0, _ioWallMode: "line", _ioGridOn: false, _ioGrid: null, _ioRulerOn: false, _ioRulerStart: null, _ioRulerLabel: null, _ioRuler: null, _ioRulerEnd: null, _ioRulerCells: NaN, _ioHoverItem: null, _ioHoverRange: null, _ioCoverOn: false, _ioCover: null, _ioCoverCounts: null, _ioCoverCols: 0, _ioCoverRows: 0, _ioCoverMissed: 0, _ioMovers: null, _ioMoversCount: 0, ioGhosts: null, ioGhostRoom: null, _ioGhostLayer: null, _ioGhostType: 0, _ioCompare: null, _ioCompareRows: null, _ioCompareCounts: null, _ioWallHover: null, _ioPathKind: null, _ioPathMarks: null, _ioPathResults: null, _ioPaths: null, _ioPathDirty: false, _ioPathLast: 0, _ioPathListening: false, _ioRemoved: false, _ioAgain: null, _ioPathGen: 0, _ioPathShown: 0, _ioPathAsked: false });
     }
 
     public static zoomValue: number = 0.5;
@@ -208,6 +208,14 @@ export class PlannerDesignView extends Sprite {
     }
 
     public setup(): void {
+        // (22 December: the items of the plan as it was serve again: populateBuildingItems)
+        let again: Dictionary = new Dictionary();
+        for (let item of (this.displayInventory ?? [])) {
+            if (item && item.node && !again.get(item.node) && !(this._selectMoveDragging && item == this._selectMoveTarget)) {
+                again.set(item.node, item);
+            }
+        }
+        this._ioAgain = again;
         this.clearAllLayers();
         if (this._canvas) {
             this.clearLayer(this._canvas);
@@ -243,6 +251,7 @@ export class PlannerDesignView extends Sprite {
             this._ioHoverItem = null;
         }
         this.populateBuildingItems(this.displayData);
+        this._ioAgain = null;
         this.drawRanges();
         // (Inferno-only, QoL #685, #693: the planned buildings, and a plan compared with this one)
         if (GLOBAL.INFERNO_ONLY) {
@@ -264,6 +273,14 @@ export class PlannerDesignView extends Sprite {
         let _loc2_: int = 1;
         let _loc3_: int = 0;
         while (_loc3_ < param1.length) {
+            _loc4_ = this._ioAgain ? as3.as(this._ioAgain.get(as3.vget(param1, _loc3_)), BuildingItem) : null;
+            if (_loc4_ && _loc4_.ioAgain()) {
+                this._ioAgain.delete(_loc4_.node);
+                this._layerSetBuildings.addChild(_loc4_);
+                this.displayInventory.push(_loc4_);
+                _loc3_++;
+                continue;
+            }
             (_loc4_ = new BuildingItem(as3.vget(param1, _loc3_))).addEventListener(PlannerDesignView.BUILDING_CLICK, as3.bind(this, this.onBuildingClick));
             _loc4_.addEventListener(PlannerDesignView.BUILDING_OVER, as3.bind(this, this.onBuildingOver));
             _loc4_.addEventListener(PlannerDesignView.BUILDING_OUT, as3.bind(this, this.onBuildingOut));
@@ -894,6 +911,9 @@ export class PlannerDesignView extends Sprite {
 
     /** (21 October) remove() was called: the planner is closed (a drag still under way ends without doing anything). */
     private _ioRemoved: boolean;
+
+    /** (22 December) While the plan is put down again: the items it had, by their nodes. */
+    private _ioAgain: Dictionary;
 
     /** (21 October) The estimates' generations: the last asked for, the one drawn; one asked of the background thread. */
     private _ioPathGen: int;

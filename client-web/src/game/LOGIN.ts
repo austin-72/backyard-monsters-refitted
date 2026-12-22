@@ -571,6 +571,13 @@ export class LOGIN extends ASObject {
                             LOGIN.ioSaveLogin(LOGIN.token, serverData.email ? String(serverData.email) : LOGIN.ioEmailOf(authInfo), LOGIN.ioKeepFor(authInfo));
                         }
 
+                        // (22 December: the map's kind comes with the sign-in's answer now, a request less; an older server is asked)
+                        if (GLOBAL.INFERNO_ONLY && serverData.iomap) {
+                            MapRoomManager.instance.init(Boolean(serverData.iomap.newmap), as3.str(serverData.iomap.mapheaderurl));
+                            LOGIN.Process(serverData);
+                            return;
+                        }
+
                         new URLLoaderApi().load(GLOBAL._apiURL + "bm/getnewmap", [["token", LOGIN.token]], (mapData: any): void => {
                             MapRoomManager.instance.init(Boolean(mapData.newmap), as3.str(mapData.mapheaderurl));
                             LOGIN.Process(serverData);

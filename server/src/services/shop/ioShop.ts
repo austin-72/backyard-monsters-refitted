@@ -10,6 +10,7 @@ import { hexDistanceWrapped, isUnder } from "../maproom/v2/underworld.js";
 import { withMoveLock } from "../maproom/v2/moveGuard.js";
 import { petsEnabled } from "../pets/pets.js";
 import { logger } from "../../utils/logger.js";
+import type { OwnerFacts } from "../user/playerFacts.js";
 
 /**
  * Inferno-only (22 October, the user's picks from the Shiny store proposals): the Store's Extras. Ten items, priced in
@@ -204,8 +205,9 @@ const sql = async <T = Record<string, unknown>>(em: Em, query: string, params: u
   (await em.getConnection().execute(query, params, "all", em.getTransactionContext())) as T[];
 
 /** A player's shop state (read only). */
-export const shopOf = async (userid: number, em: Em = postgres.em): Promise<ShopState> => {
+export const shopOf = async (userid: number, em: Em = postgres.em, facts?: OwnerFacts | null): Promise<ShopState> => {
   if (!userid) return emptyShop();
+  if (facts?.userid === userid) return parseShop(facts.io_shop); // (22 December: read already, playerFacts.ts)
   const rows = await sql<{ io_shop: unknown }>(em, `SELECT io_shop FROM bym."user" WHERE userid = ?`, [userid]);
   return parseShop(rows[0]?.io_shop);
 };
@@ -677,11 +679,11 @@ export const unlockedChampions = (lockerdata: unknown): string[] => {
 };
 
 /** The champion a yard's statues show (its owner's choice, else their first unlocked one), or null. */
-export const statueOf = async (userid: number): Promise<string | null> => {
+export const statueOf = async (userid: number, facts?: OwnerFacts | null): Promise<string | null> => {
   if (!shopEnabled() || !userid) return null;
-  const state = await shopOf(userid);
+  const state = await shopOf(userid, undefined, facts);
   if (state.statue) return statueLook(state.statue, state.statueLevel);
-  const rows = await sql<{ lockerdata: unknown }>(postgres.em, `SELECT lockerdata FROM bym.save WHERE userid = ? AND type = ?`, [userid, BaseType.MAIN]);
+  const rows = facts?.userid === userid ? [facts] : await sql<{ lockerdata: unknown }>(postgres.em, `SELECT lockerdata FROM bym.save WHERE userid = ? AND type = ?`, [userid, BaseType.MAIN]);
   return statueLook(unlockedChampions(rows[0]?.lockerdata)[0] ?? null, null);
 };
 
@@ -695,9 +697,9 @@ export const takeStatueToken = async (userid: number): Promise<boolean> => {
 };
 
 /** When a yard's pets have treats until (its owner's Pet Treats), or 0. */
-export const treatsUntil = async (userid: number): Promise<number> => {
+export const treatsUntil = async (userid: number, facts?: OwnerFacts | null): Promise<number> => {
   if (!shopEnabled() || !userid) return 0;
-  const t = (await shopOf(userid)).until.treats ?? 0;
+  const t = (await shopOf(userid, undefined, facts)).until.treats ?? 0;
   return t > getCurrentDateTime() ? t : 0;
 };
 
@@ -734,9 +736,9 @@ export const insurancePayout = async (userid: number, key: string, loss: Record<
  * What a player is to be told when their yard loads, once: gifts from alliance members, and what Raid Insurance paid
  * back. Taken off their state as it is read.
  */
-export const takeShopNotices = async (userid: number): Promise<{ gifts: Gift[]; insurance: Record<string, number> | null }> => {
+export const takeShopNotices = async (userid: number, facts?: OwnerFacts | null): Promise<{ gifts: Gift[]; insurance: Record<string, number> | null }> => {
   if (!shopEnabled() || !userid) return { gifts: [], insurance: null };
-  const peek = await shopOf(userid);
+  const peek = await shopOf(userid, undefined, facts);
   const insurancePaid = peek.ins?.paid && !peek.ins.told;
   if (!peek.gifts.length && !insurancePaid) return { gifts: [], insurance: null };
   const r = await postgres.em.fork().transactional((em) => withShop(em, userid, (s) => {

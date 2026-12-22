@@ -3,7 +3,7 @@ import { int } from "as3";
 import { BitmapData, MovieClip } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
-import { ATTACK, BASE, BTOWER, GLOBAL, IAttackable, KEYS, MonsterBase, PATHING, POPUPS, PROJECTILES, SOUNDS, Targeting, Vacuum, popup_building } from "@game";
+import { ATTACK, BASE, BTOWER, GLOBAL, IAttackable, KEYS, MonsterBase, PATHING, POPUPS, PROJECTILES, SOUNDS, Targeting, Vacuum, popup_building, SPRITES } from "@game";
 
 export class BUILDING115 extends BTOWER {
     static {
@@ -106,7 +106,7 @@ export class BUILDING115 extends BTOWER {
     public override AnimFrame(param1: boolean = true): void {
         if (this._animLoaded && GLOBAL._render) {
             this._animRect.x = this._animRect.width * this._animTick;
-            this._animContainerBMD.copyPixels(this._animBMD, this._animRect, this._nullPoint);
+            SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, this._animRect, this._nullPoint);
         }
     }
 

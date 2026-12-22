@@ -11,6 +11,20 @@ export class GameObject extends EventDispatcher implements IAttackable, IEventDi
         as3.fields(this, { _middle: 0, _health: null, _size: 0, _mc: null, targetableStatus: 0, maxHealthProperty: null, moveSpeedProperty: null, armorProperty: null, m_children: null, m_baseDepth: NaN, m_isCleared: false, m_attackFlags: 0, m_defenseFlags: 0, m_attackPriorityFlags: null });
     }
 
+    /**
+     * (22 December, battles) Every field made its own as the object is made, in this order (each from its default, a
+     * subclass's own default where it has one): they came to be as each was first written, in as many orders as there
+     * are ways for a monster to live, so 50 monsters of one class had 12 layouts in memory and nothing that read them
+     * could settle on one.
+     */
+    override $alloc(): void {
+        super.$alloc();
+        this._middle = this._middle; this._health = this._health; this._size = this._size; this._mc = this._mc;
+        this.targetableStatus = this.targetableStatus; this.maxHealthProperty = this.maxHealthProperty; this.moveSpeedProperty = this.moveSpeedProperty; this.armorProperty = this.armorProperty;
+        this.m_children = this.m_children; this.m_baseDepth = this.m_baseDepth; this.m_isCleared = this.m_isCleared; this.m_attackFlags = this.m_attackFlags;
+        this.m_defenseFlags = this.m_defenseFlags; this.m_attackPriorityFlags = this.m_attackPriorityFlags;
+    }
+
     protected static readonly k_DOES_PRINT_DETAILED_LOGGING: boolean = true;
     /** Inferno-only: updateRasterData's rectangle, used again. */
     private static _ioRect: Rectangle = null;

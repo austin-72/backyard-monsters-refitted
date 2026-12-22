@@ -60,20 +60,13 @@ export const markPinsSeen = async (userid: number) => {
   }
 };
 
-/** Pins put up by someone else since the player last opened the board. */
-export const unreadPins = async (allianceId: number, userid: number) => {
-  let seen = 0;
+/** When the player last opened the board (seconds; 0: never, or not known). */
+export const pinsSeenAt = async (userid: number): Promise<number> => {
   try {
-    seen = Number((await redis.get(seenKey(userid))) ?? 0) || 0;
+    return Number((await redis.get(seenKey(userid))) ?? 0) || 0;
   } catch {
-    seen = 0;
+    return 0;
   }
-  const rows = await sql<{ n: string }>(
-    `SELECT count(*) AS n FROM bym.alliance_pin
-      WHERE alliance_id = ? AND expires_at > now() AND created_at > to_timestamp(?) AND author_id IS DISTINCT FROM ?`,
-    [allianceId, seen, userid]
-  );
-  return Number(rows[0]?.n ?? 0);
 };
 
 // (Inferno-only, 7 October, the user's call: no word filter on what players write to each other.)

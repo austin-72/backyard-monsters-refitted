@@ -18,6 +18,18 @@ const worldIdTo24Bit = (worldId: string): number => {
   return hash & 0xffffff;
 };
 
+/** (22 December) Each world's number, worked out once: a map view makes hundreds of base ids, all of one world. */
+const worldHashes = new Map<string, number>();
+
+const worldHashOf = (worldId: string): number => {
+  let hash = worldHashes.get(worldId);
+  if (hash === undefined) {
+    if (worldHashes.size > 1000) worldHashes.clear();
+    worldHashes.set(worldId, (hash = (worldIdTo24Bit(worldId) % 90000000) + 10000000));
+  }
+  return hash;
+};
+
 /**
  * Generates a deterministic base ID that is safe for use with ActionScript
  * (double-precision numbers), based on worldId and cell coordinates.
@@ -36,7 +48,7 @@ const worldIdTo24Bit = (worldId: string): number => {
  * @returns {string} A deterministic base ID.
  */
 export const generateBaseId = (worldId: string, x: number, y: number, version?: number) => {
-  const worldHash = (worldIdTo24Bit(worldId) % 90000000) + 10000000;
+  const worldHash = worldHashOf(worldId);
   const prefix = version ? `${version}` : "";
 
   return `${prefix}${worldHash}${x.toString().padStart(3, "0")}${y

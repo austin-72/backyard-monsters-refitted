@@ -119,9 +119,10 @@ const neighbours = (x: number, y: number): [number, number][] =>
   getHexNeighborOffsets(y).map(([dx, dy]) => [wrapX(x + dx), wrapY(y + dy)]);
 
 /** The cells of `cells` in groups that touch (round the wrap too). */
-const components = (cells: Set<number>): number[][] => {
+const components = function* (cells: Set<number>): Generator<void, number[][]> {
   const seen = new Set<number>();
   const out: number[][] = [];
+  let worked = 0;
   for (const start of cells) {
     if (seen.has(start)) continue;
     const group: number[] = [];
@@ -130,6 +131,7 @@ const components = (cells: Set<number>): number[][] => {
     while (stack.length) {
       const k = stack.pop()!;
       group.push(k);
+      if (++worked % 4000 === 0) yield;
       for (const [nx, ny] of neighbours(k >> 16, k & 0xffff)) {
         const nk = cellKey(nx, ny);
         if (cells.has(nk) && !seen.has(nk)) {
@@ -150,7 +152,7 @@ const quantile = (values: Float64Array, share: number): number => {
 };
 
 /** Where the dead ground is: the lava pools' cells (by pool) and the walls'. */
-const deadGround = (): { lava: Set<number>; wall: Set<number> } => {
+const deadGround = function* (): Generator<void, { lava: Set<number>; wall: Set<number> }> {
   const W = MapRoom3.WIDTH;
   const H = MapRoom3.HEIGHT;
   const N = W * H;
@@ -195,34 +197,44 @@ const deadGround = (): { lava: Set<number>; wall: Set<number> } => {
       const mask = Math.min(1, Math.max(0, (maskN(px, py) + 0.15) * 1.6));
       wallV[y * W + x] = ridge * mask;
     }
+    if (y % 4 === 3) yield;
   }
+  yield;
   const lavaT = quantile(lavaV, LAVA_SHARE * 1.08);
+  yield;
   let lava = new Set<number>();
   for (let i = 0; i < N; i++) if (lavaV[i] > lavaT) lava.add(cellKey(i % W, Math.floor(i / W)));
   // (no specks: a pool under 30 cells is dry ground; a dry hole of under 10 cells in a pool is lava)
+  yield;
   const keep = new Set<number>();
-  for (const g of components(lava)) if (g.length >= 30) for (const k of g) keep.add(k);
+  for (const g of yield* components(lava)) if (g.length >= 30) for (const k of g) keep.add(k);
   lava = keep;
+  yield;
   const dry = new Set<number>();
   for (let i = 0; i < N; i++) {
     const k = cellKey(i % W, Math.floor(i / W));
     if (!lava.has(k)) dry.add(k);
+    if (i % 20_000 === 19_999) yield;
   }
-  for (const g of components(dry)) if (g.length < 10) for (const k of g) lava.add(k);
+  for (const g of yield* components(dry)) if (g.length < 10) for (const k of g) lava.add(k);
   // the walls: the highest ridges off the lava (and a cell clear of it, so a pool's shore isn't spires all round)
+  yield;
   const nearLava = new Set<number>();
   for (const k of lava) for (const [nx, ny] of neighbours(k >> 16, k & 0xffff)) nearLava.add(cellKey(nx, ny));
+  yield;
   const free = new Float64Array(N).fill(-9);
   for (let i = 0; i < N; i++) {
     const k = cellKey(i % W, Math.floor(i / W));
     if (!lava.has(k) && !nearLava.has(k)) free[i] = wallV[i];
+    if (i % 20_000 === 19_999) yield;
   }
   const wallT = quantile(free, WALL_SHARE * 1.1);
+  yield;
   let wall = new Set<number>();
   for (let i = 0; i < N; i++) if (free[i] > wallT && free[i] > -9) wall.add(cellKey(i % W, Math.floor(i / W)));
   // (no lone spires: a wall of under 6 cells is ground)
   const keepW = new Set<number>();
-  for (const g of components(wall)) if (g.length >= 6) for (const k of g) keepW.add(k);
+  for (const g of yield* components(wall)) if (g.length >= 6) for (const k of g) keepW.add(k);
   wall = keepW;
   return { lava, wall };
 };
@@ -237,6 +249,38 @@ const deadGround = (): { lava: Set<number>; wall: Set<number> } => {
  */
 export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   if (cachedCells) return cachedCells;
+  // (begun by prepareGeneratedCells and not done yet: gone on with from where it is, here and now)
+  making ??= generate();
+  let step = making.next();
+  while (!step.done) step = making.next();
+  making = null;
+  cachedCells = step.value;
+  return cachedCells;
+};
+
+/** (22 December) The map being made: a step at a time (generate), always the same one whoever takes the steps. */
+let making: Generator<void, Map<number, GeneratedCell>> | null = null;
+
+/**
+ * (22 December) The map made after the server's start, in the background: at once it held up every player for about a
+ * second, 3 seconds after each restart. Other requests go in between its steps; one that needs the map takes the rest of
+ * the steps itself (getGeneratedCells).
+ */
+export const prepareGeneratedCells = async (): Promise<void> => {
+  while (!cachedCells) {
+    making ??= generate();
+    const step = making.next();
+    if (step.done) {
+      cachedCells = step.value;
+      making = null;
+      return;
+    }
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+};
+
+/** The map's cells, worked out in steps (each yield: one); nothing in it depends on when they are taken. */
+const generate = function* (): Generator<void, Map<number, GeneratedCell>> {
 
   const cells: GeneratedCell[] = [];
   const occupiedCells = new Set<number>();
@@ -248,7 +292,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   // ============================================================================
   // PHASE 0 (Inferno-only): the dead ground, first, so nothing else goes there
   // ============================================================================
-  const dead = deadGround();
+  const dead = yield* deadGround();
   for (const k of dead.lava) {
     cells.push({ x: k >> 16, y: k & 0xffff, altitude: POOL_ALT, lake: true, pool: true });
     occupiedCells.add(k);
@@ -257,6 +301,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
     cells.push({ x: k >> 16, y: k & 0xffff, altitude: WALL_ALT, wall: true });
     occupiedCells.add(k);
   }
+  yield;
   // (17 December: three defenders round a place now, but all six neighbours still have to be clear for it, and are kept
   // clear: the places stand where they did, with open ground between their defenders)
   const freeAll = (x: number, y: number, withDefenders: boolean) =>
@@ -274,6 +319,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   const ny = Math.round(H / STRONGHOLD_GRID_SIZE);
 
   for (let gy = 0; gy < ny; gy++) {
+    if (gy % 4 === 3) yield;
     for (let gx = 0; gx < nx; gx++) {
       const centerX = Math.floor(((gx + 0.5) * W) / nx);
       const centerY = Math.floor(((gy + 0.5) * H) / ny);
@@ -311,6 +357,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   const maxResourceAttempts = W * H * 0.08;
 
   for (let attempt = 0; attempt < maxResourceAttempts; attempt++) {
+    if (attempt % 2000 === 1999) yield;
     const x = Math.floor(resourceRng() * W);
     const y = Math.floor(resourceRng() * H);
     const key = cellKey(x, y);
@@ -338,6 +385,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   const maxAttempts = W * H * 0.15;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    if (attempt % 4000 === 3999) yield;
     const x = Math.floor(tribeRng() * W);
     const y = Math.floor(tribeRng() * H);
     const key = cellKey(x, y);
@@ -357,6 +405,7 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
     const lakeRng = alea(CELL_SEED + "-lakes-v2");
     const BLOCK = 10;
     for (let by = 0; by < H; by += BLOCK) {
+      yield;
       for (let bx = 0; bx < W; bx += BLOCK) {
         if (lakeRng() > 0.25) continue;
         const roll = lakeRng();
@@ -414,12 +463,14 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
   const cloverRng = alea(CELL_SEED + "-clover-v2");
   const nearWall = new Set<number>();
   const nearPool = new Set<number>();
-  const ring = (from: Set<number>, into: Set<number>, steps: number) => {
+  const ring = function* (from: Set<number>, into: Set<number>, steps: number): Generator<void, void> {
     let front = [...from];
     const seen = new Set<number>(from);
     for (let s2 = 0; s2 < steps; s2++) {
       const nextF: number[] = [];
+      let n = 0;
       for (const k of front) {
+        if (++n % 4000 === 0) yield;
         for (const [nx2, ny2] of neighbours(k >> 16, k & 0xffff)) {
           const nk = cellKey(nx2, ny2);
           if (seen.has(nk)) continue;
@@ -431,8 +482,11 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
       front = nextF;
     }
   };
-  ring(dead.wall, nearWall, 2);
-  ring(dead.lava, nearPool, 1);
+  yield;
+  yield* ring(dead.wall, nearWall, 2);
+  yield;
+  yield* ring(dead.lava, nearPool, 1);
+  yield;
 
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
@@ -463,10 +517,16 @@ export const getGeneratedCells = (): Map<number, GeneratedCell> => {
       }
       if (altitude !== null) cells.push({ x, y, altitude });
     }
+    if (y % 16 === 15) yield;
   }
 
-  cachedCells = new Map(cells.map((cell) => [cellKey(cell.x, cell.y), cell]));
-  return cachedCells;
+  // (22 December: put in some thousands at a time, for the same reason)
+  const byKey = new Map<number, GeneratedCell>();
+  for (let i = 0; i < cells.length; i++) {
+    byKey.set(cellKey(cells[i].x, cells[i].y), cells[i]);
+    if (i % 10_000 === 9_999) yield;
+  }
+  return byKey;
 };
 
 /** Inferno-only: a cell nothing can stand on (a lake's, a pool's, a wall's). */

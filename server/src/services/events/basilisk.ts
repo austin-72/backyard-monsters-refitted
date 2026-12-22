@@ -1,5 +1,6 @@
 import { postgres } from "../../server.js";
 import { logger } from "../../utils/logger.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 
 /**
  * Inferno-only (13 October, the user's): the Basilisk (IC32) joins a player's side after many battles: hidden in the
@@ -9,7 +10,8 @@ import { logger } from "../../utils/logger.js";
  */
 export const BASILISK_WINS = 200;
 
-export const basiliskFree = async (userid: number): Promise<boolean> => {
+export const basiliskFree = async (userid: number, facts?: PlayerFacts | null): Promise<boolean> => {
+  if (facts) return Number(facts.wins ?? 0) >= BASILISK_WINS;
   try {
     const rows = await postgres.em
       .getConnection()

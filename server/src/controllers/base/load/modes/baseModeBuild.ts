@@ -96,9 +96,10 @@ const ensureInfernoWorld = async (user: User, save: Save) => {
  *
  * @param {User} user - The authenticated user object.
  * @param {string} baseid - The base identifier for the requested save.
+ * @param {object} options - (22 December) Columns to leave out of another yard's read (the half-minute poll's).
  * @returns {Promise<Save | null>} The user's save object or null if not found.
  */
-export const baseModeBuild = async (user: User, baseid: string) => {
+export const baseModeBuild = async (user: User, baseid: string, options: { exclude?: any } = {}): Promise<Save> => {
   const userSave = user.save;
 
   // If no user save is found, setup MR1 & create a default save for the user.
@@ -131,8 +132,8 @@ export const baseModeBuild = async (user: User, baseid: string) => {
   if (baseid !== userSave.baseid) {
     // (18 October: the player's own copy, when a yard was made twice: the other was a tribe's, a permission error)
     const baseSave =
-      (await postgres.em.findOne(Save, { baseid, userid: user.userid }, { orderBy: { basesaveid: "asc" } })) ??
-      (await postgres.em.findOne(Save, { baseid }, { orderBy: { basesaveid: "asc" } }));
+      (await postgres.em.findOne(Save, { baseid, userid: user.userid }, { orderBy: { basesaveid: "asc" }, ...options })) ??
+      (await postgres.em.findOne(Save, { baseid }, { orderBy: { basesaveid: "asc" }, ...options }));
 
     // (21 December: a Map Room 3 place of theirs taken, abandoned or let go of since: said, not a 500 or "no permission")
     if (infernoOnlyConfig.enabled && isMr3BaseId(baseid) && baseSave?.userid !== user.userid) throw mr3Refusal("That place isn't yours.");

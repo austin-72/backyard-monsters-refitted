@@ -11,6 +11,21 @@ export class ChampionBase extends MonsterBase {
         as3.fields(this, { _behaviourMode: "defend", _attackType: "melee", _feeds: null, _feedTime: null, _level: null, _foodBonus: null, _powerLevel: null, _warned: false, _warnStarve: false, _spriteID: null, _name: null, _regen: 0, _buff: 0, _buffRadius: 0, _helpCreep: undefined, _type: 1, _lastHeal: 0, DEFENSE_RANGE: 30, DEFENSE_MODIFIER: 1, m_status: 0 });
     }
 
+    /**
+     * (22 December, battles) Every field made its own as the object is made, in this order (each from its default, a
+     * subclass's own default where it has one): they came to be as each was first written, in as many orders as there
+     * are ways for a monster to live, so 50 monsters of one class had 12 layouts in memory and nothing that read them
+     * could settle on one.
+     */
+    override $alloc(): void {
+        super.$alloc();
+        this._behaviourMode = this._behaviourMode; this._attackType = this._attackType; this._feeds = this._feeds; this._feedTime = this._feedTime;
+        this._level = this._level; this._foodBonus = this._foodBonus; this._powerLevel = this._powerLevel; this._warned = this._warned;
+        this._warnStarve = this._warnStarve; this._spriteID = this._spriteID; this._name = this._name; this._regen = this._regen;
+        this._buff = this._buff; this._buffRadius = this._buffRadius; this._helpCreep = this._helpCreep; this._type = this._type;
+        this._lastHeal = this._lastHeal; this.DEFENSE_RANGE = this.DEFENSE_RANGE; this.DEFENSE_MODIFIER = this.DEFENSE_MODIFIER; this.m_status = this.m_status;
+    }
+
     public static readonly k_CHAMPION_STATUS_NORMAL: int = 0;
 
     public static readonly k_CHAMPION_STATUS_FROZEN: int = 1;

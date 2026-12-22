@@ -1,7 +1,33 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-21",
+  "updated": "2026-12-22",
   "entries": [
+    {
+      "date": "2026-12-22",
+      "headline": "The game opens faster, and big battles run smoother",
+      "items": [
+        {
+          "area": "Browser",
+          "title": "Opens faster",
+          "text": "The game downloads less than half as much before your yard is ready. After an update, only what changed is downloaded again."
+        },
+        {
+          "area": "Battles",
+          "title": "Smoother big battles",
+          "text": "Battles with many monsters take less work from your phone or computer. Nothing about the fighting itself has changed."
+        },
+        {
+          "area": "Map",
+          "title": "Maps open sooner",
+          "text": "Map Room 2 shows as soon as it's ready. Map Room 3 takes in new parts of the map several times faster, and its lava slows it down less on long jumps."
+        },
+        {
+          "area": "Buildings",
+          "title": "A quicker Yard Planner",
+          "text": "Tapping, undoing, zooming and importing a layout in the Yard Planner respond several times faster in big yards."
+        }
+      ]
+    },
     {
       "date": "2026-12-21",
       "headline": "Map Room 3: an attack plan, stronghold armies, and taken places at full health",

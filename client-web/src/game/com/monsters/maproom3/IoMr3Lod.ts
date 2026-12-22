@@ -528,6 +528,48 @@ export class IoMr3Lod extends Sprite {
         this._legend.y = 10;
     }
 
+    /**
+     * Inferno-only (22 December): the HUD's look at it, every 30 frames: drawn again only if something it shows changed
+     * (the minimap's data, your places and their reach, the bookmarks, the filters, the view; with the Filters leaving
+     * out protected places, the time). It was drawn anew each time, the whole screen with it, the map at rest.
+     */
+    public ioRefresh(): void {
+        if (this.ioShows() != (this as any).ioShown) {
+            this.redraw();
+        }
+    }
+
+    /** All that redraw goes by, as a text (the data's objects by number). */
+    private ioShows(): string {
+        let mm: any = MapRoom3.mapRoom3WindowHUD ? MapRoom3.mapRoom3WindowHUD.ioMinimap : null;
+        let ids: any = (this as any).ioIds || ((this as any).ioIds = new Map());
+        let id = (o: any): int => {
+            if (o == null) {
+                return 0;
+            }
+            if (!ids.has(o)) {
+                if (ids.size > 20) {
+                    ids.clear();
+                    (this as any).ioIdNext = ((this as any).ioIdNext | 0) + 100;
+                }
+                ids.set(o, ((this as any).ioIdNext | 0) + ids.size + 1);
+            }
+            return ids.get(o);
+        };
+        let w: any = MapRoom3.mapRoom3Window;
+        let data: any = w ? w.m_MapData : null;
+        let F: any = IoMr3Filters;
+        let k: string = [this._cx, this._cy, this._zoom, this._w, this._h, F.version, F.reach, F.bookmarks, F.dim, IoFormat.colourBlind, IoMr3Relief.version, id(mm ? mm.markData : null), id(mm ? mm.ioWhoMap : null), id(mm ? mm.ioTerrain || mm.cellsData : null), F.targeting && F.hideProtected ? GLOBAL.Timestamp() : 0].join("|");
+        for (let c of as3.values((data ? data.playerOwnedCells : null) ?? [])) {
+            k += ";" + c.cellX + "," + c.cellY + "," + c.attackRange;
+        }
+        let bms: any = BookmarksManager.instance && F.bookmarks ? BookmarksManager.instance.GetBookmarksOfType(BookmarksManager.TYPE_CUSTOM) : null;
+        for (let b of as3.values(bms ?? [])) {
+            k += ";" + b.cellX + "," + b.cellY + "," + b.name;
+        }
+        return k;
+    }
+
     /** The view: the map's picture scaled about the centre, then the marks. */
     public redraw(): void {
         let mm: IoMr3Minimap = MapRoom3.mapRoom3WindowHUD ? MapRoom3.mapRoom3WindowHUD.ioMinimap : null;
@@ -768,6 +810,7 @@ export class IoMr3Lod extends Sprite {
         this.drawPinNames(pinNames);
         this.drawLegend();
         this.ioClip();
+        (this as any).ioShown = this.ioShows();
     }
 
     /** (72's #179) The bookmarks' names beside them, zoomed in (their labels kept and moved, not made again each move). */

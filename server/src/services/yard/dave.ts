@@ -1,4 +1,5 @@
 import type { User } from "../../database/models/user.model.js";
+import type { OwnerFacts, PlayerFacts } from "../user/playerFacts.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { postgres } from "../../server.js";
 import { hfoFinalWaveWon } from "../events/hfo.js";
@@ -6,7 +7,7 @@ import { refreshChatUser } from "../../chat/chatControl.js";
 import { BaseType } from "../../enums/Base.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { acceptedInvites, INVITE_UNLOCKS, inviteLockText, inviteLooksFree, invitesForLooks } from "../user/referrals.js";
-import { LEVEL_GROUNDS, outpostsHeld, playerLevel } from "./terrain.js";
+import { LEVEL_GROUNDS, levelOf, outpostsHeld, playerLevel } from "./terrain.js";
 
 /**
  * Inferno-only (10 October): the D.A.V.E. Club's choices besides the ground (that one: terrain.ts), kept on the
@@ -260,16 +261,16 @@ export const chatColorsOf = async (userids: number[]): Promise<Map<number, strin
 };
 
 /** What a yard's visitors see of its owner's choices. */
-export const daveForYard = async (userid: number) => {
-  const d = await readDave(userid);
+export const daveForYard = async (userid: number, facts?: OwnerFacts | null) => {
+  const d = facts?.userid === userid ? parse(facts.io_dave) : await readDave(userid);
   return { workerSkin: d.workerSkin ?? "inferno", champSkins: d.champSkins ?? {}, forgeGround: d.forgeGround ?? null, wallSkin: d.wallSkin ?? null, uhSkin: d.uhSkin ?? null };
 };
 
-/** The player's own, with what the window can offer them. */
-export const daveForOwner = async (userid: number) => {
-  const d = await readDave(userid);
-  const frozen = await hfoFinalWaveWon(userid).catch(() => false);
-  const invites = await acceptedInvites(userid).catch(() => 0);
+/** The player's own, with what the window can offer them. (22 December: `facts`, read already: playerFacts.ts) */
+export const daveForOwner = async (userid: number, facts?: PlayerFacts | null) => {
+  const d = facts ? parse(facts.io_dave) : await readDave(userid);
+  const frozen = await hfoFinalWaveWon(userid, facts).catch(() => false);
+  const invites = facts ? facts.paid : await acceptedInvites(userid).catch(() => 0);
   const nameFx = Object.entries(NAME_FX).map(([id, fx]) => ({ id, name: fx.name, spec: fx.spec, need: INVITE_UNLOCKS.nameFx[id] ?? 0, needOutposts: NAME_FX_OUTPOSTS[id] ?? 0, needLevel: NAME_FX_LEVELS[id] ?? 0 }));
   return {
     chatColor: d.chatColor ?? null,
@@ -294,11 +295,11 @@ export const daveForOwner = async (userid: number) => {
     nameFx,
     invites,
     // (admins and moderators: every invite-only look, without inviting)
-    inviteFree: await inviteLooksFree(userid).catch(() => false),
+    inviteFree: await inviteLooksFree(userid, facts).catch(() => false),
     inviteGrounds: INVITE_UNLOCKS.grounds,
     // (27 November) what opens the outpost and level looks: how many outposts the player holds, and their level
-    outposts: await outpostsHeld(userid).catch(() => 0),
-    level: await playerLevel(userid).catch(() => 0),
+    outposts: facts ? facts.outposts : await outpostsHeld(userid).catch(() => 0),
+    level: facts ? levelOf(facts) : await playerLevel(userid).catch(() => 0),
   };
 };
 

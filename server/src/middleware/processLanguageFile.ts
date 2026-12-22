@@ -1,7 +1,8 @@
 import type { Context, Next } from "koa";
 import fs from "fs/promises";
 import { createHash } from "crypto";
-import { brotliCompressSync, gzipSync, constants } from "zlib";
+import { brotliCompress, gzip, constants } from "zlib";
+import { promisify } from "util";
 import { Env } from "../enums/Env.js";
 import { logger } from "../utils/logger.js";
 import { Status } from "../enums/StatusCodes.js";
@@ -15,6 +16,9 @@ interface LanguageReply {
   gz: Buffer;
   br: Buffer;
 }
+
+const brotliAsync = promisify(brotliCompress);
+const gzipAsync = promisify(gzip);
 
 const languageCache = new Map<string, Promise<LanguageReply>>();
 
@@ -36,12 +40,13 @@ const loadLanguageFile = async (languageCode: string) => {
 
   const text = JSON.stringify(JSON.parse(rawData));
   const raw = Buffer.from(text);
-  return {
-    text,
-    etag: `"${createHash("sha1").update(raw).digest("hex").slice(0, 20)}"`,
-    gz: gzipSync(raw, { level: 9 }),
-    br: brotliCompressSync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: cacheLanguageFiles ? 11 : 5, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } }),
-  };
+  // (22 December: on the background threads, and lightly first: packed as small as it goes on the server's one thread, the
+  // first player after a restart held up everyone for 0.8 to 1.7 s. The small one takes its place when it is ready)
+  const br = (quality: number) => brotliAsync(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: quality, [constants.BROTLI_PARAM_SIZE_HINT]: raw.length } });
+  const [gz, light] = await Promise.all([gzipAsync(raw, { level: 9 }), br(5)]);
+  const reply: LanguageReply = { text, etag: `"${createHash("sha1").update(raw).digest("hex").slice(0, 20)}"`, gz, br: light };
+  if (cacheLanguageFiles) void br(11).then((small) => (reply.br = small)).catch(() => 0);
+  return reply;
 };
 
 /**

@@ -182,6 +182,8 @@
           var timer = setTimeout(function () { reader.cancel().catch(function () {}); reject(new Error("art: stalled")); }, 20000);
           reader.read().then(function (x) {
             clearTimeout(timer);
+            // (22 December: each piece on to the background thread that unpacks it while the rest comes in)
+            if (window.__BYMR_UNPACK) window.__BYMR_UNPACK.worker.postMessage(x.done ? { end: true } : { chunk: x.value });
             if (x.done) {
               L.art[0] = got;
               L.set("art", 1);
@@ -205,17 +207,31 @@
       .then(function (v) {
         window.__BYMR_VERSION = v.id;
         window.__BYMR_PACK = v.pack;
+        window.__BYMR_V = v.v;
         window.__ioLoad.set("version", 1);
+        // (22 December) The art unpacked in a background thread as it comes in (art-worker.js, src/player/preload.ts)
+        if (v.pack && v.v && v.v["art-worker.js"] && typeof Worker === "function" && typeof OffscreenCanvas === "function") {
+          try {
+            var u = { worker: new Worker("art-worker.js?v=" + v.v["art-worker.js"]), got: [], on: null };
+            var tell = function (m) { if (u.on) u.on(m); else u.got.push(m); };
+            u.worker.onmessage = function (e) { tell(e.data); };
+            u.worker.onerror = function (e) { if (e.preventDefault) e.preventDefault(); tell({ failed: "the worker" }); };
+            window.__BYMR_UNPACK = u;
+          } catch (e) { /* the page does it itself */ }
+        }
         // What the game reads before it starts, asked for now, while its code is still on the way
         // (src/player/preload.ts takes these; anything that fails there is asked for again)
         var pre = window.__BYMR_PREFETCH = {};
         ["swf/fonts.json", "embed/manifest.json", "swf/library.json"].concat(v.pack ? [v.pack] : []).forEach(function (f) {
-          pre[f] = fetch(f + "?v=" + v.id).then(function (r) { if (!r.ok) throw new Error(f + ": HTTP " + r.status); return f === v.pack ? ioCounted(r) : r; });
+          // (22 December: by the file's own hash, so a new build asks again only for what it changed)
+          pre[f] = fetch(f + "?v=" + (v.v && v.v[f] || v.id)).then(function (r) { if (!r.ok) throw new Error(f + ": HTTP " + r.status); return f === v.pack ? ioCounted(r) : r; });
           pre[f].catch(function () {});
         });
         var s = document.createElement("script");
         s.type = "module";
         s.src = v.script;
+        // (22 December: a code file that doesn't come was a bar that stood still for ever)
+        s.onerror = function () { ioFailed(); };
         document.body.appendChild(s);
         // ?watch=1 (development, tools/watch.ts): reload when a new build is published
         if (/[?&]watch=1(&|$)/.test(location.search)) {
@@ -227,14 +243,15 @@
           }, 2000);
         }
       })
-      .catch(function () {
+      .catch(ioFailed);
+    function ioFailed() {
         var p = document.querySelector(".io-boot p"), bar = document.querySelector(".io-bar");
         if (window.__ioLoad) window.__ioLoad.fail();
         if (p) { p.textContent = "The game could not be loaded. Please reload the page."; p.className = "io-err"; }
         if (bar) bar.remove();
         var small = document.querySelectorAll(".io-boot small");
         for (var i = 0; i < small.length; i++) small[i].remove();
-      });
+    }
     // (Inferno-only, QoL #243) The home-screen icon's offline page: a service worker (sw.js, next to this page) that
     // answers a page load the network can't with a small "you're offline" page. It keeps nothing else: the game's
     // files and its server are always asked for as before. Once the page is up, so it costs the loading nothing.

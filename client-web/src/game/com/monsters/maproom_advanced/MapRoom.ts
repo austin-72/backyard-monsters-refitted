@@ -1,4 +1,5 @@
 import * as as3 from "as3";
+import { packArtIn } from "flash/_lateArt";
 import { ASObject, Vector, int, uint } from "as3";
 import { BitmapData, DisplayObjectContainer, Sprite, StageDisplayState } from "flash/display";
 import { Event, IOErrorEvent, MouseEvent, TimerEvent } from "flash/events";
@@ -1630,7 +1631,8 @@ export class MapRoom extends ASObject implements IMapRoom {
     }
 
     public ReadyToShow(): boolean {
-        return true;
+        // (22 December: its tiles come after the start (flash/_lateArt.ts): asked for, and waited for, when they aren't in)
+        return packArtIn();
     }
 
     public ShowDelayed(param1: boolean = false): void {

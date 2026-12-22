@@ -3,6 +3,7 @@ import { ASObject, int } from "as3";
 import { BitmapData, IBitmapDrawable, Sprite } from "flash/display";
 import { BlurFilter, ColorMatrixFilter } from "flash/filters";
 import { ColorTransform, Matrix, Point } from "flash/geom";
+import { artWanted, packArtIn } from "flash/_lateArt";
 import { ColorMatrix, GLOBAL, POPUPS, screenshot_border1, screenshot_border2, screenshot_border3, screenshot_ui } from "@game";
 
 export class screenshot extends ASObject {
@@ -77,6 +78,11 @@ export class screenshot extends ASObject {
     }
 
     public static Show(): void {
+        // (22 December: its frames come after the start: flash/_lateArt.ts)
+        if (!packArtIn()) {
+            artWanted([screenshot_border1, screenshot_border2, screenshot_border3], 60000, screenshot.Show);
+            return;
+        }
         screenshot.Take(-20, -20);
         POPUPS.Push(new screenshot_ui());
     }

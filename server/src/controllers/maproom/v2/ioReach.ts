@@ -29,6 +29,8 @@ const SAVE_FIELDS = [
   "save.attacks",
 ] as const;
 
+const OWN_FIELDS = ["save.basesaveid", "save.baseid", "save.worldid", "save.homebase", "save.outposts", "save.flinger", "save.points", "save.basevalue"] as const;
+
 /**
  * Inferno-only: what the player's yards reach through the underworld's portals (services/maproom/v2/underworld.ts),
  * for the map to work out range with (the yards it uses are on the other layer, so never on screen).
@@ -45,7 +47,8 @@ export const ioReach: KoaController = async (ctx) => {
   if (!underworldOn()) throw permissionErr();
 
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  // (22 December: what rangeYards and userCell read of the player's own yard, not all of it)
+  await postgres.em.populate(user, ["save"], { fields: OWN_FIELDS });
   const save = user.save!;
   const worldid = save.worldid;
 

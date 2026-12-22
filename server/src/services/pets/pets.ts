@@ -5,6 +5,7 @@ import { petsConfig } from "../../config/PetsConfig.js";
 import { postgres } from "../../server.js";
 import { isShinyLocked, visibleCredits } from "../user/shinyLock.js";
 import { hfoChampionFree } from "../events/hfo.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 
 /**
  * Inferno-only: pets (config/PetsConfig.ts). A pet is a row of bym.pet: which monster, and whether it is out in
@@ -67,21 +68,21 @@ export const petsForGame = (pets: Pet[]) => pets.map((p) => [p.id, p.monster, p.
  * The monsters a player can have as pets: Hell Freezes Over's only once they have won the event (pets they own
  * already are theirs anyway).
  */
-export const petMonstersFor = async (userid: number): Promise<string[]> => {
+export const petMonstersFor = async (userid: number, facts?: PlayerFacts | null): Promise<string[]> => {
   const event = new Set(petsConfig.eventMonsters);
   if (!petsConfig.monsters.some((m) => event.has(m))) return petsConfig.monsters;
-  const won = userid ? await hfoChampionFree(userid).catch(() => false) : false;
+  const won = userid ? await hfoChampionFree(userid, facts).catch(() => false) : false;
   return won ? petsConfig.monsters : petsConfig.monsters.filter((m) => !event.has(m));
 };
 
 /** What the Pets tab needs to know (with the yard's load, and every answer). */
-export const petsInfo = async (userid: number) => ({
+export const petsInfo = async (userid: number, facts?: PlayerFacts | null) => ({
   price: petsConfig.price,
   maxOut: petsConfig.maxOut,
   perKind: petsConfig.maxPerKind,
   nameLength: petsConfig.nameLength,
   growCost: petsConfig.growCost,
-  monsters: await petMonstersFor(userid),
+  monsters: await petMonstersFor(userid, facts),
   // (QoL #503)
   returnSeconds: PET_RETURN_SECONDS,
   releasePercent: PET_RELEASE_PERCENT,

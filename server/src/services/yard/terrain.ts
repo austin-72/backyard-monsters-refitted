@@ -5,6 +5,7 @@ import { postgres } from "../../server.js";
 import { hfoFinalWaveWon } from "../events/hfo.js";
 import { acceptedInvites, INVITE_UNLOCKS, inviteLockText, inviteLooksFree, invitesForLooks } from "../user/referrals.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
+import type { OwnerFacts, PlayerFacts } from "../user/playerFacts.js";
 
 /**
  * Inferno-only (10 October): the D.A.V.E. Club's ground for the main yard. Every ground the game has can be
@@ -44,6 +45,9 @@ export const playerLevel = async (userid: number): Promise<number> => {
   return calculateBaseLevel(String(rows[0].points ?? "0"), String(rows[0].basevalue ?? "0"));
 };
 
+/** (22 December: from what was read already) */
+export const levelOf = (f: PlayerFacts) => (f.points === null && f.basevalue === null ? 0 : calculateBaseLevel(String(f.points ?? "0"), String(f.basevalue ?? "0")));
+
 /** How many outposts a player holds. */
 export const outpostsHeld = async (userid: number): Promise<number> => {
   const rows = (await postgres.em.getConnection().execute(`SELECT count(*) AS n FROM bym.save WHERE saveuserid = ? AND type = ? AND coalesce(mapversion, 2) <> 3`, [userid, BaseType.OUTPOST], "all")) as { n: string }[];
@@ -58,9 +62,9 @@ export class TerrainError extends Error {}
 export const terrainEnabled = () => infernoOnlyConfig.enabled;
 
 /** The ground chosen for a main yard (by its owner), or null (the yard's own). */
-export const terrainOf = async (userid: number): Promise<string | null> => {
+export const terrainOf = async (userid: number, facts?: OwnerFacts | null): Promise<string | null> => {
   if (!terrainEnabled() || !userid) return null;
-  const rows = (await postgres.em.getConnection().execute(`SELECT io_terrain FROM bym.save WHERE userid = ? AND type = ? LIMIT 1`, [userid, BaseType.MAIN])) as { io_terrain: string | null }[];
+  const rows = facts?.userid === userid ? [facts] : (await postgres.em.getConnection().execute(`SELECT io_terrain FROM bym.save WHERE userid = ? AND type = ? LIMIT 1`, [userid, BaseType.MAIN])) as { io_terrain: string | null }[];
   const t = rows[0]?.io_terrain ?? null;
   return t && (TERRAINS as readonly string[]).includes(t) ? t : null;
 };
@@ -71,13 +75,13 @@ export const terrainOf = async (userid: number): Promise<string | null> => {
  * outpost grounds (27 November) once they hold 50, 100, 250, 500 and 1000 outposts, and the level grounds (the same day)
  * at level 30, 40 and 50.
  */
-export const terrainsFor = async (userid: number): Promise<string[]> => {
+export const terrainsFor = async (userid: number, facts?: PlayerFacts | null): Promise<string[]> => {
   // (27 November, the user's: "unlock everything for admins/mods in terms of grounds/chat names in dave club")
-  if (await inviteLooksFree(userid).catch(() => false)) return [...TERRAINS];
-  const hfo = await hfoFinalWaveWon(userid).catch(() => false);
-  const invites = await invitesForLooks(userid).catch(() => 0);
-  const outposts = await outpostsHeld(userid).catch(() => 0);
-  const level = await playerLevel(userid).catch(() => 0);
+  if (await inviteLooksFree(userid, facts).catch(() => false)) return [...TERRAINS];
+  const hfo = await hfoFinalWaveWon(userid, facts).catch(() => false);
+  const invites = facts ? facts.paid : await invitesForLooks(userid).catch(() => 0);
+  const outposts = facts ? facts.outposts : await outpostsHeld(userid).catch(() => 0);
+  const level = facts ? levelOf(facts) : await playerLevel(userid).catch(() => 0);
   return TERRAINS.filter((t) => (hfo || !HFO_TERRAINS.has(t)) && invites >= (INVITE_UNLOCKS.grounds[t] ?? 0) && outposts >= (OUTPOST_GROUNDS[t] ?? 0) && level >= (LEVEL_GROUNDS[t] ?? 0));
 };
 

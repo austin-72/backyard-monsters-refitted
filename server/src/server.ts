@@ -1,5 +1,6 @@
 import { startMr3Wild } from "./services/maproom/v3/mr3Wild.js";
 import { mr3RehomeFromDeadGround } from "./services/maproom/v3/ioMr3.js";
+import { prepareGeneratedCells } from "./services/maproom/v3/generateCells.js";
 import { ensureWarTables } from "./services/alliance/war.js";
 import "./config/normalizeEnv.js"; // first: every other module reads process.env.ENV as it loads
 import { countServerErrors } from "./services/admin/health.js";
@@ -35,7 +36,7 @@ import { isStaticPath } from "./utils/staticPaths.js";
 import { seo } from "./middleware/seo.js";
 import { slowRequests } from "./middleware/slowRequests.js";
 import { compressReplies } from "./middleware/compressReplies.js";
-import { scanAssets } from "./services/assetMap.js";
+import { startAssets } from "./services/assetMap.js";
 import { infernoOnlyConfig } from "./config/InfernoOnlyConfig.js";
 import { Env } from "./enums/Env.js";
 import { initAnticheat } from "./scripts/anticheat/anticheat.js";
@@ -137,8 +138,30 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
 // Initialize MikroORM, Redis, and start the Koa server
 (async () => {
+  // (a failure here is said by what waits for it, below)
+  const assetsReady = infernoOnlyConfig.enabled ? startAssets() : Promise.resolve();
+  assetsReady.catch(() => 0);
   postgres.orm = await MikroORM.init<PostgreSqlDriver>(ormConfig);
   postgres.em = postgres.orm.em;
+
+  // (22 December: Docker started again by itself at 01:18 with all its containers at once, and this server was up before
+  // the database took connections: 17 of the steps below failed, each only said in the log, and until the next restart
+  // Map Room 3's moved tribe yards stood in their first places, nothing respawned and the stats page stood still. It is
+  // waited for now, up to two minutes)
+  for (let tries = 1; ; tries++) {
+    try {
+      await postgres.em.getConnection().execute("SELECT 1");
+      if (tries > 1) logger.info(`The database is ready (asked ${tries} times).`);
+      break;
+    } catch (err) {
+      if (tries === 1) logger.warn(`Waiting for the database: ${err}`);
+      if (tries >= 120) {
+        logger.error(`The database isn't ready after two minutes: starting without it: ${err}`);
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+    }
+  }
 
   if (process.env.ENV !== Env.PROD) {
     try {
@@ -197,7 +220,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
       .catch((err) => logger.error(`Map Room 3 reset: not scheduled: ${err}`));
   }
   // (and the 400 x 400 map's dead ground: a home it puts in lava or a spire wall moves to open ground)
-  setTimeout(() => mr3RehomeFromDeadGround().then((n) => n && logger.info(`Map Room 3: ${n} home(s) moved off the lava and walls`)).catch((err) => logger.error(`Map Room 3 homes: ${err}`)), 3000);
+  setTimeout(() => prepareGeneratedCells().then(mr3RehomeFromDeadGround).then((n) => n && logger.info(`Map Room 3: ${n} home(s) moved off the lava and walls`)).catch((err) => logger.error(`Map Room 3 homes: ${err}`)), 3000);
   await ensureDevilContract().catch((err) => logger.error(`Devil's Contract: column not ready: ${err}`));
   // (27 November: helping out with another player's jobs, services/yard/yardHelp.ts)
   await ensureYardHelp().catch((err) => logger.error(`Yard help: table not ready: ${err}`));
@@ -221,7 +244,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   setTimeout(() => refreshKitPictures(), 2000);
 
   // Map Room 2: the world map's fixed layers, built in the background a little after startup.
-  setTimeout(() => prewarmMapLayers().catch((err) => logger.warn(`Could not prepare the world maps: ${err}`)), 15000);
+  // (22 December: after 6 seconds, not 15: it lets other requests in now, and whoever opened the map sooner held everyone up)
+  setTimeout(() => prewarmMapLayers().catch((err) => logger.warn(`Could not prepare the world maps: ${err}`)), 6000);
   // Map Room 2: the world snapshots' 5-minute clock, and the leaderboards made from them at each turn.
   startLeaderboards();
   startSnapshotClock().catch((err) => logger.warn(`Could not start the map snapshots' clock: ${err}`));
@@ -245,7 +269,17 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   app.use(seo);
 
   const staticFiles = serve("public/");
-  app.use((ctx, next) => isStaticPath(ctx.path) ? staticFiles(ctx, next) : next());
+  app.use(async (ctx, next) => {
+    if (!isStaticPath(ctx.path)) return next();
+    await staticFiles(ctx, next);
+    // (22 December: a browser, or the CDN, that has the file and asks whether it changed is told no; it was sent whole
+    // again: the pictures and fonts kept an hour, the page's background)
+    const file = ctx.body as { destroy?: () => void } | null;
+    if (ctx.status === 200 && ctx.fresh && typeof file?.destroy === "function") {
+      ctx.status = 304;
+      file.destroy();
+    }
+  });
 
   process.on("unhandledRejection", (reason, promise) => {
     logger.error(`Unhandled Rejection at: ${promise} reason: ${reason}`);
@@ -265,7 +299,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
 
   await initVersionManifest();
   // (Inferno-only, 23 October: the pictures' versions read once now, rather than at the first picture asked for)
-  if (infernoOnlyConfig.enabled) scanAssets();
+  // (22 December: begun at the start, so most of it is done while the database is asked its questions)
+  await assetsReady;
   await initAnticheat();
 
   // The Brimstone Pit: Bone Pile games left alone for a day are settled

@@ -116,16 +116,17 @@ export const getAllianceDetails = async (allianceId: number): Promise<AllianceDe
 
   const lastSeen = await getLastSeen(members.map(({ userid }) => userid), BaseType.MAIN);
 
-  const mainYards = members
-    .map(({ save }) => save)
-    .filter((save) => save?.type === BaseType.MAIN);
+  return { online: lastSeen.size, avgLevel: averageLevel(members.map(({ save }) => save)) };
+};
+
+/** The rounded average level of the main yards among these. (22 December: apart, for myAlliance.ts, which reads them itself) */
+export const averageLevel = (saves: ({ type: string; points: string; basevalue: string } | null | undefined)[]): number => {
+  const mainYards = saves.filter((save) => save?.type === BaseType.MAIN);
 
   const levels = mainYards.reduce(
     (sum, save) => sum + calculateBaseLevel(save!.points, save!.basevalue),
     0
   );
 
-  const average = mainYards.length === 0 ? 0 : Math.round(levels / mainYards.length);
-
-  return { online: lastSeen.size, avgLevel: average };
+  return mainYards.length === 0 ? 0 : Math.round(levels / mainYards.length);
 };

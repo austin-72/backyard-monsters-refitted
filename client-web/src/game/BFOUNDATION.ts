@@ -5,7 +5,7 @@ import { Event, MouseEvent } from "flash/events";
 import { BitmapFilter, ColorMatrixFilter, GlowFilter } from "flash/filters";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { Dictionary, getTimer } from "flash/utils";
-import { AllianceArmamentBuff, ATTACK, BASE, BMUSHROOM, BTOTEM, BTRAP, BUILDINGINFO, BUILDINGOPTIONS, BUILDINGS, BWALL, BYMConfig, BYMDevConfig, BuildingAssetContainer, BuildingEvent, BuildingOverlay, CModifiableProperty, Console, EnumYardType, Fire, GLOBAL, GRID, GameObject, HOUSING, ICoreBuilding, ITargetable, ImageCache, ImageCallbackHelper, InstanceManager, InventoryManager, IoDevil, IoLighting, IoPinchZoom, IoPlaceMany, IoQuests, IoTd, IoToast, KEYS, LOGGER, LOGIN, MAP, MONSTERBUNKER, MapRoomManager, MonsterBase, MovieClipUtils, PATHING, PLANNER, POPUPS, QUESTS, QUEUE, RasterData, ResourcePackages, SOUNDS, STORE, SecNum, Smoke, TUTORIAL, UI2, UPDATES, boneCrusherHit, building100hit, building101hit, building102hit, building103hit, building104hit, building105hit, building106hit, building10hit, building110hit, building111hit, building112hit, building113hit, building114hit, building115hit, building116hit, building117hit, building118hit, building119hit, building11hit, building120hit, building121hit, building122hit, building123hit, building124hit, building125hit, building126hit, building12hit, building131hit, building135hit, building13hit, building14hit, building15hit, building16hit, building17hit, building18hit, building19hit, building1hit, building20hit, building21hit, building22hit, building23hit, building24hit, building25hit, building26hit, building27hit, building2hit, building3hit, building4hit, building51hit, building53hit, building54hit, building55hit, building56hit, building57hit, building5hit, building63hit, building64hit, building65hit, building66hit, building68hit, building6hit, building71hit, building72hit, building73hit, building7hit, building86hit, building87hit, building88hit, building89hit, building8hit, building90hit, building96hit, building97hit, building98hit, building99hit, building9hit, buildingFootprint100x100, buildingFootprint130x130, buildingFootprint160x160, buildingFootprint190x160, buildingFootprint20x20, buildingFootprint30x30, buildingFootprint40x40, buildingFootprint70x70, buildingFootprint80x80, buildingFootprint90x90, buildingcubehit, buildingflaghit, buildingflowershit, buildinggnomehit, buildingheadhit, cannonTowerHit, coalProducerHit, hatcheryHit, housingBunkerHit, infernoAcademyHit, infernoPortalHit, magmaProducerHit, magmaTowerHit, monsterLockerHit, popup_biggulp, popup_helpme, print, quakeTowerHit, siloHit, sniperTowerHit, sulpherProducerHit, townHallHit, wallHit, IoTilt, IoAllianceBanner, POWERUPS, IoChampionStatue, IoWallSkins, IoUnderHallSkins, IoShop } from "@game";
+import { AllianceArmamentBuff, ATTACK, BASE, BMUSHROOM, BTOTEM, BTRAP, BUILDINGINFO, BUILDINGOPTIONS, BUILDINGS, BWALL, BYMConfig, BYMDevConfig, BuildingAssetContainer, BuildingEvent, BuildingOverlay, CModifiableProperty, Console, EnumYardType, Fire, GLOBAL, GRID, GameObject, HOUSING, ICoreBuilding, ITargetable, ImageCache, ImageCallbackHelper, InstanceManager, InventoryManager, IoDevil, IoLighting, IoPinchZoom, IoPlaceMany, IoQuests, IoTd, IoToast, KEYS, LOGGER, LOGIN, MAP, MONSTERBUNKER, MapRoomManager, MonsterBase, MovieClipUtils, PATHING, PLANNER, POPUPS, QUESTS, QUEUE, RasterData, ResourcePackages, SOUNDS, STORE, SecNum, Smoke, TUTORIAL, UI2, UPDATES, boneCrusherHit, building100hit, building101hit, building102hit, building103hit, building104hit, building105hit, building106hit, building10hit, building110hit, building111hit, building112hit, building113hit, building114hit, building115hit, building116hit, building117hit, building118hit, building119hit, building11hit, building120hit, building121hit, building122hit, building123hit, building124hit, building125hit, building126hit, building12hit, building131hit, building135hit, building13hit, building14hit, building15hit, building16hit, building17hit, building18hit, building19hit, building1hit, building20hit, building21hit, building22hit, building23hit, building24hit, building25hit, building26hit, building27hit, building2hit, building3hit, building4hit, building51hit, building53hit, building54hit, building55hit, building56hit, building57hit, building5hit, building63hit, building64hit, building65hit, building66hit, building68hit, building6hit, building71hit, building72hit, building73hit, building7hit, building86hit, building87hit, building88hit, building89hit, building8hit, building90hit, building96hit, building97hit, building98hit, building99hit, building9hit, buildingFootprint100x100, buildingFootprint130x130, buildingFootprint160x160, buildingFootprint190x160, buildingFootprint20x20, buildingFootprint30x30, buildingFootprint40x40, buildingFootprint70x70, buildingFootprint80x80, buildingFootprint90x90, buildingcubehit, buildingflaghit, buildingflowershit, buildinggnomehit, buildingheadhit, cannonTowerHit, coalProducerHit, hatcheryHit, housingBunkerHit, infernoAcademyHit, infernoPortalHit, magmaProducerHit, magmaTowerHit, monsterLockerHit, popup_biggulp, popup_helpme, print, quakeTowerHit, siloHit, sniperTowerHit, sulpherProducerHit, townHallHit, wallHit, IoTilt, IoAllianceBanner, POWERUPS, IoChampionStatue, IoWallSkins, IoUnderHallSkins, IoShop, SPRITES } from "@game";
 
 export class BFOUNDATION extends GameObject {
     static {
@@ -1446,7 +1446,7 @@ export class BFOUNDATION extends GameObject {
         let _loc2_: boolean = false;
         if (!GLOBAL._catchup && this._animBMD && Boolean(this._animContainerBMD)) {
             this._animRect.x = this._animRect.width * this._animTick;
-            this._animContainerBMD.copyPixels(this._animBMD, this._animRect, this._nullPoint);
+            SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, this._animRect, this._nullPoint);
             _loc2_ = true;
             if (param1) {
                 if (this._class == "resource") {
@@ -1465,7 +1465,7 @@ export class BFOUNDATION extends GameObject {
         }
         if (!GLOBAL._catchup && Boolean(this._anim2BMD)) {
             this._anim2Rect.x = this._anim2Rect.width * this._anim2Tick;
-            this._anim2ContainerBMD.copyPixels(this._anim2BMD, this._anim2Rect, this._nullPoint);
+            SPRITES.ioAnimFrame(this._anim2ContainerBMD, this._anim2BMD, this._anim2Rect, this._nullPoint);
             _loc2_ = true;
             if (param1) {
                 ++this._anim2Tick;
@@ -1476,7 +1476,7 @@ export class BFOUNDATION extends GameObject {
         }
         if (!GLOBAL._catchup && Boolean(this._anim3BMD)) {
             this._anim3Rect.x = this._anim3Rect.width * this._anim3Tick;
-            this._anim3ContainerBMD.copyPixels(this._anim3BMD, this._anim3Rect, this._nullPoint);
+            SPRITES.ioAnimFrame(this._anim3ContainerBMD, this._anim3BMD, this._anim3Rect, this._nullPoint);
             _loc2_ = true;
             if (param1) {
                 ++this._anim3Tick;

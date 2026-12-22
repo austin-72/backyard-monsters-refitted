@@ -696,7 +696,10 @@ export class GLOBAL extends ASObject {
             }
             GLOBAL.ioClientNonce = serverData.iononce ? String(serverData.iononce) : "";
             GLOBAL.ioInitAnswered();
-            GLOBAL.LanguageSetup();
+            // (22 December: signing in by itself, the game has asked for its words already (LOGIN.Login): not a second time)
+            if (!GLOBAL.INFERNO_ONLY || !KEYS._setup || KEYS.ioLanguage != GLOBAL.ioWantedLanguage()) {
+                GLOBAL.LanguageSetup();
+            }
             if (serverData.hasOwnProperty("debugMode")) {
                 GLOBAL._aiDesignMode = Boolean(serverData.debugMode);
                 Console.initialize(stage);
@@ -824,7 +827,7 @@ export class GLOBAL extends ASObject {
         // (Inferno-only, QoL #233: the language picked before is kept with or without a login; on a first visit, the
         // browser's own, when the game has it)
         if (GLOBAL.INFERNO_ONLY) {
-            KEYS.Setup(language && language != "null" ? language : GLOBAL.ioBrowserLanguage());
+            KEYS.Setup(GLOBAL.ioWantedLanguage());
             return;
         }
         if (token && language) {
@@ -832,6 +835,12 @@ export class GLOBAL extends ASObject {
         } else {
             KEYS.Setup("english");
         }
+    }
+
+    /** Inferno-only: the language picked before, or on a first visit the browser's own (LanguageSetup). */
+    public static ioWantedLanguage(): string {
+        let language: string = as3.str(GAME.sharedObj.data.language);
+        return language && language != "null" ? language : GLOBAL.ioBrowserLanguage();
     }
 
     /** Inferno-only (QoL #233): the game's language for the browser's (French, Spanish, Portuguese), else English. */
@@ -966,6 +975,42 @@ export class GLOBAL extends ASObject {
     /** (23 October) Each picture's version ("shop/drone.png": its hash), from /assetmap; null until it comes. */
     private static _ioAssetMap: any = null;
 
+    /** (22 December) The version of the list in use, and who waits for the one asked for (ioAssetMapWait). */
+    private static _ioAssetMapV: string = "";
+
+    private static _ioAssetMapThen: any[] = [];
+
+    /**
+     * (22 December) A yard's answer names the list its pictures' versions are in: asked for at once, and go() called when
+     * it is here, `waitMs` later at most. The yard asked for its first pictures before the list came, by the version of
+     * all of them, and by their own at the next visit: every player downloaded some 40 of them (up to a megabyte) twice.
+     * False, and go() not called, when there is nothing to wait for.
+     */
+    public static ioAssetMapWait(version: string, waitMs: int, go: Function): boolean {
+        if (!GLOBAL.INFERNO_ONLY || !version || GLOBAL._ioAssetMapV == version) {
+            return false;
+        }
+        GLOBAL.ioLoadAssetMap(version);
+        let done: boolean = false;
+        let once: Function = (): void => {
+            if (!done) {
+                done = true;
+                go();
+            }
+        };
+        GLOBAL._ioAssetMapThen.push(once);
+        setTimeout(once, waitMs);
+        return true;
+    }
+
+    private static ioAssetMapHere(): void {
+        let then: any[] = GLOBAL._ioAssetMapThen;
+        GLOBAL._ioAssetMapThen = [];
+        for (let f of then) {
+            f();
+        }
+    }
+
     /** The list's version asked for (the io_assetmap flag), so it is asked for once. */
     private static _ioAssetMapAsked: string = "";
 
@@ -982,13 +1027,18 @@ export class GLOBAL extends ASObject {
                     let r: any = JSON.parse(String(loader.data));
                     if (r && r.files && String(r.v) == version) {
                         GLOBAL._ioAssetMap = r.files;
+                        GLOBAL._ioAssetMapV = version;
+                        // (asked for early at the next visit: player/early.ts)
+                        localStorage.setItem("bymr-assetmap", version);
                     }
                 } catch (err) {
                 }
+                GLOBAL.ioAssetMapHere();
             });
             loader.addEventListener(IOErrorEvent.IO_ERROR, (e: Event): void => {
                 // (asked again with the next flags)
                 GLOBAL._ioAssetMapAsked = "";
+                GLOBAL.ioAssetMapHere();
             });
             loader.load(new URLRequest(GLOBAL.serverUrl + "assetmap?v=" + encodeURIComponent(version)));
         } catch (err) {
@@ -2463,7 +2513,8 @@ export class GLOBAL extends ASObject {
         let ioPh: any = GLOBAL.INFERNO_ONLY ? (globalThis as any).__ioFreezePhase : null;
         // (Inferno-only, 18 December, night, "improving MR3 performance (... loading times)": Map Room 3 shown as soon as
         // it is ready, not at the next second's Tick (half a second's wait on average, the map ready all along))
-        if (GLOBAL.INFERNO_ONLY && GLOBAL._showMapWaiting && !GLOBAL._toggleYardWaiting && !GLOBAL._nextOutpostWaiting && !GLOBAL.isHalted && MapRoomManager.instance.ioInMr3 && !MapRoomManager.instance.isOpen && BASE._saveCounterA == BASE._saveCounterB && !BASE._saving && !BASE._loading && MapRoomManager.instance.ReadyToShow()) {
+        // (22 December: and Map Room 2, as the Tick's own turn would)
+        if (GLOBAL.INFERNO_ONLY && GLOBAL._showMapWaiting && !GLOBAL._toggleYardWaiting && !GLOBAL._nextOutpostWaiting && !GLOBAL.isHalted && (MapRoomManager.instance.ioInMr3 || !GLOBAL._catchup) && !MapRoomManager.instance.isOpen && BASE._saveCounterA == BASE._saveCounterB && !BASE._saving && !BASE._loading && MapRoomManager.instance.ReadyToShow()) {
             GLOBAL._showMapWaiting = 0;
             PLEASEWAIT.Hide();
             MapRoomManager.instance.ShowDelayed();

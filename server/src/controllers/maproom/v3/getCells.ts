@@ -5,7 +5,7 @@ import { CellSchema } from "../../../schemas/CellSchema.js";
 import { postgres } from "../../../server.js";
 import { MapRoom3, MapRoomVersion } from "../../../enums/MapRoom.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
-import { getGeneratedCells, cellKey, lakeFootprints, LAKE_ALT, LAKE_FILL_ALT } from "../../../services/maproom/v3/generateCells.js";
+import { getGeneratedCells, cellKey, lakeFootprints, LAKE_ALT, LAKE_FILL_ALT, type GeneratedCell } from "../../../services/maproom/v3/generateCells.js";
 import type { MapCell } from "../../../services/maproom/v3/createCellData.js";
 import { EnumYardType } from "../../../enums/EnumYardType.js";
 import { createCellData } from "../../../services/maproom/v3/createCellData.js";
@@ -18,7 +18,9 @@ import { mr3AllianceTags } from "../../../services/maproom/v3/ioMr3.js";
 import type { KoaController } from "../../../utils/KoaController.js";
 import type { CellData } from "../../../types/CellData.js";
 import { wrappedRanges, type Coord } from "../../../services/maproom/v3/utils/getCellBounds.js";
-import { mr3WildGen } from "../../../services/maproom/v3/mr3Wild.js";
+import { mr3WildView } from "../../../services/maproom/v3/mr3Wild.js";
+import { wildMonsterCell } from "./cells/wildMonsterCell.js";
+import { tribeOutpostCell } from "./cells/tribeOutpostCell.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
 import { getDefenderLevels } from "../../../services/maproom/v3/getDefenderLevels.js";
 import { TRIBE_REGEN_TIME } from "../../../config/MapRoom3Config.js";
@@ -186,6 +188,37 @@ const OWN_SAVE_FIELDS = ["save.basesaveid", "save.worldid"] as const;
 
 const MAX_CELLS_PER_REQUEST = 4250;
 
+/**
+ * (22 December) A cell of the generated map that nobody holds and no row changes: what PHASE 5's general way and
+ * createCellData make of it (a lake a player's home now stands in isn't drawn; a tribe yard shows its own damage).
+ */
+const plainCell = (
+  x: number,
+  y: number,
+  gen: GeneratedCell | undefined,
+  worldid: string,
+  wildSaves: Map<string, { damage: number; destroyed: number }>,
+  held: Map<number, { uid: number; destroyed_at?: Date | null }>,
+): CellData => {
+  if (!gen) return { x, y, i: 0 };
+  let data: CellData;
+  if (gen.type === EnumYardType.OUTPOST) {
+    data = tribeOutpostCell({ x, y, base_type: gen.type, save: wildSaves.size ? wildSaves.get(generateBaseId(worldid, x, y, MapRoomVersion.V3)) : undefined }, worldid);
+  } else if (gen.type === EnumYardType.STRONGHOLD || gen.type === EnumYardType.RESOURCE || gen.type === EnumYardType.FORTIFICATION) {
+    data = wildMonsterCell({ x, y, base_type: gen.type }, worldid);
+  } else {
+    let alt = gen.altitude;
+    if (gen.lake && alt !== undefined && alt >= LAKE_ALT && alt < LAKE_FILL_ALT) {
+      const under = lakeFootprints.get(cellKey(x, y)) ?? [];
+      if (under.some((k) => { const d = held.get(k); return !!d && d.uid > 0 && !d.destroyed_at; })) alt = 0;
+    }
+    data = { x, y, i: alt ?? 0 };
+  }
+  // (not a tribe yard of Moloch's: it is at his level, tribeOutpostCell)
+  if (gen.level && !(gen.type === EnumYardType.OUTPOST && data.tid === MR3_MOLOCH_TID)) data.l = gen.level;
+  return data;
+};
+
 export const getMapRoomCells: KoaController = async (ctx) => {
   try {
     if (!devConfig.maproom) throw mapRoomDisabledErr();
@@ -234,13 +267,15 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     // PHASE 1: Collect coordinates for requested cells + generated defenders
     // =========================================================================
-    const coords = new Map<string, Coord>();
+    // (22 December: by the cell's number, cellKey, not a text for each: with the cells' entities and awaits below, most of
+    // the request's time. Every cell here is on the map: CellSchema's ids, getDefenderCoords round its sides)
+    const coords = new Map<number, Coord>();
 
     for (const { x, y } of requestedCoords) {
-      const key = `${x},${y}`;
+      const key = cellKey(x, y);
       coords.set(key, { x, y });
 
-      const genCell = generateCells.get(cellKey(x, y));
+      const genCell = generateCells.get(key);
 
       // If this is a defender, find and add its parent structure + all siblings
       if (genCell?.type === EnumYardType.FORTIFICATION) {
@@ -248,10 +283,10 @@ export const getMapRoomCells: KoaController = async (ctx) => {
           const parentCell = generateCells.get(cellKey(px, py));
           if (isDefensiveStructure(parentCell?.type)) {
             // Add parent
-            coords.set(`${px},${py}`, { x: px, y: py });
+            coords.set(cellKey(px, py), { x: px, y: py });
             // Add all defenders around the parent (siblings)
             for (const [dx, dy] of getDefenderCoords(px, py)) {
-              const dKey = `${dx},${dy}`;
+              const dKey = cellKey(dx, dy);
               if (!coords.has(dKey)) {
                 coords.set(dKey, { x: dx, y: dy });
               }
@@ -263,7 +298,7 @@ export const getMapRoomCells: KoaController = async (ctx) => {
 
       // Add defender positions for cells that have them (strongholds, resources)
       for (const [relX, relY] of getDefenderCoords(x, y, genCell?.type)) {
-        const relKey = `${relX},${relY}`;
+        const relKey = cellKey(relX, relY);
         if (!coords.has(relKey)) {
           coords.set(relKey, { x: relX, y: relY });
         }
@@ -298,10 +333,10 @@ export const getMapRoomCells: KoaController = async (ctx) => {
         );
 
     // Player-owned cells take priority over tribe outposts at the same coordinate.
-    const dbCellsByCoord = new Map<string, (typeof dbCells)[number]>();
+    const dbCellsByCoord = new Map<number, (typeof dbCells)[number]>();
 
     for (const cell of dbCells) {
-      const key = `${cell.x},${cell.y}`;
+      const key = cellKey(cell.x, cell.y);
       if (!dbCellsByCoord.has(key) || cell.uid > 0) dbCellsByCoord.set(key, cell);
     }
 
@@ -327,8 +362,8 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     // PHASE 3: Process player-owned structures - add defender coords + levels
     // =========================================================================
-    const defenderPositions = new Set<string>();
-    const playerDefenderLevels = new Map<string, number>();
+    const defenderPositions = new Set<number>();
+    const playerDefenderLevels = new Map<number, number>();
 
     for (const dbCell of dbCells) {
       // Handle any player-owned defensive structure (PLAYER, STRONGHOLD, RESOURCE)
@@ -339,7 +374,7 @@ export const getMapRoomCells: KoaController = async (ctx) => {
 
         for (let i = 0; i < defenderCoords.length; i++) {
           const [relX, relY] = defenderCoords[i];
-          const relKey = `${relX},${relY}`;
+          const relKey = cellKey(relX, relY);
           defenderPositions.add(relKey);
 
           if (defenderLevels) playerDefenderLevels.set(relKey, defenderLevels[i]);
@@ -387,16 +422,22 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     // =========================================================================
     // PHASE 5: Build cell data for all coordinates
     // =========================================================================
-    const cellsToReturn = new Map<string, CellData>();
+    const cellsToReturn: CellData[] = [];
 
     // (Inferno-only, 17 December: a tribe yard shows its own damage, a wrecked one wrecked for the 12 hours it stays
     // before it moves (mr3Wild): their yards' saves, by the cells' base ids, in one query)
     const wildSaves = new Map<string, { damage: number; destroyed: number }>();
+    // (22 December: the tribe yards that moved on this world, looked up once for all the cells)
+    const moved = mr3WildView(worldid);
+    const genAt = (x: number, y: number) => {
+      const gen = generateCells.get(cellKey(x, y));
+      return moved ? moved(x, y, gen) : gen;
+    };
     if (infernoOnlyConfig.enabled) {
       const ids: string[] = [];
       for (const [key, { x, y }] of coords) {
         if (dbCellsByCoord.has(key)) continue;
-        if (mr3WildGen(worldid, x, y)?.type === EnumYardType.OUTPOST) ids.push(generateBaseId(worldid, x, y, MapRoomVersion.V3));
+        if (genAt(x, y)?.type === EnumYardType.OUTPOST) ids.push(generateBaseId(worldid, x, y, MapRoomVersion.V3));
       }
       if (ids.length) {
         // (21 December: as plain rows, as the cells above: a quarter of the request's time was making entities of these)
@@ -407,12 +448,17 @@ export const getMapRoomCells: KoaController = async (ctx) => {
     }
 
     for (const [key, { x, y }] of coords) {
-      if (cellsToReturn.has(key)) continue;
-
       let cell: MapCell;
       
       const dbCell = dbCellsByCoord.get(key);
-      const genCell = mr3WildGen(worldid, x, y);
+      const genCell = genAt(x, y);
+
+      // (22 December: nearly all of a view: the generated map's cell with nobody's row and no player's defender on it, as
+      // the steps below make it, without an entity and an await for each)
+      if (infernoOnlyConfig.enabled && !dbCell && !defenderPositions.has(key)) {
+        cellsToReturn.push(plainCell(x, y, genCell, worldid, wildSaves, dbCellsByCoord));
+        continue;
+      }
 
       const isBorder = x < 0 || x >= MapRoom3.WIDTH || y < 0 || y >= MapRoom3.HEIGHT;
 
@@ -442,7 +488,7 @@ export const getMapRoomCells: KoaController = async (ctx) => {
           // (Inferno-only: a lava lake that a player's home now stands in, from before the lakes, isn't drawn)
           if (genCell.lake && alt !== undefined && alt >= LAKE_ALT && alt < LAKE_FILL_ALT) {
             const under = lakeFootprints.get(cellKey(x, y)) ?? [];
-            if (under.some((k) => { const d = dbCellsByCoord.get(`${k >> 16},${k & 0xffff}`); return !!d && d.uid > 0 && !d.destroyed_at; })) alt = 0;
+            if (under.some((k) => { const d = dbCellsByCoord.get(k); return !!d && d.uid > 0 && !d.destroyed_at; })) alt = 0;
           }
           cell = new WorldMapCell(undefined, genCell.x, genCell.y, alt);
           cell.base_type = genCell.type || 0;
@@ -465,11 +511,11 @@ export const getMapRoomCells: KoaController = async (ctx) => {
         cellData.l = genCell.level;
       }
 
-      cellsToReturn.set(key, cellData);
+      cellsToReturn.push(cellData);
     }
 
     ctx.status = Status.OK;
-    ctx.body = { celldata: [...cellsToReturn.values()], alliancedata };
+    ctx.body = { celldata: cellsToReturn, alliancedata };
   } catch (error) {
     logger.error(`Error in getMapRoomCells: ${error}`);
     throw loadFailureErr();

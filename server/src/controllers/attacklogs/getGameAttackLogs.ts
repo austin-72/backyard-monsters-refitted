@@ -17,7 +17,7 @@ const lootOf = (loot: unknown) => {
   return ["r1", "r2", "r3", "r4"].map((k) => Math.max(0, Math.round(Number(l[k]) || 0)));
 };
 
-const seconds = (d: Date | null | undefined) => (d ? Math.floor(new Date(d).getTime() / 1000) : 0);
+const seconds = (d: Date | string | null | undefined) => (d ? Math.floor(new Date(d).getTime() / 1000) : 0);
 
 /**
  * Inferno-only: the game's attack logs (the top bar's Attack Logs button, IoAttackLogs.ts). Always fresh,
@@ -73,18 +73,18 @@ export const getGameAttackLogs: KoaController = async (ctx) => {
     return;
   }
 
-  const fields = [
-    "id", "attacktime", "attacker_userid", "attacker_username", "defender_userid", "defender_username",
-    "type", "x", "y", "level", "damage", "destroyed", "ended", "loot",
-  ] as const;
   const sideWhere = (side: "mine" | "onme") =>
     side === "mine" ? { attacker_userid: userid } : { defender_userid: userid, attacker_userid: { $ne: userid } };
   // (QoL #93: one more than shown, to know there are older ones; the id breaks ties in time, for the pages)
+  // (22 December: as plain rows, their map with them: the game's check for new attacks asks this every few minutes, and
+  // making entities of its 120 rows was most of what it cost)
   const page = async (side: "mine" | "onme", older: { at: Date; id: number } | null) => {
-    const where = older
-      ? { $and: [sideWhere(side), { $or: [{ attacktime: { $lt: older.at } }, { attacktime: older.at, id: { $lt: older.id } }] }] }
-      : sideWhere(side);
-    const got = await em.find(AttackLogs, where as never, { orderBy: { attacktime: "DESC", id: "DESC" }, limit: LIMIT + 1, fields });
+    const got = await em.getConnection().execute<LogRow[]>(
+      `SELECT ${ROW_COLUMNS} FROM bym.attack_logs
+        WHERE ${side === "mine" ? "attacker_userid = ?" : "defender_userid = ? AND attacker_userid <> ?"}${older ? " AND (attacktime < ? OR (attacktime = ? AND id < ?))" : ""}
+        ORDER BY attacktime DESC, id DESC LIMIT ${LIMIT + 1}`,
+      [userid, ...(side === "mine" ? [] : [userid]), ...(older ? [older.at, older.at, older.id] : [])],
+    );
     return { logs: got.slice(0, LIMIT), more: got.length > LIMIT };
   };
 
@@ -98,9 +98,11 @@ export const getGameAttackLogs: KoaController = async (ctx) => {
       return;
     }
     const older = await page(side, { at: from.attacktime, id: from.id });
-    const replaysOlder = await replaysForLogs(older.logs.map((l) => l.id));
-    const homesOlder = side === "onme" ? await homesOf(em, older.logs) : new Map<number, [number, number]>();
-    const mapsOlder = await mapsOf(em, older.logs);
+    const [replaysOlder, homesOlder] = await Promise.all([
+      replaysForLogs(older.logs.map((l) => l.id)),
+      side === "onme" ? homesOf(em, older.logs) : new Map<number, [number, number]>(),
+    ]);
+    const mapsOlder = mapsIn(older.logs);
     ctx.body = {
       error: 0,
       now: Math.floor(Date.now() / 1000),
@@ -117,10 +119,9 @@ export const getGameAttackLogs: KoaController = async (ctx) => {
   const mine = minePage.logs;
   const onme = onmePage.logs;
   // Inferno-only: the attacks with a replay (player against player) carry its key, last in the row
-  const replays = await replaysForLogs([...mine, ...onme].map((l) => l.id));
   // (QoL #89, 14 October: Revenge on "Attacks on me": where each attacker's main yard is now, last in the row)
-  const homes = await homesOf(em, onme);
-  const maps = await mapsOf(em, [...mine, ...onme]);
+  const [replays, homes] = await Promise.all([replaysForLogs([...mine, ...onme].map((l) => l.id)), homesOf(em, onme)]);
+  const maps = mapsIn([...mine, ...onme]);
   ctx.body = {
     error: 0,
     now: Math.floor(Date.now() / 1000),
@@ -159,7 +160,7 @@ const recentOnMe = async (em: Em, userid: number) => {
     }
   }
   // (17 December night: and the map each is on: 3, a place held on Map Room 3, its x, y Map Room 3's)
-  const maps = await mapsOf(em, logs as unknown as LogRow[]);
+  const maps = await mapsOf(em, logs);
   return logs.map((l) => {
     const owner = l.baseid ? owners.get(String(l.baseid)) : undefined;
     return {
@@ -181,7 +182,14 @@ const recentOnMe = async (em: Em, userid: number) => {
   });
 };
 
-type LogRow = Pick<AttackLogs, "id" | "attacktime" | "attacker_userid" | "attacker_username" | "defender_userid" | "defender_username" | "type" | "x" | "y" | "level" | "damage" | "destroyed" | "ended" | "loot">;
+/** (22 December) A row of the lists, and its log's map and whether it took the place (mapsOf). */
+type LogRow = Pick<AttackLogs, "id" | "attacker_userid" | "attacker_username" | "defender_userid" | "defender_username" | "type" | "x" | "y" | "level" | "damage" | "destroyed" | "ended" | "loot"> & {
+  attacktime: Date | string;
+  mv: string | null;
+  took: string | null;
+};
+const ROW_COLUMNS = `id, attacktime, attacker_userid, attacker_username, defender_userid, defender_username, type, x, y, level, damage, destroyed, ended, loot,
+  attackreport->>'mv' AS mv, attackreport->>'took' AS took`;
 
 /**
  * (17 December night, the Map Room 3 bug hunt) Which map each log's x, y are on: 3 when its log says so (createAttackLog's
@@ -189,38 +197,45 @@ type LogRow = Pick<AttackLogs, "id" | "attacktime" | "attacker_userid" | "attack
  * opened Map Room 2 there, somewhere else. (Not by the baseid: a Map Room 3 place and the Map Room 2 cell at the same
  * x, y have the same one.)
  */
-const mapsOf = async (em: Em, logs: LogRow[]) => {
+const mapsOf = async (em: Em, logs: { id: number }[]) => {
   const ids = [...new Set(logs.map((l) => Number(l.id)).filter((n) => n > 0))];
-  const out = new Map<number, number>();
   if (ids.length) {
     // (19 December, the pre-launch list's #43: and whether the attack took the place (attackreport.took, set by the
     // Map Room 3 takeover): 10 more (12 a Map Room 2 place taken, 13 a Map Room 3 one); mvOf and tookOf read it)
     const rows = await em.getConnection().execute<{ id: number; mv: string | null; took: string | null }[]>(
       `SELECT id, attackreport->>'mv' AS mv, attackreport->>'took' AS took FROM bym.attack_logs WHERE id IN (${ids.map(() => "?").join(",")})`, ids);
-    for (const r of rows) {
-      const mv = Number(r.mv) === 3 ? 3 : 2;
-      const took = Number(r.took) > 0 ? 10 : 0;
-      if (mv === 3 || took) out.set(Number(r.id), mv + took);
-    }
+    return mapsIn(rows);
+  }
+  return new Map<number, number>();
+};
+
+/** The same of rows that have it with them (ROW_COLUMNS). */
+const mapsIn = (rows: { id: number; mv: string | null; took: string | null }[]) => {
+  const out = new Map<number, number>();
+  for (const r of rows) {
+    const mv = Number(r.mv) === 3 ? 3 : 2;
+    const took = Number(r.took) > 0 ? 10 : 0;
+    if (mv === 3 || took) out.set(Number(r.id), mv + took);
   }
   return out;
 };
 
 /** Where each attacker's main yard is now (their home cell), by userid. */
-const homesOf = async (em: Em, logs: LogRow[]) => {
+const homesOf = async (em: Em, logs: { attacker_userid: number }[]) => {
   const attackers = [...new Set(logs.map((l) => Number(l.attacker_userid)).filter((id) => id > 0))];
   const homes = new Map<number, [number, number]>();
   if (attackers.length) {
-    const cells = await em.find(WorldMapCell, { uid: { $in: attackers }, base_type: MapRoomCell.HOMECELL } as never, { fields: ["uid", "x", "y", "map_version"] as never });
-    for (const c of cells as unknown as { uid: number; x: number; y: number; map_version: number }[]) {
-      if (Number(c.map_version) === 3) continue;
-      homes.set(Number(c.uid), [Number(c.x), Number(c.y)]);
-    }
     // (Inferno-only, 18 December, the pre-launch list's #7: the attacker's Map Room 3 home too, for an attack made on Map
     // Room 3 (its log's map 3): keyed by -userid)
-    if (infernoOnlyConfig.enabled) {
-      const mr3 = await em.find(WorldMapCell, { uid: { $in: attackers }, base_type: EnumYardType.PLAYER, map_version: 3 } as never, { fields: ["uid", "x", "y"] as never });
-      for (const c of mr3 as unknown as { uid: number; x: number; y: number }[]) homes.set(-Number(c.uid), [Number(c.x), Number(c.y)]);
+    const cells = await em.getConnection().execute<{ uid: number; x: number; y: number; map_version: number; base_type: number }[]>(
+      `SELECT uid, x, y, map_version, base_type FROM bym.world_map_cell
+        WHERE uid IN (${attackers.map(() => "?").join(",")}) AND (base_type = ? OR (base_type = ? AND map_version = 3)) ORDER BY cellid`,
+      [...attackers, MapRoomCell.HOMECELL, EnumYardType.PLAYER],
+    );
+    for (const c of cells) {
+      const mr3 = Number(c.map_version) === 3;
+      if (Number(c.base_type) === MapRoomCell.HOMECELL ? mr3 : !infernoOnlyConfig.enabled) continue;
+      homes.set(mr3 ? -Number(c.uid) : Number(c.uid), [Number(c.x), Number(c.y)]);
     }
   }
   return homes;

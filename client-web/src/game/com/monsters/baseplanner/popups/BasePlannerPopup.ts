@@ -1,6 +1,6 @@
 import * as as3 from "as3";
 import { Vector, int, uint } from "as3";
-import { Bitmap, BitmapData, Graphics, IBitmapDrawable, Shape, Sprite } from "flash/display";
+import { Bitmap, BitmapData, DisplayObject, Graphics, IBitmapDrawable, Shape, Sprite } from "flash/display";
 import { Event, KeyboardEvent, MouseEvent, TimerEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
 import { System } from "flash/system";
@@ -434,8 +434,11 @@ export class BasePlannerPopup extends Sprite {
         this.toolTipMenu.y = this.displayCanvas.y + this.displayCanvas.canvasmask.height - 40;
         this.onToolTipHide();
         this.onToolUpdate();
-        this.x = -(this.width / 2);
-        this.y = -(this.height / 2);
+        // (22 December: Resize puts it by its frame, right after: measuring all 440 buildings for this was for nothing)
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.x = -(this.width / 2);
+            this.y = -(this.height / 2);
+        }
     }
 
     public onToolTipNodeHint(param1: BasePlannerNodeEvent): void {
@@ -880,6 +883,8 @@ export class BasePlannerPopup extends Sprite {
             (as3.as(this.mcFrame, frame)).Clear();
             this.mcFrame = null;
         }
+        // (22 December: the tiles' shared pictures go with the planner: BuildingItem, display/core ioShared)
+        (DisplayObject as any).$ioShared.clear();
     }
 
     public Hide(param1: MouseEvent = null): void {
@@ -1486,32 +1491,68 @@ export class BasePlannerPopup extends Sprite {
             if (!nodes.length) {
                 continue;
             }
-            let pairs: any[] = [];
-            for (let n: int = 0; n < nodes.length; n++) {
+            // (22 December: 320 walls on 320 places are 102,400 pairings, half a second of sorting on a phone. Each is one
+            // number now, how far, then the layout's order, then the plan's (ties, as before), which sort by themselves;
+            // distances that aren't whole numbers are first put in order among themselves)
+            let many: int = nodes.length | 0;
+            let count: int = (places.length * many) | 0;
+            let far: Float64Array = new Float64Array(count);
+            let whole: boolean = true;
+            for (let n: int = 0; n < many; n++) {
                 let b: any = nodes[n].building;
                 let at: Point = b && b._id != PlannerTemplate._DECORATION_ID ? GRID.FromISO(b.x, b.y) : null;
                 for (let p: int = 0; p < places.length; p++) {
                     let row: any = rows[places[p]];
                     let dx: number = at ? Number(row[1]) - at.x : 0;
                     let dy: number = at ? Number(row[2]) - at.y : 0;
-                    pairs.push([at ? dx * dx + dy * dy : 1e15, p, n]);
+                    let d: number = at ? dx * dx + dy * dy : 1e9;
+                    if (d > 1e9 || isNaN(d)) {
+                        d = 1e9;
+                    }
+                    far[p * many + n] = d;
+                    whole &&= d == Math.floor(d);
                 }
             }
-            // (ties: the layout's order, then the plan's, as before)
-            pairs.sort((a: any[], c: any[]): number => (a[0] - c[0]) || (a[1] - c[1]) || (a[2] - c[2]));
+            let ranks: Float64Array = null;
+            if (!whole) {
+                ranks = far.slice().sort();
+            }
+            let keys: Float64Array = new Float64Array(count);
+            for (let i: int = 0; i < count; i++) {
+                let d: number = far[i];
+                if (ranks) {
+                    // (its place among the distances: the first equal to it)
+                    let lo: int = 0;
+                    let hi: int = count;
+                    while (lo < hi) {
+                        let mid: int = (lo + hi) >> 1;
+                        if (ranks[mid] < d) {
+                            lo = (mid + 1) | 0;
+                        } else {
+                            hi = mid;
+                        }
+                    }
+                    d = lo;
+                }
+                keys[i] = d * count + i;
+            }
+            keys.sort();
             let placeDone: any = {};
             let nodeDone: any = {};
             let left: int = Math.min(places.length, nodes.length) | 0;
-            for (let pair of pairs) {
+            for (let i: int = 0; i < count; i++) {
                 if (left <= 0) {
                     break;
                 }
-                if (placeDone[pair[1]] || nodeDone[pair[2]]) {
+                let at: number = keys[i] % count;
+                let p: int = Math.floor(at / many) | 0;
+                let n: int = (at - p * many) | 0;
+                if (placeDone[p] || nodeDone[n]) {
                     continue;
                 }
-                placeDone[pair[1]] = true;
-                nodeDone[pair[2]] = true;
-                out[places[pair[1]]] = nodes[pair[2]];
+                placeDone[p] = true;
+                nodeDone[n] = true;
+                out[places[p]] = nodes[n];
                 left--;
             }
         }

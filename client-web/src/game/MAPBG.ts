@@ -3,6 +3,7 @@ import { ASObject, int } from "as3";
 import { Bitmap, BitmapData, BitmapDataChannel, IBitmapDrawable } from "flash/display";
 import { Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
+import { artMissing, artWanted } from "flash/_lateArt";
 import { perlinArgs, perlinForget, perlinHave, perlinPrefetch, perlinStats, perlinWorkersAvailable } from "flash/_perlin";
 import { BASE, IoForge, LOGGER, io_ashfall_big, io_obsidian_big, io_soulfire_big, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, hell_land1_1, hell_land1_2, hell_land1_3, hell_land1_4, hell_land2_1, hell_land2_2, hell_land2_3, hell_land2_4, hell_land3_1, hell_land3_2, hell_land3_3, hell_land3_4, hell_land4_1, hell_land4_2, hell_land4_3, hell_land4_4, hell_land5_1, hell_land5_2, hell_land5_3, hell_land5_4, hell_land6_1, hell_land6_2, hell_land6_3, hell_land6_4, hell_sand1_big, hell_sand2_big, hfo_frozen1, hfo_frozen2, hfo_frozen3, hfo_frozen4, inferno_lava1, inferno_lava2, inferno_lava3, inferno_lava4, isocrater1, isograss1, isograss2, isograss3, isograss4, isograss5, isograss6, isograss7, isorock1, isorock2, isorock3, isosand1, isosand2, isosand3, isosand4 } from "@game";
 
@@ -54,20 +55,123 @@ export class MAPBG extends ASObject {
      * ready itself). False, and go() not called, when there is nothing to work out (all kept already, a ground of
      * one sheet) or no background threads: the caller goes on at once.
      */
-    public static ioPrefetch(seed: int, texture: string, waitMs: int, go: Function): boolean {
+    public static ioPrefetch(seed: int, texture: string, waitMs: int, go: Function, others: string[] = []): boolean {
         let layers: int = MAPBG.ioLayers(texture);
-        if (layers < 2 || !perlinWorkersAvailable()) {
+        let missing: any[][] = layers < 2 || !perlinWorkersAvailable() ? [] : MAPBG.ioMaskArgs(seed, layers).filter((args: any[]): boolean => !perlinHave(args));
+        // (22 December: and the ground's own pictures, which no longer come with the page: flash/_lateArt.ts; longer for
+        // those, up to 10 s: they come over the network, and a yard without its ground would be black)
+        // (`others`: grounds it may turn out to have instead)
+        let art: any[] = MAPBG.ioGroundArt(texture);
+        for (let ground of others) {
+            art = art.concat(MAPBG.ioGroundArt(ground));
+        }
+        let artOut: boolean = artMissing(art).length > 0;
+        if (!missing.length && !artOut) {
             return false;
         }
-        let list: any[][] = MAPBG.ioMaskArgs(seed, layers);
-        let missing: any[][] = list.filter((args: any[]): boolean => !perlinHave(args));
-        if (!missing.length) {
-            return false;
+        let left: int = (missing.length ? 1 : 0) + (artOut ? 1 : 0);
+        let one: () => void = (): void => {
+            left--;
+            if (left == 0) {
+                go();
+            }
+        };
+        if (missing.length) {
+            perlinPrefetch(missing, waitMs).then(one);
         }
-        perlinPrefetch(missing, waitMs).then((): void => {
-            go();
-        });
+        if (artOut) {
+            artWanted(art, 10000, one);
+        }
         return true;
+    }
+
+    /**
+     * Inferno-only (22 December): the player's own yard was up: its ground and seed kept in this browser, so that at the
+     * next visit its pictures and its masks (a second or more of a phone's background threads) are asked for as the page
+     * opens (ioEarly), not when the server has answered for the yard.
+     */
+    public static ioRemember(texture: string, seed: int): void {
+        try {
+            let now: string = JSON.stringify({ "ground": texture, "seed": seed });
+            if (localStorage.getItem("bymr-last-ground") != now) {
+                localStorage.setItem("bymr-last-ground", now);
+            }
+        } catch (e) {
+        }
+    }
+
+    /** (22 December) See ioRemember: from main.ts, once the library is in (its pictures are unpacked in the background too). */
+    public static ioEarly(): void {
+        try {
+            let had: any = JSON.parse(localStorage.getItem("bymr-last-ground") || "null");
+            if (!had || !had.ground) {
+                return;
+            }
+            let layers: int = MAPBG.ioLayers(String(had.ground));
+            artWanted(MAPBG.ioGroundArt(String(had.ground)), 0, (): void => {
+            });
+            if (layers >= 2 && perlinWorkersAvailable()) {
+                perlinPrefetch(MAPBG.ioMaskArgs(had.seed | 0, layers), 0);
+            }
+        } catch (e) {
+        }
+    }
+
+    /** Inferno-only (22 December): the pictures a ground is made of (MakeTile's, below), as classes. */
+    public static ioGroundArt(texture: string): any[] {
+        switch (texture) {
+            case "hell_sand1":
+                return [hell_sand1_big];
+            case "hell_sand2":
+                return [hell_sand2_big];
+            case "io_ashfall":
+                return [io_ashfall_big];
+            case "io_obsidian":
+                return [io_obsidian_big];
+            case "io_soulfire":
+                return [io_soulfire_big];
+            case "io_sulfur":
+                return [io_sulfur_big];
+            case "io_magma":
+                return [io_magma_big];
+            case "io_witchfire":
+                return [io_witchfire_big];
+            case "io_bloodstone":
+                return [io_bloodstone_big];
+            case "io_gilded":
+                return [io_gilded_big];
+            case "io_cinder":
+                return [io_cinder_big];
+            case "io_amethyst":
+                return [io_amethyst_big];
+            case "io_hellforge":
+                return [io_hellforge_big];
+            case "hfo_frozen":
+                return [hfo_frozen1, hfo_frozen2, hfo_frozen3, hfo_frozen4];
+            case "lava":
+                return [inferno_lava1, inferno_lava2, inferno_lava3, inferno_lava4];
+            case "rock":
+                return [isorock1, isorock2, isorock3, isograss1, isograss2];
+            case "sand":
+                return [isosand1, isosand2, isosand3, isosand4];
+            case "grass":
+                return [isograss1, isograss2, isograss3, isograss4, isograss5, isograss6, isograss7];
+            case "hell_land1":
+                return [hell_land1_1, hell_land1_2, hell_land1_3, hell_land1_4];
+            case "hell_land2":
+                return [hell_land2_1, hell_land2_2, hell_land2_3, hell_land2_4];
+            case "hell_land3":
+                return [hell_land3_1, hell_land3_2, hell_land3_3, hell_land3_4];
+            case "hell_land4":
+                return [hell_land4_1, hell_land4_2, hell_land4_3, hell_land4_4];
+            case "hell_land5":
+                return [hell_land5_1, hell_land5_2, hell_land5_3, hell_land5_4];
+            case "hell_land6":
+                return [hell_land6_1, hell_land6_2, hell_land6_3, hell_land6_4];
+            case "crater":
+                return [isocrater1];
+        }
+        return [];
     }
 
     /** For tests (21 October): the ground masks worked out in the background, and forgetting them. */

@@ -58,9 +58,13 @@ export class IoMr3Wrap extends ASObject {
         let x2: int = IoMr3Wrap.x(bx);
         let y2: int = IoMr3Wrap.y(by);
         let best: int = int.MAX_VALUE;
-        for (let sy of [-IoMr3Wrap.H, 0, IoMr3Wrap.H]) {
-            for (let sx of [-IoMr3Wrap.W, 0, IoMr3Wrap.W]) {
-                best = Math.min(best, IoMr3Wrap.flat(x1, y1, (x2 + sx) | 0, (y2 + sy) | 0)) | 0;
+        // (22 December: plain counting, no lists: asked 20,000 times over by the Targets list)
+        for (let sy: int = -1; sy <= 1; sy++) {
+            for (let sx: int = -1; sx <= 1; sx++) {
+                let d: int = IoMr3Wrap.flat(x1, y1, (x2 + sx * IoMr3Wrap.W) | 0, (y2 + sy * IoMr3Wrap.H) | 0);
+                if (d < best) {
+                    best = d;
+                }
             }
         }
         return best;

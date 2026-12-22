@@ -4,6 +4,7 @@
  * their glyph outlines, so wrapping, autoSize and textWidth follow Flash.
  * Device fonts (embedFonts = false) fall back to the browser's fonts.
  */
+import { fullPath } from "../_paths";
 import { ASObject } from "as3";
 import { flashClass, cssColor, unimplemented, context2d } from "../_internal";
 import { runtimeHooks } from "../_runtime";
@@ -826,7 +827,7 @@ export class TextField extends InteractiveObject {
         if (this.$embedFonts) {
           const glyph = g.font?.glyphs.get(g.code);
           if (!glyph) continue;
-          if (!glyph.p2d) glyph.p2d = new Path2D(glyph.path);
+          if (!glyph.p2d) glyph.p2d = new Path2D(fullPath(glyph.path, 1));
           const s = g.fmt.size / EM;
           ctx.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[0] * gx + m[2] * base + m[4], m[1] * gx + m[3] * base + m[5]);
           ctx.fill(glyph.p2d, "nonzero");
@@ -1015,7 +1016,7 @@ export class StaticText extends DisplayObject {
       for (const [gi, adv] of r.g) {
         const glyph = font.glyphs.get(font.order[gi]);
         if (glyph && glyph.path) {
-          if (!glyph.p2d) glyph.p2d = new Path2D(glyph.path);
+          if (!glyph.p2d) glyph.p2d = new Path2D(fullPath(glyph.path, 1));
           ctx.setTransform(m[0] * s, m[1] * s, m[2] * s, m[3] * s, m[0] * x + m[2] * r.y + m[4], m[1] * x + m[3] * r.y + m[5]);
           ctx.fill(glyph.p2d, "nonzero");
         }

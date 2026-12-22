@@ -190,6 +190,18 @@ interface ReplayRow {
 const findReplay = async (em: Em, key: string, lock = false) =>
   (await sql<ReplayRow>(em, `SELECT * FROM bym.replay WHERE key = ?${lock ? " FOR UPDATE" : ""}`, [String(key).slice(0, 24)]))[0] ?? null;
 
+/**
+ * (22 December) The same for a part that comes in (addChunk): not the parts there are already, nor the yard, which were
+ * read, sent over and unpacked again with every part (a long attack's end: 200 kB each), only whether this one is among
+ * them (`known`) and the yard's note that it was cut short (isCut). Locked until the part is written.
+ */
+const findRecording = async (em: Em, key: string, seq: number) =>
+  (await sql<Omit<ReplayRow, "chunks" | "data" | "yard"> & { yard: Record<string, unknown>; known: boolean }>(em,
+    `SELECT id, key, attack_log_id, attacker_userid, attacker_name, defender_userid, defender_name, baseid, yard_type, x, y, status, size,
+            duration, damage, imported, viewer_userid, created_at, jsonb_build_object('io_cut', yard -> 'io_cut') AS yard,
+            chunks @> CAST(? AS jsonb) AS known
+       FROM bym.replay WHERE key = ? FOR UPDATE`, [JSON.stringify([{ seq }]), String(key).slice(0, 24)]))[0] ?? null;
+
 /** The recording's parts put together (the samples in order). */
 const assemble = (row: ReplayRow) => {
   const defs: unknown[] = [];
@@ -233,7 +245,7 @@ const metaOf = (row: ReplayRow) => ({
 });
 
 /** (QoL #539) A recording that lost parts at the size limits: noted in its yard (a JSON column) until finished. */
-const isCut = (row: ReplayRow) => Boolean(row.yard && (row.yard as Record<string, unknown>).io_cut);
+const isCut = (row: Pick<ReplayRow, "yard">) => Boolean(row.yard && (row.yard as Record<string, unknown>).io_cut);
 
 /** The whole replay: { v, meta, yard, rate, defs, samples }. */
 const fullReplay = async (row: ReplayRow): Promise<Record<string, unknown>> => {
@@ -267,7 +279,7 @@ export const addChunk = async (user: User, key: string, seq: number, data: strin
   let cut = false;
   let baseid: string | null = null;
   await postgres.em.fork().transactional(async (em) => {
-    const row = await findReplay(em, key, true);
+    const row = await findRecording(em, key, seq);
     if (!row || row.attacker_userid !== user.userid || row.imported) throw new ReplayError("That isn't your recording.");
     if (row.status !== "recording") {
       // (already finished: a part sent again)
@@ -275,7 +287,7 @@ export const addChunk = async (user: User, key: string, seq: number, data: strin
       return;
     }
     const size = row.size + data.length;
-    const known = (row.chunks ?? []).some((c) => (c as { seq: number }).seq === seq);
+    const { known } = row;
     if (data && !known && (tooBig || size > replayConfig.maxBytes)) tooBig = true;
     if (data && !tooBig && !known) {
       await sql(em, `UPDATE bym.replay SET chunks = chunks || CAST(? AS jsonb), size = ? WHERE id = ? RETURNING id`,

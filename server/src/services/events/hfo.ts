@@ -9,6 +9,7 @@ import { Status } from "../../enums/StatusCodes.js";
 import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 import { buildingProps } from "../anticheat/saveChecks.js";
 
 /**
@@ -338,10 +339,10 @@ export const hfoView = (state: HfoState, now = getCurrentDateTime()) => {
  * The flag for the game (playerFlags.ts), on the player's own yards in build mode. `atLoad`: a base load (not
  * the half-minute poll): only then may the event start for the player or a new day begin.
  */
-export const hfoFlag = async (user: User, atLoad: boolean, testMode = false): Promise<string | null> => {
+export const hfoFlag = async (user: User, atLoad: boolean, testMode = false, facts?: PlayerFacts | null): Promise<string | null> => {
   if (!infernoOnlyConfig.enabled) return null;
   const now = getCurrentDateTime();
-  let state = await readHfo(user.userid);
+  let state = facts ? parseState(facts.hfo) : await readHfo(user.userid);
   if (atLoad && !state && !user.save) await postgres.em.populate(user, ["save"]);
   if (atLoad) {
     const startNow = !state && !testMode && (await hfoEnabled()) && qualifies(user.save);
@@ -363,11 +364,11 @@ export const hfoFlag = async (user: User, atLoad: boolean, testMode = false): Pr
 };
 
 /** Rimegrave may be unlocked: the player won all 13 waves. */
-export const hfoChampionFree = async (userid: number) => Boolean((await readHfo(userid))?.done);
+export const hfoChampionFree = async (userid: number, facts?: PlayerFacts | null) => Boolean((facts ? parseState(facts.hfo) : await readHfo(userid))?.done);
 
 /** Has the player won Hell Freezes Over's last wave (wave 13)? Its frozen ground and the Frozen Monster Invasions open then. */
-export const hfoFinalWaveWon = async (userid: number) => {
-  const state = await readHfo(userid);
+export const hfoFinalWaveWon = async (userid: number, facts?: PlayerFacts | null) => {
+  const state = facts ? parseState(facts.hfo) : await readHfo(userid);
   return Boolean(state && (state.done || state.waves?.[String(HFO.WAVES)]?.won));
 };
 

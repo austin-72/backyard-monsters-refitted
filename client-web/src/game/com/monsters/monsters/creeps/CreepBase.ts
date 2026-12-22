@@ -10,6 +10,20 @@ export class CreepBase extends MonsterBase {
         as3.fields(this, { _lastFrame: -1, _defenderRemoved: false, DEFENSE_RANGE: 30, DEFENSE_RANGE_SQUARED: 900, DEFENSE_MODIFIER: 1, _healerGiveUpTimer: 800, m_bInfernoCreep: false, m_altitudeMax: 0, m_altitudeMin: 0, m_cellNode: null, m_cellX: 0, m_cellY: 0, _ioLastX: NaN, _ioLastY: NaN, _ioStillFor: 0 });
     }
 
+    /**
+     * (22 December, battles) Every field made its own as the object is made, in this order (each from its default, a
+     * subclass's own default where it has one): they came to be as each was first written, in as many orders as there
+     * are ways for a monster to live, so 50 monsters of one class had 12 layouts in memory and nothing that read them
+     * could settle on one.
+     */
+    override $alloc(): void {
+        super.$alloc();
+        this._lastFrame = this._lastFrame; this._defenderRemoved = this._defenderRemoved; this.DEFENSE_RANGE = this.DEFENSE_RANGE; this.DEFENSE_RANGE_SQUARED = this.DEFENSE_RANGE_SQUARED;
+        this.DEFENSE_MODIFIER = this.DEFENSE_MODIFIER; this._healerGiveUpTimer = this._healerGiveUpTimer; this.m_bInfernoCreep = this.m_bInfernoCreep; this.m_altitudeMax = this.m_altitudeMax;
+        this.m_altitudeMin = this.m_altitudeMin; this.m_cellNode = this.m_cellNode; this.m_cellX = this.m_cellX; this.m_cellY = this.m_cellY;
+        this._ioLastX = this._ioLastX; this._ioLastY = this._ioLastY; this._ioStillFor = this._ioStillFor;
+    }
+
     // Performance optimization: Point object pool to reduce GC pressure
     private static _pointPool: Vector<Point> = new Vector<Point>(0, false, Point);
     private static _poolSize: int = 0;

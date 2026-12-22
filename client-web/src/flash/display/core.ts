@@ -2147,7 +2147,7 @@ function collectClip(o: DisplayObject, m: M6, path: Path2D): void {
 let sigH = 0;
 function mixSig(v: number): void { sigH = (Math.imul(sigH ^ (v | 0), 0x01000193) + ((v * 4099) | 0)) | 0; }
 function sigNode(o: DisplayObject, root: boolean): void {
-  mixSig(o.$uid);
+  mixSig(sigAnon ? 1 : o.$uid);
   if (!root) {
     // (21 December: how a child is blended, scrolled and scaled too: these changed kept the parent's old layer)
     const bm = o.$blendMode; if (bm !== "normal") mixSig(bm.length * 31 + bm.charCodeAt(0));
@@ -2335,6 +2335,18 @@ function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M
     ctx.restore();
     return;
   }
+  // (22 December: one picture for all that look the same (o.$ioShare: ioShared, below))
+  const sk = (o as any).$ioShare ? shareKey(o, m) : null;
+  if (sk) {
+    const had = ioShared.get(sk);
+    if (had) {
+      ioShared.delete(sk); ioShared.set(sk, had); // (the latest used last)
+      o.$fx = { ...had, sig, ep: filterSettings.epoch, vEp: cullRects !== null ? visitEpoch : undefined };
+      renderWithEffects(ctx, o, m, alpha); // (reused, above)
+      return;
+    }
+    m = [m[0], m[1], m[2], m[3], Math.round(m[4] * 8) / 8, Math.round(m[5] * 8) / 8];
+  }
   // (19 October: a text field alone, filtered: only where its text is (TextField.$inkBounds))
   const ink: Rectangle | null = (o as any).$inkBounds && !(o instanceof DisplayObjectContainer) ? (o as any).$inkBounds(m) : null;
   const b = ink ? boundsOf(ink, m) : drawBounds(o, m);
@@ -2348,10 +2360,11 @@ function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M
   // last filter, its previous result; without, its previous layer. A new canvas and context for every rebuild
   // was most of the cost of anything filtered that changes every frame (glowing monsters in a battle).
   const nf = o.$filters.length;
-  const prev: HTMLCanvasElement | null = fx ? fx.canvas : null;
-  let layer: HTMLCanvasElement | null = nf ? (o as any).$fxLayer ?? null : prev;
+  // (a shared picture is never drawn over; its scratch layer serves the next one)
+  const prev: HTMLCanvasElement | null = fx && !sk ? fx.canvas : null;
+  let layer: HTMLCanvasElement | null = nf ? (sk ? shareScratch : (o as any).$fxLayer ?? null) : prev;
   if (!layer) layer = document.createElement("canvas");
-  if (nf) (o as any).$fxLayer = layer;
+  if (nf) { if (sk) shareScratch = layer; else (o as any).$fxLayer = layer; }
   const lctx = context2d(layer);
   if (layer.width !== w || layer.height !== h) { layer.width = w; layer.height = h; }
   else { lctx.setTransform(1, 0, 0, 1, 0, 0); lctx.globalAlpha = 1; lctx.globalCompositeOperation = "source-over"; lctx.clearRect(0, 0, w, h); }
@@ -2374,7 +2387,38 @@ function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M
   ctx.drawImage(src, Math.round(px), Math.round(py)); // same snapped position as when the layer is reused
   ctx.restore();
   o.$fx = { sig, a: m[0], b: m[1], c: m[2], d: m[3], canvas: src, px, py, tx: m[4], ty: m[5], ep: filterSettings.epoch, vEp: cullRects !== null ? visitEpoch : undefined };
+  if (sk) shareKeep(sk, o.$fx, src === shareScratch);
   if (player.debug.fxLog) player.debug.fxLog.push([damageName(o), w * h, !fx ? "new" : fx.sig !== sig ? "changed" : "scaled"]);
+}
+/**
+ * (22 December: the Yard Planner on a phone, a page that didn't answer for 31 s) Finished layers used by every object
+ * that looks the same. A plan's 440 tiles each had their own bevel and tinted icon: some 2,600 canvases made for every
+ * drawing of a plan put down again (an undo, an import, a zoom), 320 of them for the same grey wall. An object whose
+ * owner gives it $ioShare (a name for what it shows) shares one layer with all of that name, content, scale and place
+ * within a pixel (to an eighth; a layer is put on whole pixels anyway, as when a view is dragged). Only the pictures
+ * used last are kept (4 million pixels of them); ioShared.clear() lets go of them all.
+ */
+export const ioShared = new Map<string, NonNullable<DisplayObject["$fx"]>>();
+(DisplayObject as any).$ioShared = ioShared;
+let shareScratch: HTMLCanvasElement | null = null;
+let sigAnon = false;
+function shareKey(o: DisplayObject, m: M6): string {
+  sigAnon = true;
+  let s = 0;
+  try { s = subtreeSig(o, 0x811c9dc5, true); } finally { sigAnon = false; }
+  const f = (v: number) => Math.round(v * 8) & 7;
+  return `${(o as any).$ioShare}|${s}|${m[0]}|${m[1]}|${m[2]}|${m[3]}|${f(m[4])}|${f(m[5])}|${filterSettings.epoch}|${player.dpr}`;
+}
+function shareKeep(k: string, fx: NonNullable<DisplayObject["$fx"]>, scratch: boolean): void {
+  if (scratch) shareScratch = null; // (a filter that gave its source back: that one is the picture now)
+  ioShared.set(k, fx);
+  let px = 0;
+  for (const v of ioShared.values()) px += v.canvas.width * v.canvas.height;
+  for (const [key, v] of ioShared) {
+    if (px <= 4e6 || key === k) break;
+    px -= v.canvas.width * v.canvas.height;
+    ioShared.delete(key);
+  }
 }
 const BLEND_OPS: Record<string, GlobalCompositeOperation> = {
   multiply: "multiply", screen: "screen", lighten: "lighten", darken: "darken", difference: "difference",
@@ -2543,13 +2587,24 @@ function toLocal(m: M6, x: number, y: number): [number, number] {
   const dx = x - m[4], dy = y - m[5];
   return [(m[3] * dx - m[2] * dy) / det, (m[0] * dy - m[1] * dx) / det];
 }
+/** (22 December) o.$hitTree for a point given in its parent's space: no walk from the stage down for each part of it. */
+function hitUnder(o: DisplayObject, px: number, py: number, gx: number, gy: number): boolean {
+  const [lx, ly] = toLocal(o.$matrix(), px, py);
+  if (lx !== lx) return o.$hitTree(gx, gy); // (scaled to nothing: as before)
+  if (o.$hitSelf(lx, ly, true)) return true;
+  if (o instanceof DisplayObjectContainer) for (const c of o.$children) if (c.$visible && hitUnder(c, lx, ly, gx, gy)) return true;
+  return false;
+}
 /**
  * Hit test with the point carried down in each container's local coordinates (px, py), so each object
  * costs one small inversion instead of a walk up its parent chain. gx/gy stay global for masks/hitArea.
  */
-function pickLocal(c: DisplayObjectContainer, gx: number, gy: number, px: number, py: number): { target: InteractiveObject | null; hit: boolean } {
+function pickLocal(c: DisplayObjectContainer, gx: number, gy: number, px: number, py: number, moved = false): { target: InteractiveObject | null; hit: boolean } {
   const sr0 = c.$scrollRect;
-  if (sr0) { px += sr0.x; py += sr0.y; } // children are drawn shifted by the scroll offset
+  if (sr0) { px += sr0.x; py += sr0.y; moved = true; } // children are drawn shifted by the scroll offset
+  // (22 December: the timeline mask over the last children looked at, and whether the point is in it: the seven parts of
+  // each of the planner's 440 tiles asked their one mask, each time from the stage down)
+  let maskWas: DisplayObject | null = null, maskHit = false;
   for (let i = c.$children.length - 1; i >= 0; i--) {
     const ch = c.$children[i];
     if (!ch.$visible || ch.$maskOwner || ch.$clipDepth > 0) continue;
@@ -2558,7 +2613,10 @@ function pickLocal(c: DisplayObjectContainer, gx: number, gy: number, px: number
     if (ch instanceof DisplayObjectContainer && !ch.$mouseChildren && !ch.$mouseEnabled) continue;
     if (ch.$depth !== undefined) {
       const layer = maskLayerOf(c, i);
-      if (layer && !layer.$hitTree(gx, gy)) continue;
+      if (layer) {
+        if (layer !== maskWas) { maskWas = layer; maskHit = moved ? layer.$hitTree(gx, gy) : hitUnder(layer, px, py, gx, gy); }
+        if (!maskHit) continue;
+      }
     }
     if (ch.$mask && !ch.$mask.$hitTree(gx, gy)) continue;
     const [lx, ly] = toLocal(ch.$matrix(), px, py);
@@ -2579,7 +2637,7 @@ function pickLocal(c: DisplayObjectContainer, gx: number, gy: number, px: number
         r.hit = hitArea.$hitSelf(hx, hy, true);
       } else if (hitArea) r.hit = hitArea.$hitTree(gx, gy);
       else {
-        r = pickLocal(ch, gx, gy, lx, ly);
+        r = pickLocal(ch, gx, gy, lx, ly, moved);
         const sr = ch.$scrollRect;
         if (!r.hit) r.hit = sr ? ch.$hitSelf(lx + sr.x, ly + sr.y, true) : ch.$hitSelf(lx, ly, true);
       }

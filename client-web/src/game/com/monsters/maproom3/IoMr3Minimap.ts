@@ -194,14 +194,9 @@ export class IoMr3Minimap extends Sprite {
     public Clear(): void {
         this._gone = true;
         this.stopDragging();
-        if (this._bmd) {
-            this._bmd.dispose();
-            this._bmd = null;
-        }
-        if (this.ioShown) {
-            this.ioShown.dispose();
-            this.ioShown = null;
-        }
+        // (22 December: its pictures are kept for the next opening: s_made)
+        this._bmd = null;
+        this.ioShown = null;
         if (this.parent) {
             this.parent.removeChild(this);
         }
@@ -347,6 +342,27 @@ export class IoMr3Minimap extends Sprite {
         }
     }
 
+    /** Who holds what, their names and the strongholds' ranges, for the far views' hover (onData). */
+    private ioWho_(data: any): void {
+        // (who holds each place and their names: the server's who and names, for the far views' hover)
+        let who: Map<int, any[]> = new Map();
+        for (let c of as3.values(data.who ?? [])) {
+            if (c && c.length >= 4) {
+                // (19 December, #30: and its level, damage and protection's end, when the server sends them)
+                who.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, [c[2] | 0, c[3] | 0, c.length > 4 ? c[4] | 0 : 0, c.length > 5 ? c[5] | 0 : 0, c.length > 6 ? Number(c[6]) || 0 : 0]);
+            }
+        }
+        this.ioWhoMap = who;
+        let shr: Map<int, int> = new Map();
+        for (let c of as3.values(data.shr ?? [])) {
+            if (c && c.length >= 3) {
+                shr.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, c[2] | 0);
+            }
+        }
+        this.ioShr = shr;
+        this.ioNames = data.names && typeof data.names == "object" ? data.names : {};
+    }
+
     private onData(data: any): void {
         this._asking = false;
         if (this._gone) {
@@ -363,6 +379,30 @@ export class IoMr3Minimap extends Sprite {
         this.ioHad = true;
         this._w = Math.max(1, data.width | 0);
         this._h = Math.max(1, data.height | 0);
+        // (22 December: the same cells as the last time (most openings, and the 5-minute refresh): what was made of them
+        // is shown again; it was all made anew, 160,000 cells gone through four times, a tenth of a second on a phone just
+        // as the map opened)
+        let ioS: int = Math.max(1, Math.round(this._size)) | 0;
+        let ground: BitmapData = MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_MINIMAP_GROUND);
+        let ioCols: string = ioS + "," + this._w + "," + this._h;
+        for (let k: int = 0; k < 20; k++) {
+            ioCols += "," + IoMr3Minimap.colour(k);
+        }
+        let kept: any = IoMr3Minimap.s_made;
+        if (kept && kept.map === data.map && kept.key === ioCols && kept.ground === ground) {
+            if (MapRoom3.mapRoom3Window) {
+                MapRoom3.mapRoom3Window.ioLavaMaybe();
+            }
+            this._bmd = kept.bmd;
+            this.ioTerrain = kept.terrain;
+            IoMr3Minimap.ioLastTerrain = this.ioTerrain;
+            this.ioWho_(data);
+            this._markData = kept.marks;
+            this.ioMarksKey = null;
+            this.drawMarks();
+            this.ioShow(kept.shown, ioS);
+            return;
+        }
         let raw: string = atob(String(data.map));
         // (17 December: the large lava pools are drawn on the map from these: IoMr3Lava)
         let ioPoolsChanged: boolean = IoMr3Lava.setCodes(raw, this._w, this._h);
@@ -375,12 +415,12 @@ export class IoMr3Minimap extends Sprite {
         } else if (MapRoom3.mapRoom3Window) {
             MapRoom3.mapRoom3Window.ioLavaMaybe();
         }
-        if (this._bmd) {
-            this._bmd.dispose();
+        IoMr3Minimap.s_made = null;
+        if (kept) {
+            kept.bmd.dispose();
         }
         this._bmd = new BitmapData(this._w, this._h, false, IoMr3Minimap.GROUND);
         // (Inferno-only, 16 December night: the ground in fields of red, basalt and bone gravel, not one red)
-        let ground: BitmapData = MapRoom3AssetCache.instance.GetAsset(MapRoom3AssetCache.IO_MINIMAP_GROUND);
         if (ground && ground.width == this._w && ground.height == this._h) {
             this._bmd.copyPixels(ground, new Rectangle(0, 0, this._w, this._h), new Point(0, 0));
         }
@@ -463,35 +503,30 @@ export class IoMr3Minimap extends Sprite {
         this.ioTerrain.setVector(new Rectangle(0, 0, this._w, this._h), terr);
         // (21 December: kept for the attack plan's map, which may open after the map has closed: IoMr3AttackPlan)
         IoMr3Minimap.ioLastTerrain = this.ioTerrain;
-        // (who holds each place and their names: the server's who and names, for the far views' hover)
-        let who: Map<int, any[]> = new Map();
-        for (let c of as3.values(data.who ?? [])) {
-            if (c && c.length >= 4) {
-                // (19 December, #30: and its level, damage and protection's end, when the server sends them)
-                who.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, [c[2] | 0, c[3] | 0, c.length > 4 ? c[4] | 0 : 0, c.length > 5 ? c[5] | 0 : 0, c.length > 6 ? Number(c[6]) || 0 : 0]);
-            }
-        }
-        this.ioWhoMap = who;
-        let shr: Map<int, int> = new Map();
-        for (let c of as3.values(data.shr ?? [])) {
-            if (c && c.length >= 3) {
-                shr.set(((c[1] | 0) * this._w + (c[0] | 0)) | 0, c[2] | 0);
-            }
-        }
-        this.ioShr = shr;
-        this.ioNames = data.names && typeof data.names == "object" ? data.names : {};
+        this.ioWho_(data);
         marks.homes = homes;
         this._markData = marks;
         this.drawMarks();
         // (18 December, night, the redraw check (tools/test/mr3-redraw-test.mjs): the 400 x 400 cells shown at 180 x 180
         // without smoothing picked other cells wherever the screen was drawn in parts (a column every 9 pixels changed),
         // and left most cells out anyway: the picture made at its own size once, smoothed, and shown as it is)
-        let ioS: int = Math.max(1, Math.round(this._size)) | 0;
         let shown: BitmapData = new BitmapData(ioS, ioS, false, IoMr3Minimap.GROUND);
         shown.draw(this._bmd, new Matrix(ioS / this._w, 0, 0, ioS / this._h, 0, 0), null, null, null, true);
-        if (this.ioShown) {
-            this.ioShown.dispose();
+        if (kept) {
+            kept.shown.dispose();
         }
+        IoMr3Minimap.s_made = { "map": data.map, "key": ioCols, "ground": ground, "bmd": this._bmd, "terrain": this.ioTerrain, "marks": marks, "shown": shown };
+        this.ioShow(shown, ioS);
+    }
+
+    /**
+     * Inferno-only (22 December): what the last cells were made into, kept while the map is shut too: { map: the server's
+     * cells as they came, key: the size and the colours, ground, bmd, terrain, marks, shown }.
+     */
+    private static s_made: any = null;
+
+    /** The cells' picture put up (onData). */
+    private ioShow(shown: BitmapData, ioS: int): void {
         this.ioShown = shown;
         this._cells.bitmapData = shown;
         this._cells.smoothing = false;

@@ -63,7 +63,7 @@ function copyToTarget(assetsChanged: boolean): void {
     for (const name of readdirSync(join(target, rel))) {
       const r = rel ? `${rel}/${name}` : name;
       if (statSync(join(target, r)).isDirectory()) dropStale(r);
-      else if ((/\.(br|gz)$/.test(name) || r === "art.bin") && !existsSync(join(dist, r))) rmSync(join(target, r), { force: true });
+      else if ((/\.(br|gz)$/.test(name) || r === "art.bin" || r === "later.bin") && !existsSync(join(dist, r))) rmSync(join(target, r), { force: true });
     }
   };
   dropStale("");

@@ -1,7 +1,8 @@
 import { infernoOnlyConfig } from "../config/InfernoOnlyConfig.js";
 import { Status } from "../enums/StatusCodes.js";
-import { assetMapBody, assetMapVersion } from "../services/assetMap.js";
+import { assetMapPacked, assetMapVersion } from "../services/assetMap.js";
 import type { KoaController } from "../utils/KoaController.js";
+import { sendPacked } from "../utils/packedReply.js";
 
 /**
  * Inferno-only (23 October): GET /assetmap: each picture's version, from its content (services/assetMap.ts), for the
@@ -13,10 +14,9 @@ export const assetMap: KoaController = async (ctx) => {
     ctx.status = Status.NOT_FOUND;
     return;
   }
-  const body = assetMapBody();
+  const packed = assetMapPacked();
   const asked = String(ctx.query.v ?? "");
   ctx.set("Cache-Control", asked && asked === assetMapVersion() ? "public, max-age=31536000, immutable" : "no-cache, no-store, must-revalidate");
-  ctx.type = "application/json";
   ctx.status = Status.OK;
-  ctx.body = body;
+  await sendPacked(ctx, packed);
 };

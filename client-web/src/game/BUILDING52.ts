@@ -3,7 +3,7 @@ import { int } from "as3";
 import { Bitmap, BitmapData } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
-import { BEXPIRABLE, CREEPS, GLOBAL, SIGNS } from "@game";
+import { BEXPIRABLE, CREEPS, GLOBAL, SIGNS, SPRITES } from "@game";
 
 export class BUILDING52 extends BEXPIRABLE {
     static {
@@ -40,7 +40,7 @@ export class BUILDING52 extends BEXPIRABLE {
     }
 
     public override AnimFrame(param1: boolean = true): void {
-        this._animContainerBMD.copyPixels(this._animBMD, new Rectangle(24 * this._animTick, 0, 24, 30), new Point(0, 0));
+        SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, new Rectangle(24 * this._animTick, 0, 24, 30), new Point(0, 0));
         ++this._animTick;
         if (this._animTick == 22) {
             this._animTick = 0;

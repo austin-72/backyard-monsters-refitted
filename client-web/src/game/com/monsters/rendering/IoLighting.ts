@@ -239,6 +239,42 @@ export class IoLighting extends ASObject {
 
     private static _everyone: any = null;
 
+    /** (22 December) The clocks of the calendars' time zones: costly to make, cheap to ask. */
+    private static _clocks: any = {};
+
+    /** (22 December) Is it more than a day and a half outside a calendar's first and last points, whatever the time zone? */
+    private static farFromSeason(points: any[], nowMs: number, minutes: Function): boolean {
+        let first: number = NaN;
+        let last: number = NaN;
+        for (let p of points) {
+            let m: any = /^(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?$/.exec(String(p.at));
+            if (!m) {
+                continue;
+            }
+            let t: number = minutes(Number(m[1]), Number(m[2]), Number(m[3] || 0), Number(m[4] || 0));
+            if (first !== first) {
+                first = t;
+            } else {
+                while (t < last) {
+                    t += 365 * 1440;
+                }
+            }
+            last = t;
+        }
+        if (first !== first) {
+            return false;
+        }
+        let d: Date = new Date(nowMs);
+        let utc: number = minutes(d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCHours(), d.getUTCMinutes());
+        for (let year: int = -1; year <= 1; year++) {
+            let at: number = utc + year * 365 * 1440;
+            if (at >= first - 2160 && at <= last + 2160) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /**
      * The spooky yard on its calendar (the server's io_lighting.spooky): between its first point and its last, each a
      * day and time ("MM-DD HH:MM", every year) in its time zone, how many webs and how gloomy, straight from one point to
@@ -253,8 +289,15 @@ export class IoLighting extends ASObject {
         const DAYS: number[] = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334];
         let minutes = (mo: number, d: number, h: number, mi: number): number => ((DAYS[(mo - 1) % 12] + d - 1) * 24 + h) * 60 + mi;
         let now: number = 0;
+        // (22 December: days away from it in any time zone: no need to work out the hour in its own. Asking the browser for
+        // that took 20 ms on a fast computer, 100 on a phone, as the yard was first drawn and every minute after)
+        if (IoLighting.farFromSeason(cfg.points, nowMs, minutes)) {
+            return null;
+        }
         try {
-            let parts: any = new Intl.DateTimeFormat("en-US", { "timeZone": cfg.timeZone || "America/Chicago", "month": "numeric", "day": "numeric", "hour": "numeric", "minute": "numeric", "hour12": false }).formatToParts(new Date(nowMs));
+            let zone: string = cfg.timeZone || "America/Chicago";
+            let clock: any = IoLighting._clocks[zone] || (IoLighting._clocks[zone] = new Intl.DateTimeFormat("en-US", { "timeZone": zone, "month": "numeric", "day": "numeric", "hour": "numeric", "minute": "numeric", "hour12": false }));
+            let parts: any = clock.formatToParts(new Date(nowMs));
             let v: any = {};
             for (let p of parts) {
                 v[p.type] = Number(p.value);
@@ -542,6 +585,20 @@ export class IoLighting extends ASObject {
             if (!b || !b._rasterData || !b._mc || b.m_isCleared) {
                 return;
             }
+            // (22 December: nothing of it changed since a frame that changed nothing either: as it is. A yard has 450
+            // buildings, most of them walls, and working each one out again was a twelfth of a battle frame)
+            let was: any = lit && !spooky && !covered ? IoLighting._recs.get(b) : null;
+            if (was && was.still && now - was.footAt <= 2000 && IoLighting.stillAs(b, was, was.still, key, off, L)) {
+                was.seen = seen;
+                stats.shadows++;
+                if (was.moving) {
+                    stats.moving++;
+                }
+                if (was.shade) {
+                    stats.shades++;
+                }
+                return;
+            }
             let top: RasterData = b._rasterData[BFOUNDATION._RASTERDATA_TOP];
             // (no top: its first standing part (a fountain is all moving water))
             if (!top || top._cleared || !top._data) {
@@ -630,6 +687,7 @@ export class IoLighting extends ASObject {
                 let sig: number = IoLighting.partsSig(b, gx, gy);
                 let stillSig: number = IoLighting._stillSig;
                 let fresh: boolean = sig === rec.partsSig && key === rec.partsKey && rec.shadow && !rec.shadow._cleared;
+                let settled: boolean = fresh;
                 // (only its moving parts' pictures changed, its shadow made again not long ago: it waits its turn)
                 if (!fresh && rec.moving && stillSig === rec.stillSig && key === rec.partsKey && rec.shadow && !rec.shadow._cleared && now - (rec.shadowAt || 0) < IoLighting._movingMs) {
                     fresh = true;
@@ -760,6 +818,7 @@ export class IoLighting extends ASObject {
                     // (no shading to show (Strength or Shading 0): none drawn)
                     IoLighting.dropEntry(rec, "shade");
                 }
+                rec.still = settled && !spooky && !flatTop && !rec.shadowPending ? IoLighting.stillOf(b, rec, rec.still, key, off, L) : null;
             } else {
                 IoLighting.dropEntry(rec, "shadow");
                 IoLighting.dropEntry(rec, "shade");
@@ -868,6 +927,84 @@ export class IoLighting extends ASObject {
             IoLighting.stats[k] = stats[k];
         }
         IoLighting.stats.ms = +(performance.now() - t0).toFixed(2);
+    }
+
+    /** (22 December) What a building's shadow and shading were worked out from, and what they are (stillAs compares). */
+    private static stillOf(b: any, rec: any, k: any, key: string, off: Point, L: any): any {
+        k = k || { "e": [], "d": [], "v": [], "x": [], "y": [], "p": [], "on": [], "dep": [], "foot": [] };
+        k.key = key;
+        k.mx = b._mc.x;
+        k.my = b._mc.y;
+        k.ox = off.x;
+        k.oy = off.y;
+        k.shBk = L.shBk;
+        k.shadeK = L.shade;
+        let rd: any = b._rasterData;
+        k.n = rd.length;
+        for (let i: int = 0; i < rd.length; i++) {
+            let e: RasterData = rd[i];
+            if (!e || e._cleared || !e._pt) {
+                k.e[i] = null;
+                k.d[i] = null;
+                k.p[i] = null;
+                continue;
+            }
+            let d: any = e._data;
+            if (d && !d.$canvas) {
+                // (a clip: its picture is looked at apart)
+                return null;
+            }
+            k.e[i] = e;
+            k.d[i] = d;
+            k.v[i] = d ? d.$version : 0;
+            k.p[i] = e._pt;
+            k.x[i] = e._pt.x;
+            k.y[i] = e._pt.y;
+            k.on[i] = e._visible;
+            k.dep[i] = e._depth;
+            k.foot[i] = e._ioFoot;
+        }
+        k.shadow = rec.shadow;
+        k.shOn = rec.shadow._visible;
+        k.shA = rec.shadow._alpha;
+        k.shX = rec.shadowPt.x;
+        k.shY = rec.shadowPt.y;
+        k.shade = rec.shade || null;
+        if (rec.shade) {
+            k.sdOn = rec.shade._visible;
+            k.sdP = rec.shade._pt;
+            k.sdDep = rec.shade._depth;
+        }
+        return k;
+    }
+
+    private static stillAs(b: any, rec: any, k: any, key: string, off: Point, L: any): boolean {
+        let sh: RasterData = rec.shadow;
+        if (k.key !== key || k.mx !== b._mc.x || k.my !== b._mc.y || k.ox !== off.x || k.oy !== off.y || k.shBk !== L.shBk || k.shadeK !== L.shade || sh !== k.shadow || sh._cleared || sh._visible !== k.shOn || sh._alpha !== k.shA || rec.shadowPt.x !== k.shX || rec.shadowPt.y !== k.shY || rec.shadowPending) {
+            return false;
+        }
+        let sd: RasterData = rec.shade || null;
+        if (sd !== k.shade || (sd && (sd._cleared || sd._visible !== k.sdOn || sd._pt !== k.sdP || sd._depth !== k.sdDep))) {
+            return false;
+        }
+        let rd: any = b._rasterData;
+        if (rd.length !== k.n) {
+            return false;
+        }
+        for (let i: int = 0; i < k.n; i++) {
+            let e: RasterData = rd[i];
+            if (!e || e._cleared || !e._pt) {
+                if (k.e[i]) {
+                    return false;
+                }
+                continue;
+            }
+            let d: any = e._data;
+            if (e !== k.e[i] || d !== k.d[i] || (d && d.$version !== k.v[i]) || e._pt !== k.p[i] || e._pt.x !== k.x[i] || e._pt.y !== k.y[i] || e._visible !== k.on[i] || e._depth !== k.dep[i] || (e._ioFoot !== k.foot[i] && !(isNaN(e._ioFoot) && isNaN(k.foot[i])))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private static _ids: int = 0;

@@ -171,9 +171,10 @@ export class IoMr3Lava extends ASObject {
             for (let j: int = Math.max(0, cy - ry) | 0; j <= Math.min(gh - 1, cy + ry); j++) {
                 let dy: number = (y0 + j * G - m[1]) / SY;
                 let ey: number = wgt * Math.exp(-dy * dy);
-                let row: int = j * gw;
-                for (let i: int = i0; i <= i1; i++) {
-                    f[row + i] += ey * ex[i - i0];
+                let at: int = j * gw + i0;
+                let len: int = i1 - i0;
+                for (let k: int = 0; k <= len; k++) {
+                    f[at + k] += ey * ex[k];
                 }
             }
         };
@@ -199,24 +200,27 @@ export class IoMr3Lava extends ASObject {
 
     /** Marching squares: the closed outlines where f crosses `level` (grid units), the inside on their left. */
     private static marching(f: Float32Array, w: int, h: int, level: number): any[] {
+        // (22 December: an edge's key a number, not a text, and the corners looked up once a square: this was a third of a
+        // pool's outline. The same outlines, their points in the same order)
         let v = (i: int, j: int): number => (i < 0 || j < 0 || i >= w || j >= h ? 0 : f[j * w + i]);
         let lerp = (a: number, b: number): number => (level - a) / (b - a);
-        let next: Map<string, string> = new Map();
-        let pts: Map<string, any[]> = new Map();
-        let edgePt = (i: int, j: int, side: int): string => {
-            let key: string;
+        let next: Map<int, int> = new Map();
+        let pts: Map<int, any[]> = new Map();
+        let row: int = (w + 3) * 2;
+        let edgePt = (i: int, j: int, side: int): int => {
+            let key: int;
             let p: any[];
             if (side == 0) {
-                key = "h" + i + "," + j;
+                key = (j + 2) * row + (i + 2) * 2;
                 p = [i + lerp(v(i, j), v(i + 1, j)), j];
             } else if (side == 2) {
-                key = "h" + i + "," + (j + 1);
+                key = (j + 3) * row + (i + 2) * 2;
                 p = [i + lerp(v(i, j + 1), v(i + 1, j + 1)), j + 1];
             } else if (side == 3) {
-                key = "v" + i + "," + j;
+                key = (j + 2) * row + (i + 2) * 2 + 1;
                 p = [i, j + lerp(v(i, j), v(i, j + 1))];
             } else {
-                key = "v" + (i + 1) + "," + j;
+                key = (j + 2) * row + (i + 3) * 2 + 1;
                 p = [i + 1, j + lerp(v(i + 1, j), v(i + 1, j + 1))];
             }
             pts.set(key, p);
@@ -224,8 +228,17 @@ export class IoMr3Lava extends ASObject {
         };
         let table: any = { 1: [[3, 2]], 2: [[2, 1]], 3: [[3, 1]], 4: [[1, 0]], 5: [[3, 0], [1, 2]], 6: [[2, 0]], 7: [[3, 0]], 8: [[0, 3]], 9: [[0, 2]], 10: [[0, 1], [2, 3]], 11: [[0, 1]], 12: [[1, 3]], 13: [[1, 2]], 14: [[2, 3]] };
         for (let j: int = -1; j < h; j++) {
+            let l0: boolean = v(-1, j) > level;
+            let l1: boolean = v(-1, j + 1) > level;
             for (let i: int = -1; i < w; i++) {
-                let c: int = (v(i, j) > level ? 8 : 0) | (v(i + 1, j) > level ? 4 : 0) | (v(i + 1, j + 1) > level ? 2 : 0) | (v(i, j + 1) > level ? 1 : 0);
+                let r0: boolean = v(i + 1, j) > level;
+                let r1: boolean = v(i + 1, j + 1) > level;
+                let c: int = (l0 ? 8 : 0) | (r0 ? 4 : 0) | (r1 ? 2 : 0) | (l1 ? 1 : 0);
+                l0 = r0;
+                l1 = r1;
+                if (c == 0 || c == 15) {
+                    continue;
+                }
                 let segs: any[] = table[c];
                 if (!segs) {
                     continue;
@@ -236,13 +249,13 @@ export class IoMr3Lava extends ASObject {
             }
         }
         let rings: any[] = [];
-        let used: Set<string> = new Set();
+        let used: Set<int> = new Set();
         for (let start of next.keys()) {
             if (used.has(start)) {
                 continue;
             }
             let ring: any[] = [];
-            let k: string = start;
+            let k: int = start;
             while (k && !used.has(k)) {
                 used.add(k);
                 ring.push(pts.get(k));
@@ -297,11 +310,12 @@ export class IoMr3Lava extends ASObject {
 
     private static path(g: Graphics, rings: any[]): void {
         for (let r of rings) {
-            g.moveTo(r[0][0], r[0][1]);
-            for (let i: int = 1; i < r.length; i++) {
-                g.lineTo(r[i][0], r[i][1]);
+            let pts: number[] = [];
+            for (let i: int = 0; i < r.length; i++) {
+                pts.push(r[i][0], r[i][1]);
             }
-            g.lineTo(r[0][0], r[0][1]);
+            pts.push(r[0][0], r[0][1]);
+            g.ioPoly(pts);
         }
     }
 
@@ -325,9 +339,15 @@ export class IoMr3Lava extends ASObject {
         let fy: number = gy - y0;
         fx = fx * fx * (3 - 2 * fx);
         fy = fy * fy * (3 - 2 * fy);
-        let v = (i: number, j: number): number => (IoMr3Lava.hash(i * 7919 + 13, j * 104729 + 7) % 1000) / 1000;
-        let a: number = v(x0, y0) + (v(x0 + 1, y0) - v(x0, y0)) * fx;
-        let b: number = v(x0, y0 + 1) + (v(x0 + 1, y0 + 1) - v(x0, y0 + 1)) * fx;
+        // (22 December: each of the four corners asked for once, not twice for two of them)
+        let i0: number = x0 * 7919 + 13;
+        let i1: number = (x0 + 1) * 7919 + 13;
+        let j0: number = y0 * 104729 + 7;
+        let j1: number = (y0 + 1) * 104729 + 7;
+        let v00: number = (IoMr3Lava.hash(i0, j0) % 1000) / 1000;
+        let v01: number = (IoMr3Lava.hash(i0, j1) % 1000) / 1000;
+        let a: number = v00 + ((IoMr3Lava.hash(i1, j0) % 1000) / 1000 - v00) * fx;
+        let b: number = v01 + ((IoMr3Lava.hash(i1, j1) % 1000) / 1000 - v01) * fx;
         return a + (b - a) * fy;
     }
 
@@ -404,51 +424,74 @@ export class IoMr3Lava extends ASObject {
      * unit vector [x, y], y squashed by `sy`): one shape, so no seams.
      */
     private static band(g: Graphics, r: any[], run: any[], a: (i: int) => number, b: (i: int) => number, dir: (i: int) => any[], sy: number): void {
+        // (22 December: its points as one command (Graphics.ioPoly), not an object and a call a point: a third of a pool's
+        // drawing was making them and clearing them away)
+        let pts: number[] = IoMr3Lava.bandPts(r, run, a, b, dir, sy);
+        if (pts) {
+            g.ioPoly(pts);
+        }
+    }
+
+    /** band's outline: [x, y, x, y, ...], its first point again at its end; null for less than three. */
+    private static bandPts(r: any[], run: any[], a: (i: int) => number, b: (i: int) => number, dir: (i: int) => any[], sy: number): number[] {
         let n: int = r.length;
-        let pts: any[] = [];
+        let pts: number[] = [];
         for (let k: int = run[0]; k < run[1]; k++) {
             let i: int = k % n;
             let d: any[] = dir(i);
             let o: number = a(i);
-            pts.push([r[i][0] + d[0] * o, r[i][1] + d[1] * o * sy]);
+            pts.push(r[i][0] + d[0] * o, r[i][1] + d[1] * o * sy);
         }
         if (run[2]) {
-            pts.push(pts[0]);
+            pts.push(pts[0], pts[1]);
         }
         for (let k: int = run[1] - 1; k >= run[0]; k--) {
             let i: int = k % n;
             let d: any[] = dir(i);
             let o: number = b(i);
-            pts.push([r[i][0] + d[0] * o, r[i][1] + d[1] * o * sy]);
+            pts.push(r[i][0] + d[0] * o, r[i][1] + d[1] * o * sy);
         }
-        if (pts.length < 3) {
-            return;
+        if (pts.length < 6) {
+            return null;
         }
-        g.moveTo(pts[0][0], pts[0][1]);
-        for (let k: int = 1; k < pts.length; k++) {
-            g.lineTo(pts[k][0], pts[k][1]);
-        }
-        g.lineTo(pts[0][0], pts[0][1]);
+        pts.push(pts[0], pts[1]);
+        return pts;
     }
 
     /**
      * As band, straight down (the cliffs' faces), in pieces along which the shore runs one way across (so a piece
      * never folds over itself, which an even-odd fill would leave as a hole), each its own fill (`fill` starts it).
      */
-    private static drop(g: Graphics, r: any[], run: any[], a: (i: int) => number, b: (i: int) => number, fill: () => void): void {
+    private static drop(g: Graphics, r: any[], run: any[], a: (i: int) => number, b: (i: int) => number, ...fills: (() => void)[]): void {
+        // (22 December: several fills of the same pieces, one after the other (the rock's three washes), worked out once)
+        let pieces: number[][] = IoMr3Lava.dropPts(r, run, a, b);
+        for (let fill of fills) {
+            for (let pts of pieces) {
+                fill();
+                if (pts) {
+                    g.ioPoly(pts);
+                }
+                g.endFill();
+            }
+        }
+    }
+
+    private static readonly DOWN: any[] = [0, 1];
+
+    /** drop's pieces' outlines (bandPts). */
+    private static dropPts(r: any[], run: any[], a: (i: int) => number, b: (i: int) => number): number[][] {
+        let out: number[][] = [];
         let n: int = r.length;
         let from: int = run[0];
         let dir: number = 0;
-        let down = (i: int): any[] => [0, 1];
+        let down = (i: int): any[] => IoMr3Lava.DOWN;
         for (let k: int = run[0]; k < run[1]; k++) {
             let i: int = k % n;
             let j: int = (k + 1) % n;
             let dx: number = r[j][0] - r[i][0];
             let d: number = dx > 0.01 ? 1 : dx < -0.01 ? -1 : 0;
             if (d != 0 && dir != 0 && d != dir && k > from) {
-                fill();
-                IoMr3Lava.band(g, r, [from, k + 1, false], a, b, down, 1);
-                g.endFill();
+                out.push(IoMr3Lava.bandPts(r, [from, k + 1, false], a, b, down, 1));
                 from = k;
             }
             if (d != 0) {
@@ -456,10 +499,9 @@ export class IoMr3Lava extends ASObject {
             }
         }
         if (run[1] - from >= 2) {
-            fill();
-            IoMr3Lava.band(g, r, [from, run[1], false], a, b, down, 1);
-            g.endFill();
+            out.push(IoMr3Lava.bandPts(r, [from, run[1], false], a, b, down, 1));
         }
+        return out;
     }
 
     /**
@@ -653,8 +695,7 @@ export class IoMr3Lava extends ASObject {
                     } else {
                         pg.beginFill(0x6A2A1C, 1);
                     }
-                });
-                IoMr3Lava.drop(pg, r, run, (i: int): number => -0.5, (i: int): number => soil[i] + 0.5, (): void => { pg.beginFill(0x0C0604, 0.3); });
+                }, (): void => { pg.beginFill(0x0C0604, 0.3); });
                 // the rock: the ground's picture again in strata (each shifted, so its grain doesn't run on from the
                 // ground), washed grey-brown, darker down it
                 const STRATA: int = 4;
@@ -672,11 +713,11 @@ export class IoMr3Lava extends ASObject {
                         } else {
                             pg.beginFill(0x4A3A34, 1);
                         }
-                    });
+                    },
                     // basalt grey-brown over it, more of it lower down
                     // (the ground's own speckle, only dimmed lower down, a faint tint of rock over it: the same stuff, cut)
-                    IoMr3Lava.drop(pg, r, run, top, bot, (): void => { pg.beginFill(0x000000, [0.32, 0.4, 0.48, 0.56][q]); });
-                    IoMr3Lava.drop(pg, r, run, top, bot, (): void => { pg.beginFill([0x5A4038, 0x4A3028, 0x3A241E, 0x2A1A16][q], 0.18); });
+                    (): void => { pg.beginFill(0x000000, [0.32, 0.4, 0.48, 0.56][q]); },
+                    (): void => { pg.beginFill([0x5A4038, 0x4A3028, 0x3A241E, 0x2A1A16][q], 0.18); });
                 }
             }
             // turned from the light: shaded, in a few broad stretches (by how lit, in steps)
@@ -866,7 +907,24 @@ export class IoMr3Lava extends ASObject {
         return Boolean(layer && (layer as any).ioPending);
     }
 
-    public static update(layer: Sprite, view: Rectangle, ahead: int = 0): void {
+    /**
+     * (22 December) The map flying a long way (MapRoom3Window.NavigateToIndex): the tiles of where it is going made on the
+     * way, a step a call as those made ahead, not those of the ground rushing past (each new pool there stopped the
+     * flight for a tenth of a second and more on a phone, for a picture gone at the next frame).
+     */
+    public static arrive(layer: Sprite, view: Rectangle): void {
+        if (!layer) {
+            return;
+        }
+        (layer as any).ioPending = false;
+        (layer as any).ioSpan = null;
+        IoMr3Lava.update(layer, view, 1, true);
+    }
+
+    /** A pool of more cells than this is drawn over three calls: its outline, its drawing, its tile. */
+    private static readonly BIG_POOL: int = 150;
+
+    public static update(layer: Sprite, view: Rectangle, ahead: int = 0, flying: boolean = false): void {
         if (!layer || !view) {
             return;
         }
@@ -1006,6 +1064,27 @@ export class IoMr3Lava extends ASObject {
                         continue;
                     }
                 }
+                // (22 December: in the view too, for a large pool (up to 2,000 cells, a quarter of a second on a computer):
+                // a step a frame, the tile a frame or two later, its place still out of sight as a drag goes)
+                if (ahead <= 0) {
+                    let big: any = null;
+                    for (let c of inTile) {
+                        if (c.pool.c.length > IoMr3Lava.BIG_POOL && !drawn.has(c.key)) {
+                            big = c;
+                            break;
+                        }
+                    }
+                    if (big) {
+                        if (big.pool.r == null) {
+                            IoMr3Lava.rings(big.pool);
+                        } else {
+                            drawn.set(big.key, IoMr3Lava.draw(big.pool));
+                        }
+                        budget = 0;
+                        (layer as any).ioPending = true;
+                        continue;
+                    }
+                }
                 budget--;
                 let bmd: BitmapData = new BitmapData(Math.ceil(T * R), Math.ceil(T * R), true, 0);
                 for (let c of inTile) {
@@ -1047,7 +1126,8 @@ export class IoMr3Lava extends ASObject {
                 tiles.delete(key);
             }
         }
-        if (tiles.size > keep) {
+        // (22 December: not in a flight: what is still in sight is far from where it goes)
+        if (tiles.size > keep && !flying) {
             let out: any[] = [];
             for (let [key, bm] of tiles) {
                 if (!want.has(key)) {

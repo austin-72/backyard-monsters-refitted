@@ -23,6 +23,20 @@ const CELL_SAVE_FIELDS = [
   "save.attacks",
 ] as const;
 
+/** (22 December) The player's own yard, as playerCell reads a home's owner's (getCells' CELL_OWNER_FIELDS), and its world. */
+const OWN_SAVE_FIELDS = [
+  "save.basesaveid",
+  "save.baseid",
+  "save.worldid",
+  "save.points",
+  "save.basevalue",
+  "save.level",
+  "save.protected",
+  "save.damage",
+  "save.attackid",
+  "save.attacks",
+] as const;
+
 /**
  * Returns the initial cell data for Map Room v3 when player opens the map.
  *
@@ -42,7 +56,8 @@ const CELL_SAVE_FIELDS = [
  */
 export const initialPlayerCellData: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  // (22 December: only what the cells below (playerCell) and the home's making read of the player's yard, not all of it)
+  await postgres.em.populate(user, ["save"], { fields: OWN_SAVE_FIELDS });
 
   const { worldid } = user.save!;
   

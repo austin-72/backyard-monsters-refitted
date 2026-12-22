@@ -49,7 +49,7 @@ export interface PowerupActivation {
 }
 
 
-interface RunningPowerup {
+export interface RunningPowerup {
   id: AlliancePowerupType;
   endtime: number;
   /** Inferno-only (15 December): Blood Oath's war, Intel Network's target (services/alliance/war.ts runningExtras). */
@@ -428,7 +428,11 @@ export const runningPowerups = async (allianceId: User["alliance_id"]): Promise<
     { fields: ["powerup", "end_time"] }
   );
 
-  const out: RunningPowerup[] = rows.map((row) => ({ id: row.powerup, endtime: row.end_time }));
+  return withWarDetails(allianceId, rows.map((row) => ({ id: row.powerup, endtime: row.end_time })));
+};
+
+/** The running power-ups with what the war ones need shown (getAlliancePage reads the rows itself). */
+export const withWarDetails = async (allianceId: number, out: RunningPowerup[]): Promise<RunningPowerup[]> => {
   // (Inferno-only, 15 December: a war's rival and scores for the top bar's Blood Oath icon; whom Intel Network watches,
   // for the map)
   if (out.some((p) => p.id === AlliancePowerupType.BLOOD_OATH || p.id === AlliancePowerupType.INTEL_NETWORK)) {

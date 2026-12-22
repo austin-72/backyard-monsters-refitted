@@ -65,9 +65,12 @@ const buildTerrainMap = async (worldid: string): Promise<TerrainMap> => {
   const noise = generateNoise(worldid);
   const raw = Buffer.alloc(MapRoom2.WIDTH * MapRoom2.HEIGHT);
 
-  for (let x = 0; x < MapRoom2.WIDTH; x++)
+  for (let x = 0; x < MapRoom2.WIDTH; x++) {
     for (let y = 0; y < MapRoom2.HEIGHT; y++)
       raw[x * MapRoom2.HEIGHT + y] = getTerrainHeight(noise, x, y);
+    // (22 December: other requests let in; the whole map at once was a stall of 60 to 230 ms after each restart)
+    if (x % 32 === 31) await new Promise((resolve) => setImmediate(resolve));
+  }
 
   const brotli = await compressBrotli(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 11 } });
 

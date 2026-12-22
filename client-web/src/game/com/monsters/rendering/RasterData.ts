@@ -3,6 +3,7 @@ import { ASObject, Vector, int, uint } from "as3";
 import { Bitmap, BitmapData, IBitmapDrawable, MovieClip, Shape } from "flash/display";
 import { BitmapFilter } from "flash/filters";
 import { Point, Rectangle } from "flash/geom";
+import { Renderer } from "@game";
 
 // AS3 namespace renderer_friend: members declared in it are plain properties in TypeScript.
 
@@ -278,7 +279,7 @@ export class RasterData extends ASObject {
         if (shf) {
             Object(this)["_ioShF"] = null;
             try {
-                shf.bd.dispose();
+                Renderer.ioShadowDrop(shf);
             } catch (er) {
             }
         }

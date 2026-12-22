@@ -4,6 +4,7 @@ import path from "path";
 import { infernoOnlyConfig } from "../config/InfernoOnlyConfig.js";
 import { Status } from "../enums/StatusCodes.js";
 import type { KoaController } from "../utils/KoaController.js";
+import { packText, sendPacked, type PackedText } from "../utils/packedReply.js";
 
 /**
  * Inferno-only (4 October): the game's Changelog window (the top bar's Changelog button, IoChangelog.ts) reads
@@ -19,7 +20,7 @@ import type { KoaController } from "../utils/KoaController.js";
  */
 export const CHANGELOG_FILE = path.join("public", "docs", "changelog.json");
 
-let cached: { mtime: number; body: unknown } | null = null;
+let cached: { mtime: number; packed: PackedText } | null = null;
 
 interface Entry {
   date?: string;
@@ -74,14 +75,22 @@ export const changelog: KoaController = async (ctx) => {
   try {
     const mtime = statSync(CHANGELOG_FILE).mtimeMs;
     if (!cached || cached.mtime !== mtime) {
-      cached = { mtime, body: mergeDays(JSON.parse(readFileSync(CHANGELOG_FILE, "utf8"))) };
+      cached = { mtime, packed: packText(JSON.stringify({ error: 0, topics: CHANGELOG_TOPICS, ...(mergeDays(JSON.parse(readFileSync(CHANGELOG_FILE, "utf8"))) as object) })) };
     }
   } catch {
     ctx.status = Status.OK;
     ctx.body = { error: "The changelog isn't on the server yet." };
     return;
   }
-  ctx.set("Cache-Control", "no-store");
+  // (22 December: 100 KB compressed, asked for at every start of the game and the same until the list changes: kept by the
+  // browser, which asks whether it changed and is told "not modified")
+  ctx.set("Cache-Control", "no-cache");
+  ctx.set("ETag", `"cl-${Math.round(cached.mtime).toString(36)}-${CHANGELOG_TOPICS.length}"`);
+  ctx.vary("Accept-Encoding");
   ctx.status = Status.OK;
-  ctx.body = { error: 0, topics: CHANGELOG_TOPICS, ...(cached.body as object) };
+  if (ctx.fresh) {
+    ctx.status = Status.NOT_MODIFIED;
+    return;
+  }
+  await sendPacked(ctx, cached.packed);
 };

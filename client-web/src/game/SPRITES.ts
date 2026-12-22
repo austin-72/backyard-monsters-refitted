@@ -1,6 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { BitmapData } from "flash/display";
+import { Point, Rectangle } from "flash/geom";
 import { BASE, Decoy, GLOBAL, ImageCache, IoDave, Jars, ResurrectProjectile, STORE, SpriteData, SpurtzCannon, print, IoGlowCache } from "@game";
 
 export class SPRITES extends ASObject {
@@ -549,6 +550,42 @@ export class SPRITES extends ASObject {
         } else {
             held["$ioGfOver"] = null;
         }
+    }
+
+    /**
+     * Inferno-only (22 December, battles on phones): a building's animation frame copied from its sheet onto its own
+     * picture, as copyPixels(sheet, rect, at). The same frame again isn't copied again (a tower standing still counted as
+     * changed every step), and the picture says where in the sheet it came from, as a monster's does (GetFrame): the
+     * graphics card draws it straight from the sheet (Renderer.ioGlEntry). Each tower's picture was sent to the card
+     * again every time it moved a frame: fifteen of a battle frame's twenty-five.
+     */
+    public static ioAnimFrame(bmd: BitmapData, sheet: BitmapData, rect: Rectangle, at: Point): void {
+        if (!GLOBAL.INFERNO_ONLY || !SPRITES.ioSameFrame || !("$version" in bmd)) {
+            bmd.copyPixels(sheet, rect, at);
+            return;
+        }
+        let held: any = Object(bmd);
+        let ver: number = Object(sheet)["$version"];
+        let r: number[] = held["$ioGfR"];
+        if (r && held["$ioGfKey"] === "anim" && held["$ioGfVer"] === held["$version"] && held["$ioGfImg"] === sheet && held["$ioGfImgVer"] === ver && r[0] === rect.x && r[1] === rect.y && r[2] === rect.width && r[3] === rect.height && r[4] === at.x && r[5] === at.y) {
+            return;
+        }
+        bmd.copyPixels(sheet, rect, at);
+        // (all of the picture, from inside the sheet, or it still shows some of the frame before: a tower turned past its
+        // sheet's last frame keeps the last it had. Then the picture is what's drawn, not the sheet)
+        let w: number = Object(bmd)["$w"];
+        let h: number = Object(bmd)["$h"];
+        if (at.x !== 0 || at.y !== 0 || rect.width !== w || rect.height !== h || rect.x < 0 || rect.y < 0 || rect.x !== Math.round(rect.x) || rect.y !== Math.round(rect.y) || rect.x + w > Object(sheet)["$w"] || rect.y + h > Object(sheet)["$h"]) {
+            held["$ioGfKey"] = null;
+            return;
+        }
+        held["$ioGfKey"] = "anim";
+        held["$ioGfVer"] = held["$version"];
+        held["$ioGfImg"] = sheet;
+        held["$ioGfImgVer"] = ver;
+        held["$ioGfOver"] = null;
+        held["$ioGfSd"] = null;
+        held["$ioGfR"] = [rect.x, rect.y, rect.width, rect.height, at.x, at.y];
     }
 
     public static GetFrame(param1: BitmapData, param2: SpriteData, param3: int, param4: int = 0): void {

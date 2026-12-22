@@ -987,7 +987,7 @@ export class MapRoom3WindowHUD extends Sprite {
         }
         // (the low-detail map follows the minimap's data, and your places and bookmarks)
         if (MapRoom3.mapRoom3Window && MapRoom3.mapRoom3Window.ioLod && this.ioFrames % 30 == 7) {
-            MapRoom3.mapRoom3Window.ioLod.redraw();
+            MapRoom3.mapRoom3Window.ioLod.ioRefresh();
         }
         // (16 December, the critics': Targets is a list taken when it opened; as the map's cells load it grows)
         if (this.ioTargets && this.ioFrames % 90 == 45 && this.ioTargets.open) {

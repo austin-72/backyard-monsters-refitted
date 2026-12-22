@@ -2,6 +2,7 @@ import { randomInt } from "crypto";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { postgres } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
+import type { OwnerFacts } from "../user/playerFacts.js";
 
 /**
  * Inferno-only (13 November, the user's): the Devil's Contract. The contracts and their numbers are
@@ -147,9 +148,9 @@ export const devilOf = async (userid: number, em: Em = postgres.em): Promise<Dev
 };
 
 /** The effects of a player's contracts in force now (empty when the Devil's Contract is off). */
-export const devilEffects = async (userid: number): Promise<Record<string, any>> => {
+export const devilEffects = async (userid: number, facts?: OwnerFacts | null): Promise<Record<string, any>> => {
   if (!devilEnabled() || !userid) return {};
-  return effectsOf(await devilOf(userid));
+  return effectsOf(facts?.userid === userid ? parseDevil(facts.io_devil) : await devilOf(userid));
 };
 
 /** Runs fn on the player's state with their row locked, writing back what it leaves. */
@@ -166,8 +167,12 @@ const withDevil = async <T>(userid: number, fn: (state: DevilState, now: number)
   });
 
 /** The state for the game, with an offer made first if one is due (the player's main yard, or the game asking). */
-export const devilState = async (userid: number) => {
+export const devilState = async (userid: number, facts?: OwnerFacts | null) => {
   if (!devilEnabled()) return null;
+  // (22 December: the player's row was locked and written back as it was with every load of their yard: only when an
+  // offer is due now)
+  const seen = facts?.userid === userid ? parseDevil(facts.io_devil) : await devilOf(userid);
+  if (!offerDue(seen, getCurrentDateTime())) return devilView(seen);
   const { state } = await withDevil(userid, (s, now) => {
     if (offerDue(s, now)) {
       const ids = pick(offerable(s, now));

@@ -12,7 +12,7 @@ export type TribeOutpostCellFields = "*" | "save.damage" | "save.destroyed";
 
 type Cell = Loaded<WorldMapCell, "save", TribeOutpostCellFields>;
 
-export const tribeOutpostCell = async (cell: Cell, worldId: string): Promise<CellData> => {
+export const tribeOutpostCell = (cell: Pick<Cell, "x" | "y" | "base_type"> & { save?: { damage: number; destroyed: number } | null }, worldId: string): CellData => {
   const [cellX, cellY] = [cell.x, cell.y];
 
   // (Inferno-only, 17 December: now and then Moloch's, at Moloch's level: mr3CellTribe)

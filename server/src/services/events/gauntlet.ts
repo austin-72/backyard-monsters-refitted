@@ -12,6 +12,7 @@ import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { updateResources } from "../base/updateResources.js";
 import { logger } from "../../utils/logger.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 import { questBest } from "../quests/questProgress.js";
 import { raiseTrophies, readTrophies } from "./trophies.js";
 
@@ -293,8 +294,8 @@ const parseState = (raw: unknown): GauntletState | null => {
 const freshState = (month: string): GauntletState => ({ month, stages: {}, last: null, fight: null });
 
 /** The player's progress as stored (no lock: for showing only). This month's, or a fresh one. */
-export const readState = async (userid: number, month = monthKey(), test = false): Promise<GauntletState> => {
-  const rows = await sqlAll<{ gauntlet: unknown }>(postgres.em, `SELECT gauntlet FROM bym."user" WHERE userid = ?`, [userid]);
+export const readState = async (userid: number, month = monthKey(), test = false, facts?: PlayerFacts | null): Promise<GauntletState> => {
+  const rows = facts ? [{ gauntlet: facts.gauntlet }] : await sqlAll<{ gauntlet: unknown }>(postgres.em, `SELECT gauntlet FROM bym."user" WHERE userid = ?`, [userid]);
   const root = parseState(rows[0]?.gauntlet);
   const stored = test ? parseState(root?.test) : root;
   return stored && stored.month === month ? stored : freshState(month);

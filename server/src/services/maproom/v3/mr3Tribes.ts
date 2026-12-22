@@ -134,8 +134,21 @@ export const mr3Territory = (x: number, y: number): number => {
   return tribe;
 };
 
+/** (22 December) Each place's tribe, worked out once (it never changes; some twelve noises a cell, a hundred cells a view). */
+const cellTribes = new Map<number, Mr3CellTribe>();
+
 /** The tribe a Map Room 3 place (x, y) is (Moloch only in Inferno-only mode). */
 export const mr3CellTribe = (x: number, y: number): Mr3CellTribe => {
+  const key = cellKey(x, y);
+  let tribe = cellTribes.get(key);
+  if (!tribe) {
+    tribe = Object.freeze(workOutCellTribe(x, y));
+    cellTribes.set(key, tribe);
+  }
+  return tribe;
+};
+
+const workOutCellTribe = (x: number, y: number): Mr3CellTribe => {
   // (Inferno-only, 17 December, the user's "Didnt work, majority of defenders are not owned by the outpost owner": a
   // defender is of the tribe of the place it stands round, not one of its own from where it stands)
   const own = getGeneratedCells().get(cellKey(x, y));

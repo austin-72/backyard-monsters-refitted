@@ -3,7 +3,7 @@ import { int } from "as3";
 import { BitmapData, MovieClip } from "flash/display";
 import { Event } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
-import { ATTACK, BASE, BTOWER, CStatusEffect, FIREBALL, FIREBALLS, FlameEffect, GLOBAL, IAttackable, KEYS, MonsterBase, SOUNDS, Targeting } from "@game";
+import { ATTACK, BASE, BTOWER, CStatusEffect, FIREBALL, FIREBALLS, FlameEffect, GLOBAL, IAttackable, KEYS, MonsterBase, SOUNDS, Targeting, SPRITES } from "@game";
 
 export class INFERNO_MAGMA_TOWER extends BTOWER {
     static {
@@ -40,7 +40,7 @@ export class INFERNO_MAGMA_TOWER extends BTOWER {
     public override AnimFrame(param1: boolean = true): void {
         if (this._animLoaded && GLOBAL._render) {
             this._animRect.x = this._animRect.width * this._animTick;
-            this._animContainerBMD.copyPixels(this._animBMD, this._animRect, this._nullPoint);
+            SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, this._animRect, this._nullPoint);
         }
         super.AnimFrame(false);
     }

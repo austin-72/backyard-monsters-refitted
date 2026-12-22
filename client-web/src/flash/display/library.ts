@@ -14,6 +14,7 @@ import { Event, anyCaptureListeners } from "../events";
 import { TextField, StaticText, fontById } from "../text";
 import { DropShadowFilter, GlowFilter, BlurFilter, BevelFilter, ColorMatrixFilter, ConvolutionFilter } from "../filters";
 import { cssColor, unimplemented, context2d } from "../_internal";
+import { fullPath } from "../_paths";
 
 type Def = any;
 let chars: Record<number, Def> = {};
@@ -29,12 +30,13 @@ export function packedBlob(bytes: Uint8Array, path: string): Blob {
 
 /**
  * Loads library.json and its bitmaps. Must finish before game code runs. The bitmaps come out of the art pack
- * when there is one (src/player/preload.ts), else one request each; library.json from `get` when given (the
- * loader page may have asked for it already).
+ * when there is one (src/player/preload.ts), else one request each; library.json's data as `given` (the loader page
+ * asked for it already). (22 December) `unpacked`: pictures a background thread has made ready (public/art-worker.js),
+ * by path, the ones with a separate transparency put together already.
  */
 export async function loadLibrary(base: string, versioned: (url: string) => string = (u) => u,
-  pack: Map<string, Uint8Array> | null = null, get: ((path: string) => Promise<Response>) | null = null): Promise<void> {
-  const lib = await (await (get ? get("swf/library.json") : fetch(versioned(`${base}swf/library.json`)))).json();
+  pack: Map<string, Uint8Array> | null = null, given: any = null, unpacked: Map<string, ImageBitmap> | null = null): Promise<void> {
+  const lib = given ?? await (await fetch(versioned(`${base}swf/library.json`))).json();
   chars = lib.chars;
   for (const [name, id] of Object.entries(lib.symbols as Record<string, number>)) { symbolIds.set(name, id); symbolOfId.set(id, name); }
   const load = async (file: string) => {
@@ -43,7 +45,7 @@ export async function loadLibrary(base: string, versioned: (url: string) => stri
   };
   const watchdog = setInterval(abortIfStalled, 5000);
   try {
-    await loadBitmaps(load);
+    await loadBitmaps(load, unpacked);
   } finally {
     clearInterval(watchdog);
   }
@@ -88,8 +90,10 @@ async function fetchStalled(url: string): Promise<Blob> {
   }
 }
 
-async function loadBitmaps(load: (file: string) => Promise<ImageBitmap>): Promise<void> {
+async function loadBitmaps(load: (file: string) => Promise<ImageBitmap>, unpacked: Map<string, ImageBitmap> | null): Promise<void> {
   await Promise.all(Object.entries(chars).filter(([, d]) => d.type === "bitmap").map(async ([id, d]) => {
+    const ready = unpacked?.get(`swf/${d.file}`);
+    if (ready) { libraryImages.set(+id, ready); return; }
     const img = await load(d.file);
     if (!d.alpha) { libraryImages.set(+id, img); return; }
     // DefineBitsJPEG3: colour from the JPEG, alpha from a separate plane (colour is premultiplied)
@@ -376,18 +380,25 @@ interface ShapeCache { fills: Path2D[]; lines: Path2D[]; }
 const shapeCache = new WeakMap<object, ShapeCache>();
 function paths(def: Def): ShapeCache {
   let c = shapeCache.get(def);
-  if (!c) shapeCache.set(def, (c = { fills: def.fills.map((f: any) => new Path2D(f.d)), lines: def.lines.map((l: any) => new Path2D(l.d)) }));
+  if (!c) shapeCache.set(def, (c = { fills: def.fills.map((f: any) => new Path2D(fullPath(f.d, 20))), lines: def.lines.map((l: any) => new Path2D(fullPath(l.d, 20))) }));
   return c;
 }
 
 function fillStyleFor(ctx: CanvasRenderingContext2D, f: any, alpha: number): string | CanvasGradient | CanvasPattern | null {
   if (f.t === "s") return cssColor(f.c, f.a * alpha);
+  // (22 December: a gradient kept on its fill, at the opacity it was last drawn at: any canvas can use it. Every drop, spark
+  // and giblet of a battle made its own again each frame)
+  if (f.t !== "b") {
+    if (f.$grad && f.$gradA === alpha) return f.$grad;
+  }
   if (f.t === "b") {
     const img = libraryImages.get(f.id);
     return img ? ctx.createPattern(img as any, f.repeat ? "repeat" : "no-repeat") : null;
   }
   const g = f.t === "l" ? ctx.createLinearGradient(-819.2, 0, 819.2, 0) : ctx.createRadialGradient((f.focal ?? 0) * 819.2, 0, 0, 0, 0, 819.2);
   for (const [ratio, c, a] of f.stops) g.addColorStop(Math.min(1, Math.max(0, ratio / 255)), cssColor(c, a * alpha));
+  f.$grad = g;
+  f.$gradA = alpha;
   return g;
 }
 
@@ -458,6 +469,10 @@ shapeHooks.bounds = (def, strokes) => {
   return new Rectangle(b[0], b[1], b[2] - b[0], b[3] - b[1]);
 };
 shapeHooks.hit = (def, x, y) => {
+  // (22 December: well outside its box: missed, without asking the canvas, as Graphics.$hitTest: every tap in the planner
+  // asked it some thirty times over of each part of 440 tiles)
+  const b = def.b;
+  if (b && !(x >= b[0] - 2 && y >= b[1] - 2 && x <= b[2] + 2 && y <= b[3] + 2)) return false;
   hitCtx ??= context2d(document.createElement("canvas"));
   const p = paths(def);
   const rule: CanvasFillRule = def.nonzero ? "nonzero" : "evenodd";
@@ -498,7 +513,7 @@ shapeHooks.drawScale9 = (ctx, o, m, alpha) => {
     if (ch instanceof Shape && ch.$shapeDef) {
       const def = ch.$shapeDef;
       const tx = (x: number, y: number): [number, number] => [mapX(cm[0] * x + cm[2] * y + cm[4]), mapY(cm[1] * x + cm[3] * y + cm[5])];
-      const p: ShapeCache = { fills: def.fills.map((f: any) => transformPath(f.d, tx)), lines: def.lines.map((l: any) => transformPath(l.d, tx)) };
+      const p: ShapeCache = { fills: def.fills.map((f: any) => transformPath(fullPath(f.d, 20), tx)), lines: def.lines.map((l: any) => transformPath(fullPath(l.d, 20), tx)) };
       drawShape(ctx, def, base, alpha * ch.$alpha, p);
     } else {
       // As in Flash, only the container's own shapes are 9-sliced; child objects (text fields, clips,

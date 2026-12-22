@@ -4,6 +4,7 @@ import { Bitmap, BitmapData, DisplayObject, IBitmapDrawable, MovieClip, Sprite, 
 import { Event, KeyboardEvent, MouseEvent } from "flash/events";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
+import { artMissing, artWanted } from "flash/_lateArt";
 import { BFOUNDATION, BYMConfig, CREEPS, Cubic, GLOBAL, GRID, IoGroundFx, IoPinchZoom, IoTilt, IoYardPick, KeyboardInputHandler, LOGGER, Linear, MAPBG, MagmaPuddle, MonsterBase, PLANNER, RasterData, Renderer, Targeting, TweenLite, UI2, IoFreezeWatch } from "@game";
 
 export class MAP extends ASObject {
@@ -337,6 +338,18 @@ export class MAP extends ASObject {
         // (Inferno-only, 27 November: the freeze recorder's steps: IoFreezeWatch)
         IoFreezeWatch.mark("ground: " + param1);
         MAP.s_texture = param1;
+        // (22 December: a ground whose pictures aren't in yet (flash/_lateArt.ts; one picked in the grounds' window) is laid
+        // when they are; what is there stays till then. A yard being loaded has waited for them already: MAPBG.ioPrefetch)
+        let art: any[] = MAPBG.ioGroundArt(param1);
+        if (artMissing(art).length > 0) {
+            let laidOn: BitmapData = MAP._EFFECTSBMP;
+            artWanted(art, 60000, (): void => {
+                if (MAP.s_texture == param1 && laidOn && MAP._EFFECTSBMP === laidOn && !(laidOn as any).$disposed) {
+                    MAP.swapBG(param1);
+                }
+            });
+            return;
+        }
         if (!BYMConfig.instance.RENDERER_ON) {
             while (MAP._BGTILES.numChildren) {
                 MAP._BGTILES.removeChildAt(0);

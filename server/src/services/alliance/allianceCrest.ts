@@ -40,6 +40,10 @@ export const allianceBannerOf = async (allianceId: number): Promise<{ image: num
   return { image: Number(r.image) || 1, crest: r.crest ?? null };
 };
 
+/** (22 December) The same, of a yard's owner read already (services/user/playerFacts.ts). */
+export const bannerOf = (owner: { alliance: number | null; image: number | null; crest: string | null }) =>
+  owner.alliance ? { image: Number(owner.image) || 1, crest: owner.crest ?? null } : null;
+
 /** The column, made if missing (migration 20261102_AllianceCrest does the same; a production server runs those by hand). */
 export const ensureAllianceCrest = async (): Promise<void> => {
   await postgres.em.getConnection().execute(`ALTER TABLE bym.alliance ADD COLUMN IF NOT EXISTS crest varchar(32) NULL`);

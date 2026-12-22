@@ -78,6 +78,16 @@ const bloomOfWeek = (ms: number): [number, number] => {
  * game only needs the last two days or so (10 warts at most: 48 hours' growth), and the next for its banner.
  */
 export const bloomWindows = (nowMs = Date.now()): [number, number][] => {
+  // (22 December: the same all through an hour (a day begins on one, in Chicago too), and asked for by every load and
+  // half-minute poll of every player: worked out once an hour)
+  const hour = Math.floor(nowMs / 3_600_000);
+  if (windowsKept?.hour !== hour) windowsKept = { hour, windows: workOutWindows(nowMs) };
+  return windowsKept.windows.map(([start, end]) => [start, end]);
+};
+
+let windowsKept: { hour: number; windows: [number, number][] } | null = null;
+
+const workOutWindows = (nowMs: number): [number, number][] => {
   const seen = new Set<number>();
   const out: [number, number][] = [];
   for (const offset of [-7, 0, 7]) {

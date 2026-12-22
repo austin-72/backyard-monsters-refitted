@@ -1,6 +1,7 @@
 import path from "path";
 import { existsSync, readFileSync } from "fs";
 
+import "./database/quickReferences.js";
 import { defineConfig } from "@mikro-orm/postgresql";
 import { Migrator } from "@mikro-orm/migrations";
 import { Save } from "./database/models/save.model.js";
@@ -90,7 +91,9 @@ export default defineConfig({
   user: process.env.DB_USER,
   password: process.env.DB_PASSWORD,
   // (20: 10 was easily taken by a few slow requests at once; DB_POOL_MAX to change it)
-  pool: { min: 2, max: Number(process.env.DB_POOL_MAX) || 20 },
+  // (22 December: 5 kept open, the rest a minute after their last use, not 2 and 10 seconds: opening one costs the
+  // database 11 to 17 ms and its first query some more, several times a minute; one kept open holds some 4 MB)
+  pool: { min: 5, max: Number(process.env.DB_POOL_MAX) || 20, idleTimeoutMillis: 60_000 },
   // (9 October, bug reports 84 and 85: requests that hung for over 100 seconds, which the proxy answered with HTTP
   // 524.) A request now gives up, with an error the server records, rather than wait for ever: 30 seconds for a
   // connection when all of the pool's are in use, 30 seconds for a row another transaction has locked; and a

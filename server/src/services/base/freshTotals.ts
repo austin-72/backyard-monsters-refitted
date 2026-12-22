@@ -32,6 +32,8 @@ const num = (v: unknown) => {
   return Number.isFinite(n) ? n : 0;
 };
 
+const jsonText = (v: unknown) => (v === null || v === undefined ? v : JSON.stringify(v));
+
 /** The totals as they are now. */
 export const totalsOf = (save: Save): Totals => ({
   credits: num(save.credits),
@@ -44,7 +46,43 @@ const BEFORE = new WeakMap<object, Totals>();
 
 /** Notes the totals the request starts from: call it as soon as a save is loaded, before anything changes them. */
 export const trackTotals = (...saves: (Save | null | undefined)[]) => {
-  for (const s of saves) if (s && !BEFORE.has(s)) BEFORE.set(s, totalsOf(s));
+  for (const s of saves) if (s && !BEFORE.has(s)) {
+    BEFORE.set(s, totalsOf(s));
+    LOADED.set(s, { ...(s as unknown as Record<string, unknown>) });
+  }
+};
+
+/** (22 December) Each tracked save's values as the request found them (the objects themselves). */
+const LOADED = new WeakMap<object, Record<string, unknown>>();
+
+/** The same content, whatever the order of its keys (as a jsonb column has none). */
+const sameContent = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object" || Array.isArray(a) !== Array.isArray(b)) return false;
+  const keys = Object.keys(a);
+  if (keys.length !== Object.keys(b).length) return false;
+  for (const k of keys) {
+    if (!Object.hasOwn(b, k) || !sameContent((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k])) return false;
+  }
+  return true;
+};
+
+/**
+ * (22 December) MikroORM compares a JSON column by its text, and the game writes its keys in another order than the
+ * database keeps them: every save wrote the whole yard again (and its monsters, quests, stats...), changed or not. A
+ * value the save put there with the very content of the one loaded is that one again, so only a change is written.
+ */
+const keepUnchanged = (save: Save) => {
+  const loaded = LOADED.get(save);
+  if (!loaded) return;
+  const now = save as unknown as Record<string, unknown>;
+  for (const [key, was] of Object.entries(loaded)) {
+    const v = now[key];
+    if (v === was || !v || !was || typeof v !== "object" || typeof was !== "object") continue;
+    // (plain values only: not a map cell or a date)
+    const proto = Object.getPrototypeOf(v);
+    if ((proto === Object.prototype || proto === Array.prototype) && sameContent(v, was)) now[key] = was;
+  }
 };
 
 /**
@@ -87,6 +125,7 @@ const rebase = (mine: unknown, before: Record<string, unknown>, now: unknown): R
 export const flushWithFreshTotals = async (em: EntityManager, saves: (Save | null | undefined)[]) => {
   const live = [...new Set(saves.filter((s): s is Save => Boolean(s && s.basesaveid && BEFORE.has(s))))];
   if (!live.length) return em.flush();
+  for (const save of live) keepUnchanged(save);
   // (21 December: the rows locked in one order, the lowest first: two players raiding each other each locked their own
   // yard first and then the other's, waited for each other, and Postgres stopped one ("deadlock detected"): its save a
   // 500, the attack's game stopped)
@@ -131,8 +170,9 @@ export const flushWithFreshTotals = async (em: EntityManager, saves: (Save | nul
       const loaded = helper(save as object).__originalEntityData as Record<string, unknown> | undefined;
       if (loaded) {
         if ("credits" in loaded) loaded.credits = num(now.credits);
-        if ("resources" in loaded) loaded.resources = now.resources;
-        if ("iresources" in loaded) loaded.iresources = now.iresources;
+        // (22 December: as text, as MikroORM keeps what it loaded: an object never equalled it, and both were always written)
+        if ("resources" in loaded) loaded.resources = jsonText(now.resources);
+        if ("iresources" in loaded) loaded.iresources = jsonText(now.iresources);
       }
     }
     await em.flush();

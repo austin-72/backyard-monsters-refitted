@@ -31,13 +31,24 @@ import { BaseType } from "../../../enums/Base.js";
 import { getCurrentDateTime } from "../../../utils/getCurrentDateTime.js";
 
 /**
+ * (22 December: most of these requests' server time was the player's whole yard, every building of it, read and unpacked
+ * for its world's id) The player's own yard with only what the request reads: its world, its base id and `fields`. For
+ * reading only: nothing else of `user.save` is there. A request that changes the yard loads it whole.
+ */
+const ownYard = (user: User, ...fields: (keyof Save)[]) =>
+  postgres.em.populate(user, ["save"], { fields: ["basesaveid", "baseid", "worldid", ...fields].map((f) => `save.${String(f)}`) as never });
+
+/** What the player's cells (userCell) read of their yards, for an attack's army. */
+const ARMY_FIELDS = ["*", "save.basesaveid", "save.locked", "save.empirevalue", "save.flinger", "save.catapult", "save.protected", "save.resources", "save.monsters", "save.damage", "save.attackid", "save.attacks"] as const;
+
+/**
  * Inferno-only Map Room 3 (services/maproom/v3/ioMr3.ts): what the game needs before it draws the map, in place of the
  * original's map header (bm/getnewmap, which answered only for players who had moved to Map Room 3): the map's size,
  * the home (made now if this is the first time), how long before it may move, and whether it is open to everyone.
  */
 export const ioMr3Header: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user);
   if (!user.save) throw mr3Refusal("No main yard.");
   const home = await mr3Home(user, user.save);
   ctx.status = Status.OK;
@@ -74,7 +85,7 @@ const PriceSchema = z.object({ x: z.coerce.number().int().min(0).max(1000), y: z
 export const ioMr3PriceCtl: KoaController = async (ctx) => {
   const { x, y } = PriceSchema.parse(ctx.request.body);
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user, "resources");
   if (!user.save) throw mr3Refusal("No main yard.");
   const price = await mr3AttackPrice(user, user.save, x, y);
   ctx.status = Status.OK;
@@ -91,7 +102,7 @@ export const ioMr3PriceCtl: KoaController = async (ctx) => {
 export const ioMr3PlanCtl: KoaController = async (ctx) => {
   const { x, y } = PriceSchema.parse(ctx.request.body);
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user, "resources", "academy", "monsters");
   if (!user.save) throw mr3Refusal("No main yard.");
   const plan = await mr3AttackPlan(user, user.save, x, y);
   ctx.status = Status.OK;
@@ -125,7 +136,7 @@ export const ioMr3CanAttackCtl: KoaController = async (ctx) => {
     return;
   }
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user, "protected", "monsters");
   const now = getCurrentDateTime();
   const prot = Number(user.save?.protected) > now ? 1 : 0;
   const refuse = (message: string) => {
@@ -209,7 +220,7 @@ export const mr3MinimapForget = (): void => ioMinimapHeld.clear();
 
 export const ioMr3MinimapCtl: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user);
   if (!user.save) throw mr3Refusal("No main yard.");
   const W = MapRoom3.WIDTH;
   const H = MapRoom3.HEIGHT;
@@ -297,7 +308,7 @@ const FindSchema = z.object({ q: z.string().max(40).optional().default(""), alli
 export const ioMr3FindCtl: KoaController = async (ctx) => {
   const { q, alliance } = FindSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user);
   if (!user.save) throw mr3Refusal("No main yard.");
   const needle = q.trim().toLowerCase();
   if (!alliance && needle.length < 2) {
@@ -349,13 +360,13 @@ export const ioMr3FindCtl: KoaController = async (ctx) => {
  */
 export const ioMr3ArmyCtl: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user, "academy", "points", "basevalue");
   const worldid = user.save?.worldid;
   const cell = worldid
     ? await postgres.em.findOne(
         WorldMapCell,
         { uid: user.userid, base_type: MapRoomCell.HOMECELL, world: worldid, map_version: MapRoomVersion.V2 },
-        { populate: ["save"] }
+        { populate: ["save"], fields: ARMY_FIELDS }
       )
     : null;
   let home: Record<string, unknown> | null = null;
@@ -382,7 +393,7 @@ export const ioMr3ArmyCtl: KoaController = async (ctx) => {
     // (21 December, suggestion #227: their incubators' queues hatched up to now first, as if each had been opened)
     await mr3HatchStrongholds(user.userid, user.save?.academy as Record<string, any>, [...inReach, ...extra].map((h) => String(h.baseid)));
     for (const h of [...inReach, ...extra].sort((a, b) => a.d - b.d)) {
-      const c = await postgres.em.findOne(WorldMapCell, { baseid: h.baseid, uid: user.userid, map_version: MapRoomVersion.V3 }, { populate: ["save"] });
+      const c = await postgres.em.findOne(WorldMapCell, { baseid: h.baseid, uid: user.userid, map_version: MapRoomVersion.V3 }, { populate: ["save"], fields: ARMY_FIELDS });
       if (!c) continue;
       const data = await userCell(ctx, c as never, new Map());
       if (data) yards.push({ ...data, x: c.x, y: c.y, d: h.d });
@@ -412,7 +423,7 @@ const ART_TTL_MS = 10 * 60 * 1000;
 export const ioMr3ArtCtl: KoaController = async (ctx) => {
   const { x, y } = ArtSchema.parse({ ...(ctx.request.query as object), ...((ctx.request.body as object) ?? {}) });
   const user: User = ctx.authUser;
-  await postgres.em.populate(user, ["save"]);
+  await ownYard(user);
   const worldid = user.save?.worldid;
   if (!worldid) throw mr3Refusal("No main yard.");
   const baseid = generateBaseId(worldid, x, y, MapRoomVersion.V3);

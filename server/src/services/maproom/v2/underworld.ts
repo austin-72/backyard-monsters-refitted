@@ -93,6 +93,24 @@ const portalCache = new Map<string, Portal[]>();
 export const portalsFor = (worldid: string): Portal[] => {
   const cached = portalCache.get(worldid);
   if (cached) return cached;
+  const steps = findPortals(worldid);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+};
+
+/**
+ * (22 December) The same ahead of the first ask, other requests let in between its steps (at once it holds everyone up
+ * for a quarter of a second): for the world maps made after a start (worldSnapshot). `heights`: the world's terrain,
+ * terrainMap's (a byte a cell, x * height + y), not worked out again.
+ */
+export const preparePortals = async (worldid: string, heights: Uint8Array): Promise<Portal[]> => {
+  const steps = portalCache.has(worldid) ? null : findPortals(worldid, heights);
+  while (steps && !steps.next().done) await new Promise((resolve) => setImmediate(resolve));
+  return portalsFor(worldid);
+};
+
+const findPortals = function* (worldid: string, heights?: Uint8Array): Generator<void, Portal[]> {
 
   const W = MapRoom2.WIDTH;
   const H = MapRoom2.HEIGHT;
@@ -100,13 +118,15 @@ export const portalsFor = (worldid: string): Portal[] => {
   const lava = new Uint8Array(W * H);
   for (let x = 0; x < W; x++) {
     for (let y = 0; y < H; y++) {
-      if (getTerrainHeight(noise, x, y) <= Terrain.WATER3) lava[x * H + y] = 1;
+      if ((heights ? heights[x * H + y] : getTerrainHeight(noise, x, y)) <= Terrain.WATER3) lava[x * H + y] = 1;
     }
+    if (x % 32 === 31) yield;
   }
 
   // Pools: flood fill (iterative), each as its cells.
   const seen = new Uint8Array(W * H);
   const pools: { cells: [number, number][]; first: number }[] = [];
+  let looked = 0;
   for (let x = 0; x < W; x++) {
     for (let y = 0; y < H; y++) {
       const start = x * H + y;
@@ -115,6 +135,7 @@ export const portalsFor = (worldid: string): Portal[] => {
       const cells: [number, number][] = [];
       const stack: [number, number][] = [[x, y]];
       while (stack.length) {
+        if (++looked % 2000 === 0) yield;
         const [cx, cy] = stack.pop()!;
         cells.push([cx, cy]);
         // (x stays a real column number before wrapping, so the parity of the neighbours is right: 400 is even)

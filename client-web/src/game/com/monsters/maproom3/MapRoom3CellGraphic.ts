@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, DisplayObject, Graphics, Shape, Sprite } from "flas
 import { BitmapFilterQuality, GlowFilter } from "flash/filters";
 import { ColorTransform, Point } from "flash/geom";
 import { TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL, IoMr3Wrap, IoMr3Filters, IoMr3Stance } from "@game";
+import { ALLIANCES, EnumBaseRelationship, EnumYardType, IoFormat, MapRoom3, MapRoom3AssetCache, MapRoom3Cell, MapRoom3TileSetManager, MapRoomManager, SpriteData, SpriteSheetAnimation , KEYS, GLOBAL, IoMr3Wrap, IoMr3Filters, IoMr3Stance, LOGIN } from "@game";
 
 export class MapRoom3CellGraphic extends Sprite {
     static {
@@ -137,36 +137,47 @@ export class MapRoom3CellGraphic extends Sprite {
 
     public $ctor(): void {
         super.$ctor();
-        this.m_BackgroundLayer = new Sprite();
-        this.m_BackgroundLayer.mouseEnabled = false;
-        this.m_BackgroundLayer.mouseChildren = false;
-        this.addChild(this.m_BackgroundLayer);
-        this.m_CellOverlayLayer = new Sprite();
-        this.m_RangeLayer = new Sprite();
-        this.m_RangeLayer.mouseEnabled = false;
-        this.m_RangeLayer.mouseChildren = false;
-        this.m_RangeGlowLayer = new Sprite();
-        this.m_RangeGlowLayer.mouseEnabled = false;
-        this.m_RangeGlowLayer.mouseChildren = false;
-        this.m_HighlightLayer = new Sprite();
-        this.m_HighlightLayer.mouseEnabled = false;
-        this.m_HighlightLayer.mouseChildren = false;
-        this.addChild(this.m_HighlightLayer);
+        // (22 December: all but the pictures' layer made when something first goes in them (ioLayer), and that one put in
+        // when it has a picture (ioPrune): most cells are empty ground, and a layout of the map is some 600 of these, six
+        // Sprites each for nothing, made, put in, taken out and cleared away)
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.m_BackgroundLayer = this.ioLayer(null);
+            this.addChild(this.m_BackgroundLayer);
+            this.m_CellOverlayLayer = this.ioLayer(null, true);
+            this.m_RangeLayer = this.ioLayer(null);
+            this.m_RangeGlowLayer = this.ioLayer(null);
+            this.m_HighlightLayer = this.ioLayer(null);
+            this.addChild(this.m_HighlightLayer);
+        }
         this.m_IconLayer = new Sprite();
         this.m_IconLayer.mouseEnabled = false;
         this.m_IconLayer.mouseChildren = false;
-        this.addChild(this.m_IconLayer);
-        this.m_LineLayer = new Sprite();
-        this.m_LineLayer.mouseEnabled = false;
-        this.m_LineLayer.mouseChildren = false;
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.addChild(this.m_IconLayer);
+        }
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.m_LineLayer = this.ioLayer(null);
+        }
         this.m_Hitbox = new Sprite();
         MapRoom3CellGraphic.DrawProceduralHexagon(this.m_Hitbox.graphics, 16711680, 0);
         this.hitArea = this.m_Hitbox;
         this.m_Hitbox.mouseEnabled = false;
         this.addChild(this.m_Hitbox);
-        this.m_InfoLayer = new Sprite();
-        this.m_InfoLayer.mouseEnabled = false;
-        this.m_InfoLayer.mouseChildren = false;
+        if (!GLOBAL.INFERNO_ONLY) {
+            this.m_InfoLayer = this.ioLayer(null);
+        }
+    }
+
+    /** `l`, or a new layer that takes no pointer (`plain`: as Flash makes it) when there is none yet. */
+    private ioLayer(l: Sprite, plain: boolean = false): Sprite {
+        if (l == null) {
+            l = new Sprite();
+            if (!plain) {
+                l.mouseEnabled = false;
+                l.mouseChildren = false;
+            }
+        }
+        return l;
     }
 
     /**
@@ -502,6 +513,11 @@ export class MapRoom3CellGraphic extends Sprite {
         }
     }
 
+    /** Inferno-only (22 December): the part of ioLook that is the same for every place. */
+    private static ioLookAll(): string {
+        return ALLIANCES._allianceID + "," + LOGIN._playerID + "," + MapRoom3CellGraphic.ioScaleKey() + (MapRoom3AssetCache.instance.areAssetsLoaded ? "," : "-,") + (MapRoom3TileSetManager.instance.currentBackground != null ? "b" : "") + (MapRoom3TileSetManager.instance.ioTilesLoaded ? ",f" : ",-f") + IoMr3Filters.version + (IoFormat.colourBlind ? ",cb," : ",");
+    }
+
     /** Inferno-only: ioLook when the place was last drawn (MapRoom3Window.UpdateMap). */
     public ioDrawnKey: string;
 
@@ -516,11 +532,18 @@ export class MapRoom3CellGraphic extends Sprite {
         if (c == null) {
             return "";
         }
+        // (22 December: what the rest is worked out of, once each: the header (its place, height and kind), the data's
+        // fields (levels, reach, damage; tribe, stance, locked, protection, wrecked), not each of those again by name: a
+        // third of the time, for every place at every batch of cells)
         let d: any = (c as any).m_CellData;
-        let left: number = c.ioProtEnds - GLOBAL.Timestamp();
-        let k: string = c.cellX + "," + c.cellY + "," + (c as any).m_CellHeaderBitField + "," + (d ? d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + "," + c.cellType + "," + c.cellHeight + "," + c.relationship + "," + c.isInAttackRange + "," + c.hasCellsInAttackRange + "," + c.attackRange + "," + c.isDestroyed + "," + c.damage + "," + c.hasDamageProtection + "," + c.isOwnedByPlayer + "," + c.DoesContainDisplayableBase() + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0) + "," + ALLIANCES._allianceID + "," + MapRoom3CellGraphic.ioScaleKey() + "," + MapRoom3AssetCache.instance.areAssetsLoaded + "," + (MapRoom3TileSetManager.instance.currentBackground != null) + ",f" + IoMr3Filters.version + (IoFormat.colourBlind ? ",cb" : "");
-        for (let s of (c.inRangeOfStrongholds ?? [])) {
-            k += "|s" + s.cellX + "," + s.cellY + "," + s.isOwnedByPlayer + "," + s.userID + "," + s.wildMonsterTribeId;
+        let left: number = c.ioProtEnds > 0 ? c.ioProtEnds - GLOBAL.Timestamp() : 0;
+        let k: string = MapRoom3CellGraphic.ioLookAll() + (c as any).m_CellHeaderBitField + (d ? "," + d.m_Name + "," + d.m_AllianceId + "," + d.m_BaseId + "," + d.m_UserId + "," + d.m_CellDataBitField1 + "," + d.m_CellDataBitField2 : "-") + (c.isInAttackRange ? ",r" : ",") + (c.hasCellsInAttackRange ? "h" : "") + "," + c.ioIntel + "," + c.ioUnderAttack + "," + (left > 0 && left <= 3600 ? Math.ceil(left / 60) : 0);
+        let holds: any = c.inRangeOfStrongholds;
+        if (holds != null) {
+            for (let i: int = 0; i < holds.length; i++) {
+                let s: any = holds[i];
+                k += "|s" + (s.m_CellHeaderBitField & 262143) + "," + s.userID + "," + s.wildMonsterTribeId;
+            }
         }
         if (c.cellType == EnumYardType.FORTIFICATION) {
             for (let dy: int = -1; dy <= 1; dy++) {
@@ -621,6 +644,7 @@ export class MapRoom3CellGraphic extends Sprite {
                     this.ioAddFire(1, MapRoom3.mapRoom3Window.ioFireLayer, left + tw * (0.42 + (this.ioFireHash() % 17) / 100), this.m_TileBitmap.y + th * 0.78, Math.max(0.9, Math.min(1.35, tw / 85)));
                 }
             } else {
+                this.m_BackgroundLayer = this.ioLayer(this.m_BackgroundLayer);
                 this.m_BackgroundLayer.addChild(this.m_TileBitmap);
             }
         }
@@ -634,6 +658,7 @@ export class MapRoom3CellGraphic extends Sprite {
         if (this.m_Cell.cellType == EnumYardType.FORTIFICATION) {
             return;
         }
+        this.m_CellOverlayLayer = this.ioLayer(this.m_CellOverlayLayer, true);
         // (Inferno-only, 19 December, #9: a player's place glows in its stance's colour (IoMr3Stance): your alliance's light
         // blue, friendly green, hostile red, other alliances yellow, no alliance white; the server called anyone in no
         // alliance an enemy, and the map glowed red with them)
@@ -698,6 +723,8 @@ export class MapRoom3CellGraphic extends Sprite {
             return;
         }
         _loc1_ = new Point(MapRoom3CellGraphic.HEX_WIDTH * 1.25, MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * 1.25);
+        this.m_RangeLayer = this.ioLayer(this.m_RangeLayer);
+        this.m_RangeGlowLayer = this.ioLayer(this.m_RangeGlowLayer);
         let _loc2_: number = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5 - _loc1_.x * 0.5;
         let _loc3_: number = this.y + MapRoom3CellGraphic.HEX_HEIGHT * 0.5 - _loc1_.y * 0.5;
         this.m_RangeLayer.x = _loc2_;
@@ -714,6 +741,8 @@ export class MapRoom3CellGraphic extends Sprite {
         if (this.m_Cell.isInAttackRange == false) {
             return;
         }
+        this.m_RangeLayer = this.ioLayer(this.m_RangeLayer);
+        this.m_RangeGlowLayer = this.ioLayer(this.m_RangeGlowLayer);
         this.m_RangeLayer.x = this.x;
         this.m_RangeLayer.y = this.y;
         this.m_RangeGlowLayer.x = this.x;
@@ -732,6 +761,8 @@ export class MapRoom3CellGraphic extends Sprite {
         }
         _loc1_ = this.m_Cell.attackRange;
         _loc2_ = new Point(MapRoom3CellGraphic.HEX_WIDTH + _loc1_ * MapRoom3CellGraphic.HEX_WIDTH * 2, MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + _loc1_ * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * 2);
+        this.m_RangeLayer = this.ioLayer(this.m_RangeLayer);
+        this.m_RangeGlowLayer = this.ioLayer(this.m_RangeGlowLayer);
         let _loc3_: number = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5 - _loc2_.x * 0.5;
         let _loc4_: number = this.y + MapRoom3CellGraphic.HEX_HEIGHT * 0.5 - _loc2_.y * 0.5;
         this.m_RangeLayer.x = _loc3_;
@@ -766,6 +797,8 @@ export class MapRoom3CellGraphic extends Sprite {
         let _loc2_: number = _loc1_ == 2 ? MapRoom3CellGraphic.HEX_WIDTH * 0.25 : MapRoom3CellGraphic.HEX_WIDTH * 0.5;
         let _loc3_: number = _loc1_ * MapRoom3CellGraphic.HEX_WIDTH * 0.5 + MapRoom3CellGraphic.HEX_WIDTH * 0.25;
         let _loc4_: number = _loc1_ * MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP + MapRoom3CellGraphic.HEX_HEIGHT_OVERLAP * 0.5;
+        this.m_RangeLayer = this.ioLayer(this.m_RangeLayer);
+        this.m_RangeGlowLayer = this.ioLayer(this.m_RangeGlowLayer);
         let _loc5_: number = this.x + MapRoom3CellGraphic.HEX_WIDTH * 0.5;
         let _loc6_: number = this.y + MapRoom3CellGraphic.HEX_HEIGHT * 0.5;
         this.m_RangeLayer.x = _loc5_;
@@ -1123,10 +1156,12 @@ export class MapRoom3CellGraphic extends Sprite {
         let _loc6_: MapRoom3Cell = null;
         let _loc1_: boolean = false;
         let _loc2_: boolean = false;
-        let _loc3_: uint = this.m_Cell.inRangeOfStrongholds.length >>> 0;
+        // (22 December: none may be in range: a defender lit for a place of yours beside it, ioHurtsMine)
+        let ioHolds: any = this.m_Cell.inRangeOfStrongholds || [];
+        let _loc3_: uint = ioHolds.length >>> 0;
         let _loc4_: uint = 0;
         while (_loc4_ < _loc3_) {
-            if ((_loc6_ = as3.vget(this.m_Cell.inRangeOfStrongholds, _loc4_)).isOwnedByPlayer) {
+            if ((_loc6_ = as3.vget(ioHolds, _loc4_)).isOwnedByPlayer) {
                 _loc2_ = true;
             } else if (_loc6_.userID == this.m_Cell.userID && _loc6_.wildMonsterTribeId == this.m_Cell.wildMonsterTribeId) {
                 _loc1_ = true;
@@ -1204,6 +1239,7 @@ export class MapRoom3CellGraphic extends Sprite {
         if (this.m_Cell.isInRangeOfStronghold == false) {
             return;
         }
+        this.m_LineLayer = this.ioLayer(this.m_LineLayer);
         let _loc1_: uint = this.m_Cell.inRangeOfStrongholds.length >>> 0;
         let _loc2_: uint = 0;
         while (_loc2_ < _loc1_) {
@@ -1241,6 +1277,10 @@ export class MapRoom3CellGraphic extends Sprite {
     }
 
     private DrawInfoLayer(): void {
+        if (this.m_InfoLayer == null) {
+            this.m_InfoLayer = this.ioLayer(null);
+            this.m_InfoLayer.visible = !this.m_Mousedover;
+        }
         if (MapRoom3.mapRoom3Window.IsZoomedOut()) {
             // (Inferno-only, 16 December, loop 3, the critics': zoomed out, the places you can hit still show their
             // level, on a small disc under them, edged in who holds them; the same size on screen at any zoom)
@@ -1405,6 +1445,8 @@ export class MapRoom3CellGraphic extends Sprite {
      * colour of who holds the place (MapRoom3CellGraphic.ioPlateEdge), the alliance tag in gold, the level in amber,
      * in place of the original's small white text with a thin glow over the busy ground. Intel Network's mark above it.
      */
+    private static readonly ioPlates: Map<string, any[]> = new Map();
+
     private ioDrawNamePlate(): void {
         let cell: MapRoom3Cell = this.m_Cell;
         let name: string = String(cell.name || "");
@@ -1422,11 +1464,23 @@ export class MapRoom3CellGraphic extends Sprite {
         t.width = 400;
         t.height = 18;
         // (a long name: a size smaller, then cut short with "…", so the level always shows)
+        // (22 December: a plate's words, size and width kept by what they say: laid out and measured again for every place
+        // of every opening and every stretch of the map come into view, a third of laying it out; most are the few tribes')
+        let letter: string = IoFormat.colourBlind ? IoFormat.relLetter(MapRoom3CellGraphic.ioStance(cell)) : "";
+        let ioKey: string = cell.baseLevel + "|" + MapRoom3CellGraphic.ioPlateEdge(cell) + "|" + (cell.isOwnedByWildMonster ? 1 : 0) + "|" + letter + "|" + cell.name;
+        let ioKept: any = MapRoom3CellGraphic.ioPlates.get(ioKey);
         let shown: string = name;
-        for (let pass: int = 0; pass < 40; pass++) {
-            let letter: string = IoFormat.colourBlind ? IoFormat.relLetter(MapRoom3CellGraphic.ioStance(cell)) : "";
+        let ioSize: int = 11;
+        let ioHtml: string = "";
+        if (ioKept) {
+            t.defaultTextFormat = new TextFormat("Verdana", ioKept[1], 0xFFF3E2, true, null, null, null, null, TextFormatAlign.LEFT);
+            t.htmlText = ioKept[0];
+        }
+        for (let pass: int = 0; pass < 40 && !ioKept; pass++) {
             let html: string = (letter ? "<font color='#" + ("00000" + MapRoom3CellGraphic.ioPlateEdge(cell).toString(16)).substr(-6) + "'>" + letter + "</font> " : "") + (tag ? "<font color='#F2C14E'>[" + MapRoom3CellGraphic.ioEsc(tag) + "]</font> " : "") + "<font color='" + (cell.isOwnedByWildMonster ? "#FFF3E2" : "#" + ("00000" + MapRoom3CellGraphic.ioPlateEdge(cell).toString(16)).substr(-6)) + "'>" + MapRoom3CellGraphic.ioEsc(shown) + "</font>" + "  <font color='#FFB347'>" + cell.baseLevel + "</font>";
-            t.defaultTextFormat = new TextFormat("Verdana", pass == 0 ? 11 : 10, 0xFFF3E2, true, null, null, null, null, TextFormatAlign.LEFT);
+            ioSize = pass == 0 ? 11 : 10;
+            ioHtml = html;
+            t.defaultTextFormat = new TextFormat("Verdana", ioSize, 0xFFF3E2, true, null, null, null, null, TextFormatAlign.LEFT);
             t.htmlText = html;
             if (t.textWidth + 4 <= maxW || shown.length <= 3) {
                 break;
@@ -1436,7 +1490,14 @@ export class MapRoom3CellGraphic extends Sprite {
                 shown = shown.substr(0, shown.length - 1) + "\u2026";
             }
         }
-        let tw: int = Math.min(maxW, Math.ceil(t.textWidth) + 4) | 0;
+        let tw: int = ioKept ? ioKept[2] : Math.min(maxW, Math.ceil(t.textWidth) + 4) | 0;
+        // (kept once the fonts are in: measured with another before)
+        if (!ioKept && (document as any).fonts && (document as any).fonts.status == "loaded") {
+            if (MapRoom3CellGraphic.ioPlates.size > 1000) {
+                MapRoom3CellGraphic.ioPlates.clear();
+            }
+            MapRoom3CellGraphic.ioPlates.set(ioKey, [ioHtml, ioSize, tw]);
+        }
         t.width = tw + 2;
         let plate: Sprite = new Sprite();
         plate.mouseEnabled = false;
@@ -1497,7 +1558,11 @@ export class MapRoom3CellGraphic extends Sprite {
 
     private DrawHighlightLayer(): void {
         if (this.m_HighlightLayer == null) {
-            return;
+            if (!this.m_Selected && !this.m_Mousedover || !this.m_IconLayer) {
+                this.ioPrune();
+                return;
+            }
+            this.m_HighlightLayer = this.ioLayer(null);
         }
         this.m_HighlightLayer.graphics.clear();
         this.ioPrune();
@@ -1581,7 +1646,9 @@ export class MapRoom3CellGraphic extends Sprite {
             this.DrawRangeLayer();
             this.ClearLineLayer();
             this.DrawConnectingLines();
-            this.m_InfoLayer.visible = !this.m_Mousedover;
+            if (this.m_InfoLayer) {
+                this.m_InfoLayer.visible = !this.m_Mousedover;
+            }
         }
     }
 

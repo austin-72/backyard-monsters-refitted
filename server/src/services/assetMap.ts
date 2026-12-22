@@ -1,8 +1,10 @@
 import { createHash } from "crypto";
 import { readdirSync, readFileSync, statSync } from "fs";
+import { readdir, readFile, stat } from "fs/promises";
 import path from "path";
 
 import { logger } from "../utils/logger.js";
+import { packText, type PackedText } from "../utils/packedReply.js";
 
 /**
  * Inferno-only (23 October, the user's: "something is still wrong with some assets ... Cloudflare caches the assets
@@ -18,7 +20,7 @@ import { logger } from "../utils/logger.js";
  * list has come, the whole's version (the io_assetmap flag), so a replaced file is a new address at once, by itself,
  * with nothing to remember; a file that didn't change keeps its address and stays cached.
  *
- * The folder is looked at again at most every RESCAN_MS when asked: a file whose size and time are the same keeps its
+ * The folder is looked at again every RESCAN_MS, in the background: a file whose size and time are the same keeps its
  * hash (not read again), so a delta's pictures count without a restart.
  */
 
@@ -35,7 +37,7 @@ interface Entry {
 
 let files = new Map<string, Entry>();
 let version = "";
-let body = "";
+let packed: PackedText = packText("{}");
 let scannedAt = 0;
 
 const walk = (dir: string, rel: string, out: string[]) => {
@@ -50,6 +52,23 @@ const walk = (dir: string, rel: string, out: string[]) => {
     if (e.isDirectory()) walk(path.join(dir, e.name), r, out);
     else if (e.isFile() && !SKIP.test(e.name)) out.push(r);
   }
+};
+
+/** A round of the folder's files found: the whole's version and list made from it. */
+const adopt = (next: Map<string, Entry>, hashed: number, started: number) => {
+  const whole = createHash("sha1");
+  const list: Record<string, string> = {};
+  for (const [rel, e] of next) {
+    whole.update(`${rel}:${e.hash}\n`);
+    list[rel] = e.hash;
+  }
+  const changed = hashed > 0 || next.size !== files.size;
+  files = next;
+  scannedAt = Date.now();
+  if (!changed && version) return;
+  version = whole.digest("hex").slice(0, 10);
+  packed = packText(JSON.stringify({ error: 0, v: version, files: list }));
+  logger.info(`Pictures: ${files.size} files, version ${version} (${hashed} hashed in ${Date.now() - started} ms).`);
 };
 
 /** The folder read (again): new and changed files hashed, gone ones dropped; the whole's version and list made. */
@@ -75,22 +94,78 @@ export const scanAssets = (): void => {
       // (gone while read: left out)
     }
   }
-  const whole = createHash("sha1");
-  const list: Record<string, string> = {};
-  for (const [rel, e] of next) {
-    whole.update(`${rel}:${e.hash}\n`);
-    list[rel] = e.hash;
+  adopt(next, hashed, started);
+};
+
+/** The files looked at together in one go, in the background. */
+const AT_ONCE = 32;
+
+/**
+ * (22 December) The same without holding up the server's one thread: a look at some 3,600 files took it 30 to 50 ms, in
+ * the middle of whatever player's request came first each minute; and at the start it goes on while the database's
+ * tables are made ready.
+ */
+export const scanAssetsQuietly = async (): Promise<void> => {
+  const started = Date.now();
+  const names: string[] = [];
+  const dirs = [""];
+  for (let dir = dirs.shift(); dir !== undefined; dir = dirs.shift()) {
+    for (const e of await readdir(path.join(ROOT, dir), { withFileTypes: true }).catch(() => [])) {
+      const r = dir ? `${dir}/${e.name}` : e.name;
+      if (e.isDirectory()) dirs.push(r);
+      else if (e.isFile() && !SKIP.test(e.name)) names.push(r);
+    }
   }
-  const changed = hashed > 0 || next.size !== files.size;
-  files = next;
-  version = whole.digest("hex").slice(0, 10);
-  body = JSON.stringify({ error: 0, v: version, files: list });
-  scannedAt = Date.now();
-  if (changed) logger.info(`Pictures: ${files.size} files, version ${version} (${hashed} hashed in ${Date.now() - started} ms).`);
+  names.sort();
+  const next = new Map<string, Entry>();
+  let hashed = 0;
+  for (let i = 0; i < names.length; i += AT_ONCE) {
+    const some = names.slice(i, i + AT_ONCE);
+    const found = await Promise.all(
+      some.map(async (rel): Promise<Entry | null> => {
+        try {
+          const info = await stat(path.join(ROOT, rel));
+          const old = files.get(rel);
+          if (old && old.size === info.size && old.mtime === info.mtimeMs) return old;
+          const hash = createHash("sha1").update(await readFile(path.join(ROOT, rel))).digest("hex").slice(0, 10);
+          hashed++;
+          return { size: info.size, mtime: info.mtimeMs, hash };
+        } catch {
+          return null; // (gone while read: left out)
+        }
+      }),
+    );
+    // (in the names' order, which the whole's version is made in)
+    some.forEach((rel, k) => found[k] && next.set(rel, found[k]));
+  }
+  adopt(next, hashed, started);
+};
+
+let scanning = false;
+let clock: ReturnType<typeof setInterval> | undefined;
+
+/** Looked at again every RESCAN_MS from now on (so a list asked for is never older than that, as before). */
+const keepFresh = () => {
+  if (clock) return;
+  clock = setInterval(() => {
+    if (scanning) return;
+    scanning = true;
+    void scanAssetsQuietly()
+      .catch((err) => logger.warn(`Pictures: not looked at again: ${err}`))
+      .finally(() => (scanning = false));
+  }, RESCAN_MS);
+  clock.unref?.();
+};
+
+/** At the server's start: the list ready before the first player (server.ts waits for it). */
+export const startAssets = async (): Promise<void> => {
+  await scanAssetsQuietly();
+  keepFresh();
 };
 
 const fresh = () => {
-  if (!scannedAt || Date.now() - scannedAt > RESCAN_MS) scanAssets();
+  if (!scannedAt) scanAssets();
+  keepFresh();
 };
 
 /** A file's hash ("shop/drone.png"), or null. */
@@ -105,8 +180,8 @@ export const assetMapVersion = (): string => {
   return version;
 };
 
-/** The list the game reads: { v, files: { "shop/drone.png": "1a2b3c4d5e", ... } }. */
-export const assetMapBody = (): string => {
+/** The list the game reads: { v, files: { "shop/drone.png": "1a2b3c4d5e", ... } }, ready to send. */
+export const assetMapPacked = (): PackedText => {
   fresh();
-  return body;
+  return packed;
 };

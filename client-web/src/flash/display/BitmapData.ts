@@ -5,6 +5,7 @@
 import { ASObject, iface, implement } from "as3";
 import { flashClass, argumentError, unimplemented, context2d } from "../_internal";
 import { Rectangle, Point, type Matrix, type ColorTransform } from "../geom";
+import { lateArt } from "../_lateArt";
 import { perlinArgs, perlinCached, perlinHere } from "../_perlin";
 
 /** flash.display.IBitmapDrawable: implemented by BitmapData and DisplayObject. */
@@ -47,6 +48,14 @@ function embeddedImageFor(ctor: any): ImageBitmap | HTMLImageElement | null {
     }
   }
   return null;
+}
+
+/** (22 December) A class's embedded picture that comes after the start (flash/_lateArt.ts): its path, or "". */
+function lateFor(ctor: any): string {
+  for (let c = ctor; c && c !== BitmapData; c = Object.getPrototypeOf(c)) {
+    if (Object.prototype.hasOwnProperty.call(c, "$embed")) return lateArt.sizes.has(c.$embed?.source) || lateArt.lost.has(c.$embed?.source) ? c.$embed.source : "";
+  }
+  return "";
 }
 
 let scratch: [HTMLCanvasElement, CanvasRenderingContext2D] | null = null;
@@ -97,6 +106,17 @@ export class BitmapData extends ASObject {
     // An embedded image class ignores the size it is constructed with (usually 0, 0).
     const img = this.constructor === BitmapData ? null : embeddedImageFor(this.constructor);
     if (img) { width = img.width; height = img.height; fillColor = 0; }
+    // (22 December: one still on its way: empty at its own size, filled when it comes. Who can't use an empty one waits
+    // for it first: MAPBG.ioPrefetch, MapRoom.ReadyToShow)
+    const late = !img && this.constructor !== BitmapData && (lateArt.sizes.size || lateArt.lost.size) ? lateFor(this.constructor) : "";
+    if (late) {
+      [width, height] = lateArt.sizes.get(late) ?? lateArt.lost.get(late)!;
+      fillColor = 0;
+      if (lateArt.sizes.has(late)) lateArt.load([late]).then(() => {
+        const came = embeddedImages.get(late);
+        if (came && !this.$disposed) { this.$ctx.drawImage(came, 0, 0); this.$touch(); }
+      });
+    }
     width |= 0; height |= 0;
     if (width <= 0 || height <= 0 || width > 8191 || height > 8191 || width * height > 16777215) throw argumentError(2015, "Invalid BitmapData.");
     this.$w = width;

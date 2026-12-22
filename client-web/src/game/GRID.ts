@@ -31,22 +31,23 @@ export class GRID extends ASObject {
     }
 
     public static Block(param1: Rectangle, param2: boolean = false): void {
-        let _loc4_: Point = null;
         let _loc6_: int = 0;
-        let _loc7_: int = 0;
         let _loc3_: Point = GRID.FromISO(param1.x, param1.y);
         param1.x = _loc3_.x;
         param1.y = _loc3_.y;
         let _loc5_: int = 0;
+        // (22 December: each square's place worked out here (GlobalLocal's sum): two points and a function were made for every
+        // square of every building, three times over as a yard is set up)
+        let grid: any = GRID._grid;
+        let halfW: number = GRID._mapWidth * 0.5;
+        let halfH: number = GRID._mapHeight * 0.5;
         while (_loc5_ < param1.width) {
+            let col: int = ((_loc5_ + param1.x + halfW) / 5) | 0;
             _loc6_ = 0;
             while (_loc6_ < param1.height) {
-                if ((_loc7_ = ((_loc4_ = GRID.GlobalLocal(new Point(_loc5_ + param1.x, _loc6_ + param1.y), 5)).x + _loc4_.y * GRID._rowOffset) | 0) > 0 && _loc7_ < GRID._grid.length) {
-                    if (param2) {
-                        (($v: any, $i: any) => as3.vset($v, $i, (as3.vget($v, $i) | 1) >>> 0))(GRID._grid, _loc4_.x + _loc4_.y * GRID._rowOffset);
-                    } else {
-                        (($v: any, $i: any) => as3.vset($v, $i, (as3.vget($v, $i) & ~1) >>> 0))(GRID._grid, _loc4_.x + _loc4_.y * GRID._rowOffset);
-                    }
+                let at: number = col + (((_loc6_ + param1.y + halfH) / 5) | 0) * GRID._rowOffset;
+                if ((at | 0) > 0 && (at | 0) < grid.length) {
+                    as3.vset(grid, at, (param2 ? as3.vget(grid, at) | 1 : as3.vget(grid, at) & ~1) >>> 0);
                 }
                 _loc6_ += 5;
             }

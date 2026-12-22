@@ -287,7 +287,7 @@ const CDF_BINS = 256;
  * is mapped through it. Every rung of a ladder then holds an equal share of cells, for any
  * spacing / warp / swirl. Land only: seats are snapped onto land, so lava sits further out.
  */
-const buildCdf = (world: WorldState) => {
+const cdfSteps = function* (world: WorldState): Generator<void, Float64Array> {
   const { cdfSamples } = infernoOnlyConfig.tribeSpawns;
   const histogram = new Float64Array(CDF_BINS);
   let taken = 0;
@@ -296,6 +296,7 @@ const buildCdf = (world: WorldState) => {
     const x = hash(world.seed, i, 1, 71) % W;
     const y = hash(world.seed, i, 2, 72) % H;
     if (!isLand(world, x, y)) continue;
+    if (taken % 1000 === 999) yield;
 
     const [px, py] = warped(world, x, y);
     const { firstDistance, secondDistance } = twoNearest(world, px, py);
@@ -310,6 +311,26 @@ const buildCdf = (world: WorldState) => {
 
   world.cdf = cdf;
   return cdf;
+};
+
+const buildCdf = (world: WorldState): Float64Array => {
+  const steps = cdfSteps(world);
+  let step = steps.next();
+  while (!step.done) step = steps.next();
+  return step.value;
+};
+
+/**
+ * (22 December) What the first lookup on a world works out (its samples, 0.2 to 0.4 s of the server's one thread), done
+ * ahead with other requests let in between: for the world maps made after a start (worldSnapshot). `heights`: the world's
+ * terrain when it is there already (terrainMap: a byte a cell, x * height + y), not worked out again cell by cell.
+ */
+export const prepareTerritories = async (worldid: string, heights: Uint8Array): Promise<void> => {
+  const world = getWorld(worldid);
+  for (let x = 0; x < W; x++) for (let y = 0; y < H; y++) world.heights[y * W + x] = Math.max(1, Math.min(255, heights[x * H + y]));
+  if (world.cdf) return;
+  const steps = cdfSteps(world);
+  while (!steps.next().done) await new Promise((resolve) => setImmediate(resolve));
 };
 
 /** Share of land cells that are closer to their seat than this one. 0 at the seat, 1 on the border. */

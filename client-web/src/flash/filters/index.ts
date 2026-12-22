@@ -49,9 +49,10 @@ function layer(w: number, h: number, reuse?: HTMLCanvasElement | null): [HTMLCan
  * (19 October) One canvas for a shadow blurred once (shadow), reused: never a result, never a source. It only grows
  * (a canvas made again for every size was its own cost): w x h at its top left is emptied and used.
  */
-let blurCanvas: HTMLCanvasElement | null = null;
-function blurScratch(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
-  const c = blurCanvas ?? (blurCanvas = document.createElement("canvas"));
+const blurCanvas: HTMLCanvasElement[] = [];
+/** (22 December: which one: an inner shadow's inverse and its cut-out have theirs, two canvases less for each one made) */
+function blurScratch(w: number, h: number, which = 0): [HTMLCanvasElement, CanvasRenderingContext2D] {
+  const c = blurCanvas[which] ?? (blurCanvas[which] = document.createElement("canvas"));
   if (c.width < w || c.height < h) { c.width = Math.max(c.width, w); c.height = Math.max(c.height, h); }
   const ctx = context2d(c);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -98,25 +99,27 @@ function shadow(src: HTMLCanvasElement, color: number, alpha: number, bx: number
     return out;
   }
   // inner: blur the inverse of the object's alpha, keep it only inside the object
-  const [inv, ictx] = layer(w, h);
+  const [inv, ictx] = blurScratch(w, h, 1);
   ictx.fillStyle = cssColor(color, 1);
   ictx.fillRect(0, 0, w, h);
   ictx.globalCompositeOperation = "destination-out";
   ictx.drawImage(src, 0, 0);
-  const [sh, sctx] = layer(w, h);
+  ictx.restore();
+  const [sh, sctx] = blurScratch(w, h, 2);
   // (the same: blurred once, laid down strength times)
   const [one, octx] = blurScratch(w, h);
   octx.shadowColor = cssColor(color, Math.min(1, alpha));
   octx.shadowBlur = s * 2;
   octx.shadowOffsetX = dx * scale + FAR;
   octx.shadowOffsetY = dy * scale;
-  octx.drawImage(inv, -FAR, 0);
+  octx.drawImage(inv, 0, 0, w, h, -FAR, 0, w, h);
   octx.restore();
   for (let i = 0; i < reps; i++) sctx.drawImage(one, 0, 0, w, h, 0, 0, w, h);
+  sctx.restore();
   if (!knockout && !hideObject) ctx.drawImage(src, 0, 0);
   else { ctx.drawImage(src, 0, 0); ctx.globalCompositeOperation = "source-in"; ctx.fillStyle = "rgba(0,0,0,0)"; }
   ctx.globalCompositeOperation = "source-atop";
-  ctx.drawImage(sh, 0, 0);
+  ctx.drawImage(sh, 0, 0, w, h, 0, 0, w, h);
   return out;
 }
 

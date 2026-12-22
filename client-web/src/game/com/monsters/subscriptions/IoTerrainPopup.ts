@@ -6,6 +6,7 @@ import { DropShadowFilter, GlowFilter } from "flash/filters";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { AntiAliasType, TextField, TextFormat, TextFormatAlign } from "flash/text";
 import { getTimer } from "flash/utils";
+import { artMissing, artWanted } from "flash/_lateArt";
 import { BASE, BUILDINGS, Button_CLIP, GLOBAL, ImageCache, InventoryManager, IoDave, IoEmotes, IoHfo, IoPets, IoPetsPanel, IoSign, IoSkins, IoTrophies, KEYS, LOGIN, UI_WORKERS, MAP, PLEASEWAIT, POPUPSETTINGS, IoWin, SOUNDS, SPRITES, URLLoaderApi, WORKERS, frame_CLIP, hell_land1_1, hell_land2_1, hell_land3_1, hell_land4_1, hell_land5_1, hell_land6_1, hell_sand1_big, hell_sand2_big, hfo_frozen1, inferno_lava1, io_ashfall_big, io_obsidian_big, io_soulfire_big, isocrater1, isograss1, isorock1, isosand1, UI_TOP, BUILDINGSPOPUP, IoChampionStatue, IoShop, io_sulfur_big, io_magma_big, io_witchfire_big, io_bloodstone_big, io_gilded_big, io_cinder_big, io_amethyst_big, io_hellforge_big, IoForge, IoGroundFx, IoWallSkins, IoUnderHallSkins } from "@game";
 
 /**
@@ -1867,11 +1868,19 @@ export class IoTerrainPopup extends ASObject {
                 let half: BitmapData = as3.as(IoForge.draw(made, 500, 250)[0], BitmapData);
                 pic.copyPixels(half, new Rectangle((half.width - tw) / 2, (half.height - th) / 2, tw, th), new Point(0, 0));
             } else {
-                let src: BitmapData = as3.as(new art(0, 0), BitmapData);
-                // (the middle of the tile, at half size: enough of the ground to see it)
-                let scale: number = Math.max(tw / src.width, th / src.height, 0.5);
-                let m: Matrix = new Matrix(scale, 0, 0, scale, (tw - src.width * scale) / 2, (th - src.height * scale) / 2);
-                pic.draw(as3.cast(src, IBitmapDrawable), m, null, null, new Rectangle(0, 0, tw, th), true);
+                // (22 December: a ground's picture that isn't in yet (flash/_lateArt.ts) is drawn when it is)
+                let paint: () => void = (): void => {
+                    let src: BitmapData = as3.as(new art(0, 0), BitmapData);
+                    // (the middle of the tile, at half size: enough of the ground to see it)
+                    let scale: number = Math.max(tw / src.width, th / src.height, 0.5);
+                    let m: Matrix = new Matrix(scale, 0, 0, scale, (tw - src.width * scale) / 2, (th - src.height * scale) / 2);
+                    pic.draw(as3.cast(src, IBitmapDrawable), m, null, null, new Rectangle(0, 0, tw, th), true);
+                };
+                if (artMissing([art]).length > 0) {
+                    artWanted([art], 60000, paint);
+                } else {
+                    paint();
+                }
             }
         } catch (e) {
         }

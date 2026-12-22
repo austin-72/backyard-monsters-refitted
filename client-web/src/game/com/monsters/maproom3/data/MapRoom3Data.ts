@@ -177,10 +177,10 @@ export class MapRoom3Data extends ASObject {
         if (this.areAllCellsCreated) {
             _loc3_ = this.m_MapRoom3Cells.length >>> 0;
             _loc4_ = 0;
+            let ioAll: any = this.m_MapRoom3Cells;
             while (_loc4_ < _loc3_) {
-                let ioC: MapRoom3Cell = as3.vget(this.m_MapRoom3Cells, _loc4_);
-                if (ioC != null) {
-                    ioC.ClearData();
+                if (ioAll[_loc4_] != null) {
+                    ioAll[_loc4_].ClearData();
                 }
                 _loc4_++;
             }
@@ -331,6 +331,9 @@ export class MapRoom3Data extends ASObject {
             }
             _loc7_++;
         }
+        if (GLOBAL.INFERNO_ONLY) {
+            _loc2_ = this.ioIdsRound(this.m_InitialCentrePoint.x | 0, this.m_InitialCentrePoint.y | 0);
+        }
         let _loc8_: any[] = [["cellids", JSON.stringify(_loc2_)]];
         if (MapRoom3Data.DEBUG_WORLD_ID) {
             _loc8_.push(["worldid", MapRoom3Data.DEBUG_WORLD_ID]);
@@ -338,6 +341,21 @@ export class MapRoom3Data extends ASObject {
         _loc8_.push(["token", LOGIN.token]);
         // TODO: Why does the server still return cells if we don't send a token? verify auth should fail?
         new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc8_, as3.bind(this, this.OnInitialCellDataLoaded), as3.bind(this, this.ioInitFailed));
+    }
+
+    /**
+     * Inferno-only (22 December): the cells an opening asks for, 61 x 61 round a place, the far side's where that goes
+     * over a side of the map (it wraps). They were left out, so a home near a side (more than a quarter of the map) had
+     * them asked for by a request of their own a second after each opening.
+     */
+    private ioIdsRound(cx: int, cy: int): int[] {
+        let ids: int[] = [];
+        for (let x: int = (cx - MapRoom3Data.CELL_LOAD_BUFFER_X) | 0; x <= cx + MapRoom3Data.CELL_LOAD_BUFFER_X; x++) {
+            for (let y: int = (cy - MapRoom3Data.CELL_LOAD_BUFFER_Y) | 0; y <= cy + MapRoom3Data.CELL_LOAD_BUFFER_Y; y++) {
+                ids.push(MapRoomManager.instance.CalculateCellId(IoMr3Wrap.x(x), IoMr3Wrap.y(y)));
+            }
+        }
+        return ids;
     }
 
     private OnInitialCellDataLoaded(serverData: any): void {
@@ -487,14 +505,7 @@ export class MapRoom3Data extends ASObject {
             }
             this.ParseCellData(player);
             let at: any = player.celldata[0];
-            let ids: any[] = [];
-            for (let x: int = (at.x - MapRoom3Data.CELL_LOAD_BUFFER_X) | 0; x <= at.x + MapRoom3Data.CELL_LOAD_BUFFER_X; x++) {
-                for (let y: int = (at.y - MapRoom3Data.CELL_LOAD_BUFFER_Y) | 0; y <= at.y + MapRoom3Data.CELL_LOAD_BUFFER_Y; y++) {
-                    if (x >= 0 && y >= 0 && x < this.m_Width && y < this.m_Height) {
-                        ids.push(MapRoomManager.instance.CalculateCellId(x, y));
-                    }
-                }
-            }
+            let ids: any[] = this.ioIdsRound(at.x | 0, at.y | 0);
             new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), [["cellids", JSON.stringify(ids)], ["token", LOGIN.token]], (cells: any): void => {
                 if (MapRoom3Data.ioNoCells(cells)) {
                     return;
@@ -522,7 +533,9 @@ export class MapRoom3Data extends ASObject {
     public ioFreshHeader(header: any): void {
         this.ioHeader = header;
         let c: any = MapRoom3Data.ioCacheLoad();
-        if (c) {
+        // (22 December: written only if it says something new: the copy is some 400 KB of text to make and put in the
+        // browser's store, and the cells' answer, a moment later, does so anyway)
+        if (c && JSON.stringify(c.header) != JSON.stringify(header)) {
             MapRoom3Data.ioCacheSave(header, c.player, c.cells);
         }
     }
@@ -908,6 +921,32 @@ export class MapRoom3Data extends ASObject {
         let _loc9_: int = (_loc6_ - param2) | 0;
         let _loc10_: int = (_loc6_ + param2) | 0;
         let _loc11_: int = _loc9_;
+        if (GLOBAL.INFERNO_ONLY && this.m_Width > 0 && this.m_Height > 0) {
+            // (22 December: the same cells in the same order, each row's place worked out once and the cells taken from it
+            // (up to 1,951 a stronghold, for every one read as the map opens); every x, y is a cell: the map wraps)
+            let all: any = this.m_MapRoom3Cells;
+            let out: any = _loc4_;
+            while (_loc11_ <= _loc10_) {
+                let base: int = (((_loc11_ % this.m_Height) + this.m_Height) % this.m_Height) * this.m_Width;
+                for (let x: int = _loc7_; x <= _loc8_; x++) {
+                    let at: int = base + (((x % this.m_Width) + this.m_Width) % this.m_Width);
+                    out[out.length] = all[at] || this.GetMapRoom3Cell(x, _loc11_);
+                }
+                if (_loc11_ < _loc6_) {
+                    if (_loc11_ % 2) {
+                        _loc8_++;
+                    } else {
+                        _loc7_--;
+                    }
+                } else if (_loc11_ % 2) {
+                    _loc7_++;
+                } else {
+                    _loc8_--;
+                }
+                _loc11_++;
+            }
+            return _loc4_;
+        }
         while (_loc11_ <= _loc10_) {
             _loc12_ = _loc7_;
             while (_loc12_ <= _loc8_) {

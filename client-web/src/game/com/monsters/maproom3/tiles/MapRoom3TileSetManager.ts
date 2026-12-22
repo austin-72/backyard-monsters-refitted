@@ -46,6 +46,11 @@ export class MapRoom3TileSetManager extends ASObject {
         return this.m_CurrentBackground;
     }
 
+    /** Inferno-only (22 December): the ground's patches' pictures have come. */
+    public get ioTilesLoaded(): boolean {
+        return Boolean(this.m_CurrentTileSet) && this.m_CurrentTileSet.ioLoaded;
+    }
+
     public get isCurrentTileSetAndBackgroundLoaded(): boolean {
         return Boolean(this.m_CurrentTileSet) && Boolean(this.m_CurrentBackground);
     }

@@ -7,6 +7,7 @@ import { Status } from "../../enums/StatusCodes.js";
 import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 import { noteMilestone } from "../../chat/chatBroadcasts.js";
 import { visibleCredits } from "../user/shinyLock.js";
 import { logPlayerAction } from "../user/playerLog.js";
@@ -226,11 +227,12 @@ const tribeOf = (raw: unknown): TotTribe => {
 };
 
 /** What the game is told (flag io_tot, and every answer): null when there's nothing to show. */
-export const totView = async (user: User, testMode = false, state?: TotState | null) => {
+export const totView = async (user: User, testMode = false, state?: TotState | null, facts?: PlayerFacts | null) => {
   if (!totEnabled()) return null;
   await refreshTotOverride();
   const now = getCurrentDateTime();
   const w = testMode ? testWindow(now) : totWindow(now);
+  if (state === undefined && facts) state = parseState(facts.io_tot);
   if (state === undefined) {
     const rows = await sqlAll<{ io_tot: unknown }>(postgres.em, `SELECT io_tot FROM bym."user" WHERE userid = ?`, [user.userid]);
     state = parseState(rows[0]?.io_tot);

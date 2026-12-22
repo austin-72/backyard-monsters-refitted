@@ -116,7 +116,9 @@ export const netHooks: {
   gate: ((url: string) => Promise<void> | null) | null;
   /** Inferno-only (16 October): every answer's url, status (0: none came) and headers, before the loader hears it. */
   onAnswer: ((url: string, status: number, headers: Headers | null) => void) | null;
-} = { keepalive: false, gate: null, onAnswer: null };
+  /** Inferno-only (22 December): answers asked for as the page opened, by url; each taken once (player/early.ts). */
+  early: Map<string, Promise<Response>>;
+} = { keepalive: false, gate: null, onAnswer: null, early: new Map() };
 
 /**
  * URLLoader. Events arrive on later frames: open, progress, httpStatus, then
@@ -151,7 +153,12 @@ export class URLLoader extends EventDispatcher {
     const held = netHooks.gate && !init.keepalive ? netHooks.gate(url) : null;
     const send = (): Promise<Response> => {
       if (!live()) return new Promise<Response>(() => {});
-      return fetch(url, init).then((res) => {
+      let asked: Promise<Response> | undefined;
+      if (netHooks.early.size && init.method === "GET" && (asked = netHooks.early.get(url))) {
+        netHooks.early.delete(url);
+        asked = asked.then((res) => (res.ok ? res : fetch(url, init)), () => fetch(url, init));
+      }
+      return (asked ?? fetch(url, init)).then((res) => {
         try { netHooks.onAnswer?.(url, res.status, res.headers); } catch {}
         return res;
       }, (err) => {

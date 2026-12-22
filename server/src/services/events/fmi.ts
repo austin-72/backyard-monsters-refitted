@@ -6,6 +6,7 @@ import { Status } from "../../enums/StatusCodes.js";
 import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 import { noteMilestone } from "../../chat/chatBroadcasts.js";
 import { hfoFinalWaveWon } from "./hfo.js";
 import { raiseTrophies, readTrophies, type Trophies } from "./trophies.js";
@@ -218,13 +219,14 @@ const testWindow = (): FmiWindow => {
 };
 
 /** What the game is told (flag io_fmi, and every answer): null when the player can't take part. */
-export const fmiView = async (user: User, testMode = false, state?: FmiState | null) => {
+export const fmiView = async (user: User, testMode = false, state?: FmiState | null, facts?: PlayerFacts | null) => {
   if (!fmiEnabled()) return null;
-  const eligible = testMode || (await hfoFinalWaveWon(user.userid).catch(() => false));
+  const eligible = testMode || (await hfoFinalWaveWon(user.userid, facts).catch(() => false));
   if (!eligible) return null;
   await refreshFmiOverride(); // (QoL #398)
   const now = getCurrentDateTime();
   const w = testMode ? testWindow() : fmiShown();
+  if (state === undefined && facts) state = parseState(facts.fmi);
   if (state === undefined) {
     const rows = await sqlAll<{ fmi: unknown }>(postgres.em, `SELECT fmi FROM bym."user" WHERE userid = ?`, [user.userid]);
     state = parseState(rows[0]?.fmi);
@@ -244,7 +246,7 @@ export const fmiView = async (user: User, testMode = false, state?: FmiState | n
     fight: s.fight,
     last: s.last,
     test: testMode,
-    trophies: await readTrophies(user.userid),
+    trophies: await readTrophies(user.userid, postgres.em, facts),
   };
 };
 

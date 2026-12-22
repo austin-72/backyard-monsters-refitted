@@ -20,7 +20,12 @@ import { GLOBAL, IOBuild, IoBugReport, LOGIN } from "@game";
  *  - the beats coming back after that: a second report, how long it was stuck ("... then carried on")
  *  - (4 December, the freezes' timers all ordinary: it is stuck in code a frame runs) the step of the frame it is in:
  *    the runtime's stages, each object's frame code by class, GLOBAL.TickFast's and Tick's parts (phase); a report
- *    says "Stuck in" that step, and the 20 before it
+ *    says "Stuck in" that step, and the 40 before it
+ *  - (22 December: some 1,600 of those steps a second, each a message that may wake the worker, were a tenth of what an
+ *    idle yard cost) quick steps are held and go with the next message: two a frame or so, one every QUICK_MS while a
+ *    frame lasts. A report names the last step sent and the quick ones that followed it last time. Sent at once: a step
+ *    seen for the first time, one that took over SLOW_MS once, what the player presses, and "between frames" (the
+ *    browser's own time). Once the game goes on, the second report says exactly which step it was ("Was stuck in")
  *
  * Not while the page is hidden (browsers hold a hidden page's timers back), nor after the computer slept (the worker
  * notices its own gap). At most four reports a page.
@@ -35,15 +40,38 @@ export class IoFreezeWatch extends ASObject {
 
     private static _lastTrail: number = 0;
 
+    /** (22 December) How long quick steps are held at most, and what a slow one is. */
+    private static readonly QUICK_MS: number = 12;
+
+    private static readonly SLOW_MS: number = 50;
+
+    private static _step: string = "";
+
+    private static _stepAt: number = 0;
+
+    private static _postAt: number = 0;
+
+    private static _held: string[] = [];
+
+    private static _hidden: boolean = false;
+
+    private static readonly _atOnce: Set<string> = new Set<string>();
+
+    private static readonly _quick: Set<string> = new Set<string>();
+
     private static readonly WORKER_SOURCE: string = [
         "var last = 0, shown = true, where = '', trail = '', marks = [], ticks = [], url = '', token = '', build = '', player = '';",
         "var frozenAt = 0, reported = false, sent = 0, tick = Date.now(), FROZEN = 10000;",
         // (4 December: the step of the frame the game is in, posted as a bare string: the last one and the 20 before it)
-        "var step = '', stepAt = 0, steps = [];",
+        "var step = '', stepAt = 0, steps = [], next = {}, was = '';",
+        // (22 December: the steps that followed the last one sent when it last ran: the game may be stuck in one of them)
+        "function after(s) { var a = [], n = [s], i, k; for (i = 0; i < n.length && a.length < 24; i++) for (k of next[n[i]] || []) if (k !== s && a.indexOf(k) < 0) { a.push(k); n.push(k); } return a.join(' > '); }",
+        "function follow(s, n) { var a = next[s] || (next[s] = []); if (a.indexOf(n) < 0) { a.push(n); if (a.length > 3) a.shift(); } }",
         "function at(t) { return new Date(t).toISOString().substr(11, 12); }",
         "function ctx(ms) {",
         "  return 'Frozen since ' + new Date(last).toISOString().replace('T', ' ').substr(0, 19) + ' UTC (' + Math.round(ms / 1000) + ' s)\\n' + where +",
-        "    (step ? '\\nStuck in: ' + step + ' (since ' + at(stepAt) + ' UTC)\\nBefore it: ' + steps.slice(0, -1).join(' > ') : '') +",
+        "    (was ? '\\nWas stuck in: ' + was : '') +",
+        "    (step ? '\\nStuck in: ' + step + ' (since ' + at(stepAt) + ' UTC)' + (/^(input|between|timer|interval|delayed)/.test(step) ? '' : ' or a quick step after it: ' + after(step)) + '\\nBefore it: ' + steps.slice(0, -1).join(' > ') : '') +",
         "    '\\n\\nLast timers and answers:\\n' + (ticks.join('\\n') || '(none)') + '\\n\\nLast steps:\\n' + (marks.join('\\n') || '(none)') + '\\n\\n' + trail;",
         "}",
         "function send(message, ms) {",
@@ -55,11 +83,18 @@ export class IoFreezeWatch extends ASObject {
         "  } catch (e) {}",
         "}",
         "onmessage = function (e) {",
-        "  if (typeof e.data === 'string') { if (!reported) { step = e.data; stepAt = Date.now(); steps.push(e.data); if (steps.length > 21) steps.shift(); } return; }",
+        "  if (typeof e.data === 'string') {",
+        "    if (reported) return;",
+        "    var a = e.data.split('\\n'), i;",
+        "    for (i = 0; i < a.length; i++) { follow(i ? a[i - 1] : step, a[i]); steps.push(a[i]); if (steps.length > 41) steps.shift(); }",
+        "    step = a[a.length - 1]; stepAt = Date.now();",
+        "    return;",
+        "  }",
         "  var m = e.data || {}, now = Date.now();",
+        "  if (m.k === 'long') { was = m.s; return; }",
         "  if (m.k === 'beat') {",
         "    if (reported && frozenAt) send('The game stopped responding for a while, then carried on', now - frozenAt);",
-        "    reported = false; frozenAt = 0; last = now; shown = !!m.shown;",
+        "    reported = false; frozenAt = 0; was = ''; last = now; shown = !!m.shown;",
         "    if (m.where) where = m.where; if (m.trail) trail = m.trail; if (m.url) url = m.url; if (m.token) token = m.token;",
         "    if (m.build) build = m.build; if (m.player) player = m.player;",
         "  } else if (m.k === 'mark') {",
@@ -99,14 +134,17 @@ export class IoFreezeWatch extends ASObject {
         // (4 December) and the frame's steps (the runtime's: player/Player.ts; the game's: GLOBAL.TickFast, GLOBAL.Tick)
         (globalThis as any).__ioFreezePhase = IoFreezeWatch.phase;
         document.addEventListener("visibilitychange", (): void => {
-            IoFreezeWatch.post({ "k": "shown", "shown": document.visibilityState == "visible" });
+            IoFreezeWatch._hidden = document.visibilityState != "visible";
+            IoFreezeWatch.post({ "k": "shown", "shown": !IoFreezeWatch._hidden });
         });
+        IoFreezeWatch._hidden = document.visibilityState != "visible";
         setInterval(IoFreezeWatch.beat, 1000);
         IoFreezeWatch.beat();
     }
 
     private static beat(): void {
         let now: number = new Date().getTime();
+        IoFreezeWatch.wasLong(performance.now());
         let m: any = { "k": "beat", "shown": document.visibilityState == "visible", "url": GLOBAL.serverUrl || "", "token": LOGIN.token || "", "build": String(IOBuild.stamp), "player": Capabilities.version };
         try {
             m.where = IoBugReport.where();
@@ -139,11 +177,56 @@ export class IoFreezeWatch extends ASObject {
      * string, the cheapest message: a report says the last one ("Stuck in") and the 20 before it.
      */
     public static phase(step: string): void {
-        if (IoFreezeWatch._worker) {
-            try {
-                IoFreezeWatch._worker.postMessage(step);
-            } catch (e) {
+        let C: typeof IoFreezeWatch = IoFreezeWatch;
+        if (!C._worker) {
+            return;
+        }
+        let now: number = performance.now();
+        let took: number = now - C._stepAt;
+        if (took >= C.SLOW_MS && C._step) {
+            C._atOnce.add(C._step);
+            C.wasLong(now);
+        }
+        C._step = step;
+        C._stepAt = now;
+        // (22 December: nor any while the page is hidden, when nothing is reported: a third of what a hidden page cost)
+        if (C._hidden) {
+            return;
+        }
+        // (22 December: held, and sent with the next that isn't)
+        if (now - C._postAt < C.QUICK_MS && C._held.length < 20 && !C.atOnce(step)) {
+            C._held.push(step);
+            return;
+        }
+        C._postAt = now;
+        try {
+            if (C._held.length) {
+                C._held.push(step);
+                step = C._held.join("\n");
+                C._held.length = 0;
             }
+            C._worker.postMessage(step);
+        } catch (e) {
+        }
+    }
+
+    /** (22 December) A step is sent at once the first time it is seen and from when it was slow; the rest wait. */
+    private static atOnce(step: string): boolean {
+        if (IoFreezeWatch._atOnce.has(step)) {
+            return true;
+        }
+        if (IoFreezeWatch._quick.has(step)) {
+            return false;
+        }
+        (/^(input|between frames)/.test(step) ? IoFreezeWatch._atOnce : IoFreezeWatch._quick).add(step);
+        return true;
+    }
+
+    /** (22 December) The step that has been going on since long before now: told to the worker, for "carried on". */
+    private static wasLong(now: number): void {
+        if (IoFreezeWatch._step && now - IoFreezeWatch._stepAt >= 5000) {
+            IoFreezeWatch.post({ "k": "long", "s": IoFreezeWatch._step + " (" + Math.round((now - IoFreezeWatch._stepAt) / 1000) + " s)" });
+            IoFreezeWatch._stepAt = now;
         }
     }
 

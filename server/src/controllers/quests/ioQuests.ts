@@ -4,8 +4,7 @@ import { Status } from "../../enums/StatusCodes.js";
 import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 import { permissionErr } from "../../errors/errors.js";
 import { visibleCredits } from "../../services/user/shinyLock.js";
-import { questClaim, questClientEvent, questReroll, questStatus } from "../../services/quests/questProgress.js";
-import { logger } from "../../utils/logger.js";
+import { questClaim, questClientEvents, questReroll, questStatus } from "../../services/quests/questProgress.js";
 
 /**
  * Inferno-only: the quest book (services/quests/). The server keeps every count and pays every reward; the
@@ -105,15 +104,10 @@ export const questEventController: KoaController = async (ctx) => {
     }
   } else if (Array.isArray(p.events)) list = p.events as typeof list;
   else if (p.e) list = [{ e: p.e, n: p.n }];
-  let counted = 0;
-  for (const ev of list.slice(0, 20)) {
-    if (typeof ev?.e !== "string") continue;
-    try {
-      if (await questClientEvent(user.userid, ev.e, Number(ev.n ?? 1))) counted++;
-    } catch (err) {
-      logger.warn(`Quests: event ${ev.e} for player #${user.userid}: ${err}`);
-    }
-  }
+  const counted = await questClientEvents(
+    user.userid,
+    list.slice(0, 20).flatMap((ev) => (typeof ev?.e === "string" ? [{ type: ev.e, n: Number(ev.n ?? 1) }] : []))
+  );
   ctx.status = Status.OK;
   if (p.quiet === "1" || p.quiet === 1) {
     ctx.body = { error: 0, counted };

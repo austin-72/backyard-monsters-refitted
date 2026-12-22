@@ -5,6 +5,7 @@ import { Event, IOErrorEvent, TimerEvent } from "flash/events";
 import { URLRequest } from "flash/net";
 import { LoaderContext } from "flash/system";
 import { Timer } from "flash/utils";
+import { artAfterStart } from "flash/_lateArt";
 import { GLOBAL, IoAllianceBanner, IoChampionStatue, IoSkins, Loadable, print } from "@game";
 
 export class ImageCache extends ASObject {
@@ -112,6 +113,31 @@ export class ImageCache extends ASObject {
     }
 
     /**
+     * Inferno-only (22 December): the pictures at the back (priority 8 and over: Map Room 3's, some 95 of them, 2.7 MB)
+     * wait until the first yard is up and its own pictures are in (15 seconds at most), and Map Room 2's tiles with them
+     * (flash/_lateArt.ts). They were asked for at the sign-in, when nothing else was in the queue yet, so they
+     * went first after all: ahead of the yard's own answer and pictures on a phone's line, and before the game knew their
+     * versions, so they were fetched again at every visit an hour or more later. ioHurry still brings them forward.
+     */
+    private static _ioBackWaits: boolean = true;
+
+    private static _ioYardUpAt: number = 0;
+
+    /** A yard is up (BASE.ProcessD). */
+    public static ioYardUp(): void {
+        ImageCache._ioYardUpAt = ImageCache._ioYardUpAt || Date.now();
+    }
+
+    private ioBackNow(): void {
+        let idle: boolean = ImageCache.load.length == 0 && (this.queue.length == 0 || this.queue[0].priority >= 8);
+        let waited: number = Date.now() - ImageCache._ioYardUpAt;
+        if (idle && waited > 700 || waited > 15000) {
+            ImageCache._ioBackWaits = false;
+            artAfterStart();
+        }
+    }
+
+    /**
      * Inferno-only (18 December, night, "improving MR3 performance (... loading times)"): the pictures still waiting
      * whose names start with `prefix` moved up to `priority` (Map Room 3's own, asked for at the back as the game
      * starts, wanted now: MapRoomManager.ioMr3Enter).
@@ -196,7 +222,14 @@ export class ImageCache extends ASObject {
 
     private checkQueue(param1: TimerEvent = null): void {
         let _loc2_: int = 0;
+        if (ImageCache._ioBackWaits && ImageCache._ioYardUpAt) {
+            this.ioBackNow();
+        }
         while (ImageCache.load.length < this.concurrentLoadLimit && this.queue.length != 0) {
+            // (22 December: those at the back wait for the first yard (ioYardUp), and come a few at a time beside its own)
+            if (GLOBAL.INFERNO_ONLY && this.queue[0].priority >= 8 && (ImageCache._ioBackWaits || ImageCache.load.length >= 6)) {
+                break;
+            }
             _loc2_++;
             this.initLoadable(as3.cast(this.queue.shift(), Loadable));
         }

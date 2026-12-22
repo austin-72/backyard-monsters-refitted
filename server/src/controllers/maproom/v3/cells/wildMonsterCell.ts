@@ -20,7 +20,7 @@ type Cell = Loaded<WorldMapCell, "save", WildMonsterCellFields>;
  * @param {string} worldId - The world UUID for base ID generation
  * @returns Formatted wild monster cell data
  */
-export const wildMonsterCell = async (cell: Cell, worldId: string): Promise<CellData> => {
+export const wildMonsterCell = (cell: Pick<Cell, "x" | "y" | "base_type"> & { save?: { damage: number; destroyed: number } | null }, worldId: string): CellData => {
   const [cellX, cellY] = [cell.x, cell.y];
 
   // (Inferno-only, 17 December: Moloch's strongholds and their defenders too: mr3CellTribe)

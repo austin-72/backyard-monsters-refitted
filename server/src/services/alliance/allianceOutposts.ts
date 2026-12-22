@@ -190,20 +190,6 @@ export const outpostHistory = async (
   };
 };
 
-/** Gained, lost and net over the last `days` days (the Overview tab's week). */
-export const outpostTally = async (allianceId: number, days: number) => {
-  const r = (
-    await sql<{ gained: string; lost: string }>(
-      `SELECT count(*) FILTER (WHERE kind = 'gained')::bigint AS gained, count(*) FILTER (WHERE kind = 'lost')::bigint AS lost
-         FROM bym.alliance_outpost_event WHERE alliance_id = ? AND created_at > now() - make_interval(days => ?)`,
-      [allianceId, days]
-    )
-  )[0];
-  const gained = Number(r?.gained ?? 0);
-  const lost = Number(r?.lost ?? 0);
-  return { gained, lost, net: gained - lost };
-};
-
 /** Each player's outposts and empire value (their main yard's and outposts' together), from the map. */
 export const holdingsOf = async (userIds: number[]): Promise<Map<number, { outposts: number; empire: number }>> => {
   const out = new Map<number, { outposts: number; empire: number }>();

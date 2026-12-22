@@ -4,6 +4,7 @@ import { BitmapData, BlendMode, IBitmapDrawable, MovieClip, Sprite } from "flash
 import { Event, IOErrorEvent } from "flash/events";
 import { ColorTransform, Matrix, Point, Rectangle } from "flash/geom";
 import { getTimer } from "flash/utils";
+import { artMissing, artWanted } from "flash/_lateArt";
 import { BASE, BFOUNDATION, BMUSHROOM, BTOWER, BTRAP, BYMConfig, CREATURELOCKER, GLOBAL, GRID, InstanceManager, IoFmiWaves, IoHfoArt, IoHfoIce, IoHfoUi, IoHfoWaves, KEYS, LOGGER, MAP, MAPBG, POPUPS, QUEUE, RasterData, SOUNDS, URLLoaderApi, WMATTACK, WORKERS } from "@game";
 
 /**
@@ -684,6 +685,13 @@ export class IoHfo extends ASObject {
         let fader: Sprite = null;
         let ct: ColorTransform = null;
         let fade: Function = null;
+        // (22 December: once its pictures are in: flash/_lateArt.ts)
+        if (artMissing(MAPBG.ioGroundArt(to)).length > 0) {
+            artWanted(MAPBG.ioGroundArt(to), 60000, (): void => {
+                IoHfo.fadeGround(to);
+            });
+            return;
+        }
         if (!BYMConfig.instance.RENDERER_ON || !MAP.effectsBMD) {
             MAP.swapBG(to);
             return;

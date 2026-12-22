@@ -99,20 +99,30 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         return Math.max(Math.abs(_loc7_), Math.abs(_loc8_)) | 0;
     }
 
+    // (22 December: the four below with the shifts written out (9, 9, 7 and 7 bits, as BIT_SHIFT_ and MAX_VALUE_ say):
+    // they are read tens of thousands of times as the map opens and at each batch of cells)
     public get cellX(): int {
-        return this.m_CellHeaderBitField >> MapRoom3Cell.BIT_SHIFT_CELL_X & MapRoom3Cell.MAX_VALUE_CELL_X;
+        return this.m_CellHeaderBitField & 511;
     }
 
     public get cellY(): int {
-        return this.m_CellHeaderBitField >> MapRoom3Cell.BIT_SHIFT_CELL_Y & MapRoom3Cell.MAX_VALUE_CELL_Y;
+        return this.m_CellHeaderBitField >> 9 & 511;
     }
 
     public get cellHeight(): int {
-        return this.m_CellHeaderBitField >> MapRoom3Cell.BIT_SHIFT_CELL_HEIGHT & MapRoom3Cell.MAX_VALUE_CELL_HEIGHT;
+        return this.m_CellHeaderBitField >> 18 & 127;
     }
 
     public get cellType(): int {
-        return this.m_CellHeaderBitField >> MapRoom3Cell.BIT_SHIFT_CELL_TYPE & MapRoom3Cell.MAX_VALUE_CELL_TYPE;
+        return this.m_CellHeaderBitField >> 25 & 127;
+    }
+
+    /** (22 December) Its id (CalculateCellId's, without asking the map for its width through three objects each time). */
+    private get ioId(): int {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        }
+        return ((this.m_CellHeaderBitField >> 9 & 511) * IoMr3Wrap.W + (this.m_CellHeaderBitField & 511) + 1) | 0;
     }
 
     public get baseType(): int {
@@ -288,7 +298,8 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         let cellType: int = 0;
         if (GLOBAL.INFERNO_ONLY && cellData) {
             // (the price kept through a refresh of the cell for a minute: loop 3, it was asked again on every one)
-            if (getTimer() - this.ioPriceAt > 60000) {
+            // (22 December: the clock asked only for a place with one: this is read for every cell of every batch)
+            if ((this.ioPrice || this.ioPriceFar) && getTimer() - this.ioPriceAt > 60000) {
                 this.ioPrice = null;
                 this.ioPriceFar = false;
             }
@@ -328,16 +339,11 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public ClearData(): void {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        if (MapRoom3Cell.s_CellsInAttackRange.get(_loc1_) != null) {
-            MapRoom3Cell.s_CellsInAttackRange.get(_loc1_).length = 0;
-        }
-        if (MapRoom3Cell.s_InAttackRangeOfCells.get(_loc1_) != null) {
-            MapRoom3Cell.s_InAttackRangeOfCells.get(_loc1_).length = 0;
-        }
-        if (MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_) != null) {
-            MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_).length = 0;
-        }
+        let _loc1_: number = this.ioId;
+        // (22 December: the lists let go, not emptied and kept: wandering the map leaves some 100,000 of them)
+        MapRoom3Cell.s_CellsInAttackRange.delete(_loc1_);
+        MapRoom3Cell.s_InAttackRangeOfCells.delete(_loc1_);
+        MapRoom3Cell.s_InRangeOfStrongholds.delete(_loc1_);
         MapRoom3Cell.s_CurrentBuffEffectFrames.delete(_loc1_);
         this.ioReachLinked = -1;
         this.ioHoldLinked = -1;
@@ -345,7 +351,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public AddCellInAttackRange(param1: MapRoom3Cell): void {
-        let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: number = this.ioId;
         // (the stock translation used the dictionary's set() as the value it stored: null, so it threw; Inferno-only
         // Map Room 3 is the first to run it)
         let _loc3_: Vector<MapRoom3Cell> = MapRoom3Cell.s_CellsInAttackRange.get(_loc2_);
@@ -360,17 +366,18 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
 
     /** Inferno-only (21 December): all the cells in its reach at once (each only once), in place of adding them one by one. */
     public ioSetCellsInAttackRange(cells: Vector<MapRoom3Cell>): void {
-        MapRoom3Cell.s_CellsInAttackRange.set(MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY), cells);
+        MapRoom3Cell.s_CellsInAttackRange.set(this.ioId, cells);
     }
 
     public AddInAttackRangeOf(param1: MapRoom3Cell): void {
-        let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: number = this.ioId;
         // (the stock translation used the dictionary's set() as the value it stored: null, so it threw; Inferno-only
         // Map Room 3 is the first to run it)
-        let _loc3_: Vector<MapRoom3Cell> = MapRoom3Cell.s_InAttackRangeOfCells.get(_loc2_);
+        // (22 December: plain lists: some 10,000 are made as the map opens, a typed Vector each)
+        let _loc3_: any = MapRoom3Cell.s_InAttackRangeOfCells.get(_loc2_);
         if (!_loc3_) {
-            _loc3_ = new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
-            MapRoom3Cell.s_InAttackRangeOfCells.set(_loc2_, _loc3_);
+            MapRoom3Cell.s_InAttackRangeOfCells.set(_loc2_, [param1]);
+            return;
         }
         if (_loc3_.indexOf(param1) == -1) {
             _loc3_.push(param1);
@@ -378,13 +385,14 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public AddInRangeOfStronghold(param1: MapRoom3Cell): void {
-        let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: number = this.ioId;
         // (the stock translation used the dictionary's set() as the value it stored: null, so it threw; Inferno-only
         // Map Room 3 is the first to run it)
-        let _loc3_: Vector<MapRoom3Cell> = MapRoom3Cell.s_InRangeOfStrongholds.get(_loc2_);
+        // (22 December: plain lists: some 10,000 are made as the map opens, a typed Vector each)
+        let _loc3_: any = MapRoom3Cell.s_InRangeOfStrongholds.get(_loc2_);
         if (!_loc3_) {
-            _loc3_ = new Vector<MapRoom3Cell>(0, false, MapRoom3Cell);
-            MapRoom3Cell.s_InRangeOfStrongholds.set(_loc2_, _loc3_);
+            MapRoom3Cell.s_InRangeOfStrongholds.set(_loc2_, [param1]);
+            return;
         }
         if (_loc3_.indexOf(param1) == -1) {
             _loc3_.push(param1);
@@ -392,37 +400,37 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public get hasCellsInAttackRange(): boolean {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        return MapRoom3Cell.s_CellsInAttackRange.get(_loc1_) != null && MapRoom3Cell.s_CellsInAttackRange.get(_loc1_).length > 0;
+        let v: any = MapRoom3Cell.s_CellsInAttackRange.get(this.ioId);
+        return v != null && v.length > 0;
     }
 
     public get cellsInAttackRange(): Vector<MapRoom3Cell> {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc1_: number = this.ioId;
         return as3.cast(MapRoom3Cell.s_CellsInAttackRange.get(_loc1_), Vector);
     }
 
     public get isInAttackRange(): boolean {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        return MapRoom3Cell.s_InAttackRangeOfCells.get(_loc1_) != null && MapRoom3Cell.s_InAttackRangeOfCells.get(_loc1_).length > 0;
+        let v: any = MapRoom3Cell.s_InAttackRangeOfCells.get(this.ioId);
+        return v != null && v.length > 0;
     }
 
     public get inAttackRangeOfCells(): Vector<MapRoom3Cell> {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        return as3.cast(MapRoom3Cell.s_InAttackRangeOfCells.get(_loc1_), Vector);
+        let _loc1_: number = this.ioId;
+        return MapRoom3Cell.s_InAttackRangeOfCells.get(_loc1_) as any;
     }
 
     public get isInRangeOfStronghold(): boolean {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        return MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_) != null && MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_).length > 0;
+        let v: any = MapRoom3Cell.s_InRangeOfStrongholds.get(this.ioId);
+        return v != null && v.length > 0;
     }
 
     public get inRangeOfStrongholds(): Vector<MapRoom3Cell> {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
-        return as3.cast(MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_), Vector);
+        let _loc1_: number = this.ioId;
+        return MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_) as any;
     }
 
     public get currentBuffEffectFrame(): int {
-        let _loc1_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc1_: number = this.ioId;
         if (MapRoom3Cell.s_CurrentBuffEffectFrames.get(_loc1_) == null) {
             MapRoom3Cell.s_CurrentBuffEffectFrames.set(_loc1_, Math.random() * MapRoom3AssetCache.STRONGHOLD_BUFF_EFFECT_TOTAL_FRAMES);
         }
@@ -430,7 +438,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     }
 
     public set currentBuffEffectFrame(param1: int) {
-        let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: number = this.ioId;
         MapRoom3Cell.s_CurrentBuffEffectFrames.set(_loc2_, param1);
     }
 
@@ -456,7 +464,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
 
     private LoadLatestData(param1: Function): void {
         PLEASEWAIT.Show(KEYS.Get("msg_loading"));
-        let _loc2_: int = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: int = this.ioId;
         let _loc3_: any[] = [["cellids", JSON.stringify([_loc2_])]];
         // (Inferno-only, 16 December: no answer took "Loading..." down never)
         new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc3_, param1, GLOBAL.INFERNO_ONLY ? (e: any): void => {
@@ -487,7 +495,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         if (GLOBAL.INFERNO_ONLY) {
             IoQuests.viewed(this.cellX, this.cellY);
         }
-        let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: number = this.ioId;
         if (this.userID == 0) {
             BASE.LoadBase(null, 0, this.baseID, GLOBAL.e_BASE_MODE.WMVIEW, false, this.cellType, _loc2_);
         } else {
@@ -508,7 +516,7 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
             return;
         }
         GLOBAL._currentCell = this;
-        let _loc2_: number = MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY);
+        let _loc2_: number = this.ioId;
         BASE.LoadBase(null, 0, this.baseID, GLOBAL.e_BASE_MODE.BUILD, false, this.cellType, _loc2_);
     }
 

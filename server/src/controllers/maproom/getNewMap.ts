@@ -25,21 +25,26 @@ import type { KoaController } from "../../utils/KoaController.js";
  * @param {Object} ctx - Koa context object.
  */
 export const getNewMap: KoaController = async (ctx) => {
-  const user: User = ctx.authUser;
+  ctx.body = await newMapOf(ctx.authUser);
+  ctx.status = Status.OK;
+};
+
+/**
+ * What getNewMap answers for a player. (22 December: also sent with the sign-in's own answer (login.ts, `iomap`), so the
+ * game needn't ask for it in a request of its own before it can load the yard.)
+ */
+export const newMapOf = async (user: User) => {
   await postgres.em.populate(user, ["save", "save.cell"]);
 
   const cell = user.save?.cell;
 
   if (mapRoom3Enabled() && cell?.map_version === MapRoomVersion.V3) {
-    ctx.body = {
+    return {
       newmap: true,
       mapheaderurl: `${BASE_URL}:${PORT}/api/bm/getnewmap`,
       width: MapRoom3.WIDTH,
       height: MapRoom3.HEIGHT,
     };
-  } else {
-    ctx.body = { newmap: false };
   }
-
-  ctx.status = Status.OK;
+  return { newmap: false };
 };

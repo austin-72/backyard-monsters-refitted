@@ -23,6 +23,7 @@ type Cmd =
   | { op: "fill"; style: FillStyle | null }
   | { op: "line"; style: LineStyle | null }
   | { op: "M" | "L"; x: number; y: number }
+  | { op: "P"; pts: number[] }
   | { op: "Q"; cx: number; cy: number; x: number; y: number }
   | { op: "C"; c1x: number; c1y: number; c2x: number; c2y: number; x: number; y: number };
 
@@ -88,6 +89,11 @@ export class Graphics extends ASObject {
   }
   moveTo(x: number, y: number): void { this.push({ op: "M", x: +x, y: +y }); }
   lineTo(x: number, y: number): void { this.push({ op: "L", x: +x, y: +y }); }
+  /**
+   * (22 December, Map Room 3's lava pools: up to a quarter of a million points each, a command object for every one) A
+   * moveTo to the first point and a lineTo to each of the others, as one command: [x, y, x, y, ...] (kept, not copied).
+   */
+  ioPoly(pts: number[]): void { if (pts.length >= 2) this.push({ op: "P", pts }); }
   curveTo(cx: number, cy: number, x: number, y: number): void { this.push({ op: "Q", cx: +cx, cy: +cy, x: +x, y: +y }); }
   cubicCurveTo(c1x: number, c1y: number, c2x: number, c2y: number, x: number, y: number): void {
     this.push({ op: "C", c1x: +c1x, c1y: +c1y, c2x: +c2x, c2y: +c2y, x: +x, y: +y });
@@ -194,6 +200,19 @@ export class Graphics extends ASObject {
           strokePath()?.lineTo(c.x, c.y);
           x = c.x; y = c.y;
           break;
+        case "P": {
+          const p = c.pts, n = p.length, f = seg.fillPath;
+          if (f) { if (x !== sx || y !== sy) f.lineTo(sx, sy); f.moveTo(p[0], p[1]); }
+          x = sx = p[0]; y = sy = p[1];
+          flushStroke();
+          if (n > 2) {
+            const st = strokePath() as Path2D | null;
+            if (f) for (let i = 2; i < n; i += 2) f.lineTo(p[i], p[i + 1]);
+            if (st) for (let i = 2; i < n; i += 2) st.lineTo(p[i], p[i + 1]);
+            x = p[n - 2]; y = p[n - 1];
+          }
+          break;
+        }
         case "Q":
           seg.fillPath?.quadraticCurveTo(c.cx, c.cy, c.x, c.y);
           strokePath()?.quadraticCurveTo(c.cx, c.cy, c.x, c.y);
@@ -253,6 +272,15 @@ export class Graphics extends ASObject {
       const pad = line ? half : 0;
       if (c.op === "M") { x = c.x; y = c.y; continue; }
       if (c.op === "L") { add(x, y, pad); add(c.x, c.y, pad); x = c.x; y = c.y; continue; }
+      if (c.op === "P") {
+        const p = c.pts, n = p.length;
+        x = p[n - 2]; y = p[n - 1];
+        if (n < 4) continue;
+        let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+        for (let i = 0; i < n; i += 2) { const px = p[i], py = p[i + 1]; if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+        add(x0, y0, pad); add(x1, y1, pad);
+        continue;
+      }
       if (c.op === "Q") {
         add(x, y, pad); add(c.x, c.y, pad);
         for (const [p0, p1, p2, isX] of [[x, c.cx, c.x, true], [y, c.cy, c.y, false]] as [number, number, number, boolean][]) {

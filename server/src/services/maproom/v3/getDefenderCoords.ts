@@ -3,7 +3,7 @@ import { getHexNeighborOffsets, wrapX, wrapY } from "./getHexNeighborOffsets.js"
 
 type Coord = [number, number];
 
-const coordsCache = new Map<string, Coord[]>();
+const coordsCache = new Map<number, Coord[]>();
 
 export const isDefensiveStructure = (type?: number): boolean =>
   type === EnumYardType.STRONGHOLD ||
@@ -31,7 +31,8 @@ export const getRingCoords = (x: number, y: number): Coord[] => getHexNeighborOf
 export const getDefenderCoords = (x: number, y: number, cellType = EnumYardType.PLAYER): Coord[] => {
   if (!isDefensiveStructure(cellType)) return [];
 
-  const cacheKey = `${x},${y}`;
+  // (22 December: a number, not a text made for every cell of every getcells)
+  const cacheKey = x * 65536 + y;
   const cached = coordsCache.get(cacheKey);
   if (cached) return cached;
 

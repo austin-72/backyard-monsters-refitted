@@ -1,12 +1,14 @@
 import * as as3 from "as3";
 import { ASObject, int } from "as3";
-import { GLOBAL, ImageCache, MapRoom3Cell, MapRoom3TileSetRange } from "@game";
+import { GLOBAL, ImageCache, MapRoom3, MapRoom3Cell, MapRoom3TileSetRange } from "@game";
 
 export class MapRoom3TileSet extends ASObject {
     static {
-        as3.fields(this, { m_TileSetInfo: null, m_TileSetRanges: null, m_URLLookup: null });
+        as3.fields(this, { ioLoaded: false, m_TileSetInfo: null, m_TileSetRanges: null, m_URLLookup: null });
     }
 
+    /** Inferno-only (22 December): its pictures have come. */
+    public ioLoaded: boolean;
     private m_TileSetInfo: any[];
     private m_TileSetRanges: any[];
     private m_URLLookup: any;
@@ -83,6 +85,12 @@ export class MapRoom3TileSet extends ASObject {
             _loc4_ = this.m_URLLookup[param1[_loc3_][0]] | 0;
             this.m_TileSetInfo[_loc4_].bmd = param1[_loc3_][1];
             _loc3_++;
+        }
+        // (22 December: the map open already (a slow connection, opened soon after the game started): its ground's patches
+        // drawn now; they stayed away until the map was opened again: MapRoom3CellGraphic.ioLookAll)
+        this.ioLoaded = true;
+        if (GLOBAL.INFERNO_ONLY && MapRoom3.mapRoom3Window) {
+            MapRoom3.mapRoom3Window.Refresh();
         }
     }
 

@@ -3,7 +3,7 @@ import { int } from "as3";
 import { Bitmap, BitmapData, MovieClip } from "flash/display";
 import { Event, MouseEvent } from "flash/events";
 import { Point, Rectangle } from "flash/geom";
-import { BASE, BSTORAGE, GLOBAL, KEYS, POPUPS, popup_building } from "@game";
+import { BASE, BSTORAGE, GLOBAL, KEYS, POPUPS, popup_building, SPRITES } from "@game";
 
 export class BUILDING6 extends BSTORAGE {
     static {
@@ -56,7 +56,7 @@ export class BUILDING6 extends BSTORAGE {
 
     public override AnimFrame(param1: boolean = true): void {
         if (this._animContainerBMD) {
-            this._animContainerBMD.copyPixels(this._animBMD, new Rectangle(74 * this._animTick, 0, 74, 121), new Point(0, 0));
+            SPRITES.ioAnimFrame(this._animContainerBMD, this._animBMD, new Rectangle(74 * this._animTick, 0, 74, 121), new Point(0, 0));
         }
     }
 

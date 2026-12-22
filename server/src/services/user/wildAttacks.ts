@@ -1,4 +1,3 @@
-import { Save } from "../../database/models/save.model.js";
 import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
 
@@ -19,7 +18,14 @@ export const lastWildAttack = async (user: User): Promise<number> => {
   if (hit && now - hit.at < CACHE_MS) return hit.value;
 
   let last = 0;
-  const saves = await postgres.em.fork().find(Save, { userid: user.userid }, { fields: ["aiattacks"] });
+  // (22 December: the starts alone, each once. Every yard of the player's, 200 and more for some, was made an entity,
+  // for one number)
+  const saves = (await postgres.em.getConnection().execute(
+    `SELECT DISTINCT CASE WHEN jsonb_typeof(aiattacks) = 'object' THEN jsonb_build_object('lastattack', aiattacks->'lastattack') ELSE aiattacks END AS aiattacks
+       FROM bym.save WHERE userid = ?`,
+    [user.userid],
+    "all"
+  )) as { aiattacks: unknown }[];
   for (const save of saves) {
     let history: any = save.aiattacks;
     if (typeof history === "string") {

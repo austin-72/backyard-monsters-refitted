@@ -10,7 +10,7 @@ import { IoQuests, ArrowKeyState, GLOBAL, IoMr3Art, IoMr3Reach, IoMr3Lod, IoMr3W
 
 export class MapRoom3Window extends Sprite {
     static {
-        as3.fields(this, { ioMarkWhere: null, ioMarkRing: null, ioLavaRedo: false, ioSettleId: 0, ioDragMoved: false, ioAnim: null, ioAnimDirty: true, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
+        as3.fields(this, { ioFlight: null, ioMarkWhere: null, ioMarkRing: null, ioLavaRedo: false, ioSettleId: 0, ioDragMoved: false, ioAnim: null, ioAnimDirty: true, ioLay: null, ioBuffLayer: null, ioFireLayer: null, ioFireTopLayer: null, ioReachFill: null, ioReachEdge: null, ioLod: null, ioStoppedFlight: false, ioLastRefresh: -100000, ioRefreshPending: false, ioPendingCard: null, ioLastBuffer: null, ioZoomPX: NaN, ioZoomPY: NaN, ioZoomTarget: 1, ioZooming: false, ioCleared: false, ioLastWheel: -100000, RANGE_GLOW_FILTER: null, MOUSEOVER_RANGE_GLOW_FILTER: null, m_MapData: null, m_TileBuffer: null, m_TileLookup: null, m_BackgroundImage: null, m_ScrollingCanvas: null, m_BaseLayer: null, m_RangeAlphaLayer: null, m_RangeLayer: null, m_RangeGlowLayer: null, m_MouseoverRangeAlphaLayer: null, m_MouseoverRangeLayer: null, m_MouseoverRangeGlowLayer: null, m_CellOverlayLayer: null, m_TileLayer: null, m_InfoLayer: null, m_MouseoverInfo: null, m_MousedoverCellGraphic: null, m_SelectedCellGraphic: null, m_CenterPoint: null, m_CenterPointForLoading: null, m_CenterPointForLoadingLocked: false, m_TempStartDragPoint: null, m_StartDragPoint: null, m_StopDragPoint: null, m_DragTimer: null, m_Dragging: false, m_KeyScrollVelocity: 8 });
     }
 
     private static readonly RANGE_LAYER_ALPHA: number = 0.2;
@@ -283,6 +283,9 @@ export class MapRoom3Window extends Sprite {
     private ioReachOff: boolean;
     private ioLavaArt: boolean;
 
+    /** (22 December) Where a long flight under way ends (the canvas's x and y): NavigateToIndex, ioDrawLava. */
+    private ioFlight: number[];
+
     /** The pools drawn near the view (UpdateMap): the part of the map in sight, in its own pixels. */
     private ioDrawLava(): void {
         if (!this.ioLavaLayer || !this.m_ScrollingCanvas) {
@@ -296,7 +299,13 @@ export class MapRoom3Window extends Sprite {
         }
         let s: number = this.m_ScrollingCanvas.scaleX;
         let v: Rectangle = new Rectangle((GLOBAL.StageX - this.m_ScrollingCanvas.x) / s, (GLOBAL.StageY - this.m_ScrollingCanvas.y) / s, GLOBAL.StageWidth / s, GLOBAL.StageHeight / s);
-        IoMr3Lava.update(this.ioLavaLayer, v);
+        // (22 December: in a long flight, the lava of where it goes: IoMr3Lava.arrive)
+        let ioTo: number[] = this.m_CenterPointForLoadingLocked ? this.ioFlight : null;
+        if (ioTo && Math.hypot(ioTo[0] - this.m_ScrollingCanvas.x, ioTo[1] - this.m_ScrollingCanvas.y) > 1500 * s) {
+            IoMr3Lava.arrive(this.ioLavaLayer, new Rectangle((GLOBAL.StageX - ioTo[0]) / s, (GLOBAL.StageY - ioTo[1]) / s, v.width, v.height));
+        } else {
+            IoMr3Lava.update(this.ioLavaLayer, v);
+        }
         if (this.ioReliefLayer) {
             let g: Graphics = this.ioReliefLayer.graphics;
             g.clear();
@@ -508,7 +517,7 @@ export class MapRoom3Window extends Sprite {
             // (17 December, late: the lava's tiles still to make, a few a frame: IoMr3Lava.update)
             if (IoMr3Lava.pending(this.ioLavaLayer) && !this.ioLod) {
                 this.ioDrawLava();
-            } else if (this.ioLavaLayer && !this.ioLod && !this.m_Dragging && !this.ioZooming && (MapRoom3CellGraphic.ioBuffTick & 7) == 0 && this.m_ScrollingCanvas && this.ioLavaArt) {
+            } else if (this.ioLavaLayer && !this.ioLod && !this.m_Dragging && !this.ioZooming && !this.m_CenterPointForLoadingLocked && (MapRoom3CellGraphic.ioBuffTick & 7) == 0 && this.m_ScrollingCanvas && this.ioLavaArt) {
                 // (18 December, night: the map standing still, the lava's tiles a little further out made beforehand,
                 // one every 8 frames, so a drag finds them made: IoMr3Lava.update's `ahead`)
                 let s: number = this.m_ScrollingCanvas.scaleX;
@@ -1080,9 +1089,16 @@ export class MapRoom3Window extends Sprite {
         if (GLOBAL.INFERNO_ONLY) {
             this.ioMarkWhere = new Point(param1.x, param1.y);
         }
+        // (22 December: a flight past 5,000 of the map's pixels (some 50 places) in its second: ioDrawLava)
+        this.ioFlight = GLOBAL.INFERNO_ONLY && Math.hypot(_loc2_ - this.m_ScrollingCanvas.x, _loc3_ - this.m_ScrollingCanvas.y) > 5000 * this.m_ScrollingCanvas.scaleX ? [_loc2_, _loc3_] : null;
         TweenLite.to(this.m_ScrollingCanvas, 1, { "x": _loc2_, "y": _loc3_, "ease": Quad.easeInOut, "onUpdate": as3.bind(this, this.UpdateMap), "onComplete": as3.bind(this, this.OnNavigationComplete) });
         this.SetMousedoverCellGraphic(null);
         this.SetSelectedCellGraphic(null);
+        // (22 December: the cells there asked for now, not at the map's next tick, up to a second on: they come as the map
+        // arrives; nothing more is asked for than then)
+        if (GLOBAL.INFERNO_ONLY && this.m_MapData) {
+            this.m_MapData.UpdateCellLoading(this.m_CenterPointForLoading);
+        }
     }
 
     /** Inferno-only (#35): the place the move under way goes to, ringed at its end. */
@@ -1334,7 +1350,11 @@ export class MapRoom3Window extends Sprite {
             _loc10_ = (_loc8_ + _loc5_) | 0;
             _loc11_ = (_loc9_ + _loc6_) | 0;
             _loc14_ = this.m_MapData.GetMapRoom3Cell(_loc10_, _loc11_);
-            _loc16_ = _loc14_.inAttackRangeOfCells;
+            // (22 December: the places that hold the cell in their reach were laid out too, wherever they are, for the reach
+            // each drew itself; one's own reach is drawn by the map since 17 December (ioDrawReach), so nothing of them
+            // shows. They were gone through again for every cell of the view (with 27 places held 4,800 looks a refresh
+            // for 580 places, 44 ms, four times that on a phone), and those out of sight taken away and drawn anew each time)
+            _loc16_ = GLOBAL.INFERNO_ONLY ? null : _loc14_.inAttackRangeOfCells;
             _loc13_ = 0;
             while (_loc14_ != null) {
                 if (_loc14_.isBorder) {

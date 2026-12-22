@@ -6,6 +6,8 @@ import { User } from "../../database/models/user.model.js";
 import { postgres } from "../../server.js";
 import { logger } from "../../utils/logger.js";
 import { roleOf } from "../../chat/chatModeration.js";
+import { configuredAdmins } from "../admin/admin.js";
+import type { PlayerFacts } from "./playerFacts.js";
 
 /**
  * Referrals (inferno-only).
@@ -172,11 +174,12 @@ export const inviteProgress = async (userid: number): Promise<{ joined: number; 
  * it (outposts, level, Hell Freezes Over: terrain.ts, dave.ts). Admins: the config's names, and an account given a role
  * in the panel (owner, admin, support); moderators: the chat's.
  */
-export const inviteLooksFree = async (userid: number): Promise<boolean> => {
+export const inviteLooksFree = async (userid: number, facts?: PlayerFacts | null): Promise<boolean> => {
   if (!userid) return false;
-  const rows = (await postgres.em.getConnection().execute(`SELECT username, admin_role FROM bym."user" WHERE userid = ?`, [userid])) as { username: string; admin_role: string | null }[];
+  const rows = facts ? [facts] : (await postgres.em.getConnection().execute(`SELECT username, admin_role FROM bym."user" WHERE userid = ?`, [userid])) as { username: string; admin_role: string | null }[];
   if (!rows[0]?.username) return false;
   if (["owner", "admin", "support"].includes(String(rows[0].admin_role ?? ""))) return true;
+  if (facts) return facts.chat_mod === true || configuredAdmins().includes(String(facts.username)); // (as roleOf)
   return (await roleOf(userid, rows[0].username).catch(() => null)) != null;
 };
 

@@ -70,7 +70,7 @@ export const verifyUserAuth = async (ctx: Context, next: Next) => {
     throw tokenDeviceErr();
   }
 
-  const user = await postgres.em.findOne(User, { email });
+  const user = await accountOf(email);
 
   // (Inferno-only, QoL #201: a ban that comes mid-game says so, with its reason; it read "logged in somewhere else")
   if (user?.banned && infernoOnlyConfig.enabled)
@@ -83,6 +83,24 @@ export const verifyUserAuth = async (ctx: Context, next: Next) => {
   if (!ctx.authUser) throw authFailureErr();
   if (sessionType === "game") markPlaying(user.userid);
   await next();
+};
+
+/**
+ * (22 December) The account, as findOne(User, { email }) gives it: the same entity, the same columns (the lazy ones left
+ * out), kept by the request's EntityManager. Its query never changes, and every signed-in request, the watch's every few
+ * seconds too, had MikroORM build it anew: half of what the read cost the server.
+ */
+let accountSql = "";
+const accountOf = async (email: string): Promise<User | null> => {
+  accountSql ||= `SELECT ${postgres.orm
+    .getMetadata()
+    .get(User)
+    .props.filter((p) => p.persist !== false && !p.lazy)
+    .flatMap((p) => p.fieldNames ?? [])
+    .map((name) => `"${name}"`)
+    .join(", ")} FROM bym."user" WHERE email = ? LIMIT 1`;
+  const [row] = (await postgres.em.getConnection().execute(accountSql, [email], "all")) as object[];
+  return row ? postgres.em.map(User, row) : null;
 };
 
 /**

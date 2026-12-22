@@ -2,6 +2,7 @@ import { devilEffects, devilEnabled, devilState } from "../../../services/devil/
 import { giftTotPumpkins } from "../../../services/events/trickOrTreat.js";
 import { logger } from "../../../utils/logger.js";
 import { addPlayerFlags } from "../../../services/user/playerFlags.js";
+import { readOwnerFacts } from "../../../services/user/playerFacts.js";
 import { checkAttackLoad } from "../../../services/anticheat/requestChecks.js";
 import { notePool } from "../../../services/anticheat/lootChecks.js";
 import { gauntletAttack, isGauntletBaseId } from "../../../services/events/gauntlet.js";
@@ -53,8 +54,8 @@ import { mapSaveData } from "../../../services/base/mapSaveData.js";
 import { clearExpiredStoreItems } from "../../../services/base/clearExpiredStoreItems.js";
 import { extractTownHall } from "../../../utils/extractTownHall.js";
 import { getChatChannel, getOrCreateChatToken } from "../../../chat/chatChannels.js";
-import { allianceBannerOf } from "../../../services/alliance/allianceCrest.js";
-import { getAllianceData } from "../../../services/alliance/allianceData.js";
+import { allianceBannerOf, bannerOf } from "../../../services/alliance/allianceCrest.js";
+import { getAlliancePage } from "../../../services/alliance/allianceData.js";
 import { runningPowerups } from "../../../services/alliance/powerups.js";
 import { cellRelationship, findRelationships } from "../../../services/alliance/relationships.js";
 import { INFERNO_CHAT_CHANNEL } from "../../../config/ChatConfig.js";
@@ -326,7 +327,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   // Invite link, login streak, admin button, announcement (also sent with every updatesaved poll).
   // (Hell Freezes Over starts, or moves to its next day, only on the player's own main yard: not an outpost or a design)
   const mainYard = isOwner && type === BaseMode.BUILD && baseSave.basesaveid === user.save?.basesaveid;
-  await addPlayerFlags(flags, user, isOwner && type === BaseMode.BUILD, mainYard);
+  const facts = await addPlayerFlags(flags, user, isOwner && type === BaseMode.BUILD, mainYard);
   if (referralsEnabled() && isOwner && type === BaseMode.BUILD) {
     // Any one-time referral notice waiting for the player.
     flags.io_notice = await takeReferralNotice(user);
@@ -548,8 +549,7 @@ const baseLoadOne: KoaController = async (ctx) => {
   
   const stances = await findRelationships(user.alliance_id, flaggedAlliances);
 
-  const alliance = isOwnMainYard ? await getAllianceData(user) : null;
-  const powerups = isOwnMainYard ? await runningPowerups(user.alliance_id) : [];
+  const { alliance, powerups } = isOwnMainYard ? await getAlliancePage(user) : { alliance: null, powerups: [] };
 
   const attpowerups = isOverworldAttack ? await runningPowerups(user.alliance_id) : [];
   // Inferno-only (26 October, the user's: "Make sure that every alliance power up ... actually works"): attacking another
@@ -685,14 +685,17 @@ const baseLoadOne: KoaController = async (ctx) => {
     if (watch) response.io_watch = watch;
   }
 
+  // (22 December: what the rest says of the yard's owner, read once: services/user/playerFacts.ts)
+  const owner = infernoOnlyConfig.enabled && baseSave.type !== "design" ? await readOwnerFacts(Number(baseSave.userid)) : null;
+
   // Inferno-only: a main yard's pets (services/pets/pets.ts): all of them for its owner (the Pets tab shows the
   // stored ones too), the ones out for anyone else (an attacker, a visitor). Never in an outpost. (Not in a replay.)
   if (petsEnabled() && baseSave.type === BaseType.MAIN && !replayView) {
     const pets = await listPets(baseSave.userid);
     response.io_pets = petsForGame(isOwner ? pets : pets.filter((p) => p.out));
-    if (isOwner) response.io_petinfo = await petsInfo(baseSave.userid);
+    if (isOwner) response.io_petinfo = await petsInfo(baseSave.userid, facts);
     // (22 October) Pet Treats: until when they do tricks and the zoomies by themselves (services/shop/ioShop.ts)
-    response.io_pet_treats = await treatsUntil(Number(baseSave.userid)).catch(() => 0);
+    response.io_pet_treats = await treatsUntil(Number(baseSave.userid), owner).catch(() => 0);
   }
 
   // Inferno-only (22 October): the Store's Extras (services/shop/ioShop.ts): the player's own, with their main yard
@@ -700,11 +703,11 @@ const baseLoadOne: KoaController = async (ctx) => {
   // champion its Champion Statues show
   if (shopEnabled() && !replayView && baseSave.type !== "design") {
     if (isOwner && baseSave.type === BaseType.MAIN && type === BaseMode.BUILD) {
-      const notices = await takeShopNotices(user.userid).catch(() => ({ gifts: [], insurance: null }));
-      response.io_shop = shopView(await shopOf(user.userid));
+      const notices = await takeShopNotices(user.userid, owner).catch(() => ({ gifts: [], insurance: null }));
+      response.io_shop = shopView(await shopOf(user.userid, undefined, notices.gifts.length || notices.insurance ? null : owner));
       if (notices.gifts.length || notices.insurance) response.io_shop_notices = notices;
     }
-    if (Number(baseSave.userid) > 0) response.io_statue = await statueOf(Number(baseSave.userid)).catch(() => null);
+    if (Number(baseSave.userid) > 0) response.io_statue = await statueOf(Number(baseSave.userid), owner).catch(() => null);
   }
 
   // Inferno-only (13 November): the Devil's Contract (services/devil/devilContract.ts). The player's own main yard: the
@@ -712,29 +715,29 @@ const baseLoadOne: KoaController = async (ctx) => {
   // do now (io_devil_yard), for the towers and traps of the game that plays its defence.
   if (devilEnabled() && !replayView && (baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST)) {
     if (isOwner && baseSave.type === BaseType.MAIN && type === BaseMode.BUILD) {
-      response.io_devil = await devilState(user.userid).catch((err) => {
+      response.io_devil = await devilState(user.userid, owner).catch((err) => {
         logger.error(`Devil's Contract: state for '${user.username}' not read: ${err}`);
         return null;
       });
     }
-    const owner = Number(baseSave.saveuserid || baseSave.userid) || 0;
-    if (owner > 0) response.io_devil_yard = await devilEffects(owner).catch(() => ({}));
+    const holder = Number(baseSave.saveuserid || baseSave.userid) || 0;
+    if (holder > 0) response.io_devil_yard = await devilEffects(holder, owner).catch(() => ({}));
   }
 
   // Inferno-only: the ground its owner chose for a main yard (the D.A.V.E. Club; services/yard/terrain.ts), for
   // everyone who loads it; and for the owner, the grounds they may choose.
   // (1 December, 72's #78: in a replay too, as its owner has it now)
   if (terrainEnabled() && baseSave.type === BaseType.MAIN && !replayView?.tribe) {
-    response.io_terrain = await terrainOf(baseSave.userid);
-    if (isOwner && !replayView) response.io_terrains = await terrainsFor(baseSave.userid);
+    response.io_terrain = await terrainOf(baseSave.userid, owner);
+    if (isOwner && !replayView) response.io_terrains = await terrainsFor(baseSave.userid, facts);
   }
 
   // Inferno-only (27 November, 72's suggestion): helping out (services/yard/yardHelp.ts): for the owner in build mode,
   // the helps their game hasn't taken yet for this yard; for a visitor, the jobs here they have helped with
   if (yardHelpEnabled() && !replayView && (baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST)) {
-    const owner = Number(baseSave.saveuserid || baseSave.userid) || 0;
+    const holder = Number(baseSave.saveuserid || baseSave.userid) || 0;
     if (isOwner && type === BaseMode.BUILD) response.io_help = await pendingHelp(user.userid, baseSave.baseid).catch(() => []);
-    else if (owner > 0 && owner !== user.userid) response.io_helped = await helpedBy(user.userid, baseSave.baseid).catch(() => []);
+    else if (holder > 0 && holder !== user.userid) response.io_helped = await helpedBy(user.userid, baseSave.baseid).catch(() => []);
   }
 
   // Inferno-only: its owner's D.A.V.E. Club looks (services/yard/dave.ts): the workers' and the champions', for
@@ -744,13 +747,13 @@ const baseLoadOne: KoaController = async (ctx) => {
   // looks of the player who was attacked)
   const looksOf = replayView ? (replayView.tribe ? 0 : replayView.defenderId || Number(baseSave.userid)) : Number(baseSave.userid);
   if (infernoOnlyConfig.enabled && looksOf > 0 && baseSave.type !== "design") {
-    response.io_dave = await daveForYard(looksOf);
+    response.io_dave = await daveForYard(looksOf, owner);
   }
 
   // Inferno-only (16 October): the yard owner's alliance shield, for the Alliance Banner decoration (client
   // IoAllianceBanner): { image, crest }, or null for no alliance
   if (infernoOnlyConfig.enabled && Number(baseSave.userid) > 0 && baseSave.type !== "design") {
-    response.io_ally_banner = await allianceBannerOf(Number(baseOwner?.alliance_id ?? 0)).catch(() => null);
+    response.io_ally_banner = owner ? bannerOf(owner) : await allianceBannerOf(Number(baseOwner?.alliance_id ?? 0)).catch(() => null);
   }
 
   // Inferno-only: a Designer draft, so the game shows the design bar and lifts the limits (GLOBAL.ioDesign).

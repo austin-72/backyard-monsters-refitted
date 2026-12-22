@@ -26,6 +26,11 @@ export class IoGlowCache extends ASObject {
 
     private static _made: Map<string, any> = new Map<string, any>();
 
+    /** (22 December) The glows without a health bar over them, for frames that have one (glowed). */
+    private static _bases: Map<string, any> = new Map<string, any>();
+
+    private static readonly MAX_BASES: int = 300;
+
     private static _bm: Bitmap = null;
 
     /** For a test: pictures made, and found made. */
@@ -111,6 +116,53 @@ export class IoGlowCache extends ASObject {
             ++IoGlowCache.reused;
             return hit;
         }
+        // (14 December, 72's "Health bars of the attacking monsters have shadows": the health bar copied over the frame
+        // (MonsterBase.render, SPRITES.ioOverlay) took the glow too, a dark or coloured halo round it. The glow is made
+        // from the frame without the bar, and the bar put back over it as it is.)
+        let bar: Rectangle = IoGlowCache.barOf(src);
+        let base: any = null;
+        if (bar) {
+            // (22 December: the glow itself is the same whatever the bar shows (its place is cleared first), so it is made
+            // once for a frame and kept apart, and each of the bar's 11 lengths copied over it. A hurt monster's every
+            // frame was blurred afresh for each: 8% of a battle frame with a few dozen glowing.)
+            let bkey: string = (src as any).$ioFrame + "#" + bar.x + "," + bar.y + "," + bar.width + "," + bar.height + key.slice(tag.length);
+            base = IoGlowCache._bases.get(bkey);
+            if (base) {
+                IoGlowCache._bases.delete(bkey);
+                IoGlowCache._bases.set(bkey, base);
+            } else {
+                base = IoGlowCache.make(src, filters, bar);
+                if (!base) {
+                    return null;
+                }
+                IoGlowCache._bases.set(bkey, base);
+                while (IoGlowCache._bases.size > IoGlowCache.MAX_BASES) {
+                    IoGlowCache._bases.delete(IoGlowCache._bases.keys().next().value);
+                }
+            }
+        }
+        let made: any = null;
+        if (base) {
+            let out: BitmapData = (base.bmd as BitmapData).clone();
+            out.copyPixels(src, bar, new Point(base.pad + bar.x, base.pad + bar.y), null, null, true);
+            made = { "bmd": out, "pad": base.pad };
+        } else {
+            made = IoGlowCache.make(src, filters, null);
+            if (!made) {
+                return null;
+            }
+        }
+        IoGlowCache._made.set(key, made);
+        ++IoGlowCache.made;
+        // (the least lately used forgotten: not disposed, a monster may still be showing it this frame)
+        while (IoGlowCache._made.size > IoGlowCache.MAX) {
+            IoGlowCache._made.delete(IoGlowCache._made.keys().next().value);
+        }
+        return made;
+    }
+
+    /** `src` with the filters drawn round it, but for the bar's place, left clear (null: no bar on it). */
+    private static make(src: BitmapData, filters: any[], bar: Rectangle): any {
         let pad: number = 0;
         for (let f of filters) {
             let p: number = (f as BitmapFilter).$padding ? Number((f as BitmapFilter).$padding()) : 0;
@@ -126,10 +178,6 @@ export class IoGlowCache extends ASObject {
             IoGlowCache._bm = new Bitmap();
         }
         let bm: any = IoGlowCache._bm;
-        // (14 December, 72's "Health bars of the attacking monsters have shadows": the health bar copied over the frame
-        // (MonsterBase.render, SPRITES.ioOverlay) took the glow too, a dark or coloured halo round it. The glow is made
-        // from the frame without the bar, and the bar put back over it as it is.)
-        let bar: Rectangle = IoGlowCache.barOf(src);
         // (21 December, 72's #230 "stop putting the glow on shadows": a monster's shadow is painted on its picture, and took
         // the glow as its body does. The glow is made from the body alone, and the shadow put under it as it is.)
         let body: BitmapData = IoGlowCache.bare(src, bar);
@@ -137,22 +185,15 @@ export class IoGlowCache extends ASObject {
         bm.bitmapData = body;
         bm.filters = filters;
         // (its layer made for this picture, not one kept from another)
-        bm.$fx = undefined;
-        bm.$fxLayer = undefined;
-        out.draw(as3.cast(bm, IBitmapDrawable), new Matrix(1, 0, 0, 1, px, px));
-        if (bar) {
-            out.copyPixels(src, bar, new Point(px + bar.x, px + bar.y), null, null, true);
+        // (22 December: made again into the same two canvases, not two new ones for every glow: renderWithEffects reuses them
+        // when what they hold is out of date)
+        if (bm.$fx) {
+            bm.$fx.ep = -1;
         }
+        out.draw(as3.cast(bm, IBitmapDrawable), new Matrix(1, 0, 0, 1, px, px));
         bm.bitmapData = null;
         bm.filters = [];
-        let made: any = { "bmd": out, "pad": px };
-        IoGlowCache._made.set(key, made);
-        ++IoGlowCache.made;
-        // (the least lately used forgotten: not disposed, a monster may still be showing it this frame)
-        while (IoGlowCache._made.size > IoGlowCache.MAX) {
-            IoGlowCache._made.delete(IoGlowCache._made.keys().next().value);
-        }
-        return made;
+        return { "bmd": out, "pad": px };
     }
 
     /** Where a monster's health bar is on its picture, when the picture holds a known frame with its bar over it. */
@@ -186,23 +227,34 @@ export class IoGlowCache extends ASObject {
 
     /** The shadow on `body` (its see-through, black pixels) taken off it and put on `out`, `px` in from its corner. */
     private static takeShadow(body: BitmapData, out: BitmapData, px: int): void {
-        let all: any = body.getVector(body.rect);
-        let shadow: number[] = new Array(all.length);
-        let any: boolean = false;
-        for (let i: int = 0; i < all.length; i++) {
-            let c: number = all[i] >>> 0;
-            let a: int = c >>> 24;
-            if (a > 0 && a < 200 && ((c >> 16) & 255) < 40 && ((c >> 8) & 255) < 40 && (c & 255) < 40) {
-                shadow[i] = c;
-                all[i] = 0;
-                any = true;
-            } else {
-                shadow[i] = 0;
+        // (22 December: straight on the pixels, not through two lists of numbers; those with some see-through rounded as
+        // setVector rounded them)
+        let w: int = body.width;
+        let h: int = body.height;
+        let img: ImageData = (body as any).data();
+        let d: Uint8ClampedArray = img.data;
+        let under: ImageData = null;
+        let u: Uint8ClampedArray = null;
+        for (let i: int = 0, n: int = w * h * 4; i < n; i += 4) {
+            let a: int = d[i + 3];
+            if (a > 0 && a < 200 && d[i] < 40 && d[i + 1] < 40 && d[i + 2] < 40) {
+                if (!under) {
+                    under = (out as any).$ctx.createImageData(w, h);
+                    u = under.data;
+                }
+                (out as any).$storeArgb(u, i, a, d[i], d[i + 1], d[i + 2]);
+                d[i] = d[i + 1] = d[i + 2] = d[i + 3] = 0;
             }
         }
-        if (any) {
-            out.setVector(new Rectangle(px, px, body.width, body.height), shadow);
-            body.setVector(body.rect, all);
+        if (under) {
+            for (let i: int = 0, n: int = w * h * 4; i < n; i += 4) {
+                if (d[i + 3] > 0 && d[i + 3] < 255) {
+                    (body as any).$storeArgb(d, i, d[i + 3], d[i], d[i + 1], d[i + 2]);
+                }
+            }
+            (out as any).$ctx.putImageData(under, px, px);
+            (out as any).$touch();
+            (body as any).$putData(img);
         }
     }
 

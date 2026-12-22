@@ -148,52 +148,54 @@ export class MapRoom3CellData extends ASObject {
         return this.m_UserId;
     }
 
+    // (22 December: from here on the shifts written out, as BIT_SHIFT_ and MAX_VALUE_ say: read for every cell at every
+    // batch of cells)
     public get baseLevel(): int {
-        return this.m_CellDataBitField1 >> MapRoom3CellData.BIT_SHIFT_BASE_LEVEL & MapRoom3CellData.MAX_VALUE_BASE_LEVEL;
+        return this.m_CellDataBitField1 >> 0 & 255;
     }
 
     public get playerLevel(): int {
-        return this.m_CellDataBitField1 >> MapRoom3CellData.BIT_SHIFT_PLAYER_LEVEL & MapRoom3CellData.MAX_VALUE_PLAYER_LEVEL;
+        return this.m_CellDataBitField1 >> 8 & 255;
     }
 
     public get attackRange(): int {
-        return this.m_CellDataBitField1 >> MapRoom3CellData.BIT_SHIFT_ATTACK_RANGE & MapRoom3CellData.MAX_VALUE_ATTACK_RANGE;
+        return this.m_CellDataBitField1 >> 16 & 255;
     }
 
     public get damage(): int {
-        return this.m_CellDataBitField1 >> MapRoom3CellData.BIT_SHIFT_DAMAGE & MapRoom3CellData.MAX_VALUE_DAMAGE;
+        return this.m_CellDataBitField1 >> 24 & 255;
     }
 
     public get wildMonsterTribeId(): int {
-        return this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_WILD_MONSTER_TRIBE_ID & MapRoom3CellData.MAX_VALUE_WILD_MONSTER_TRIBE_ID;
+        return this.m_CellDataBitField2 >> 0 & 7;
     }
 
     public get relationship(): int {
-        return this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_RELATIONSHIP & MapRoom3CellData.MAX_VALUE_RELATIONSHIP;
+        return this.m_CellDataBitField2 >> 3 & 7;
     }
 
     public get isLocked(): boolean {
-        return (this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_LOCKED_INVISIBLE & MapRoom3CellData.MAX_VALUE_LOCKED_INVISIBLE) == 1;
+        return (this.m_CellDataBitField2 >> 6 & 3) == 1;
     }
 
     public get isInvisible(): boolean {
-        return (this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_LOCKED_INVISIBLE & MapRoom3CellData.MAX_VALUE_LOCKED_INVISIBLE) == 2;
+        return (this.m_CellDataBitField2 >> 6 & 3) == 2;
     }
 
     public get isFacebookFriend(): boolean {
-        return (this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_FACEBOOK_FRIEND & MapRoom3CellData.MAX_VALUE_FACEBOOK_FRIEND) == 1;
+        return (this.m_CellDataBitField2 >> 8 & 1) == 1;
     }
 
     public get hasDamageProtection(): boolean {
-        return (this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_DAMAGE_PROTECTION & MapRoom3CellData.MAX_VALUE_DAMAGE_PROTECTION) == 1;
+        return (this.m_CellDataBitField2 >> 9 & 1) == 1;
     }
 
     public get isDestroyed(): boolean {
-        return (this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_DESTROYED & MapRoom3CellData.MAX_VALUE_DESTROYED) == 1;
+        return (this.m_CellDataBitField2 >> 10 & 1) == 1;
     }
 
     public get hasTruce(): boolean {
-        return (this.m_CellDataBitField2 >> MapRoom3CellData.BIT_SHIFT_TRUCE & MapRoom3CellData.MAX_VALUE_TRUCE) == 1;
+        return (this.m_CellDataBitField2 >> 11 & 1) == 1;
     }
 
     public Map(cellData: any): void {

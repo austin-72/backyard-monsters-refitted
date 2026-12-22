@@ -2152,7 +2152,8 @@ export class UI_TOP extends UI_TOP_CLIP {
         }
         this._ioAttackLogs.visible = true;
         this._ioWatch.visible = IoWatch.on;
-        if (IoWatch.on && (UI_TOP._ioLiveAskedAt == 0 || getTimer() - UI_TOP._ioLiveAskedAt > 15000)) {
+        // (22 December: not while the page is hidden, where nobody sees the count: asked as soon as it shows again)
+        if (IoWatch.on && (UI_TOP._ioLiveAskedAt == 0 || getTimer() - UI_TOP._ioLiveAskedAt > 15000) && !(typeof document !== "undefined" && document.hidden)) {
             UI_TOP.ioAskLive();
         }
         this._ioLeaderboards.visible = Boolean(GLOBAL._flags && (GLOBAL._flags.io_leaderboards | 0) == 1);

@@ -14,8 +14,9 @@ import { ATTACK_TIMEOUT } from "../../../base/isAttackActive.js";
 import { getLastSeen } from "../../getLastSeen.js";
 import { generateBaseId } from "../../../../utils/generateBaseId.js";
 import { MOLOCH_INDEX, tribeForCell } from "../tribeForCell.js";
+import { prepareTerritories } from "../tribeTerritories.js";
 import { getTerrainMap, lazyEncoding, type LazyEncoding } from "./terrainMap.js";
-import { portalsFor, underworldOn } from "../underworld.js";
+import { preparePortals, underworldOn } from "../underworld.js";
 import { logger } from "../../../../utils/logger.js";
 import { liveAttacksOn } from "../../../replays/liveAttacks.js";
 
@@ -360,6 +361,10 @@ const staticCache = new Map<string, Promise<string>>();
 
 const buildStatic = async (worldid: string): Promise<string> => {
   const terrain = (await getTerrainMap(worldid)).raw;
+  await prepareTerritories(worldid, terrain);
+  // Inferno-only: the portals to the Depths of Hell ([overworld x, y, underworld x, y], fixed for a world), for
+  // the zoomed-out world map and the minimap
+  const portals = underworldOn() ? (await preparePortals(worldid, terrain)).map((p) => [p.x, p.y, p.ux, p.uy]) : [];
   const width = MapRoom2.WIDTH;
   const height = MapRoom2.HEIGHT;
   const t: string[] = new Array(width);
@@ -380,15 +385,13 @@ const buildStatic = async (worldid: string): Promise<string> => {
     t[x] = String.fromCharCode(...tRow);
     w[x] = String.fromCharCode(...wRow);
     // A world is 160,000 tribe lookups: let other requests in now and then.
-    if (x % 20 === 19) await new Promise((resolve) => setImmediate(resolve));
+    // (22 December: every 4 columns; 20 of them held up the server 30 to 70 ms at a time, for a second or two)
+    if (x % 4 === 3) await new Promise((resolve) => setImmediate(resolve));
   }
   const tribes: string[] = [...Tribes.map(String)];
   while (tribes.length < MOLOCH_INDEX) tribes.push("");
   tribes[MOLOCH_INDEX] = Tribe.MOLOCH;
   const bidPrefix = generateBaseId(worldid, 0, 0).slice(0, -6);
-  // Inferno-only: the portals to the Depths of Hell ([overworld x, y, underworld x, y], fixed for a world), for
-  // the zoomed-out world map and the minimap
-  const portals = underworldOn() ? portalsFor(worldid).map((p) => [p.x, p.y, p.ux, p.uy]) : [];
   return JSON.stringify({ worldid, bidPrefix, tribes, t: t.join(""), w: w.join(""), portals });
 };
 

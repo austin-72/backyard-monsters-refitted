@@ -8,7 +8,7 @@ import { BasePlannerNodeEvent, BasePlannerPopup_DisplayItem_Building, Console, G
 
 export class BuildingItem extends PlannerItem {
     static {
-        as3.fields(this, { props: null, node: null, category: null, desc: null, mcX: NaN, mcY: NaN, mcSize: NaN });
+        as3.fields(this, { props: null, node: null, category: null, desc: null, mcX: NaN, mcY: NaN, mcSize: NaN, ioType: 0, ioLevel: 0 });
     }
 
     public static readonly TYPE_DEFENSIVE: string = "defensive";
@@ -32,6 +32,9 @@ export class BuildingItem extends PlannerItem {
      * and the Cannon Tower's); an id listed here would borrow another's frame.
      */
     private static readonly ICON_ALIASES: any = {};
+
+    /** (22 December) By size ("20x20"): the clip's scale, size and place, and its mask's box, as measured on the first of that size. */
+    private static readonly _ioFits: any = {};
     public props: any;
     public node: PlannerNode;
     public category: string;
@@ -39,10 +42,15 @@ export class BuildingItem extends PlannerItem {
     private mcX: number;
     private mcY: number;
     private mcSize: number;
+    /** (22 December: ioAgain) The kind and level it was made for. */
+    private ioType: int;
+    private ioLevel: int;
 
     public $ctor(param1?: PlannerNode): void {
         super.$ctor();
         this.node = param1;
+        this.ioType = param1.type;
+        this.ioLevel = param1.level;
         this.mc = new BasePlannerPopup_DisplayItem_Building();
         this.addChild(this.mc);
         if (GLOBAL._buildingProps[this.node.type - 1].type == "decoration") {
@@ -55,11 +63,28 @@ export class BuildingItem extends PlannerItem {
         this.x = ((this.node.x / PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD) | 0) * PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD;
         this.y = ((this.node.y / PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD) | 0) * PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD;
         this.setPositionReference();
-        this.mc.width = this.size.width;
-        this.mc.height = this.size.height;
-        this.mcSize = this.mc.width;
-        this.mc.x = this.mc.width / 2;
-        this.mc.y = this.mc.height / 2;
+        // (22 December: every new clip is the same before its frames are set: measured once for each size, not six times
+        // for each of a plan's 440 buildings)
+        let fitKey: string = this.size.width + "x" + this.size.height;
+        let fit: number[] = BuildingItem._ioFits[fitKey];
+        if (fit) {
+            this.mc.scaleX = fit[0];
+            this.mc.scaleY = fit[1];
+            this.mcSize = fit[2];
+            this.mc.x = fit[3];
+            this.mc.y = fit[4];
+        } else {
+            this.mc.width = this.size.width;
+            this.mc.height = this.size.height;
+            this.mcSize = this.mc.width;
+            this.mc.x = this.mc.width / 2;
+            this.mc.y = this.mc.height / 2;
+            // (and where the pointer can be on it: its clip shows, and takes the pointer, only inside its own mask)
+            let box: Rectangle = this.mc.mcMask.getBounds(this);
+            fit = [this.mc.scaleX, this.mc.scaleY, this.mcSize, this.mc.x, this.mc.y, box.x - 1, box.y - 1, box.right + 1, box.bottom + 1];
+            BuildingItem._ioFits[fitKey] = fit;
+        }
+        (this as any).$ioPickBox = fit.slice(5);
         this.mc.mcFrame.gotoAndStop(1);
         this.mc.mcBG.gotoAndStop(this.category);
         if (this.category == BuildingItem.TYPE_TRAP && this.node.type == 117) {
@@ -78,6 +103,32 @@ export class BuildingItem extends PlannerItem {
         }
         this.mc.mcInvalid.visible = false;
         this.toggleMoreInfo(false);
+        // (22 December: a plan of 440 drew a bevelled tile and a tinted icon for each of them, 2,600 canvases a time: those
+        // that look the same share their pictures: display/core ioShared)
+        for (let part of as3.values(this.mc.mcBG.$children)) {
+            part.$ioShare = "plan " + this.category + (this.node.type == 117 ? " h" : "");
+        }
+        this.mc.mcIcon.$ioShare = "plan icon";
+    }
+
+    /**
+     * (22 December) The item as it was made, for a plan put down again (an undo, an import: PlannerDesignView.setup made
+     * all 440 of them anew each time): at its node's place, plain. False when the node is another kind or level now.
+     */
+    public ioAgain(): boolean {
+        if (this.ioType != this.node.type || this.ioLevel != this.node.level) {
+            return false;
+        }
+        this.x = ((this.node.x / PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD) | 0) * PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD;
+        this.y = ((this.node.y / PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD) | 0) * PlannerDesignView.MOUSE_POSITION_SNAP_THRESHHOLD;
+        this.setPositionReference();
+        if (this.filters.length) {
+            this.filters = [];
+        }
+        this.mc.mcFrame.gotoAndStop(1);
+        this.mc.mcInvalid.visible = false;
+        this.toggleMoreInfo(false);
+        return true;
     }
 
     public static iconFrameFor(param1: int): int {

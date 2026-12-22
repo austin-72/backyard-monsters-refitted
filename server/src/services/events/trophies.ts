@@ -1,4 +1,5 @@
 import { postgres } from "../../server.js";
+import type { PlayerFacts } from "../user/playerFacts.js";
 
 /**
  * Inferno-only (10 October): the event trophies a player has won, for good (bym.user.io_trophies). The game
@@ -31,7 +32,8 @@ const parse = (raw: unknown): Trophies => {
   }
 };
 
-export const readTrophies = async (userid: number, em: Em = postgres.em): Promise<Trophies> => {
+export const readTrophies = async (userid: number, em: Em = postgres.em, facts?: PlayerFacts | null): Promise<Trophies> => {
+  if (facts) return parse(facts.io_trophies);
   const rows = (await em.getConnection().execute(`SELECT io_trophies FROM bym."user" WHERE userid = ?`, [userid], "all", em.getTransactionContext())) as { io_trophies: unknown }[];
   return parse(rows[0]?.io_trophies);
 };

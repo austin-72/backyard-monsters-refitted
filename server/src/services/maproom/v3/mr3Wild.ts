@@ -108,6 +108,18 @@ export const mr3WildGen = (world: string | null | undefined, x: number, y: numbe
   return getGeneratedCells().get(key);
 };
 
+/** (22 December) mr3WildGen with the generated map's cell in hand (`gen`), for a whole view at once; null: nothing moved here. */
+export const mr3WildView = (world: string | null | undefined): ((x: number, y: number, gen: GeneratedCell | undefined) => GeneratedCell | undefined) | null => {
+  const w = world ? worlds.get(world) : undefined;
+  if (!w || (!w.at.size && !w.gone.size)) return null;
+  return (x, y, gen) => {
+    const key = cellKey(x, y);
+    const row = w.at.get(key);
+    if (row) return { x, y, type: EnumYardType.OUTPOST, level: row.level };
+    return w.gone.has(key) ? undefined : gen;
+  };
+};
+
 const tribeOfRow = (row: WildRow): Mr3CellTribe => {
   if (row.tribe === MR3_MOLOCH_INDEX)
     return { index: MR3_MOLOCH_INDEX, moloch: true, wmid: MR3_MOLOCH_WMID, tid: MR3_MOLOCH_TID, name: "Moloch", variant: row.variant };

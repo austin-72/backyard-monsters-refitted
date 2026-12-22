@@ -12,6 +12,42 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
         as3.fields(this, { spriteAction: "walking", aggroRange: 50, _components: null, _attackComponents: null, _frameNumber: 0, _spawned: false, _creatureID: null, _graphic: null, _visible: true, _clicked: false, _looking: false, _glow: null, _speed: NaN, _goo: 0, _damageMult: 1, m_range: 1, _damagePerSecond: null, _targetRotation: NaN, _targetPosition: null, _targetCenter: null, _waypoints: null, _pathID: 0, _jumping: false, _jumpingUp: false, _noDefensePath: false, _doDefenseBurrow: true, m_rotation: 0, m_state: 0, _behaviour: null, _hasTarget: false, _hasPath: false, _attacking: false, _intercepting: false, _targetBuilding: null, _homeBunker: undefined, _targetCreeps: null, _targetCreep: null, _id: null, _friendly: false, _house: null, _hits: 0, _spawnPoint: null, _lastRotation: 400, _targetGroup: 0, targetMode: 0, _explode: 0, _goeasy: false, _hitLimit: 50, _tmpPoint: null, _spawnTime: 0, _atTarget: false, _xd: 0, _yd: 0, _shadow: null, _shadowMC: null, attackCooldown: 0, frameCount: 0, shocking: false, node: null, newNode: null, _phase: 0, _movement: "", _componentTickCounter: 0, _pathing: "", _lockRotation: false, isDisposable: false, _enraged: 0, m_isInvisible: false, _graphicMC: null, _altitude: 0, _currentSkinOverride: null, ioHatchling: false, _rasterData: null, _rasterPt: null, _shadowData: null, _shadowPt: null, _dying: false, _dead: false, m_juiceReady: false, attackDelayProperty: null, damageProperty: null, m_filters: null, _lastXd: NaN, _lastYd: NaN, _cachedTargetRotation: NaN, _ioHurtCarry: 0, _ioPuppetY: NaN, _ioDrawn: false, _ioPuppetOnly: false, _ioLodPhase: -1, _ioOffView: false, _ioShadowHid: false, _ioPlX: NaN, _ioPlY: NaN, _ioPlMx: NaN, _ioPlMy: NaN, _ioPlAlt: NaN, _ioPlOx: NaN, _ioPlOy: NaN, _ioHalfH: NaN, _ioHalfN: 0 });
     }
 
+    /**
+     * (22 December, battles) Every field made its own as the object is made, in this order (each from its default, a
+     * subclass's own default where it has one): they came to be as each was first written, in as many orders as there
+     * are ways for a monster to live, so 50 monsters of one class had 12 layouts in memory and nothing that read them
+     * could settle on one.
+     */
+    override $alloc(): void {
+        super.$alloc();
+        this.spriteAction = this.spriteAction; this.aggroRange = this.aggroRange; this._components = this._components; this._attackComponents = this._attackComponents;
+        this._frameNumber = this._frameNumber; this._spawned = this._spawned; this._creatureID = this._creatureID; this._graphic = this._graphic;
+        this._visible = this._visible; this._clicked = this._clicked; this._looking = this._looking; this._glow = this._glow;
+        this._speed = this._speed; this._goo = this._goo; this._damageMult = this._damageMult; this.m_range = this.m_range;
+        this._damagePerSecond = this._damagePerSecond; this._targetRotation = this._targetRotation; this._targetPosition = this._targetPosition; this._targetCenter = this._targetCenter;
+        this._waypoints = this._waypoints; this._pathID = this._pathID; this._jumping = this._jumping; this._jumpingUp = this._jumpingUp;
+        this._noDefensePath = this._noDefensePath; this._doDefenseBurrow = this._doDefenseBurrow; this.m_rotation = this.m_rotation; this.m_state = this.m_state;
+        this._behaviour = this._behaviour; this._hasTarget = this._hasTarget; this._hasPath = this._hasPath; this._attacking = this._attacking;
+        this._intercepting = this._intercepting; this._targetBuilding = this._targetBuilding; this._homeBunker = this._homeBunker; this._targetCreeps = this._targetCreeps;
+        this._targetCreep = this._targetCreep; this._id = this._id; this._friendly = this._friendly; this._house = this._house;
+        this._hits = this._hits; this._spawnPoint = this._spawnPoint; this._lastRotation = this._lastRotation; this._targetGroup = this._targetGroup;
+        this.targetMode = this.targetMode; this._explode = this._explode; this._goeasy = this._goeasy; this._hitLimit = this._hitLimit;
+        this._tmpPoint = this._tmpPoint; this._spawnTime = this._spawnTime; this._atTarget = this._atTarget; this._xd = this._xd;
+        this._yd = this._yd; this._shadow = this._shadow; this._shadowMC = this._shadowMC; this.attackCooldown = this.attackCooldown;
+        this.frameCount = this.frameCount; this.shocking = this.shocking; this.node = this.node; this.newNode = this.newNode;
+        this._phase = this._phase; this._movement = this._movement; this._componentTickCounter = this._componentTickCounter; this._pathing = this._pathing;
+        this._lockRotation = this._lockRotation; this.isDisposable = this.isDisposable; this._enraged = this._enraged; this.m_isInvisible = this.m_isInvisible;
+        this._graphicMC = this._graphicMC; this._altitude = this._altitude; this._currentSkinOverride = this._currentSkinOverride; this.ioHatchling = this.ioHatchling;
+        this._rasterData = this._rasterData; this._rasterPt = this._rasterPt; this._shadowData = this._shadowData; this._shadowPt = this._shadowPt;
+        this._dying = this._dying; this._dead = this._dead; this.m_juiceReady = this.m_juiceReady; this.attackDelayProperty = this.attackDelayProperty;
+        this.damageProperty = this.damageProperty; this.m_filters = this.m_filters; this._lastXd = this._lastXd; this._lastYd = this._lastYd;
+        this._cachedTargetRotation = this._cachedTargetRotation; this._ioHurtCarry = this._ioHurtCarry; this._ioPuppetY = this._ioPuppetY; this._ioDrawn = this._ioDrawn;
+        this._ioPuppetOnly = this._ioPuppetOnly; this._ioLodPhase = this._ioLodPhase; this._ioOffView = this._ioOffView; this._ioShadowHid = this._ioShadowHid;
+        this._ioPlX = this._ioPlX; this._ioPlY = this._ioPlY; this._ioPlMx = this._ioPlMx; this._ioPlMy = this._ioPlMy;
+        this._ioPlAlt = this._ioPlAlt; this._ioPlOx = this._ioPlOx; this._ioPlOy = this._ioPlOy; this._ioHalfH = this._ioHalfH;
+        this._ioHalfN = this._ioHalfN;
+    }
+
     public static readonly k_sBHVR_ATTACK: string = "attack";
 
     public static readonly k_sBHVR_RETREAT: string = "retreat";

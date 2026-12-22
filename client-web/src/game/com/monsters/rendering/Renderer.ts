@@ -7,6 +7,7 @@ import { getTimer } from "flash/utils";
 import { GLOBAL, IoLighting, IoTilt, MAP, RasterData } from "@game";
 import { GL_MIN, GlYard, glBlendOf, glRememberBlack, glRememberedBlack, type GlSource } from "flash/_glYard";
 import { player } from "flash/display/core";
+import { context2d } from "flash/_internal";
 
 // AS3 namespace renderer_friend: members declared in it are plain properties in TypeScript.
 
@@ -549,9 +550,9 @@ export class Renderer extends ASObject {
                     Object(this._canvas)["$quiet"] = true;
                 }
                 try {
+                    this.layOut();
                     for (r of (this._dirty ?? [])) {
-                        this.rasterizeIn(RasterData.s_unsortedData, r);
-                        this.rasterizeIn(_loc1_, r);
+                        this.rasterizeIn(r);
                         Renderer.ioStats.area += r.width * r.height;
                     }
                 } finally {
@@ -572,9 +573,11 @@ export class Renderer extends ASObject {
                 // screen's own and could tip it into repainting everything), only noted as swept: the
                 // screen repaints the strip on its own, so whatever this puts right shows
                 Object(this._canvas)["$quiet"] = true;
+                if (this._dirty.length == 0) {
+                    this.layOut();
+                }
                 for (r of (this._sweep ?? [])) {
-                    this.rasterizeIn(RasterData.s_unsortedData, r);
-                    this.rasterizeIn(_loc1_, r);
+                    this.rasterizeIn(r);
                     Object(this._canvas)["$noteSwept"](r.x, r.y, r.width, r.height);
                     Renderer.ioStats.swept += r.width * r.height;
                 }
@@ -1054,17 +1057,77 @@ export class Renderer extends ASObject {
         return d instanceof BitmapData && !d.$disposed && d.$w > 0 && d.$h > 0;
     }
 
+    /**
+     * (22 December) The shadow pictures of entries drawn for the first time, by what is in them: a yard's 400 walls cast a
+     * handful of different shadows, and each had a picture of its own: 400 canvases, 400 textures on the graphics card,
+     * and, the card taking 16 textures at a time, 25 draws of a frame's 40. An entry whose shadow changes (a tower
+     * turning, a monster walking) has one of its own from then on. refs: how many show it.
+     */
+    private static _ioShShared: Map<string, any> = new Map<string, any>();
+
+    /** What is in a shadow's picture, as a key: its size and two hashes of its pixels. */
+    private static ioShContent(o: any): string {
+        let px: Uint32Array = null;
+        try {
+            px = new Uint32Array(o.$ctx.getImageData(0, 0, o.$w, o.$h).data.buffer);
+        } catch (e) {
+            return null;
+        }
+        let h1: int = -2128831035;
+        let h2: int = 0x1234567;
+        for (let i: int = 0, n: int = px.length; i < n; i++) {
+            let v: int = px[i] | 0;
+            h1 = Math.imul(h1 ^ v, 16777619);
+            h2 = Math.imul((h2 + v) | 0, 1540483477);
+            h2 = h2 ^ (h2 >>> 15);
+        }
+        return (h1 >>> 0) + "," + (h2 >>> 0) + "," + o.$w + "x" + o.$h;
+    }
+
+    /** An entry's shadow picture let go (it changed, or the entry was cleared: RasterData.clear). */
+    public static ioShadowDrop(held: any): void {
+        if (!held) {
+            return;
+        }
+        let sh: any = held.shared;
+        if (sh) {
+            if (--sh.refs > 0) {
+                return;
+            }
+            Renderer._ioShShared.delete(sh.id);
+        }
+        if (held.bd && !held.bd.$disposed) {
+            held.bd.dispose();
+        }
+    }
+
     /** The shadow as how much it keeps of the ground under it: on white, opaque (kept on the entry). */
     private static ioShadowPic(e: RasterData, bmd: BitmapData): BitmapData {
         let o: any = bmd;
         let a: number = (e._alpha >>> 24) / 255;
-        let key: string = o.$version + "|" + a + "|" + o.$w + "x" + o.$h;
         let ent: any = e;
         let held: any = ent._ioShF;
-        if (held && held.key === key && !held.bd.$disposed) {
+        if (held && held.uid === o.$uid && held.ver === o.$version && held.a === a && held.w === o.$w && held.h === o.$h && !held.bd.$disposed) {
             return held.bd;
         }
-        let pic: any = held && !held.bd.$disposed && held.bd.$w === o.$w && held.bd.$h === o.$h ? held.bd : null;
+        let shared: any = null;
+        if (!held) {
+            let id: string = Renderer.ioShContent(o);
+            if (id != null) {
+                id += "|" + a;
+                shared = Renderer._ioShShared.get(id);
+                if (shared && !shared.bd.$disposed) {
+                    ++shared.refs;
+                    ent._ioShF = { "uid": o.$uid, "ver": o.$version, "a": a, "w": o.$w, "h": o.$h, "bd": shared.bd, "shared": shared };
+                    return shared.bd;
+                }
+                shared = { "id": id, "refs": 1, "bd": null };
+            }
+        } else if (held.shared) {
+            Renderer.ioShadowDrop(held);
+            held = { "bd": null };
+        }
+        let pic: any = held && held.bd && !held.bd.$disposed && held.bd.$w === o.$w && held.bd.$h === o.$h ? held.bd : null;
         if (!pic) {
             if (held && held.bd && !held.bd.$disposed) {
                 held.bd.dispose();
@@ -1082,7 +1145,11 @@ export class Renderer extends ASObject {
         c.drawImage(o.$canvas, 0, 0);
         c.globalAlpha = 1;
         pic.$touch();
-        ent._ioShF = { "key": key, "bd": pic };
+        if (shared) {
+            shared.bd = pic;
+            Renderer._ioShShared.set(shared.id, shared);
+        }
+        ent._ioShF = { "uid": o.$uid, "ver": o.$version, "a": a, "w": o.$w, "h": o.$h, "bd": pic, "shared": shared };
         return pic;
     }
 
@@ -1213,6 +1280,193 @@ export class Renderer extends ASObject {
         }
         lc.setTransform(1, 0, 0, 1, 0, 0);
         lc.globalCompositeOperation = "source-over";
+    }
+
+    // (22 December, battles without the graphics card) The merged shadows kept from one frame to the next, for the yard's
+    // canvas drawn in parts: in tiles of the yard's own pixels, "the darkest of them" worked out again only where one of
+    // them changed (moved, turned with its tower, came, went). Of a battle's 390 shadows about 5 do in a frame, but all of
+    // them were laid together again for every rectangle drawn again: over a quarter of the frame. The same pixels: each is
+    // put into a tile as ioShadowsInto puts it into its layer.
+    private static readonly SH_TILE: int = 512;
+    /** The renderer whose shadows the tiles hold. */
+    private static _shOwner: Renderer = null;
+    private static _shTiles: Map<number, any> = new Map<number, any>();
+    /** Each shadow in the tiles, in the order drawn: where it is and what it was then. */
+    private static _shKept: any[] = [];
+    private static _shGen: int = 0;
+    private _shAt: int = -1;
+
+    /** A part of the yard's canvas whose shadows are to be laid together again. */
+    private static shStale(x0: number, y0: number, x1: number, y1: number): void {
+        const T: int = Renderer.SH_TILE;
+        for (let t of Renderer._shTiles.values()) {
+            let a0: number = Math.max(0, Math.floor(x0) - 1 - t.x);
+            let b0: number = Math.max(0, Math.floor(y0) - 1 - t.y);
+            let a1: number = Math.min(T, Math.ceil(x1) + 1 - t.x);
+            let b1: number = Math.min(T, Math.ceil(y1) + 1 - t.y);
+            if (a1 > a0 && b1 > b0) {
+                t.a0 = Math.min(t.a0, a0);
+                t.b0 = Math.min(t.b0, b0);
+                t.a1 = Math.max(t.a1, a1);
+                t.b1 = Math.max(t.b1, b1);
+            }
+        }
+    }
+
+    /** Once a frame: which shadows changed since the last (those measured this frame: ioFindChanges). */
+    private shLook(): void {
+        if (Renderer._shOwner !== this) {
+            Renderer._shOwner = this;
+            Renderer._shTiles.clear();
+            Renderer._shKept = [];
+            ++Renderer._shGen;
+        }
+        let gen: int = Renderer._shGen;
+        let list: Vector<RasterData> = RasterData.s_unsortedData;
+        let len: int = list.length | 0;
+        let was: any[] = Renderer._shKept;
+        let now: any[] = [];
+        let frame: uint = this._frame;
+        for (let i: int = 0; i < len; i++) {
+            let e: RasterData = as3.vget(list, i);
+            if (!e || e._cleared || !e._rsHas || !this.ioMerged(e)) {
+                continue;
+            }
+            let d: any = e._data;
+            let ent: any = e;
+            let k: any = ent._ioShK;
+            let fresh: boolean = !k || k.gen !== gen;
+            if (!fresh && k.seen === frame) {
+                continue;
+            }
+            if (fresh || k.px !== e._pt.x || k.py !== e._pt.y || k.d !== d || k.ver !== d.$version || k.alpha !== e._alpha || k.sx !== e._scaleX || k.sy !== e._scaleY || k.blend !== e._blendMode) {
+                if (fresh) {
+                    k = ent._ioShK = { "gen": gen, "e": e };
+                } else {
+                    Renderer.shStale(k.x0, k.y0, k.x1, k.y1);
+                }
+                k.px = e._pt.x;
+                k.py = e._pt.y;
+                k.d = d;
+                k.ver = d.$version;
+                k.alpha = e._alpha;
+                k.sx = e._scaleX;
+                k.sy = e._scaleY;
+                k.blend = e._blendMode;
+                let at: number[] = (k.at = Renderer.ioShadowAt(e, 1, 0, 0));
+                let w: number = d.$w * at[2];
+                let h: number = d.$h * at[3];
+                k.x0 = Math.min(at[0], at[0] + w);
+                k.y0 = Math.min(at[1], at[1] + h);
+                k.x1 = k.x0 + Math.abs(w);
+                k.y1 = k.y0 + Math.abs(h);
+                Renderer.shStale(k.x0, k.y0, k.x1, k.y1);
+            }
+            k.seen = frame;
+            now.push(k);
+        }
+        for (let i: int = 0; i < was.length; i++) {
+            let k: any = was[i];
+            if (k.seen !== frame) {
+                Renderer.shStale(k.x0, k.y0, k.x1, k.y1);
+                if (k.e._ioShK === k) {
+                    k.e._ioShK = null;
+                }
+            }
+        }
+        Renderer._shKept = now;
+        // (a tile not drawn from for 1,200 frames, half a minute: let go)
+        if (frame % 256 === 0) {
+            for (let [id, t] of Renderer._shTiles) {
+                if (frame - t.used > 1200) {
+                    t.c.canvas.width = t.c.canvas.height = 0;
+                    Renderer._shTiles.delete(id);
+                }
+            }
+        }
+    }
+
+    /** The tile's stale part laid together again (ioShadowsInto's way: each on white at its opacity, the darkest kept). */
+    private static shMake(t: any): void {
+        let a0: int = t.a0;
+        let b0: int = t.b0;
+        let a1: int = t.a1;
+        let b1: int = t.b1;
+        t.a0 = t.b0 = Infinity;
+        t.a1 = t.b1 = -Infinity;
+        let c: CanvasRenderingContext2D = t.c;
+        c.save();
+        c.setTransform(1, 0, 0, 1, 0, 0);
+        c.clearRect(a0, b0, a1 - a0, b1 - b0);
+        c.beginPath();
+        c.rect(a0, b0, a1 - a0, b1 - b0);
+        c.clip();
+        c.globalAlpha = 1;
+        c.globalCompositeOperation = "darken";
+        c.imageSmoothingEnabled = false;
+        const T: int = Renderer.SH_TILE;
+        let any: boolean = false;
+        for (let k of Renderer._shKept) {
+            if (k.x0 - 1 >= t.x + T || k.y0 - 1 >= t.y + T || k.x1 + 1 <= t.x || k.y1 + 1 <= t.y) {
+                continue;
+            }
+            any = true;
+            if (k.x0 - 1 >= t.x + a1 || k.y0 - 1 >= t.y + b1 || k.x1 + 1 <= t.x + a0 || k.y1 + 1 <= t.y + b0) {
+                continue;
+            }
+            let pic: any = Renderer.ioShadowPic(k.e, k.d);
+            c.setTransform(k.at[2], 0, 0, k.at[3], k.at[0] - t.x, k.at[1] - t.y);
+            c.drawImage(pic.$canvas, 0, 0);
+        }
+        c.restore();
+        t.any = any;
+    }
+
+    /** The merged shadows of the yard's canvas inside x0..x1, y0..y1 (whole pixels), from the tiles they are kept in. */
+    private ioShadowsKept(target: BitmapData, x0: number, y0: number, x1: number, y1: number): void {
+        if (this._shAt !== this._frame || Renderer._shOwner !== this) {
+            this._shAt = this._frame;
+            this.shLook();
+        }
+        const T: int = Renderer.SH_TILE;
+        let tc: CanvasRenderingContext2D = (target as any).$ctx;
+        let begun: boolean = false;
+        for (let ty: int = Math.floor(y0 / T) | 0; ty * T < y1; ty++) {
+            for (let tx: int = Math.floor(x0 / T) | 0; tx * T < x1; tx++) {
+                let id: int = ty * 64 + tx;
+                let t: any = Renderer._shTiles.get(id);
+                if (!t) {
+                    let c: HTMLCanvasElement = document.createElement("canvas");
+                    c.width = c.height = T;
+                    t = { "x": tx * T, "y": ty * T, "c": context2d(c), "a0": 0, "b0": 0, "a1": T, "b1": T, "any": false, "used": 0 };
+                    Renderer._shTiles.set(id, t);
+                }
+                t.used = this._frame;
+                if (t.a1 > t.a0) {
+                    Renderer.shMake(t);
+                }
+                if (!t.any) {
+                    continue;
+                }
+                let a0: number = Math.max(x0, t.x);
+                let b0: number = Math.max(y0, t.y);
+                let w: number = Math.min(x1, t.x + T) - a0;
+                let h: number = Math.min(y1, t.y + T) - b0;
+                if (!begun) {
+                    begun = true;
+                    tc.save();
+                    tc.setTransform(1, 0, 0, 1, 0, 0);
+                    tc.globalAlpha = 1;
+                    tc.globalCompositeOperation = "multiply";
+                    tc.imageSmoothingEnabled = false;
+                }
+                tc.drawImage(t.c.canvas, a0 - t.x, b0 - t.y, w, h, a0, b0, w, h);
+            }
+        }
+        if (begun) {
+            tc.restore();
+            Object(target)["$touchRect"](x0, y0, x1 - x0, y1 - y0);
+        }
     }
 
     /** The merged shadows on the graphics card: into its layer, the darkest kept, laid over what is drawn once. */
@@ -1976,6 +2230,10 @@ export class Renderer extends ASObject {
 
     /** Inferno-only (21 October): the yard cleared (MAP.Clear): the card's picture under the game's canvas hidden. */
     public static ioGlLetGo(): void {
+        // (22 December: and the shadows kept for the yard's canvas)
+        Renderer._shOwner = null;
+        Renderer._shTiles.clear();
+        Renderer._shKept = [];
         if (Renderer._gl && player.glLayer === Renderer._gl.canvas) {
             player.showGlLayer(Renderer._gl.canvas, false);
         }
@@ -2428,48 +2686,82 @@ export class Renderer extends ASObject {
         this._glOn = true;
     }
 
+    // (22 December, battles) What there is to draw, laid out once a frame for the rectangles drawn again (a battle has
+    // about 85 of them, and each went through every entry of the yard, some 1,500, to find its own): the entries in the
+    // order they are drawn, their boxes in a flat array, how each is drawn.
+    private _lay: RasterData[] = [];
+    private _layBox: Float64Array = new Float64Array(0);
+    /** 0: a plain copy, 1: drawEntry, 2: one of the merged shadows. */
+    private _layKind: Uint8Array = new Uint8Array(0);
+    private _layN: int = 0;
+
+    private layOut(): void {
+        let lists: Vector<RasterData>[] = [RasterData.s_unsortedData, RasterData.s_visibleData];
+        let most: int = (lists[0].length + lists[1].length) | 0;
+        if (this._layKind.length < most) {
+            this._layKind = new Uint8Array(most + 256);
+            this._layBox = new Float64Array(this._layKind.length * 4);
+        }
+        let lay: RasterData[] = this._lay;
+        let box: Float64Array = this._layBox;
+        let kind: Uint8Array = this._layKind;
+        let n: int = 0;
+        for (let list of lists) {
+            let len: int = list.length | 0;
+            for (let i: int = 0; i < len; i++) {
+                let e: RasterData = as3.vget(list, i);
+                if (!e || e._cleared || !e._pt || !e._rsHas) {
+                    continue;
+                }
+                let k: int = n * 4;
+                box[k] = e._rsX;
+                box[k + 1] = e._rsY;
+                box[k + 2] = e._rsX + e._rsW;
+                box[k + 3] = e._rsY + e._rsH;
+                kind[n] = this._ioShMerge && this.ioMerged(e) ? 2 : (e._data instanceof BitmapData && !e._blendMode && !e._filter && e._scaleX === 100 && e._scaleY === 100 && e._alpha === 4278190080 ? 0 : 1);
+                lay[n++] = e;
+            }
+        }
+        // (none of last frame's kept alive)
+        lay.length = n;
+        this._layN = n;
+    }
+
     /** Draws, in order, the part of each entry inside r (it was drawn whole there before: the same pixels). */
-    private rasterizeIn(param1: Vector<RasterData>, r: Rectangle): void {
-        let entry: RasterData = null;
-        let entryBmd: BitmapData = null;
-        let i: int = 0;
-        let len: int = param1.length | 0;
-        let px: number = 0;
-        let py: number = 0;
-        let x0: number = 0;
-        let y0: number = 0;
-        let x1: number = 0;
-        let y1: number = 0;
+    private rasterizeIn(r: Rectangle): void {
         // (the rectangle's edges once, not as getters for every entry)
         let rx: number = r.x;
         let ry: number = r.y;
         let rr: number = r.x + r.width;
         let rb: number = r.y + r.height;
         let merged: boolean = false;
-        while (i < len) {
-            entry = as3.vget(param1, i++);
-            if (!entry || entry._cleared || !entry._pt || !entry._rsHas) {
+        let lay: RasterData[] = this._lay;
+        let box: Float64Array = this._layBox;
+        let kind: Uint8Array = this._layKind;
+        let n: int = this._layN;
+        for (let i: int = 0, k: int = 0; i < n; i++, k += 4) {
+            if (box[k] >= rr || box[k + 2] <= rx || box[k + 1] >= rb || box[k + 3] <= ry) {
                 continue;
             }
-            if (entry._rsX >= rr || entry._rsX + entry._rsW <= rx || entry._rsY >= rb || entry._rsY + entry._rsH <= ry) {
-                continue;
-            }
-            if (this._ioShMerge && this.ioMerged(entry)) {
+            let how: int = kind[i];
+            if (how === 2) {
+                // (every shadow at once, where the first is drawn: see ioShadowsKept)
                 if (!merged) {
                     merged = true;
-                    this.ioShadowsInto(this._canvas, param1, i - 1, rx, ry, rr, rb, 1, 0, 0, true, false);
+                    this.ioShadowsKept(this._canvas, rx, ry, rr, rb);
                 }
                 continue;
             }
-            entryBmd = as3.as(entry._data, BitmapData);
-            if (entryBmd && !entry._blendMode && !entry._filter && (entry._scaleX === 100 && entry._scaleY === 100) && entry._alpha === 4278190080) {
+            let entry: RasterData = lay[i];
+            if (how === 0) {
                 // (copyPixels puts a bitmap at whole pixels, rounded)
-                px = Math.round(entry._pt.x);
-                py = Math.round(entry._pt.y);
-                x0 = Math.max(r.x, px);
-                y0 = Math.max(r.y, py);
-                x1 = Math.min(r.right, px + entryBmd.width);
-                y1 = Math.min(r.bottom, py + entryBmd.height);
+                let bmd: BitmapData = entry._data as BitmapData;
+                let px: number = Math.round(entry._pt.x);
+                let py: number = Math.round(entry._pt.y);
+                let x0: number = Math.max(rx, px);
+                let y0: number = Math.max(ry, py);
+                let x1: number = Math.min(rr, px + bmd.width);
+                let y1: number = Math.min(rb, py + bmd.height);
                 if (x1 <= x0 || y1 <= y0) {
                     continue;
                 }
@@ -2479,11 +2771,11 @@ export class Renderer extends ASObject {
                 this._src.height = y1 - y0;
                 this._pt.x = x0;
                 this._pt.y = y0;
-                this._canvas.copyPixels(entryBmd, this._src, this._pt);
+                this._canvas.copyPixels(bmd, this._src, this._pt);
             } else {
                 // (no clip when all of it is inside, a pixel to spare (a picture drawn at a part of a pixel, smoothed): a
                 // clip costs a save, a path and a restore; and nothing is drawn outside r, the change logged for it)
-                this.drawEntry(entry, entryBmd, entry._rsX - 1 >= rx && entry._rsY - 1 >= ry && entry._rsX + entry._rsW + 1 <= rr && entry._rsY + entry._rsH + 1 <= rb ? null : r);
+                this.drawEntry(entry, as3.as(entry._data, BitmapData), box[k] - 1 >= rx && box[k + 1] - 1 >= ry && box[k + 2] + 1 <= rr && box[k + 3] + 1 <= rb ? null : r);
             }
         }
     }

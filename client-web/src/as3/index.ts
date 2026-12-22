@@ -123,12 +123,27 @@ export function classByName(q: string): any {
   return CLASSES_BY_NAME.get(q) ?? CLASSES_BY_NAME.get(q.replace(/\.(\w+)$/, "::$1"));
 }
 
+/**
+ * (22 December) Before many properties are put on an object one by one: a property taken off again makes the browser
+ * (Chrome) keep the object's properties in a table, where one more costs the same each time. Else each made a new
+ * description of the whole object: 2 ms for a class of 200 fields, 900 classes at every start.
+ */
+function manyComing(o: any): void {
+  o.$one = o.$two = 0;
+  delete o.$one;
+  delete o.$two;
+}
+
 /** Installs AS3 field defaults on the prototype (AS3 sets them at allocation). */
 export function fields(cls: any, defaults: Record<string, unknown>): void {
-  for (const k of Object.keys(defaults)) {
-    Object.defineProperty(cls.prototype, k, { value: defaults[k], writable: true, enumerable: false, configurable: true });
+  const names = Object.keys(defaults), proto = cls.prototype;
+  if (names.length > 8) manyComing(proto);
+  const d: PropertyDescriptor = { value: undefined, writable: true, enumerable: false, configurable: true };
+  for (const k of names) {
+    d.value = defaults[k];
+    Object.defineProperty(proto, k, d);
   }
-  Object.defineProperty(cls, "$fields", { value: Object.keys(defaults), configurable: true });
+  Object.defineProperty(cls, "$fields", { value: names, configurable: true });
 }
 
 /** [Embed] metadata: binds a class to a library symbol or an embedded image. */
@@ -168,10 +183,22 @@ export function lazyStatics(cls: any, defaults: Record<string, unknown>, init: (
   const run = () => {
     if (state) return;
     state = 1;
-    for (const [k, v] of Object.entries(defaults)) Object.defineProperty(cls, k, { value: v, writable: true, enumerable: true, configurable: true });
+    const d: PropertyDescriptor = { value: undefined, writable: true, enumerable: true, configurable: true };
+    for (const k of names) {
+      d.value = defaults[k];
+      Object.defineProperty(cls, k, d);
+    }
     init();
+    // (22 December: a class whose properties are in a table (manyComing, or the lines above) is read 5 times slower than
+    // a plain one, and stayed so: MAP, ATTACK, WMBASE and 400 more. Used as a prototype, once, it is a plain one again)
+    Object.create(cls);
+    function F() {}
+    F.prototype = cls;
+    new (F as any)();
   };
-  for (const k of Object.keys(defaults)) {
+  const names = Object.keys(defaults);
+  if (names.length > 8) manyComing(cls);
+  for (const k of names) {
     Object.defineProperty(cls, k, {
       get() { run(); return cls[k]; },
       set(v) { run(); cls[k] = v; },
