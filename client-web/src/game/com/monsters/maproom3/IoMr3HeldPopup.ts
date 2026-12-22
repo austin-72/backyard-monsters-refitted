@@ -381,5 +381,10 @@ export class IoMr3HeldPopup {
         MapRoom3.ioFocus = new Point(p.x | 0, p.y | 0);
         MapRoom3.ioEnterAt = enter ? new Point(p.x | 0, p.y | 0) : null;
         GLOBAL.ioShowMap3();
+        // (21 December: the map not opening (a raid on the yard): nothing left for its next opening to go into)
+        if (!GLOBAL.ioMapOpening()) {
+            MapRoom3.ioFocus = null;
+            MapRoom3.ioEnterAt = null;
+        }
     }
 }

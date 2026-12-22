@@ -487,6 +487,7 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         let go: Function = (params: any, ext: string = ""): void => {
             UI_VISITOR.ioArmyFrom(MapRoomManager.instance.mapRoom3URL + "ioarmy", (): void => {
                 let id: int = MapRoomManager.instance.CalculateCellId(cell.cellX, cell.cellY);
+                UI_VISITOR.ioMr3Paid(params);
                 GLOBAL._currentCell = cell;
                 BASE.LoadBase(null, 0, cell.baseID, !cell.userID ? GLOBAL.e_BASE_MODE.WMATTACK : GLOBAL.e_BASE_MODE.ATTACK, false, cell.cellType, id, params ? ["attackcost", JSON.stringify(params)] : null);
             }, { "x": cell.cellX, "y": cell.cellY, "ext": ext });
@@ -651,8 +652,26 @@ export class UI_VISITOR extends UI_VISITOR_CLIP {
         });
     }
 
+    /**
+     * Inferno-only (21 December): a Map Room 3 attack leaves with its price: the resources off the game's own count (the
+     * server takes them as the attack loads), which is what the Catapult spends from in it.
+     */
+    private static ioMr3Paid(params: any): void {
+        let each: any[] = params ? as3.as(params.resources, Array) : null;
+        if (!GLOBAL.INFERNO_ONLY || !each) {
+            return;
+        }
+        for (let i: int = 1; i <= 4; i++) {
+            let have: SecNum = GLOBAL._resources["r" + i];
+            if (have) {
+                GLOBAL._resources["r" + i] = new SecNum(Math.max(0, have.Get() - (Number(each[i - 1]) || 0)));
+            }
+        }
+    }
+
     private loadAttackNow(param1: any = null): void {
         let _loc2_: MapRoom3Cell = null;
+        UI_VISITOR.ioMr3Paid(param1);
         _loc2_ = as3.as(GLOBAL._currentCell, MapRoom3Cell);
         let _loc3_: int = MapRoomManager.instance.CalculateCellId(_loc2_.cellX, _loc2_.cellY);
         BASE.LoadBase(null, 0, _loc2_.baseID, !_loc2_.userID ? GLOBAL.e_BASE_MODE.WMATTACK : GLOBAL.e_BASE_MODE.ATTACK, false, _loc2_.cellType, _loc3_, !(!param1) ? ["attackcost", JSON.stringify(param1)] : null);

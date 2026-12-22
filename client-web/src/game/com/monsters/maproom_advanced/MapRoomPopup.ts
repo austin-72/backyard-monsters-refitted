@@ -10,7 +10,7 @@ import { AllyInfo, BASE, BUILDING5, Button_CLIP, CellData, EnumYardType, GLOBAL,
 
 export class MapRoomPopup extends MapRoomPopup_CLIP {
     static {
-        as3.fields(this, { mapOffset: null, _cellContainer: null, _cells: null, _mouseClickPoint: null, _containerClickPoint: null, _containerStartPoint: null, _tempMovePoint: null, _sortArray: null, _cellCountX: 0, _cellCountY: 0, _cellLookup: null, _bubble: null, _cellWidth: 150, _cellHeight: 75, _popupBookmarkAdd: null, _popupRelocateMe: null, _popupInfoMine: null, _popupInfoEnemy: null, _popupMonsters: null, _popupInfoViewOnly: null, _popupBuff: null, _popupBookmarkMenu: null, _menuShown: false, _fullScreen: false, _fallbackHomeCell: null, _popupAttackA: null, _dragged: false, _popupMonstersB: null, _lastBuffCount: -1, _onHomeClick: null, _onViewOnlyBookmarkClick: null, _ioLod: null, _ioLastDragUpdate: 0, _ioPanBounds: null, _ioViewport: null, _ioNewUi: false, _ioZoom: null, _ioSidebar: null, _ioRelocate: null, _ioMinimap: null, _ioCoords: null, _ioCoordsText: null, _ioPointer: null, _ioSpot: null, _ioLastWheel: 0, _ioRight: null, _ioInfoMore: null, _ioInfoType: null, _ioInfoRelation: null, _ioInfoHeight: 0, _ioFilters: null, _ioInfoYard: -1, _ioFsShift: 0, _ioLodFocus: null, _ioUnderBanner: null, _ioOffscreen: null, ioOffscreenPending: false, _ioHistory: null, _ioNoHistory: false, _ioDepths: null, _ioTargets: null, _ioWide: false, _ioBuiltW: 0, _ioBuiltH: 0 });
+        as3.fields(this, { mapOffset: null, _cellContainer: null, _cells: null, _mouseClickPoint: null, _containerClickPoint: null, _containerStartPoint: null, _tempMovePoint: null, _sortArray: null, _cellCountX: 0, _cellCountY: 0, _cellLookup: null, _bubble: null, _cellWidth: 150, _cellHeight: 75, _popupBookmarkAdd: null, _popupRelocateMe: null, _popupInfoMine: null, _popupInfoEnemy: null, _popupMonsters: null, _popupInfoViewOnly: null, _popupBuff: null, _popupBookmarkMenu: null, _menuShown: false, _fullScreen: false, _fallbackHomeCell: null, _popupAttackA: null, _dragged: false, _popupMonstersB: null, _lastBuffCount: -1, _onHomeClick: null, _onViewOnlyBookmarkClick: null, _ioLod: null, _ioLastDragUpdate: 0, _ioPanBounds: null, _ioViewport: null, _ioNewUi: false, _ioZoom: null, _ioSidebar: null, _ioRelocate: null, _ioMinimap: null, _ioCoords: null, _ioCoordsText: null, _ioPointer: null, _ioSpot: null, _ioLastWheel: 0, _ioRight: null, _ioInfoMore: null, _ioInfoType: null, _ioInfoRelation: null, _ioInfoHeight: 0, _ioFilters: null, _ioInfoYard: -1, _ioFsShift: 0, _ioLodFocus: null, _ioUnderBanner: null, _ioOffscreen: null, ioOffscreenPending: false, _ioHistory: null, _ioNoHistory: false, _ioDepths: null, _ioTargets: null, _ioWide: false, _ioBuiltW: 0, _ioBuiltH: 0, _ioPicture: 0 });
     }
 
     public static s_Instance: MapRoomPopup = null;
@@ -152,6 +152,8 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
     /** (QoL #310) the stage size the window was laid out for (a resize lays it out again when that matters). */
     private _ioBuiltW: int;
     private _ioBuiltH: int;
+    /** (21 December) counts the yards the cell information has shown: a picture that comes for an earlier one is left out. */
+    private _ioPicture: int;
 
     public $ctor(): void {
         this._ioOffscreen = {};
@@ -426,6 +428,7 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
         if (!param1._updated) {
             return;
         }
+        ++this._ioPicture;
         let _loc2_: int = this.mcInfo.mcProfilePic.mcImage.numChildren | 0;
         while (_loc2_--) {
             this.mcInfo.mcProfilePic.mcImage.removeChildAt(_loc2_);
@@ -558,12 +561,18 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
         onImageLoad = null;
         LoadImageError = null;
         let imgURL: string = param1;
+        // (Inferno-only, 21 December: the pointer may be on another yard by the time it is here: its picture went over
+        // that yard's)
+        let mine: int = ++this._ioPicture;
         onImageLoad = (param1: Event): void => {
+            profilePic.contentLoaderInfo.removeEventListener(IOErrorEvent.IO_ERROR, LoadImageError, false);
+            profilePic.contentLoaderInfo.removeEventListener(Event.COMPLETE, onImageLoad);
+            if (GLOBAL.INFERNO_ONLY && mine != this._ioPicture) {
+                return;
+            }
             profilePic.width = profilePic.height = 50;
             MapRoomPopup.ioSmooth(profilePic);
             this.mcInfo.mcProfilePic.mcImage.addChild(profilePic);
-            profilePic.contentLoaderInfo.removeEventListener(IOErrorEvent.IO_ERROR, LoadImageError, false);
-            profilePic.contentLoaderInfo.removeEventListener(Event.COMPLETE, onImageLoad);
         };
         LoadImageError = (param1: IOErrorEvent): void => {
             profilePic.contentLoaderInfo.removeEventListener(IOErrorEvent.IO_ERROR, LoadImageError, false);
@@ -769,6 +778,10 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
                 MapRoom.AddBookmark(_loc6_, false);
                 _loc2_++;
             }
+        } else if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: none here: nothing to save. Opening the map saved an empty list each time, over the ones
+            // made on another device since)
+            MapRoom._bookmarks = [];
         } else {
             MapRoomManager.instance.BookmarksClear();
         }
@@ -1632,6 +1645,7 @@ export class MapRoomPopup extends MapRoomPopup_CLIP {
         player = IoMapSnapshot.PlayerInfo(uid) || {};
         alliance = player.alliance | 0 ? IoMapSnapshot.AllianceInfo(player.alliance | 0) : null;
         relation = IoMapUi.relation(uid, player.alliance | 0);
+        ++this._ioPicture;
         i = this.mcInfo.mcProfilePic.mcImage.numChildren | 0;
         while (i--) {
             this.mcInfo.mcProfilePic.mcImage.removeChildAt(i);

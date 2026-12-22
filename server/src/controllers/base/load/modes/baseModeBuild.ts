@@ -9,8 +9,12 @@ import { resetInvasionWaves } from "../../../../services/events/wmi/invasionUtil
 import { isAttackActive } from "../../../../services/base/isAttackActive.js";
 import { baseUnderAttackErr, permissionErr } from "../../../../errors/errors.js";
 import { infernoOnlyConfig } from "../../../../config/InfernoOnlyConfig.js";
+import { isMr3BaseId } from "../../../../services/maproom/v3/mr3Layouts.js";
+import { mr3Refusal } from "../../../../services/maproom/v3/ioMr3.js";
 import { joinOrCreateWorld } from "../../../../services/maproom/v2/joinOrCreateWorld.js";
 import { MapRoomVersion } from "../../../../enums/MapRoom.js";
+import { WorldMapCell } from "../../../../database/models/worldmapcell.model.js";
+import { withYardLock } from "../../../../services/maproom/yardLock.js";
 import { Maproom } from "../../../../database/models/maproom.model.js";
 import { Reward } from "../../../../enums/Rewards.js";
 import { liveAttackOn, liveAttacksOn } from "../../../../services/replays/liveAttacks.js";
@@ -56,15 +60,32 @@ const ensureInfernoWorld = async (user: User, save: Save) => {
   if (!infernoOnlyConfig.enabled) return;
   if (save.mapversion === MapRoomVersion.V2 && save.worldid && save.homebase) return;
 
-  await joinOrCreateWorld(user, save);
-  save.mr2upgraded = true;
-  save.mapversion = MapRoomVersion.V2;
+  // (21 December: a new account's first load sent again before the first was answered (a slow phone's retry, two tabs)
+  // found no home yet either, and each took one: the same yard at 2 to 4 places on the map for good, the world's count
+  // of players raised as often.) One at a time, and the home a load ahead of this one took is this one's too.
+  await withYardLock(`first-home:${user.userid}`, async () => {
+    const [now] = (await postgres.em.getConnection().execute(
+      `SELECT worldid, homebase, cell_cellid AS cell FROM bym.save WHERE basesaveid = ? AND mapversion = ? AND worldid IS NOT NULL AND homebase IS NOT NULL AND cell_cellid IS NOT NULL`,
+      [save.basesaveid, MapRoomVersion.V2]
+    )) as { worldid: string; homebase: string[]; cell: number }[];
+    const cell = now ? await postgres.em.findOne(WorldMapCell, { cellid: now.cell }) : null;
+    if (now && cell) {
+      save.usemap = 1;
+      save.worldid = now.worldid;
+      save.homebase = now.homebase;
+      save.cell = cell;
+    } else {
+      await joinOrCreateWorld(user, save);
+    }
+    save.mr2upgraded = true;
+    save.mapversion = MapRoomVersion.V2;
 
-  const maproom1 = await postgres.em.findOne(Maproom, { userid: user.userid });
-  if (maproom1) postgres.em.remove(maproom1);
+    const maproom1 = await postgres.em.findOne(Maproom, { userid: user.userid });
+    if (maproom1) postgres.em.remove(maproom1);
 
-  postgres.em.persist(save);
-  await postgres.em.flush();
+    postgres.em.persist(save);
+    await postgres.em.flush();
+  });
 };
 
 /**
@@ -113,6 +134,8 @@ export const baseModeBuild = async (user: User, baseid: string) => {
       (await postgres.em.findOne(Save, { baseid, userid: user.userid }, { orderBy: { basesaveid: "asc" } })) ??
       (await postgres.em.findOne(Save, { baseid }, { orderBy: { basesaveid: "asc" } }));
 
+    // (21 December: a Map Room 3 place of theirs taken, abandoned or let go of since: said, not a 500 or "no permission")
+    if (infernoOnlyConfig.enabled && isMr3BaseId(baseid) && baseSave?.userid !== user.userid) throw mr3Refusal("That place isn't yours.");
     if (!baseSave) throw new Error(`Base save not found for baseid: ${baseid}`);
     if (baseSave.userid !== user.userid) throw permissionErr();
     refuseUnderAttack(baseSave);

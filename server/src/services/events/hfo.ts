@@ -166,7 +166,7 @@ export const readHfo = async (userid: number, em: Em = postgres.em): Promise<Hfo
 /** Runs `fn` with the player's row locked and their progress (null: not started); what it changes is written. */
 const withHfo = <T>(userid: number, fn: (state: HfoState | null, em: Em, put: (s: HfoState | null) => void) => Promise<T>): Promise<T> =>
   postgres.em.fork().transactional(async (em) => {
-    const rows = await sqlAll<{ hfo: unknown }>(em, `SELECT hfo FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+    const rows = await sqlAll<{ hfo: unknown }>(em, `SELECT hfo FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
     if (!rows.length) throw new Error(`No player #${userid}.`);
     const state = parseState(rows[0].hfo);
     const before = JSON.stringify(state);

@@ -239,6 +239,10 @@ export class Renderer extends ASObject {
 
     /** Called by the player for a made-up frame: the yard `a` of the way between the game's last two frames. */
     public ioInterpolate(a: number, tick: number): void {
+        // (21 December: a yard being left: its canvas is let go a moment before the hook is)
+        if (!this._canvas || Object(this._canvas)["$disposed"]) {
+            return;
+        }
         let lerp: boolean = a < 1 && tick === this._ipTick;
         if (lerp) {
             this.ioLerp(a);

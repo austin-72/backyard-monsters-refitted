@@ -6,7 +6,7 @@ import { IoQuests, ABTest, BASE, Console, EnumBaseRelationship, EnumYardType, GL
 export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     static {
         as3.implement(this, [IMapRoomCell]);
-        as3.fields(this, { ioPrice: null, ioPriceFar: false, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
+        as3.fields(this, { ioPrice: null, ioPriceFar: false, ioPriceShiny: 0, ioPriceAt: 0, ioPriceNone: -100000, ioPriceAsking: false, ioIntel: 0, ioUnderAttack: 0, ioProtEnds: 0, ioReachLinked: -1, ioHoldLinked: -1, m_CellData: null, m_CellGraphic: null, m_CellHeaderBitField: 0 });
     }
 
     private static ATTACK_COST_MULTIPLIERS_BY_TOWN_HALL_LEVEL: any[]; // const
@@ -278,6 +278,11 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
     public ioUnderAttack: int;
     public ioProtEnds: number;
 
+    /** Inferno-only (21 December): the range this place's reach (its holder's) and its hold (a stronghold's) are linked at
+     * already (MapRoom3Data.UpdateCellsInAttackRange, UpdateCellsInStrongholdRange); -1 not linked. */
+    public ioReachLinked: int;
+    public ioHoldLinked: int;
+
     public Setup(cellData: any): void {
         let cellHeight: int = 0;
         let cellType: int = 0;
@@ -334,6 +339,8 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
             MapRoom3Cell.s_InRangeOfStrongholds.get(_loc1_).length = 0;
         }
         MapRoom3Cell.s_CurrentBuffEffectFrames.delete(_loc1_);
+        this.ioReachLinked = -1;
+        this.ioHoldLinked = -1;
         this.m_CellData = null;
     }
 
@@ -349,6 +356,11 @@ export class MapRoom3Cell extends ASObject implements IMapRoomCell {
         if (_loc3_.indexOf(param1) == -1) {
             _loc3_.push(param1);
         }
+    }
+
+    /** Inferno-only (21 December): all the cells in its reach at once (each only once), in place of adding them one by one. */
+    public ioSetCellsInAttackRange(cells: Vector<MapRoom3Cell>): void {
+        MapRoom3Cell.s_CellsInAttackRange.set(MapRoomManager.instance.CalculateCellId(this.cellX, this.cellY), cells);
     }
 
     public AddInAttackRangeOf(param1: MapRoom3Cell): void {

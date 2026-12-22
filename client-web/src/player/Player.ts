@@ -778,7 +778,17 @@ export async function startPlayer(o: PlayerOptions): Promise<any> {
         if (list && px.length < 40) px.push([x, y, (a[i] << 16) | (a[i + 1] << 8) | a[i + 2], (b[i] << 16) | (b[i + 1] << 8) | b[i + 2]]);
       }
     }
-    return diff ? (list ? { diff, box: [x0, y0, x1, y1], px } : { diff, box: [x0, y0, x1, y1] }) : { diff: 0 };
+    if (!diff) return { diff: 0 };
+    if (!list) return { diff, box: [x0, y0, x1, y1] };
+    // (21 December: solid: how many of them lie in a 3 x 3 block that differs whole: an edge smoothed otherwise isn't one)
+    let solid = 0, sbox: number[] | null = null;
+    const w = canvas.width, h = canvas.height, bad = (i: number) => Math.abs(a[i] - b[i]) > 24 || Math.abs(a[i + 1] - b[i + 1]) > 24 || Math.abs(a[i + 2] - b[i + 2]) > 24;
+    for (let y = Math.max(1, y0); y <= Math.min(h - 2, y1); y++) for (let x = Math.max(1, x0); x <= Math.min(w - 2, x1); x++) {
+      let all = true;
+      for (let dy = -1; dy <= 1 && all; dy++) for (let dx = -1; dx <= 1 && all; dx++) all = bad(((y + dy) * w + x + dx) * 4);
+      if (all) { solid++; sbox = sbox ? [Math.min(sbox[0], x), Math.min(sbox[1], y), Math.max(sbox[2], x), Math.max(sbox[3], y)] : [x, y, x, y]; }
+    }
+    return { diff, box: [x0, y0, x1, y1], px, solid, sbox };
   };
   const stats = { frames: 0, scriptMs: 0, renderMs: 0, maxFrameMs: 0, late: 0, drawnPx: 0, fullFrames: 0,
     /** (19 October, for tests) the screen's refreshes, and why one showed no drawing: over the limit, too early after a late

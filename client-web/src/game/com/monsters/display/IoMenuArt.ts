@@ -207,8 +207,14 @@ export class IoMenuArt extends Sprite {
             }
             this._holder.addChild(shown);
         }
+        // (21 December: only once it is on the screen. Its pictures come later than it, or it is never shown: one whose window was
+        // closed by then was left on the frame list, drawn every frame, and kept its whole window in memory)
         if (this.turns || this.animates) {
-            this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.tick));
+            if (this.stage) {
+                this.shown();
+            } else {
+                this.addEventListener(Event.ADDED_TO_STAGE, as3.bind(this, this.shown));
+            }
         }
         if (this.turns) {
             this.face();
@@ -281,6 +287,12 @@ export class IoMenuArt extends Sprite {
                 this.draw(name);
             }
         }
+    }
+
+    private shown(e: Event = null): void {
+        this.removeEventListener(Event.ADDED_TO_STAGE, as3.bind(this, this.shown));
+        this.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.tick));
+        this.addEventListener(Event.REMOVED_FROM_STAGE, as3.bind(this, this.gone));
     }
 
     private gone(e: Event = null): void {

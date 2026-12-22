@@ -7,7 +7,7 @@ import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter } from "flash/filters";
 import { URLRequest } from "flash/net";
 import { TextField, TextFormat } from "flash/text";
-import { Bookmark, IoMr3Bookmarks, IoMr3Stance, IoRelocate, ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare, UI_VISITOR } from "@game";
+import { Bookmark, IoMr3Bookmarks, IoMr3Stance, IoRelocate, ALLIANCES, EnumBaseRelationship, EnumYardType, MapRoomManager, URLLoaderApi, BookmarksManager, Contact, GLOBAL, ImageCache, KEYS, MapRoom3, MapRoom3AllianceData, MapRoom3AssetCache, MapRoom3Cell, MapRoom3CellGraphic, MapRoom3CellMouseoverButton, MapRoom3Data, com_monsters_mailbox_Message as Message , IoMapUi, IoMapShare, UI_VISITOR } from "@game";
 
 export class MapRoom3CellMouseover extends Sprite {
     static {
@@ -933,8 +933,9 @@ export class MapRoom3CellMouseover extends Sprite {
                     MapRoom3.mapRoom3Window.ioCloseCard();
                     MapRoom3.mapRoom3Window.ioReloadAround(x, y, 2);
                 } else {
-                    MapRoom3.ioFocus = new Point(x, y);
-                    MapRoomManager.instance.ioMr3Moved();
+                    // (21 December: the map shut before the answer came (a yard opened, an attack begun): only its kept copy is
+                    // put away; making the map again loaded the home yard over what the player was doing)
+                    MapRoom3Data.ioCacheDrop();
                 }
             }, (): void => {
                 GLOBAL.Message(KEYS.Get("io_t3t_srv_conn"));

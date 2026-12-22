@@ -43,13 +43,6 @@ export class InviteError extends Error {}
 
 const sameAlliance = (a: User, b: User) => !!a.alliance_id && a.alliance_id === b.alliance_id;
 
-const pendingFor = (baseid: string) =>
-  postgres.em.findOne(Message, {
-    baseid,
-    messagetype: MessageType.MIGRATE_REQUEST,
-    migratestate: REQUESTED,
-  });
-
 /** The thread id of a pending invite for one of the player's outposts, or 0 (map cell field `pi`). */
 export const pendingInviteThread = async (baseid: string, ownerId: number) => {
   const pending = await postgres.em.findOne(
@@ -111,9 +104,13 @@ export const prepareInvite = async (sender: User, recipient: User, baseid?: stri
   }
   if (isUnder(cell.x, cell.y)) throw new InviteError("Nobody can be invited to move to an outpost in the Depths of Hell.");
 
-  if (await pendingFor(baseid)) {
+  // (21 December: one of the last owner's, still open when the outpost was taken, isn't good any more, and the new owner
+  // can't see it to take it back: it kept them from ever inviting anyone there)
+  const open = await postgres.em.find(Message, { baseid, messagetype: MessageType.MIGRATE_REQUEST, migratestate: REQUESTED });
+  if (open.some((message) => message.userid === sender.userid)) {
     throw new InviteError("There is already an invitation pending for this outpost.");
   }
+  for (const message of open) message.migratestate = "revoked";
 
   return { migratestate: REQUESTED, baseid, coords: [cell.x, cell.y], worldid: cell.world.uuid };
 };

@@ -380,7 +380,16 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
         this._ioPortal = GLOBAL.INFERNO_ONLY ? as3.as(serverData.io_portal, Array) : null;
         this._processed = false;
         this._base = serverData.b | 0;
-        if (serverData.bid) {
+        if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: this cell shows this place now: a recycled one still had the id of what it showed before, so
+            // whatever came after the main yard on it was taken for the home cell)
+            this._baseID = serverData.bid ? Number(serverData.bid) : NaN;
+            if (this._baseID == GLOBAL._homeBaseID || GLOBAL._mapHome && this.X == GLOBAL._mapHome.x && this.Y == GLOBAL._mapHome.y) {
+                MapRoom._homeCell = this;
+            } else if (MapRoom._homeCell === this) {
+                MapRoom._homeCell = null;
+            }
+        } else if (serverData.bid) {
             if (this._baseID != 0 && this._baseID == GLOBAL._homeBaseID) {
                 MapRoom._homeCell = this;
             } else if (GLOBAL._mapHome && this.X == GLOBAL._mapHome.x && this.Y == GLOBAL._mapHome.y) {
@@ -498,6 +507,10 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
             this._damage = serverData.dm | 0;
         } else {
             this._damage = 0;
+        }
+        if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: a recycled cell kept the last owner's picture for one without)
+            this._pic_square = null;
         }
         if (serverData.pic_square) {
             this._pic_square = as3.str(serverData.pic_square);
@@ -683,11 +696,15 @@ export class MapRoomCell extends MapRoomCell_CLIP implements IMapRoomCell {
         if (MapRoom._viewOnly && this._baseID == MapRoom._inviteBaseID) {
             this.mc.mcPrompt.bYes.SetupKey("btn_yes");
             this.mc.mcPrompt.bNo.SetupKey("btn_no");
-            this.mc.mcPrompt.bYes.addEventListener(MouseEvent.CLICK, (param1: MouseEvent): void => {
-                MapRoom.PreAcceptInvitation(as3.as(MapRoom._mc, MovieClip));
-            });
+            // (21 December: one listener however often the cell is drawn: each time added another, so Yes asked, and
+            // could move, as many times)
+            this.mc.mcPrompt.bYes.addEventListener(MouseEvent.CLICK, MapRoomCell.ioInviteYes);
             this.mc.mcPrompt.bNo.addEventListener(MouseEvent.MOUSE_UP, MapRoom.RejectInvitation);
         }
+    }
+
+    private static ioInviteYes(e: MouseEvent): void {
+        MapRoom.PreAcceptInvitation(as3.as(MapRoom._mc, MovieClip));
     }
 
     /**

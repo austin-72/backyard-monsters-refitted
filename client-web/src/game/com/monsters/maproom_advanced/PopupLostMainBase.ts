@@ -41,9 +41,16 @@ export class PopupLostMainBase extends MapRoomPopup_LostMainBase_CLIP {
                 } else {
                     GLOBAL._mapOutpost = [];
                     MapRoom.ClearCells();
+                    // (Inferno-only, 21 December: io_coords, which the server never sent: the yard moved and nothing
+                    // showed it. The bookmarks go only with a move to another world, as the server keeps them.)
+                    if (GLOBAL.INFERNO_ONLY && param1.io_coords) {
+                        param1.coords = param1.io_coords;
+                    }
                     if (param1.coords && param1.coords.length == 2 && param1.coords[0] > -1 && param1.coords[1] > -1) {
                         GLOBAL._mapHome = new Point(param1.coords[0], param1.coords[1]);
-                        MapRoomManager.instance.BookmarksClear();
+                        if (!GLOBAL.INFERNO_ONLY || (param1.io_world | 0) == 1) {
+                            MapRoomManager.instance.BookmarksClear();
+                        }
                         MapRoom._Setup(GLOBAL._mapHome);
                         MapRoom.empireDestroyed = true;
                         MapRoomManager.instance.ShowDelayed(true);

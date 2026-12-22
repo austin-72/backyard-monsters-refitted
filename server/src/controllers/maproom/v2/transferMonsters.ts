@@ -10,6 +10,7 @@ import { logger } from "../../../utils/logger.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { isAttackActive } from "../../../services/base/isAttackActive.js";
 import { baseUnderAttackErr } from "../../../errors/errors.js";
+import { hatchedOnMap } from "../../../services/base/mapHatch.js";
 
 interface Monster {
   hid: number[];
@@ -98,10 +99,14 @@ export const transferMonsters: KoaController = async (ctx) => {
     }
     const before = [storedHoused(fromBase.monsters), storedHoused(toBase.monsters)];
     const after = [storedHoused(fromMonsters), storedHoused(toMonsters)];
-    const kinds = new Set([...Object.keys(before[0]), ...Object.keys(before[1]), ...Object.keys(after[0]), ...Object.keys(after[1])]);
+    // (21 December: the map goes on hatching the yards' queues from their last save: those monsters are in what it
+    // sends, and count as the yards' (services/base/mapHatch.ts). Every transfer with one hatched on the map was refused.)
+    const hatch = [hatchedOnMap(fromBase.monsters, fromMonsters), hatchedOnMap(toBase.monsters, toMonsters)];
+    const hatched = (k: string) => (hatch[0]?.hatched[k] ?? 0) + (hatch[1]?.hatched[k] ?? 0);
+    const kinds = new Set([...Object.keys(before[0]), ...Object.keys(before[1]), ...Object.keys(after[0]), ...Object.keys(after[1]), ...Object.keys(hatch[0]?.hatched ?? {}), ...Object.keys(hatch[1]?.hatched ?? {})]);
     const diff: Record<string, number> = {};
     for (const k of kinds) {
-      const d = (after[0][k] ?? 0) + (after[1][k] ?? 0) - (before[0][k] ?? 0) - (before[1][k] ?? 0);
+      const d = (after[0][k] ?? 0) + (after[1][k] ?? 0) - (before[0][k] ?? 0) - (before[1][k] ?? 0) - hatched(k);
       if (d !== 0) diff[k] = d;
       if ((after[0][k] ?? 0) < 0 || (after[1][k] ?? 0) < 0) throw new Error(`transferMonsters: negative count for ${k}`);
     }
@@ -120,15 +125,22 @@ export const transferMonsters: KoaController = async (ctx) => {
       });
     }
 
-    // (18 October: only the housed monsters move (and the time they were saved); the rest of each yard's monster data stays as the server has it, so
+    // (21 December: a transfer moves monsters and loses none: fewer after than before (the map's copy of a yard older
+    // than the yard) stay in the yard they were taken from)
+    const housed = [{ ...((fromMonsters as { housed?: Record<string, unknown> } | null)?.housed ?? {}) }, (toMonsters as { housed?: Record<string, unknown> } | null)?.housed ?? {}] as Record<string, unknown>[];
+    for (const [k, d] of Object.entries(diff)) housed[0][k] = (after[0][k] ?? 0) - d;
+
+    // (18 October: only the housed monsters move; the rest of each yard's monster data stays as the server has it, so
     // a transfer can't fill a hatchery's queue either)
-    const moved = (stored: unknown, sent: unknown) => ({
+    // (21 December: and its queue, run on by the map (mapHatch.ts); not run on, it stays with the time it was saved,
+    // so the yard's next load still hatches what is due)
+    const moved = (stored: unknown, i: number) => ({
       ...((stored && typeof stored === "object" ? stored : {}) as Record<string, unknown>),
-      housed: (sent as { housed?: unknown } | null)?.housed ?? {},
-      ...(typeof (sent as { saved?: unknown } | null)?.saved === "number" && { saved: (sent as { saved: number }).saved }),
+      housed: housed[i],
+      ...hatch[i]?.queue,
     });
-    fromBase.monsters = moved(fromBase.monsters, fromMonsters) as Save["monsters"];
-    toBase.monsters = moved(toBase.monsters, toMonsters) as Save["monsters"];
+    fromBase.monsters = moved(fromBase.monsters, 0) as unknown as Save["monsters"];
+    toBase.monsters = moved(toBase.monsters, 1) as unknown as Save["monsters"];
 
     em.persist([fromBase, toBase]);
     return false;

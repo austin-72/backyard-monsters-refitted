@@ -1,6 +1,6 @@
 import { mr3WildDown } from "../../../services/maproom/v3/mr3Wild.js";
 import { isMr3BaseId } from "../../../services/maproom/v3/mr3Layouts.js";
-import { mr3ArmyYards, mr3AttackingKey } from "../../../services/maproom/v3/ioMr3.js";
+import { mr3ArmyYards, mr3AttackingKey, mr3Refusal } from "../../../services/maproom/v3/ioMr3.js";
 import { rewardCredits } from "../../../game-data/store/purchaseKeys.js";
 import { acceptedInvites } from "../../../services/user/referrals.js";
 import { flushWithFreshTotals, trackTotals } from "../../../services/base/freshTotals.js";
@@ -42,6 +42,8 @@ import { championHandler } from "./handlers/championHandler.js";
 import { buildingDataHandler } from "./handlers/buildingDataHandler.js";
 import { takeoverCellMR3, type TakeoverData } from "../../../services/maproom/v3/takeoverCellMR3.js";
 import { damageProtection } from "../../../services/maproom/v2/damageProtection.js";
+import { withYardLock } from "../../../services/maproom/yardLock.js";
+import { visibleCredits } from "../../../services/user/shinyLock.js";
 import { isMR3Structure } from "../../../services/maproom/v3/utils/isMR3Structure.js";
 import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { MapRoomVersion } from "../../../enums/MapRoom.js";
@@ -52,6 +54,7 @@ import { BASILISK_ID, EVENT_LOCKED_MONSTER, guardLockerData, unlockPayOf } from 
 import { basiliskFree } from "../../../services/events/basilisk.js";
 import { hfoChampionFree } from "../../../services/events/hfo.js";
 import { isTestMode, isTestModeOn } from "../../../services/admin/testMode.js";
+import { attackFreshKey } from "../load/modes/baseModeAttack.js";
 import { ClientSafeError } from "../../../middleware/clientSafeError.js";
 import { isAdmin } from "../../../services/admin/admin.js";
 import { gainsOf, updateAttackLog } from "../../../services/base/createAttackLog.js";
@@ -109,6 +112,8 @@ const ATTACK_SAVE_WINDOW = Math.max(ATTACK_TIMEOUT, 7 * 60) + 2 * 60 + 60;
 
 /** Whole numbers for the attack fields stored in integer columns (damage, destroyed, locked, protected, over). */
 const INT_KEYS = new Set<string>(["damage", "destroyed", "locked", "protected", "over"]);
+/** (21 December: and the owner's: a yard's value past 2,147,483,647, or "NaN", failed the whole save with a 500) */
+const OWN_INT_KEYS = new Set<string>(["catapult", "flinger", "tutorialstage", "empirevalue"]);
 const toInt = (value: unknown) => {
   const n = Math.round(Number(value));
   return Number.isFinite(n) ? Math.max(-2147483648, Math.min(2147483647, n)) : 0;
@@ -122,6 +127,33 @@ const toInt = (value: unknown) => {
  * @throws Will throw an error if the save operation fails.
  */
 export const baseSave: KoaController = async (ctx) => {
+  // (21 December: one save at a time of a yard, and of a player's own main yard, which every save of theirs writes: a
+  // save sent again while the first was still running found no trace of it and counted twice; and a raid on a player
+  // who was raiding too was undone by their own save, which wrote back the monsters it had read before the raid's.)
+  // Both rows' locks, the lowest first, so no two saves wait for each other.
+  const own = Number((ctx.authUser as User).save?.basesaveid) || 0;
+  const yard = parseInt(String((ctx.request.body as Record<string, unknown> | undefined)?.basesaveid ?? ""), 10) || 0;
+  const ids = [...new Set([own, yard])].filter((id) => id > 0).sort((a, b) => a - b);
+  // (and a Map Room 3 place's in line with its loads, its abandoning and its hatching too, by its base id: yardLock.ts)
+  const place = String((ctx.request.body as Record<string, unknown> | undefined)?.baseid ?? "");
+  const last = (): Promise<void> => (infernoOnlyConfig.enabled && isMr3BaseId(place) ? withYardLock(place, () => baseSaveOne(ctx)) : baseSaveOne(ctx));
+  const run = (i: number): Promise<void> => (i < ids.length ? withYardLock(`save:${ids[i]}`, () => run(i + 1)) : last());
+  return run(0);
+};
+
+/** (21 December) An attack's last save as it was answered, for the same save sent again (its answer lost). */
+const attackDoneKey = (userid: number, basesaveid: number) => `save:done:${userid}:${basesaveid}`;
+
+/** (21 December) This player's attack on this yard is still going: its log begun within an attack's length, not ended. */
+const attackLogOpen = async (userid: number, baseid: string): Promise<boolean> => {
+  const rows = (await postgres.em.getConnection().execute(
+    `SELECT 1 FROM bym.attack_logs WHERE attacker_userid = ? AND baseid = ? AND ended = false AND attacktime > now() - make_interval(secs => ?) LIMIT 1`,
+    [userid, baseid, ATTACK_SAVE_WINDOW], "all",
+  )) as unknown[];
+  return rows.length > 0;
+};
+
+const baseSaveOne = async (ctx: Parameters<KoaController>[0]): Promise<void> => {
   const user: User = ctx.authUser;
   await postgres.em.populate(user, ["save"]);
 
@@ -155,6 +187,7 @@ export const baseSave: KoaController = async (ctx) => {
   }
 
   if (!baseSave) {
+    if (infernoOnlyConfig.enabled && isMr3BaseId(String(saveData.baseid ?? "")) && !isAttackSave(body)) throw mr3Refusal("That place isn't yours.");
     if (Number(body.attackid ?? 0) !== 0 || String(saveData.baseid ?? "") !== String(userSave.baseid)) throw yardGoneErr();
     throw saveFailureErr();
   }
@@ -207,9 +240,29 @@ export const baseSave: KoaController = async (ctx) => {
     return;
   }
 
+  // (21 December: an attack's last save whose answer was lost comes again: the attack is over by then, so it was
+  // refused, "You do not have permission", and the attack ended on an error; and when it had taken the yard, the yard
+  // was the attacker's own by then, so it was taken as its owner's save: the defender's loss came off the attacker's
+  // resources, and the defender's Strongbox went over the attacker's) answered as the first time, nothing written
+  const attackSent = Number(body.attackid) || 0;
+  if (attackSent > 0) {
+    const done = JSON.parse((await redis.get(attackDoneKey(user.userid, baseSave.basesaveid)).catch(() => null)) ?? "null") as { attackid?: number; reply?: Record<string, unknown> } | null;
+    if (done?.reply && done.attackid === attackSent) {
+      ctx.status = Status.OK;
+      ctx.body = { ...done.reply, credits: visibleCredits(user, userSave.credits) };
+      return;
+    }
+  }
+
   const isOwner = baseSave.saveuserid === user.userid;
   const isOutpostOwner = isOwner && baseSave.type === BaseType.OUTPOST;
-  const isAttack = !isOwner && baseSave.attackid !== 0;
+  // (21 December: two players may attack the same wild yard at once on Map Room 2 (one attack id a yard, the newest):
+  // the first to finish cleared it, and the other's saves were refused, "You do not have permission", halfway through)
+  // still an attack while its own log is open
+  const sharedWild =
+    infernoOnlyConfig.enabled && !isOwner && attackSent > 0 && attackSent !== baseSave.attackid && baseSave.type === BaseType.TRIBE &&
+    !isMr3BaseId(String(baseSave.baseid)) && !isGauntletBaseId(baseSave.baseid) && (await attackLogOpen(user.userid, String(baseSave.baseid)));
+  const isAttack = !isOwner && (baseSave.attackid !== 0 || sharedWild);
 
   // Test mode attacks are practice: nothing is written to the yard attacked (another player's or a tribe's).
   // Moloch's Gauntlet's test ladder is the admin's own, played for real (services/events/gauntlet.ts).
@@ -221,7 +274,13 @@ export const baseSave: KoaController = async (ctx) => {
   }
 
   // Not the owner and not in an attack
-  if (!isOwner && baseSave.attackid === 0) throw permissionErr();
+  // (21 December: a Map Room 3 place's own player still in it after it was taken, abandoned or let go of (by another
+  // player, or on another device): said, and their game goes home (BASE.handleLoadSuccessful), where it stopped)
+  if (!isOwner && !isAttackSave(body) && infernoOnlyConfig.enabled && isMr3BaseId(String(baseSave.baseid))) throw mr3Refusal("That place isn't yours.");
+  if (!isOwner && !isAttack) throw permissionErr();
+  // (21 December: nor an attack's save on a yard that is its sender's own by now, an attack left running in another window
+  // on a place taken since: the game sends an attack's id with an attack's saves only)
+  if (infernoOnlyConfig.enabled && isOwner && attackSent > 0 && (baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST)) throw isMr3BaseId(String(baseSave.baseid)) ? yardGoneErr() : permissionErr();
 
   // (2 December, from the base game (7d304222): "refuse saves that lower the main yard's Town Hall") an Under Hall
   // never goes down a level, so the owner's save of a main yard with a lower one (or none) came from a game whose
@@ -270,10 +329,24 @@ export const baseSave: KoaController = async (ctx) => {
   // A Moloch's Gauntlet yard is its player's own: nobody else writes to it, and only the attack running on
   // it (the one the server started last) does. Its last save decides the stage (beaten and paid once, or
   // one attempt gone): services/events/gauntlet.ts.
+  // (21 December: this attack is under way: its load isn't taken for the same one asked again any more, baseModeAttack)
+  if (isAttack && infernoOnlyConfig.enabled) await redis.del(attackFreshKey(user.userid, baseSave.baseid)).catch(() => 0);
+
   const gauntlet = isAttack && isGauntletBaseId(baseSave.baseid);
   if (gauntlet && parseGauntletBaseId(baseSave.baseid)?.userid !== user.userid) throw permissionErr();
 
   await validateSave(user, baseSave, body);
+
+  // (21 December: a purchase in a save whose answer was lost was never sent again (finished for free, or a wart's or a
+  // quest's Shiny never paid): now it is, by its name (`iopid`), and taken once.)
+  let buyKey: string | null = null;
+  if (infernoOnlyConfig.enabled && !isAttack && saveData.purchase && typeof body.iopid === "string" && /^[A-Za-z0-9_-]{6,40}$/.test(body.iopid)) {
+    buyKey = `save:buy:${user.userid}:${body.iopid}`;
+    if (await redis.exists(buyKey).catch(() => false)) {
+      logger.info(`Save ${baseSave.basesaveid} (${user.username}): ${String(saveData.purchase[0])} sent again: taken already`);
+      saveData.purchase = undefined as unknown as typeof saveData.purchase;
+    }
+  }
 
   // Inferno-only: the cheat detector (services/anticheat): what no fair game can send is reported, and what would
   // gain from it left out; an attack save with no attack started on the yard is refused.
@@ -301,6 +374,21 @@ export const baseSave: KoaController = async (ctx) => {
   // save of them is answered; a save with the name of the last one taken adds only what has changed since.
   let seqKey: string | null = null;
   let seqSent: Record<string, number> | null = null;
+  // (21 December: an attack's saves too: the loot, and the defender's loss, counted twice) theirs by the same name
+  let seqLoot: Record<string, number> | null = null;
+  if (infernoOnlyConfig.enabled && isAttack && typeof body.ioseq === "string" && /^[A-Za-z0-9_-]{6,40}$/.test(body.ioseq)) {
+    const amounts = (v: unknown) => Object.fromEntries(["r1", "r2", "r3", "r4"].map((k) => [k, Number((v as Record<string, unknown> | null | undefined)?.[k]) || 0]));
+    seqKey = `save:aseq:${user.userid}:${baseSave.basesaveid}`;
+    seqSent = amounts(saveData.resources);
+    seqLoot = amounts(saveData.attackloot);
+    const prev = JSON.parse((await redis.get(seqKey).catch(() => null)) ?? "null") as { seq?: string; r?: Record<string, number>; l?: Record<string, number> } | null;
+    if (prev && prev.seq === body.ioseq && prev.r && prev.l) {
+      const since = (now: Record<string, number>, was: Record<string, number>) => Object.fromEntries(Object.entries(now).map(([k, n]) => [k, n - (Number(was[k]) || 0)]));
+      if (saveData.resources) saveData.resources = since(seqSent, prev.r) as typeof saveData.resources;
+      if (saveData.attackloot) saveData.attackloot = since(seqLoot, prev.l) as typeof saveData.attackloot;
+      logger.info(`Save ${baseSave.basesaveid} (${user.username}): an attack's save resent; only what changed since is taken`);
+    }
+  }
   if (infernoOnlyConfig.enabled && !isAttack && typeof body.ioseq === "string" && /^[A-Za-z0-9_-]{6,40}$/.test(body.ioseq) && typeof body.resources === "string") {
     let sent: Record<string, unknown> | null = null;
     try {
@@ -485,6 +573,11 @@ export const baseSave: KoaController = async (ctx) => {
             parsed = value;
           }
           if (INT_KEYS.has(key)) parsed = toInt(parsed);
+          if (OWN_INT_KEYS.has(key)) {
+            if (!Number.isFinite(Number(parsed))) break;
+            parsed = toInt(parsed);
+          }
+          if (key === "attacks" && !Array.isArray(parsed)) break; // (its column takes no null: a 500)
           // Building health is a map: the browser build can send the text "undefined" for none, which,
           // stored, broke the yard's next attack save (advanceBuildingTimers).
           if (key === "buildinghealthdata" && (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))) break;
@@ -615,6 +708,7 @@ export const baseSave: KoaController = async (ctx) => {
 
     postgres.em.persist(userSave);
     await flushWithFreshTotals(postgres.em, [userSave, baseSave, ownerTotals]);
+    if (seqKey) await redis.set(seqKey, JSON.stringify({ seq: body.ioseq, r: seqSent, l: seqLoot }), "EX", "3600").catch(() => null);
 
     // Inferno-only: the attacker's attack log gets the damage, loot and report so far (createAttackLog.ts).
     if (!testMode) await updateAttackLog(user, baseSave, { over: saveData.over, lootreport: body.lootreport, paid: lootPaid });
@@ -658,7 +752,7 @@ export const baseSave: KoaController = async (ctx) => {
   // isAttackActive's 7 minutes) the owner's save still clears.
   // (Only a main yard or an outpost: the Gauntlet's, Hellgate's and the arcade's yards are attacked by their owner.)
   const othersAttack = baseSave.type === BaseType.MAIN || baseSave.type === BaseType.OUTPOST;
-  if (saveData.over && (isAttack || !othersAttack || !isAttackActive(baseSave))) baseSave.attackid = 0;
+  if (saveData.over && !sharedWild && (isAttack || !othersAttack || !isAttackActive(baseSave))) baseSave.attackid = 0;
   // (Inferno-only, 19 December, #6: the attack on a wild Map Room 3 place over: others may attack it now)
   if (saveData.over && isAttack && infernoOnlyConfig.enabled && isMr3BaseId(String(baseSave.baseid))) {
     const key = mr3AttackingKey(String(baseSave.baseid));
@@ -693,7 +787,8 @@ export const baseSave: KoaController = async (ctx) => {
   // (18 October) the attack is over: no longer watched as live
   if (isAttack && saveData.over) await endLiveAttack(baseSave.baseid);
   // (18 October) what this save's resource changes were, by their name, for a save of them sent again
-  if (seqKey && seqSent) await redis.set(seqKey, JSON.stringify({ seq: body.ioseq, r: seqSent }), "EX", "3600").catch(() => null);
+  if (seqKey && seqSent && !isAttack) await redis.set(seqKey, JSON.stringify({ seq: body.ioseq, r: seqSent }), "EX", "3600").catch(() => null);
+  if (buyKey) await redis.set(buyKey, "1", "EX", "86400").catch(() => null);
 
   const filteredSave = pickKeys(buildSaveData(baseSave, user, outpostOwnerSave) as Record<string, unknown>, SAVE_REPLY_KEYS);
 
@@ -703,6 +798,8 @@ export const baseSave: KoaController = async (ctx) => {
     basesaveid: baseSave.basesaveid,
     ...(takeoverData && { takeover: takeoverData }),
   };
+  if (isAttack && saveData.over && attackSent > 0)
+    await redis.set(attackDoneKey(user.userid, baseSave.basesaveid), JSON.stringify({ attackid: attackSent, reply: responseBody }), "EX", "1800").catch(() => null);
 
   ctx.status = Status.OK;
   ctx.body = responseBody;

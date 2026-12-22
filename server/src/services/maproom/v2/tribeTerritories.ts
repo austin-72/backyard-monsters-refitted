@@ -69,6 +69,8 @@ interface WorldState {
   seats: Map<number, Seat>;
   /** Cumulative distribution of `t` over land cells, see buildCdf(). */
   cdf: Float64Array | null;
+  /** (21 December) Lazy cache of territoryCell: 0 = not worked out yet, else 1 + tribe (0-3; 4 Moloch) + 8 x level. */
+  cells: Uint16Array;
   /** Lazy list of the Moloch stronghold cells, see molochStrongholds(). */
   molochs?: [number, number][];
 }
@@ -123,6 +125,7 @@ const getWorld = (worldid: string): WorldState => {
       swirlY: noise("swirly"),
       blend: noise("blend"),
       heights: new Uint8Array(W * H),
+      cells: new Uint16Array(W * H),
       seats: new Map(),
       cdf: null,
     };
@@ -329,7 +332,18 @@ const rankOf = (world: WorldState, t: number) => {
  * @returns {TerritoryCell} The tribe and level living on this cell
  */
 export const territoryCell = (worldid: string, cellX: number, cellY: number): TerritoryCell => {
+  // (21 December: kept once worked out, for cells of the map: every getarea worked out its 100 to 1,200 cells again,
+  // 5 to 6 us each. A Moloch stronghold's variant isn't kept: there are few of them.)
   const world = getWorld(worldid);
+  const index = Number.isInteger(cellX) && Number.isInteger(cellY) && cellX >= 0 && cellY >= 0 && cellX < W && cellY < H ? cellY * W + cellX : -1;
+  const kept = index >= 0 ? world.cells[index] - 1 : -1;
+  if (kept >= 0 && (kept & 7) < 4) return { tribe: (kept & 7) as TribeIndex, level: kept >> 3, variant: 0 };
+  const cell = workOutCell(world, cellX, cellY);
+  if (index >= 0) world.cells[index] = 1 + (cell.tribe === "moloch" ? 4 : cell.tribe) + 8 * cell.level;
+  return cell;
+};
+
+const workOutCell = (world: WorldState, cellX: number, cellY: number): TerritoryCell => {
   const { blendWidth, ladders } = infernoOnlyConfig.tribeSpawns;
 
   const [px, py] = warped(world, cellX, cellY);

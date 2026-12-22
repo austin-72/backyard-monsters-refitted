@@ -810,7 +810,8 @@ export class CreepBase extends MonsterBase {
         }
         if (this._hasTarget) {
             if (!this._targetCreep) {
-                if (this._behaviour === MonsterBase.k_sBHVR_HUNT && (CREATURES._creatureCount > 0 || CREATURES._hasLivingGuardian) && this._frameNumber % 150 == 0) {
+                // (Inferno-only, 21 December: not while Balthazar breaks a wall in his way: the way to the monster is through it)
+                if (this._behaviour === MonsterBase.k_sBHVR_HUNT && (CREATURES._creatureCount > 0 || CREATURES._hasLivingGuardian) && this._frameNumber % 150 == 0 && !(this._atTarget && this.ioWalledFlyer() && this._targetBuilding && this._targetBuilding._class == "wall" && this._targetBuilding.health > 0)) {
                     this.findTarget(this._targetGroup);
                 } else if (this._targetBuilding == null || this._targetBuilding.health <= 0 || this._targetGroup == 3 && this._targetBuilding._looted || this._targetBuilding._class == "tower" && !MONSTERBUNKER.isBunkerBuilding(this._targetBuilding._type) && (this._targetBuilding instanceof BTOWER ? this._targetBuilding : as3.as(this._targetBuilding, BTOWER)).isJard) {
                     this.loseTarget();
@@ -828,8 +829,11 @@ export class CreepBase extends MonsterBase {
                         // (Inferno-only, 1 December: Balthazar's way round walls: MonsterBase.ioChase; the rest straight)
                         this.ioChase(this._targetCreep);
                         // (Inferno-only, 29 November: heading for the monster, see move)
+                        // (21 December: its next waypoint, the monster itself for all but Balthazar on his way round a wall:
+                        // heading "for the monster" there, move never saw a waypoint reached, and he trembled on each of them,
+                        // turning round every step, till his way was asked for again)
                         if (GLOBAL.INFERNO_ONLY) {
-                            this._targetPosition = this._targetCreep._tmpPoint;
+                            this._targetPosition = this._waypoints.length ? as3.cast(this._waypoints[0], Point) : this._targetCreep._tmpPoint;
                         }
                     }
                 }

@@ -143,13 +143,35 @@ export const mr3Hatch = (save: Save, academy: Record<string, any> | null | undef
   return true;
 };
 
+/** (21 December) Whether a yard's record has anything mr3Hatch could hatch now (its first checks, from the record alone). */
+const mr3HatchDue = (m: any, savetime: unknown, now: number): boolean => {
+  if (!m || typeof m !== "object" || Array.isArray(m) || !Array.isArray(m.h) || !Array.isArray(m.hid)) return false;
+  const busy = m.h.some((e: unknown) => Array.isArray(e) && ((typeof e[0] === "string" && e[0] !== "") || queued(queueOf(e[2])) > 0));
+  if (!busy && !queued(queueOf(m.hcc))) return false;
+  const elapsed = Math.floor(now - (Number(m.saved) || Number(savetime) || 0));
+  return elapsed > 0 && elapsed >= Math.max(0, Number(infernoOnlyConfig.hatchSeconds) || 0);
+};
+
 /**
  * The player's strongholds (base ids) caught up (mr3Hatch), each under its yard's lock, and stored. For the attack's
  * plan and army: they then read what the strongholds hold now.
  */
 export const mr3HatchStrongholds = async (userid: number, academy: Record<string, any> | null | undefined, baseids: string[]): Promise<void> => {
   const now = getCurrentDateTime();
-  for (const baseid of [...new Set(baseids.map(String))]) {
+  let ids = [...new Set(baseids.map(String))];
+  if (!ids.length) return;
+  // (21 December: their queues looked at first, in one query: each stronghold's whole yard was locked and read, one after
+  // the other, twice an attack (the plan, then the army), when most have nothing to hatch)
+  try {
+    const rows = await postgres.em
+      .getConnection()
+      .execute<{ baseid: string; monsters: unknown; savetime: number }[]>(`SELECT baseid, monsters, savetime FROM bym.save WHERE saveuserid = ? AND baseid IN (${ids.map(() => "?").join(",")})`, [userid, ...ids]);
+    const due = new Set(rows.filter((r) => mr3HatchDue(typeof r.monsters === "string" ? JSON.parse(r.monsters) : r.monsters, r.savetime, now)).map((r) => String(r.baseid)));
+    ids = ids.filter((id) => due.has(id));
+  } catch (err) {
+    logger.warn(`Map Room 3 hatching: the queues not looked at first: ${err}`);
+  }
+  for (const baseid of ids) {
     await withYardLock(baseid, async () => {
       const em = postgres.em.fork();
       const cell = await em.findOne(WorldMapCell, { baseid, uid: userid, map_version: MapRoomVersion.V3 } as never, { populate: ["save"] as never });

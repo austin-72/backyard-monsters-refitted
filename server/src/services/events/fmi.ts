@@ -201,7 +201,7 @@ const stateFor = (stored: FmiState | null, w: FmiWindow, test: boolean): { root:
 
 const withFmi = <T>(userid: number, fn: (stored: FmiState | null, em: Em) => Promise<{ value: T; put?: FmiState }>): Promise<T> =>
   postgres.em.fork().transactional(async (em) => {
-    const rows = await sqlAll<{ fmi: unknown }>(em, `SELECT fmi FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+    const rows = await sqlAll<{ fmi: unknown }>(em, `SELECT fmi FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
     if (!rows.length) throw new Error(`No player #${userid}.`);
     const { value, put } = await fn(parseState(rows[0].fmi), em);
     if (put) await sqlAll(em, `UPDATE bym."user" SET fmi = CAST(? AS jsonb) WHERE userid = ? RETURNING userid`, [JSON.stringify(put), userid]);

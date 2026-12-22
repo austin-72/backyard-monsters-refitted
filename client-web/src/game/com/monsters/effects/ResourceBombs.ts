@@ -222,6 +222,16 @@ export class ResourceBombs extends ASObject {
     public static Clear(): void {
         ResourceBombs._mc = null;
         ResourceBombs._launchedBomb = false;
+        // (Inferno-only, 21 December: a yard left with a shot still at work (BASE.Load, the attack not ended first): it goes with
+        // its yard. Marilyn's timer ran on and she blew up in the next yard, the player's own at home, on its buildings; a
+        // Sulfur Bomb still falling kept the next attack from ending by itself)
+        if (GLOBAL.INFERNO_ONLY) {
+            SiegeWeapons.ioLetGo();
+            for (let bomb of as3.values(ResourceBombs._activeBombs)) {
+                bomb.ioRemove();
+            }
+            ResourceBombs._activeBombs = {};
+        }
     }
 
     public static onAssetLoaded(param1: string, param2: BitmapData): void {

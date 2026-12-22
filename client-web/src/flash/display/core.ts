@@ -158,7 +158,7 @@ export function touch(o: DisplayObject | null | undefined, hiding = false): void
   // the tooltip (its text set, then shown) was not drawn, or drawn in part, until something else round it changed.)
   while (d && (d.$dk !== s || d === o)) {
     d.$dk = s;
-    if (d.$maskOwner) touch(d.$maskOwner);
+    if (d.$maskOwner && d.$maskOwner.$dk !== s) touch(d.$maskOwner);
     // (inside something hidden nothing shows: showing it again marks it, and what it holds is then compared whole,
     // not having been drawn; hidden clips still play, a map room's cells' 200 hidden animations every frame)
     // (an object just hidden (hiding) is marked the whole way up: its old place must be repainted)
@@ -218,6 +218,13 @@ function noteShown(bd: any, b: DisplayObject): void {
 }
 
 export { IBitmapDrawable };
+
+/** (21 December) The pictures in a button's shown state: that state isn't visited, so a change to one never marked the button. */
+function noteStates(c: DisplayObject): void {
+  const bd = (c as any).$bitmapData;
+  if (bd) noteShown(bd, c);
+  if (c instanceof DisplayObjectContainer) for (const k of c.$children) noteStates(k);
+}
 
 export class DisplayObject extends EventDispatcher {
   declare $parent: DisplayObjectContainer | null;
@@ -455,7 +462,7 @@ export class DisplayObject extends EventDispatcher {
   get blendMode(): string { return this.$blendMode; }
   set blendMode(v: string) { this.$blendMode = v; touch(this); }
   get cacheAsBitmap(): boolean { return this.$cacheAsBitmap || this.$filters.length > 0; }
-  set cacheAsBitmap(v: boolean) { this.$cacheAsBitmap = !!v; }
+  set cacheAsBitmap(v: boolean) { v = !!v; if (v === this.$cacheAsBitmap) return; this.$cacheAsBitmap = v; touch(this); }
   /**
    * Not Flash: says the rectangle r (in this object's own space) is drawn fully opaque by it, so a change under it
    * (anything drawn before it) cannot be seen and is not drawn again. A window over a live yard: the yard's
@@ -614,6 +621,7 @@ export class DisplayObjectContainer extends InteractiveObject {
     if (child.$parent) child.$parent.$detach(child);
     this.$children.splice(index, 0, child);
     child.$parent = this;
+    if (child.$maskOwner) touch(child.$maskOwner); // (21 December: a mask held elsewhere masks elsewhere)
     if (ioUpright.k !== 1) child.$matrixCache = null;
     child.dispatchEvent(new Event(Event.ADDED, true));
     if (this.stage) dispatchStageEvent(child, Event.ADDED_TO_STAGE);
@@ -637,6 +645,7 @@ export class DisplayObjectContainer extends InteractiveObject {
     const i = this.$children.indexOf(child);
     if (i >= 0) this.$children.splice(i, 1);
     child.$parent = null;
+    if (child.$maskOwner) touch(child.$maskOwner);
     if (ioUpright.k !== 1) child.$matrixCache = null;
     touch(this);
     return child;
@@ -1172,14 +1181,15 @@ export class Loader extends DisplayObjectContainer {
   }
   private async $decode(blob: Blob, gen: number): Promise<void> {
     const bmp = await createImageBitmap(blob);
-    if (gen !== this.$generation) return;
+    if (gen !== this.$generation) { bmp.close?.(); return; }
     player.defer(() => {
-      if (gen !== this.$generation) return;
+      if (gen !== this.$generation) { bmp.close?.(); return; }
       const info = this.$info;
       const total = blob.size;
       info.$bytesLoaded = info.$bytesTotal = total;
       info.dispatchEvent(new ProgressEvent(ProgressEvent.PROGRESS, false, false, total, total));
       const bd = BitmapData.$fromImage(bmp, true);
+      bmp.close?.(); // (21 December: copied: its own pixels let go now, not whenever the browser tidies up: every picture was held twice)
       const content = new Bitmap(bd);
       info.$content = content;
       info.$width = bd.$w; info.$height = bd.$h;
@@ -1261,6 +1271,7 @@ export function renderObject(ctx: CanvasRenderingContext2D, o: DisplayObject, pm
     if (o instanceof DisplayObjectContainer) renderChildren(ctx, o, cm, alpha);
   }
   } finally { cullClip = outerClip; }
+  if (drawOccN && cullRects && !forceMask && drawOccAnc.has(o)) reachDrawOccIn(o);
   if (clipped) ctx.restore();
 }
 
@@ -1316,7 +1327,7 @@ export const interp = {
       o.$skewY = s0[5] + angleStep(s0[5], ky) * a;
       o.$alpha = s0[6] + (al - s0[6]) * a;
       o.$matrixCache = null;
-      touch(o);
+      touch(o, true);
       this.applied.push(o);
     }
   },
@@ -1325,7 +1336,9 @@ export const interp = {
       const c = (o as any).$ipCur as number[];
       o.$x = c[0]; o.$y = c[1]; o.$sx = c[2]; o.$sy = c[3]; o.$skewX = c[4]; o.$skewY = c[5]; o.$alpha = c[6]; o.$rotation = c[7];
       o.$matrixCache = null;
-      touch(o);
+      // (21 December: "hiding": put back to alpha 0 (a fade's last frame), its parents must be marked, or the next drawing
+      // steps over them and what was drawn part of the way stays on the screen)
+      touch(o, true);
     }
     this.applied.length = 0;
   },
@@ -1367,7 +1380,7 @@ function ipNote(o: DisplayObject): void {
 // every object whose box misses it. When nothing changed, nothing is drawn.
 
 type Box = [number, number, number, number]; // x0, y0, x1, y1 in canvas pixels
-interface RedrawRec { own: number; m: M6; box: Box | null; ownBox: Box | null; kids: DisplayObject[] | null; clean: boolean; bv?: number; ep?: number; skip?: number; clip?: Box | null; }
+interface RedrawRec { own: number; m: M6; box: Box | null; ownBox: Box | null; kids: DisplayObject[] | null; clean: boolean; bv?: number; ep?: number; skip?: number; clip?: Box | null; /** its parent's $uid then */ pu?: number; /** the last drawing it wasn't clean at */ dirtyEp?: number; }
 let cullRects: Box[] | null = null;
 let damage: Box[] = [];
 /** Strips a big bitmap had drawn again quietly (BitmapData.$noteSwept): repainted, kept apart from damage. */
@@ -1389,8 +1402,8 @@ function pushDamage(b: Box | null, uncut = false): void {
   if (b) damageSeen++;
   const c = damageClip ? clipBox(b, damageClip) : b;
   if (!c) return;
-  // (on a window already reached: drawn over it, so it shows there)
-  for (const f of frameOcc) if (!f.pending) { const o = clipBox(c, f.box); if (o) f.over = unionBox(f.over, o); }
+  // (on a window already reached: drawn over it, so it shows there; 21 December: `uncut` may have been over any of them)
+  for (const f of frameOcc) if (!f.pending || uncut) { const o = clipBox(c, f.box); if (o) f.over = unionBox(f.over, o); }
   // (13 October: `uncut`, a child gone or moved in its parent's order, whose place among the windows is not known: it
   // may have been over one (a menu over Who's Online), and what it covered must be drawn again, the window too)
   if (pendingOcc.length && !uncut) { for (const p of hiddenCut(c)) damage.push(p); return; }
@@ -1501,6 +1514,13 @@ function reachDrawOcc(o: DisplayObject): void {
   for (const f of drawOcc) if (f.ahead && f.o === o) { f.ahead = false; drawOccN--; }
 }
 /** Every part of b to be drawn again (b in the cull rectangles, with their slack) lies inside an occluder still ahead. */
+/**
+ * (21 December) The occluders inside o, drawn just now through a layer of its own (kept as a picture, filtered, tinted):
+ * drawn, though none was met on the way (reachDrawOcc). Still "ahead", they had hidden everything drawn after o.
+ */
+function reachDrawOccIn(o: DisplayObject): void {
+  for (const f of drawOcc) if (f.ahead) for (let d: DisplayObject | null = f.o.$parent; d; d = d.$parent) if (d === o) { f.ahead = false; drawOccN--; break; }
+}
 function hiddenByOcc(b: Box): boolean {
   let any = false;
   for (const r of cullRects!) {
@@ -1592,6 +1612,43 @@ function sameKids(a: DisplayObject[], b: DisplayObject[]): boolean {
   return true;
 }
 
+/**
+ * (21 December) A signature of a filter list's settings, worked out once: the lists are replaced, never changed (the
+ * filters' setter copies, the getter hands out copies). A layer kept for a filtered object, or for what holds one, only
+ * counted its filters: a glow given another colour or size kept showing the old one; a ColorMatrixFilter's matrix was
+ * not looked at at all.
+ */
+function filtersSig(f: any[]): number {
+  const kept = (f as any).$sig;
+  if (kept !== undefined) return kept;
+  const saved = sigH;
+  sigH = 0x2f0b4c47 + f.length;
+  for (const x of f) for (const k in x) {
+    const v = (x as any)[k];
+    if (typeof v === "number") mixSig(v * 16);
+    else if (typeof v === "boolean") mixSig(v ? 3 : 5);
+    else if (typeof v === "string") { for (let i = 0; i < v.length; i++) mixSig(v.charCodeAt(i)); }
+    else if (Array.isArray(v)) { mixSig(v.length); for (const y of v) mixSig(+y * 1024); }
+  }
+  const r = sigH;
+  sigH = saved;
+  (f as any).$sig = r;
+  return r;
+}
+/** Where o's mask lies in o's own space (they can have different parents). */
+function maskPlace(o: DisplayObject): M6 { return mul(invert(o.$globalMatrix()), ...o.$mask!.$globalMatrix()); }
+/**
+ * (21 December) Objects whose mask has another parent than theirs. A mask's parent moved moves the mask without marking
+ * what it masks (touch goes up from the mask's parent): each one's mask is looked at before a drawing.
+ */
+const strayMasks = new Set<DisplayObject>();
+redrawHooks.push(() => {
+  for (const o of strayMasks) {
+    if (!o.$mask || o.$mask.$parent === o.$parent || !o.stage) { strayMasks.delete(o); continue; }
+    if (!sameMatrix((o as any).$maskWas, maskPlace(o))) touch(o); // (visited then, and its place noted: visitRedraw)
+  }
+});
+
 /** Everything about an object's own appearance except its position (compared as a matrix) and children. */
 function ownSig(o: DisplayObject): number {
   const saved = sigH;
@@ -1600,7 +1657,8 @@ function ownSig(o: DisplayObject): number {
   const bm = o.$blendMode; mixSig(bm.length * 31 + bm.charCodeAt(0));
   const f = o.$filters;
   mixSig(f.length);
-  for (const x of f) for (const k in x) { const v = (x as any)[k]; if (typeof v === "number") mixSig(v * 16); else if (typeof v === "boolean") mixSig(v ? 3 : 5); }
+  if (f.length) mixSig(filtersSig(f));
+  if (o.$cacheAsBitmap) mixSig(17);
   const ct = o.$colorTransform;
   if (ct) { mixSig(ct.redMultiplier * 256); mixSig(ct.greenMultiplier * 256); mixSig(ct.blueMultiplier * 256); mixSig(ct.alphaMultiplier * 256); mixSig(ct.redOffset); mixSig(ct.greenOffset); mixSig(ct.blueOffset); mixSig(ct.alphaOffset); }
   const g = (o as any).$graphics;
@@ -1609,9 +1667,14 @@ function ownSig(o: DisplayObject): number {
   if (tv !== undefined) { mixSig(tv); const l = (o as any).$text; if (l) mixSig(l.length * 7 + (l.charCodeAt(0) || 0)); }
   const bd = (o as any).$bitmapData;
   // (a bitmap that logs its changes: those are damaged in visitRedraw, only where they are)
-  if (bd) { if (!bd.$track) mixSig(bd.$version + 1); mixSig(bd.$w * 3 + bd.$h); mixSig(bd.$uid); }
+  if (bd) { if (!bd.$track) mixSig(bd.$version + 1); mixSig(bd.$w * 3 + bd.$h); mixSig(bd.$uid); if ((o as any).$smoothing) mixSig(23); }
   if (o instanceof SimpleButton) { mixSig(o.$state === "up" ? 1 : o.$state === "over" ? 2 : 3); const c = o.$current(); if (c) mixSig(subtreeSig(c, 5)); }
-  if (o.$mask) mixSig(subtreeSig(o.$mask, 7));
+  if (o.$mask) {
+    // (21 December: a hidden mask still masks: what it holds is compared whole, and its place)
+    mixSig(subtreeSig(o.$mask, 7, true));
+    const stray = o.$mask.$parent !== o.$parent; // (held elsewhere: its place among what it masks; see strayMasks)
+    for (const v of stray ? maskPlace(o) : o.$mask.$matrix()) mixSig(v * 1024);
+  }
   const sr = o.$scrollRect;
   if (sr) { mixSig(sr.x * 20); mixSig(sr.y * 20); mixSig(sr.width * 20); mixSig(sr.height * 20); }
   if (o.$scale9) mixSig(9);
@@ -1663,7 +1726,15 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
     if (!occluders.has(o)) occluders.add(o);
     if (pendingOcc.length) reachOccluders(o);
   }
-  if (o.$maskOwner) { if (rd) rd.box = null; return null; } // masks are not drawn; their changes show in the owner's signature
+  // (21 December: moved here from another parent: here it is new, and its old parent, perhaps visited after this, is told
+  // the place it had there: with its record written afresh here first, that place was never drawn again)
+  const pu = o.$parent ? o.$parent.$uid : 0;
+  if (rd && rd.pu !== pu) { (o as any).$wasIn = { pu: rd.pu, box: rd.box }; rd = undefined; (o as any).$rd = undefined; }
+  // masks are not drawn; their changes show in the owner's signature
+  // (21 December: one that was on the screen until now is taken off it, and has no record: a mask let go, shown again
+  // where it last was, counted as unchanged and was not drawn)
+  if (o.$maskOwner) { if (rd) { pushDamage(rd.box, true); (o as any).$rd = undefined; } return null; }
+  if (o.$mask && o.$mask.$parent !== o.$parent) { strayMasks.add(o); (o as any).$maskWas = maskPlace(o); }
   const own = ownSig(o);
   player.debug.walk.visited++;
   // a pure move (same appearance, same scale/rotation): recorded boxes can be shifted, not recomputed
@@ -1714,16 +1785,19 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
     }
     l.length = 0;
   }
-  if (!rd) { rd = { own, m, box: null, ownBox: null, kids: null, clean: false }; (o as any).$rd = rd; }
+  if (!rd) { rd = { own, m, box: null, ownBox: null, kids: null, clean: false, pu }; (o as any).$rd = rd; }
   rd.ep = visitEpoch;
   if (tb) { rd.bv = tb.$version; noteShown(tb, o); }
-  const damageBefore = damageSeen;
+  const damageBefore = damageSeen, damageFrom = damage.length;
   rd.own = own; rd.m = m;
-  if (!o.$visible || o.$alpha <= 0) { rd.box = null; rd.kids = null; rd.clean = false; return null; }
+  if (!o.$visible || o.$alpha <= 0) { rd.box = null; rd.kids = null; rd.clean = false; rd.dirtyEp = visitEpoch; return null; }
   if (!(o instanceof DisplayObjectContainer)) {
-    if (record) rd.ownBox = moved && rd.box ? shiftBox(rd.ownBox, mdx, mdy) : toBox(o.$boundsIn(m, true));
+    if (o instanceof SimpleButton) { const c = o.$current(); if (c) noteStates(c); }
+    // (21 December: a button by what its state draws: a glow round one reaches past its shapes)
+    if (record) rd.ownBox = moved && rd.box ? shiftBox(rd.ownBox, mdx, mdy) : toBox(o instanceof SimpleButton ? drawBounds(o, m) : o.$boundsIn(m, true));
     rd.box = padBox(o, rd.ownBox);
     rd.clean = !record && !bmChanged;
+    if (!rd.clean) rd.dirtyEp = visitEpoch;
     return rd.box;
   }
   // (16 December night, Map Room 3's drag: a container kept as one picture (cacheAsBitmap), whose picture will be put on
@@ -1754,6 +1828,7 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
     }
     (rd as any).lazy = true;
     rd.clean = !record;
+    if (record) rd.dirtyEp = visitEpoch;
     player.debug.walk.skipped++;
     return rd.box;
   }
@@ -1768,7 +1843,8 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
     if (moved && rd.box) rd.ownBox = shiftBox(rd.ownBox, mdx, mdy);
     else {
       const g = (o as any).$graphics;
-      rd.ownBox = g && !g.$isEmpty ? toBox(boundsOf(g.$localBounds(true), m)) : null;
+      const s0 = o.$scrollRect; // (21 December: what it draws itself scrolls too)
+      rd.ownBox = g && !g.$isEmpty ? toBox(boundsOf(g.$localBounds(true), s0 ? mul(m, 1, 0, 0, 1, -s0.x, -s0.y) : m)) : null;
     }
   }
   const kids = o.$children;
@@ -1781,7 +1857,7 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
   let was: Set<DisplayObject> | null = null;
   if (!record && oldKids && !same) {
     const now = new Set(kids);
-    for (const k of oldKids) if (!now.has(k)) { const kb = (k as any).$rd?.box; if (kb) { pushDamage(kb, true); if (player.debug.damageLog) player.debug.damageLog.push([damageName(k), kb.map(Math.round), "gone"]); } }
+    for (const k of oldKids) if (!now.has(k)) { const kr = (k as any).$rd as RedrawRec | undefined, kw = (k as any).$wasIn; const kb = kr && kr.pu === o.$uid ? kr.box : kw && kw.pu === o.$uid ? kw.box : null; if (kb) { pushDamage(kb, true); if (player.debug.damageLog) player.debug.damageLog.push([damageName(k), kb.map(Math.round), "gone"]); } }
     was = new Set(oldKids);
     const before = oldKids.filter((k) => now.has(k)), after = kids.filter((k) => was!.has(k));
     if (!sameKids(before, after)) for (const k of after) { const kb = (k as any).$rd?.box; if (kb) { pushDamage(kb, true); if (player.debug.damageLog) player.debug.damageLog.push([damageName(k), kb.map(Math.round), "order"]); } }
@@ -1814,8 +1890,6 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
     // last drawn, the same look in the same place, so it counted as unchanged and was not drawn: only what had changed
     // in it since showed (the Catapult menu's row names), until the next whole drawing. New here, it is drawn whole.)
     if (!record && !same && oldKids && !was!.has(k)) {
-      const kr = (k as any).$rd as RedrawRec | undefined;
-      if (kr && kr.box) pushDamage(kr.box); // (moved here from another parent: its old place)
       const b = visitRedraw(k, km, true, false);
       if (b) { pushDamage(b); if (player.debug.damageLog) player.debug.damageLog.push([damageName(k), b.map(Math.round), "added"]); }
       box = unionBox(box, b);
@@ -1826,10 +1900,13 @@ function visitRedraw(o: DisplayObject, m: M6, record: boolean, cur: boolean): Bo
   damageClip = outerClip;
   if (box && clip) box = clipBox(box, clip);
   rd.box = padBox(o, box);
+  // (21 December: a change inside something with a glow or shadow changes that too, round it: its old edge was left)
+  if (!record && o.$filters.length && damage.length > damageFrom) for (const d of damage.splice(damageFrom)) pushDamage(padBox(o, d));
   if (lazyWas) pushDamage(rd.box);
   // "clean": compared (not re-recorded) this frame and nothing inside it changed; a cached layer of it
   // is then still valid without recomputing its content signature
   rd.clean = !record && damageSeen === damageBefore;
+  if (!rd.clean) rd.dirtyEp = visitEpoch;
   return rd.box;
 }
 /** skipCheck: why a part stepped over had in fact changed (a change that did not call touch), or null. */
@@ -2072,11 +2149,14 @@ function mixSig(v: number): void { sigH = (Math.imul(sigH ^ (v | 0), 0x01000193)
 function sigNode(o: DisplayObject, root: boolean): void {
   mixSig(o.$uid);
   if (!root) {
+    // (21 December: how a child is blended, scrolled and scaled too: these changed kept the parent's old layer)
+    const bm = o.$blendMode; if (bm !== "normal") mixSig(bm.length * 31 + bm.charCodeAt(0));
+    const sr = o.$scrollRect; if (sr) { mixSig(sr.x * 20); mixSig(sr.y * 20); mixSig(sr.width * 20); mixSig(sr.height * 20); }
     if (!o.$visible && !o.$clipDepth) { mixSig(2); return; }
     mixSig(o.$x * 20); mixSig(o.$y * 20); mixSig(o.$sx * 65536); mixSig(o.$sy * 65536); mixSig(o.$skewX * 65536); mixSig(o.$skewY * 65536);
     mixSig(o.$alpha * 256);
   }
-  if (o.$filters.length) mixSig(o.$filters.length + 11);
+  if (o.$filters.length) mixSig(filtersSig(o.$filters));
   if (o.$clipDepth) mixSig(o.$clipDepth + 13);
   const ct = o.$colorTransform;
   if (ct) { mixSig(ct.redMultiplier * 256); mixSig(ct.greenMultiplier * 256); mixSig(ct.blueMultiplier * 256); mixSig(ct.redOffset); mixSig(ct.greenOffset); mixSig(ct.blueOffset); mixSig(ct.alphaOffset); }
@@ -2087,14 +2167,15 @@ function sigNode(o: DisplayObject, root: boolean): void {
   const bd = (o as any).$bitmapData;
   // (which bitmap too: a Bitmap given another picture of the same size, as a slot reel's symbols are,
   // kept showing the old one under a glow)
-  if (bd) { mixSig(bd.$version + 1); mixSig(bd.$w * 3 + bd.$h); mixSig(bd.$uid); }
+  if (bd) { mixSig(bd.$version + 1); mixSig(bd.$w * 3 + bd.$h); mixSig(bd.$uid); if ((o as any).$smoothing) mixSig(23); }
   if (o instanceof MovieClip) mixSig(o.$frame);
   if (o instanceof SimpleButton) { mixSig(o.$state === "up" ? 1 : o.$state === "over" ? 2 : 3); const c = o.$current(); if (c) sigNode(c, false); }
-  if (o.$mask) sigNode(o.$mask, false);
+  if (o.$mask) { mixSig(o.$mask.$x * 20); mixSig(o.$mask.$y * 20); mixSig(o.$mask.$sx * 65536); mixSig(o.$mask.$sy * 65536); if (o.$mask.$parent !== o.$parent) for (const v of maskPlace(o)) mixSig(v * 1024); sigNode(o.$mask, true); }
   if (o instanceof DisplayObjectContainer) {
     const kids = o.$children;
     mixSig(kids.length);
-    for (let i = 0; i < kids.length; i++) sigNode(kids[i], false);
+    // (21 December: a child that became another's mask isn't drawn any more)
+    for (let i = 0; i < kids.length; i++) if (kids[i].$maskOwner) mixSig(kids[i].$uid ^ 5); else sigNode(kids[i], false);
   }
 }
 /** A signature of what o draws (not where): for the game's yard renderer (Renderer.measure), to tell a still clip. */
@@ -2120,7 +2201,7 @@ function cacheWorthwhile(o: DisplayObject): boolean {
 }
 function renderCached(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M6, alpha: number): boolean {
   const before = o.$fx;
-  const b = before ? null : o.$boundsIn(m, true);
+  const b = before ? null : drawBounds(o, m);
   if (b && (b.width > 4000 || b.height > 4000)) return false;
   renderWithEffects(ctx, o, m, alpha);
   if (o.$fx !== before) {
@@ -2165,6 +2246,44 @@ function drawLayerParts(ctx: CanvasRenderingContext2D, c: HTMLCanvasElement, x: 
   }
 }
 
+/**
+ * (21 December) Where o and what it holds draw under matrix m (o's own filters, mask and scroll rectangle left out): for
+ * the layer it is drawn into. Not $boundsIn, Flash's getBounds: that left out how far a child's glow or shadow reaches
+ * (cut off along a straight line in a filtered, tinted or kept parent), and counted what is hidden, masked or scrolled
+ * out of sight (a long masked list made a layer of its whole length: memory a phone hasn't got).
+ */
+function drawBounds(o: DisplayObject, m: M6): Rectangle | null {
+  let acc: Rectangle | null = null;
+  if (o instanceof SimpleButton) { const c = o.$current(); return c && c.$visible ? childDrawBounds(c, m) : null; }
+  const self = o.$selfBounds(true);
+  if (self) {
+    acc = boundsOf(self, m);
+    // (a text field's picture lands on whole pixels: see padBox)
+    if ((o as any).$drawText) { acc.x -= 2; acc.y -= 2; acc.width += 4; acc.height += 4; }
+  }
+  if (o instanceof DisplayObjectContainer) for (const c of o.$children) {
+    if (!c.$visible || c.$alpha <= 0 || c.$maskOwner || (c.$clipDepth > 0 && c.$depth !== undefined)) continue;
+    acc = unionInto(acc, childDrawBounds(c, m));
+  }
+  return acc;
+}
+function childDrawBounds(c: DisplayObject, pm: M6): Rectangle | null {
+  const cm = mul(pm, ...c.$matrix()), sr = c.$scrollRect;
+  let b = drawBounds(c, sr ? mul(cm, 1, 0, 0, 1, -sr.x, -sr.y) : cm);
+  if (!b) return null;
+  let pad = 0;
+  for (const f of c.$filters) pad = Math.max(pad, (f.$padding?.() ?? 0) * player.dpr);
+  if (pad) { b.x -= pad; b.y -= pad; b.width += pad * 2; b.height += pad * 2; }
+  if (sr) b = b.intersection(boundsOf(new Rectangle(0, 0, sr.width, sr.height), cm));
+  const mk = c.$mask;
+  if (mk && mk.$maskOwner === c && mk.$parent === c.$parent) {
+    const mb = mk.$boundsIn(mul(pm, ...mk.$matrix()), true);
+    if (!mb) return null;
+    b = b.intersection(mb);
+  }
+  return b.width > 0 && b.height > 0 ? b : null;
+}
+
 /** Colour transforms, filters and blend modes: render to a layer, post-process, composite. */
 function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M6, alpha: number): void {
   // Reuse the finished layer while nothing in the subtree changed and its scale/rotation is the same.
@@ -2172,7 +2291,9 @@ function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M
   // object (dragging the map) must not rebuild its layer every frame.
   const fx = o.$fx;
   const rd: RedrawRec | undefined = (o as any).$rd;
-  const vouched = cullRects !== null && rd !== undefined && rd.clean && sameMatrix(rd.m, m);
+  // (21 December: and the layer was made, or found right, no earlier than its last change: changed while a window hid it
+  // (ioOccludes), it wasn't drawn then, was "clean" at every drawing after, and showed its old picture once the window closed)
+  const vouched = cullRects !== null && rd !== undefined && rd.clean && !!fx && fx.vEp !== undefined && fx.vEp >= (rd.dirtyEp ?? 0) && sameMatrix(rd.m, m);
   // (19 October: nothing in it marked changed (touch) since its signature was last taken: the same signature, not walked
   // again. A pure move of what holds it (a dragged map's 224 cached cells) left none of them "clean", and every cell's
   // whole content was walked again every frame of the drag)
@@ -2216,7 +2337,7 @@ function renderWithEffects(ctx: CanvasRenderingContext2D, o: DisplayObject, m: M
   }
   // (19 October: a text field alone, filtered: only where its text is (TextField.$inkBounds))
   const ink: Rectangle | null = (o as any).$inkBounds && !(o instanceof DisplayObjectContainer) ? (o as any).$inkBounds(m) : null;
-  const b = ink ? boundsOf(ink, m) : o.$boundsIn(m, true);
+  const b = ink ? boundsOf(ink, m) : drawBounds(o, m);
   if (!b || b.width <= 0 || b.height <= 0) return;
   let pad = 0;
   for (const f of o.$filters) pad = Math.max(pad, (f.$padding?.() ?? 0) * player.dpr);

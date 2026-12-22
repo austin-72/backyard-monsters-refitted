@@ -1953,6 +1953,10 @@ export class STORE extends ASObject {
         }
         if (param1.substr(0, 2) == "SP") {
             _loc15_ = GLOBAL._selectedBuilding;
+            // (Inferno-only, 21 December: nor when its job ended while the speed-ups were open: the Shiny went for nothing)
+            if (GLOBAL.INFERNO_ONLY && _loc15_ && !_loc15_._repairing && _loc15_._countdownBuild.Get() + _loc15_._countdownUpgrade.Get() + _loc15_._countdownFortify.Get() <= 0 && !(_loc15_._type == 8 && CREATURELOCKER._unlocking != null) && !(_loc15_._type == 26 && ACADEMY._monsterID != null) && _loc15_._type != 116) {
+                _loc15_ = null;
+            }
             if (!_loc15_ && GLOBAL.INFERNO_ONLY) {
                 // (bug report 65: the building was deselected, or finished, while the speed-ups were open: Buy
                 // stopped the game here. Nothing is bought; any Shiny taken comes back)

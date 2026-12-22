@@ -8,7 +8,7 @@ import { SharedObject, URLRequest, netHooks } from "flash/net";
 import { System } from "flash/system";
 import { TextField } from "flash/text";
 import { Dictionary, getTimer, setTimeout } from "flash/utils";
-import { MapRoom3Cell, IoSaveWait, IoUnderHallSkins, IoBaiter, IoBrag, IoLiveWatch, IoWatch, IoVisitUi, IoDave, IoFmi, IoFmiWaves, IoTrophies, IoTrophy, ACADEMY, ACHIEVEMENTS, ALLIANCES, ATTACK, AutoBankManager, BDECORATION, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING1, BUILDING10, BUILDING11, BUILDING112, BUILDING113, BUILDING115, BUILDING117, BUILDING118, BUILDING12, BUILDING13, BUILDING14, BUILDING15, BUILDING16, BUILDING17, BUILDING18, BUILDING19, BUILDING2, BUILDING20, BUILDING21, BUILDING22, BUILDING23, BUILDING24, BUILDING25, BUILDING26, BUILDING27, BUILDING3, BUILDING4, BUILDING5, BUILDING51, BUILDING52, BUILDING6, BUILDING7, BUILDING8, BUILDING9, BUILDINGINFO, BUILDINGS, BUY, BWALL, BYMConfig, BaseBuffHandler, BaseTemplate, BaseTemplateNode, BlackSpurtzCannon, BuildingOverlay, Bunker, CASINO, CHAMPIONCAGE, CHAMPIONCHAMBER, CHECKER, CREATURELOCKER, CREATURES, CREEPS, CUSTOMATTACKS, CellData, ChampionBase, Chat, Console, EFFECTS, Elastic, EnumYardType, FBPROMO_711_CLIP, FIREBALLS, Fire, FrontPageHandler, GAME, GIBLETS, GIFTS, GLOBAL, GRID, HATCHERYCC, GuardTower, HOUSING, HOUSINGBUNKER, ICoreBuilding, IHandler, INFERNOPORTAL, INFERNOQUAKETOWER, INFERNO_CANNON_TOWER, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_MAGMA_TOWER, InstanceManager, InventoryManager, IoAttackLogs, IoBugReport, IoChangelog, IoWhosOnline, IoDailyPopup, IoDesigner, IoGauntlet, IoHfo, IoHfoIce, IoHfoWaves, IoLeaderboards, IoOutpostsPopup, IoPets, IoTerrainPopup, IoQuests, IoQuestBook, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoTestMode, IoUnderworld, KEYS, LOGGER, LOGIN, MAP, MAPBG, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MARKETING, MONSTERBAITER, MONSTERLAB, MUSHROOMS, MapRoom3, MapRoom3OutpostSecured, MapRoom3Tutorial, MapRoomCell, MapRoomManager, MonsterMadness, MouseWheelEnabler, NewPopupSystem, OutpostDefender, PATHING, PLEASEWAIT, POPUPS, POWERUPS, PROJECTILES, ParticleText, PlannerTemplate, Player, PopupLostMainBase, QUESTS, QUEUE, RADIO, RasterData, ReplayableEventHandler, ResourceBombs, ResourceCapacityBaseBuff, ResourceOutpost, ResourcePackages, RewardHandler, SOUNDS, SPECIALEVENT, SPECIALEVENT_WM1, SPRITES, STORE, SecNum, SiegeBuilding, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SpurtzCannon, TRIBES, TUTORIAL, Targeting, TweenLite, UI2, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, com_monsters_maproom_advanced_MapRoom as MapRoom, md5, popup_attackedme, popup_attackend, popup_damaged, popup_damagedbase_onvisit, popup_levelup, popup_loot, popup_prefab, popup_prefab_help, print, IoSign, IoTd2Tower, IoTilt, IoToast, MAILBOX, IoAllianceBanner, IoChampionStatue, IoShop, IoTot, IoSynergy, IoDevil, IoYardHelp, IoJobs, IoFreezeWatch } from "@game";
+import { MapRoom3Cell, IoSaveWait, IoUnderHallSkins, IoBaiter, IoBrag, IoLiveWatch, IoWatch, IoVisitUi, IoDave, IoFmi, IoFmiWaves, IoTrophies, IoTrophy, ACADEMY, ACHIEVEMENTS, ALLIANCES, ATTACK, AutoBankManager, BDECORATION, BFOUNDATION, BMUSHROOM, BRESOURCE, BTOTEM, BTOWER, BTRAP, BUILDING1, BUILDING10, BUILDING11, BUILDING112, BUILDING113, BUILDING115, BUILDING117, BUILDING118, BUILDING12, BUILDING13, BUILDING14, BUILDING15, BUILDING16, BUILDING17, BUILDING18, BUILDING19, BUILDING2, BUILDING20, BUILDING21, BUILDING22, BUILDING23, BUILDING24, BUILDING25, BUILDING26, BUILDING27, BUILDING3, BUILDING4, BUILDING5, BUILDING51, BUILDING52, BUILDING6, BUILDING7, BUILDING8, BUILDING9, BUILDINGINFO, BUILDINGS, BUY, BWALL, BYMConfig, BaseBuffHandler, BaseTemplate, BaseTemplateNode, BlackSpurtzCannon, BuildingOverlay, Bunker, CASINO, CHAMPIONCAGE, CHAMPIONCHAMBER, CHECKER, CREATURELOCKER, CREATURES, CREEPS, CUSTOMATTACKS, CellData, ChampionBase, Chat, Console, EFFECTS, Elastic, EnumYardType, FBPROMO_711_CLIP, FIREBALLS, Fire, FrontPageHandler, GAME, GIBLETS, GIFTS, GLOBAL, GRID, HATCHERY, HATCHERYCC, GuardTower, HOUSING, HOUSINGBUNKER, ICoreBuilding, IHandler, INFERNOPORTAL, INFERNOQUAKETOWER, INFERNO_CANNON_TOWER, INFERNO_DESCENT_POPUPS, INFERNO_EMERGENCE_EVENT, INFERNO_MAGMA_TOWER, InstanceManager, InventoryManager, IoAttackLogs, IoBugReport, IoChangelog, IoWhosOnline, IoDailyPopup, IoDesigner, IoGauntlet, IoHfo, IoHfoIce, IoHfoWaves, IoLeaderboards, IoOutpostsPopup, IoPets, IoTerrainPopup, IoQuests, IoQuestBook, IoReplayPlayer, IoReplayRecorder, IoSiege, IoTd, IoTestMode, IoUnderworld, KEYS, LOGGER, LOGIN, MAP, MAPBG, MAPROOM, MAPROOM_DESCENT, MAPROOM_INFERNO, MARKETING, MONSTERBAITER, MONSTERLAB, MUSHROOMS, MapRoom3, MapRoom3OutpostSecured, MapRoom3Tutorial, MapRoomCell, MapRoomManager, MonsterMadness, MouseWheelEnabler, NewPopupSystem, OutpostDefender, PATHING, PLEASEWAIT, POPUPS, POWERUPS, PROJECTILES, ParticleText, PlannerTemplate, Player, PopupLostMainBase, QUESTS, QUEUE, RADIO, RasterData, ReplayableEventHandler, ResourceBombs, ResourceCapacityBaseBuff, ResourceOutpost, ResourcePackages, RewardHandler, SOUNDS, SPECIALEVENT, SPECIALEVENT_WM1, SPRITES, STORE, SecNum, SiegeBuilding, SiegeFactory, SiegeLab, SiegeWeapons, Smoke, SpurtzCannon, TRIBES, TUTORIAL, Targeting, TweenLite, UI2, UPDATES, URLLoaderApi, WMATTACK, WMBASE, WORKERS, com_monsters_maproom_advanced_MapRoom as MapRoom, md5, popup_attackedme, popup_attackend, popup_damaged, popup_damagedbase_onvisit, popup_levelup, popup_loot, popup_prefab, popup_prefab_help, print, IoSign, IoTd2Tower, IoTilt, IoToast, MAILBOX, IoAllianceBanner, IoChampionStatue, IoShop, IoTot, IoSynergy, IoDevil, IoYardHelp, IoJobs, IoFreezeWatch, BUILDINGOPTIONS, PLANNER, ALLIANCEWINDOW, IoBaiterWindow, CasinoWindow, ArcadeWindow } from "@game";
 
 export class BASE extends ASObject {
     public static _baseID: number;
@@ -338,6 +338,9 @@ export class BASE extends ASObject {
         BASE._buildingsHousing = [];
         BASE._buildingsBunkers = {};
         BASE._pendingPurchase = [];
+        BASE._ioPurchases = [];
+        BASE._ioSentPurchase = null;
+        BASE._ioSentCells = [];
         BASE._buildingCount = 0;
         BASE._processing = false;
         BASE._buildingStatsToggle = false;
@@ -374,9 +377,49 @@ export class BASE extends ASObject {
         GLOBAL.Clear();
     }
 
+    /**
+     * Inferno-only (21 December): the yard's windows still open are closed with it. A yard loaded again by itself after a
+     * long time away (GLOBAL.ioBackAfterAway: a phone locked, another app) took them off the screen without telling them:
+     * the Academy, an Incubator, the Store, the Yard Planner, an upgrade's window, the Baiter and the alliance window then
+     * took themselves for open and would not open again until the page was reloaded, and the Pit held back the popups.
+     */
+    private static ioCloseWindows(): void {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return;
+        }
+        for (let w of [STORE, HATCHERY, ACADEMY, CREATURELOCKER, HOUSING, BUILDINGOPTIONS, BUILDINGS, PLANNER, ALLIANCEWINDOW] as any[]) {
+            if (w._open) {
+                try {
+                    w.Hide();
+                } catch (e) {
+                }
+                w._open = false;
+            }
+        }
+        if (QUESTS._open) {
+            // (its Hide shows the next popup)
+            QUESTS._open = false;
+            QUESTS._mc = null;
+        }
+        try {
+            if (MAILBOX._mc) {
+                MAILBOX.Hide();
+            }
+            IoBaiterWindow.Close();
+            // (not an Arcade match waiting in the background: it has no window)
+            for (let w of [CasinoWindow, ArcadeWindow] as any[]) {
+                if (w.isOpen) {
+                    w._open.close();
+                }
+            }
+        } catch (e) {
+        }
+    }
+
     public static Cleanup(): void {
         // Inferno-only: the yard's pets go with it; an attack being recorded sends the rest of its replay; a
         // replay playing stops
+        BASE.ioCloseWindows();
         IoPets.Clear();
         IoReplayRecorder.stop(true);
         IoReplayPlayer.Clear();
@@ -1476,6 +1519,7 @@ export class BASE extends ASObject {
                     GLOBAL.player.fillMonsterData(serverData.monsters);
                 }
                 BASE._rawMonsters = serverData.monsters;
+                HATCHERY.ioPaidRatio = GLOBAL.INFERNO_ONLY && serverData.monsters && serverData.monsters.iopr > 0 ? Number(serverData.monsters.iopr) : 1;
                 TRIBES.Setup();
                 if (serverData.wmstatus) {
                     WMBASE.Data(as3.cast(serverData.wmstatus, Array));
@@ -3047,7 +3091,51 @@ export class BASE extends ASObject {
         GLOBAL.Message(KEYS.Get("io_exh_ending", { "v1": GLOBAL.ioDuration(left), "v2": over }));
     }
 
+    /**
+     * Inferno-only (21 December): purchases made while one is still on its way to the server (each save takes one), in
+     * order. A second one made before the first was answered (a third instant upgrade or instantly built wall on a slow
+     * connection) stopped the game with "There was a problem with your purchase", what it bought already given.
+     */
+    public static _ioPurchases: any[] = [];
+
+    /**
+     * Inferno-only (21 December): the purchase in the save sent now, {"d": the save's purchase, "id": its name}, kept until
+     * the server answers: a save with no answer goes again without it before, so what was bought was never paid (or, a
+     * store's, never came). The server takes a name once, however often it is sent (baseSave's iopid).
+     */
+    public static _ioSentPurchase: any = null;
+
+    /** The Shiny of the purchases not answered yet, as far as it is known here (the ones that say their price). */
+    private static ioShinyOnTheWay(): number {
+        let all: any[] = BASE._ioPurchases.slice();
+        if (BASE._pendingPurchase.length > 0) {
+            all.push(BASE._pendingPurchase);
+        }
+        let sum: number = 0;
+        for (let p of all) {
+            sum += BASE.ioPriceKnown(p[0], p[3]) ? Number(p[1]) || 0 : 0;
+        }
+        if (BASE._ioSentPurchase && BASE._ioSentPurchase.known) {
+            sum += Number(BASE._ioSentPurchase.d[1]) || 0;
+        }
+        return sum;
+    }
+
+    /** The Shiny there is to spend: less what is on its way (the balance shown changes when the server answers). */
+    public static ioShinyLeft(): number {
+        return BASE._credits.Get() - (GLOBAL.INFERNO_ONLY ? BASE.ioShinyOnTheWay() : 0);
+    }
+
+    /** Is this purchase's amount its Shiny (an instant finish), not how many (a store item, a wart, a quest)? */
+    private static ioPriceKnown(item: any, where: any): boolean {
+        return where != "store" && where != "quest" && where != "MUSHROOMS" && String(item).substr(0, 8) != "BUILDING" && item != "NCP";
+    }
+
     public static Purchase(param1: string, param2: int, param3: string, param4: boolean = false): boolean {
+        if (GLOBAL.INFERNO_ONLY && BASE._pendingPurchase.length > 0 && param2 > 0 && (!BASE.ioPriceKnown(param1, param3) || BASE.ioShinyOnTheWay() + param2 <= BASE._credits.Get())) {
+            BASE._ioPurchases.push([param1, param2, 0, param3, param4]);
+            return true;
+        }
         if (BASE._pendingPurchase.length > 0) {
             GLOBAL.ErrorMessage(KEYS.Get("msg_err_purchase"), GLOBAL.ERROR_ORANGE_BOX_ONLY);
             return false;
@@ -3187,6 +3275,9 @@ export class BASE extends ASObject {
                 ioTimes.push(ioTask ? GLOBAL.Timestamp() + ioTask._countdownBuild.Get() + ioTask._countdownUpgrade.Get() + ioTask._countdownFortify.Get() : 0);
             }
             _loc9_.finishtimes = ioTimes;
+            if (HATCHERY.ioPaidRatio != 1) {
+                _loc9_.iopr = HATCHERY.ioPaidRatio;
+            }
         }
         return _loc9_;
     }
@@ -3430,6 +3521,7 @@ export class BASE extends ASObject {
         let attackerCellUpdates: any = null;
         let homeCellUpdates: any = null;
         let cellUpdates: any = [];
+        BASE._ioSentCells = [];
         let resourceLoot: any = { "r1": ATTACK._loot.r1.Get(), "r2": ATTACK._loot.r2.Get(), "r3": ATTACK._loot.r3.Get(), "r4": ATTACK._loot.r4.Get() };
         for (attackerCellData of (GLOBAL._attackerCellsInRange ?? [])) {
             attackerCell = attackerCellData.cell;
@@ -3484,6 +3576,7 @@ export class BASE extends ASObject {
                         }
                         cellUpdates.push(attackerCellUpdates);
                         attackerCell.isDirty = false;
+                        BASE._ioSentCells.push(attackerCell);
                     } else {
                         LOGGER.Log("err", "BASE.Save:  Dirty Cell " + attackerCell.cellX + "," + attackerCell.cellY + "does not check out before doing map update!  " + JSON.stringify(attackerCell.hpResources));
                     }
@@ -3491,7 +3584,10 @@ export class BASE extends ASObject {
             }
         }
         attackerHomeCell = as3.as(MapRoom.homeCell, MapRoomCell);
-        if (attackerHomeCell && attackerHomeCell.isProtected && (BASE.guardianFlung() || SiegeWeapons.didActivatWeapon || ResourceBombs.launchedBomb)) {
+        // (Inferno-only, 21 December: not sent: the server ends the main yard's protection at the attack's load. It sent
+        // the home cell's monsters as they were when the map showed them (or another yard's, the map dragged away from
+        // home), which put back what the attack had flung)
+        if (!GLOBAL.INFERNO_ONLY && attackerHomeCell && attackerHomeCell.isProtected && (BASE.guardianFlung() || SiegeWeapons.didActivatWeapon || ResourceBombs.launchedBomb)) {
             attackerHomeCell.isProtected = 0;
             homeCellUpdates = { "baseid": GLOBAL._homeBaseID, "m": attackerHomeCell.hpMonsterData, "p": 1 };
             cellUpdates.push(homeCellUpdates);
@@ -3560,6 +3656,11 @@ export class BASE extends ASObject {
 
     private static getOrderedSaveVariablesFromObject(param1: any): any[] {
         let _loc2_: any[] = ["baseid", "lastupdate", "resources", "academy", "stats", "mushrooms", "basename", "baseseed", "buildingdata", "researchdata", "lockerdata", "quests", "basevalue", "points", "tutorialstage", "basesaveid", "clienttime", "monsters", "attacks", "monsterbaiter", "version", "attackreport", "over", "protect", "monsterupdate", "attackid", "aiattacks", "effects", "catapult", "flinger", "gifts", "sentgifts", "sentinvites", "purchase", "inventory", "timeplayed", "destroyed", "damage", "type", "attackcreatures", "attackloot", "lootreport", "empirevalue", "champion", "attackerchampion", "attackersiege", "purchasecomplete", "achieved", "fbpromos", "iresources", "siege", "buildingresources", "frontpage", "events", "buildinghealthdata", "healtime", "lootbonus", "iotest"];
+        if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: "ioseq", the resource changes' name (SaveB), was made and never on this list, so never sent: a save sent
+            // again after its answer was lost still counted its resources twice; and the purchase's name)
+            _loc2_.push("ioseq", "iopid");
+        }
         let _loc3_: int = GLOBAL.player.handlers.length | 0;
         let _loc4_: int = 0;
         while (_loc4_ < _loc3_) {
@@ -3757,7 +3858,20 @@ export class BASE extends ASObject {
         if (GIFTS._sentInvitesAccepted.length > 0) {
             saveData.sentinvites = JSON.stringify(GIFTS._sentInvitesAccepted);
         }
-        if (BASE._pendingPurchase.length > 0) {
+        if (GLOBAL.INFERNO_ONLY && GLOBAL.mode != GLOBAL.e_BASE_MODE.BUILD && GLOBAL.mode != GLOBAL.e_BASE_MODE.IBUILD) {
+            // (21 December: the server takes none with an attack's save: kept for the player's own yard)
+        } else if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: the one whose save got no answer first, by the same name)
+            if (!BASE._ioSentPurchase && BASE._pendingPurchase.length > 0) {
+                let ioKnown: boolean = BASE.ioPriceKnown(BASE._pendingPurchase[0], BASE._pendingPurchase[3]);
+                BASE._ioSentPurchase = { "d": BASE.getPurchaseSaveData(), "id": "p" + BASE.ioNewDeltaSeq(), "known": ioKnown };
+                BASE._pendingPurchase = [];
+            }
+            if (BASE._ioSentPurchase) {
+                saveData.purchase = JSON.stringify(BASE._ioSentPurchase.d);
+                saveData.iopid = BASE._ioSentPurchase.id;
+            }
+        } else if (BASE._pendingPurchase.length > 0) {
             saveData.purchase = JSON.stringify(BASE.getPurchaseSaveData());
             BASE._pendingPurchase = [];
         }
@@ -3811,6 +3925,7 @@ export class BASE extends ASObject {
         let yardType: int = 0;
         let resourceIndex: int = 0;
         let securedOutpost: MapRoom3OutpostSecured = null;
+        let ioMore: boolean = false;
         if (serverData.error == 0) {
             GLOBAL.CleanAttackersDeltaResources();
             BASE.CleanDeltaResources();
@@ -3828,6 +3943,8 @@ export class BASE extends ASObject {
             }
             BASE._saveErrors = 0;
             if (GLOBAL.INFERNO_ONLY) {
+                BASE._ioSentPurchase = null;
+                BASE._ioSentCells = [];
                 BASE.ioSaved();
             }
             BASE._lastSaved = GLOBAL.Timestamp();
@@ -3873,7 +3990,12 @@ export class BASE extends ASObject {
             if (Boolean(serverData.updates) && serverData.updates.length > 0) {
                 UPDATES.Process(as3.cast(serverData.updates, Array));
             }
-            if (BASE._loadBase.length > 0) {
+            // (Inferno-only, 21 December: the purchases still to go first, then the yard asked for)
+            if (GLOBAL.INFERNO_ONLY && !BASE._pendingPurchase.length && BASE._ioPurchases.length) {
+                BASE._pendingPurchase = BASE._ioPurchases.shift();
+            }
+            ioMore = GLOBAL.INFERNO_ONLY && BASE._pendingPurchase.length > 0 && !BASE._blockSave && (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD || GLOBAL.mode == GLOBAL.e_BASE_MODE.IBUILD);
+            if (!ioMore && BASE._loadBase.length > 0) {
                 BASE.LoadBaseB();
             }
             if (ATTACK.waitingForSaveToComplete) {
@@ -3898,6 +4020,16 @@ export class BASE extends ASObject {
             LOGGER.Log("log", "Base.Save: the yard is under attack: watched (" + serverData.error + ")");
             BASE._blockSave = true;
             IoLiveWatch.fromServer(serverData.errorDetails.data.io_watch);
+        } else if (GLOBAL.INFERNO_ONLY && serverData.errorDetails && serverData.errorDetails.data && serverData.errorDetails.data.io_refused == "mr3" && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && !BASE.ioOwnHome()) {
+            // (21 December: the Map Room 3 place on screen isn't the player's any more (taken from them while they were in it,
+            // or let go of on another device): home, and said there; it stopped the game with the Oops window)
+            LOGGER.Log("log", "Base.Save: a Map Room 3 place no longer the player's: " + serverData.error);
+            BASE._blockSave = true;
+            BASE._saving = false;
+            BASE._saveCounterB = BASE._saveCounterA;
+            BASE.LoadBase(null, 0, 0, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+            BASE.ioSayAtHome(String(serverData.error), 0);
+            return;
         } else if (GLOBAL.INFERNO_ONLY && (IoTd.on || GLOBAL.ioTdMode()) && serverData.errorDetails && (serverData.errorDetails.status | 0) == 409) {
             // (bug report 78) a Hellgate Defense arena's save that went after its run ended: the arena is gone,
             // nothing is lost (home is loaded next); not a reason to stop the game
@@ -3909,12 +4041,18 @@ export class BASE extends ASObject {
             GLOBAL.ErrorMessage(GLOBAL.INFERNO_ONLY ? KEYS.Get("io_save_failed", { "v1": String(serverData.error || "") }) + " <font size=\"9\">(BASE.SaveB 2)</font>" : "BASE.SaveB 2: " + serverData.error);
         }
         BASE._saving = false;
+        if (ioMore) {
+            BASE.Save();
+        }
     }
 
     private static handleLoadError(param1: IOErrorEvent): void {
         ++BASE._saveErrors;
         --BASE._saveCounterB;
         BASE._saving = false;
+        if (GLOBAL.INFERNO_ONLY) {
+            BASE.ioSaveUnanswered();
+        }
         // (Inferno-only, 18 October: the save that ends an attack blocks every save after it as it goes; when it got
         // no answer (a dropped connection, the proxy's 52x, a server restarting) it was never sent again: the attack
         // hung on an empty field and its loot never reached the server. Let it go again.)
@@ -3929,6 +4067,21 @@ export class BASE extends ASObject {
             LOGGER.Log("err", "Base.Save HTTP");
             GLOBAL.ErrorMessage("BASE.Save HTTP");
         }
+    }
+
+    /** Inferno-only (21 December): the attacker's yards (map cells) whose housing the save on its way tells (getMR2MonsterUpdateSaveData). */
+    private static _ioSentCells: MapRoomCell[] = [];
+
+    /**
+     * Inferno-only (21 December): the save got no answer: the yards whose used monsters it told are told again. Each is told once,
+     * so those of a save that never arrived were never taken off, and a Map Room 3 attack's loot was refused, and
+     * reported, as one that had flung nothing.
+     */
+    private static ioSaveUnanswered(): void {
+        for (let cell of BASE._ioSentCells) {
+            cell.isDirty = true;
+        }
+        BASE._ioSentCells = [];
     }
 
     /** (Inferno-only, QoL #208) "Not saved yet" was said; "Reconnecting…" is up */

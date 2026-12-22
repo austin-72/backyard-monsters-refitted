@@ -3,7 +3,7 @@ import { ASObject, int, uint } from "as3";
 import { IBitmapDrawable, Shape, Sprite } from "flash/display";
 import { GlowFilter } from "flash/filters";
 import { Point } from "flash/geom";
-import { ATTACK, BFOUNDATION, BYMConfig, ChampionBase, FIREBALL, FIREBALLS, FlameEffect, GLOBAL, MAP, MonsterBase, PATHING, ProjectileEvent, RasterData, SOUNDS, SPRITES, Targeting, TweenLite } from "@game";
+import { ATTACK, BFOUNDATION, BYMConfig, ChampionBase, FIREBALL, FIREBALLS, FlameEffect, GLOBAL, IoFreezeEffect, MAP, MonsterBase, PATHING, ProjectileEvent, RasterData, SOUNDS, SPRITES, Targeting, TweenLite } from "@game";
 
 export class Korath extends ChampionBase {
     static {
@@ -162,6 +162,11 @@ export class Korath extends ChampionBase {
         let _loc1_: number = NaN;
         if (this._creatureID != "G4") {
             return false;
+        }
+        // (21 December: frozen by an ice hit, a stomp already begun waits with him; none begins, his next attack is put off)
+        if (this._quaking && this.getComponentByName(IoFreezeEffect.NAME)) {
+            --this._frameNumber;
+            return true;
         }
         if (this._quaking) {
             if (this._frameNumber / 8 % 10 + 20 == 26) {

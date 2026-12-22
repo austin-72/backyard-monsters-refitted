@@ -115,7 +115,9 @@ const migrateBaseLocked: KoaController = async (ctx) => {
     }
 
     ctx.status = Status.OK;
-    ctx.body = { error: 0 };
+    // (Inferno-only, 21 December: where to, and whether it is another world: the game was told neither, so nothing showed
+    // that the yard had moved)
+    ctx.body = { error: 0, ...(infernoOnlyConfig.enabled && { io_coords: (userSave.homebase ?? []).map(Number), io_world: userSave.worldid === oldWorld ? 0 : 1 }) };
     return;
   }
 

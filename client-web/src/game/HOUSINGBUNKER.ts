@@ -263,7 +263,15 @@ export class HOUSINGBUNKER extends Bunker {
             this._targetFlyers = [];
             this._hasTargets = false;
         }
-        if (this._countdownUpgrade.Get() == 0 && ((!this._hasTargets || _loc2_) && this._frameNumber % 10 == 0 || this._frameNumber % 60 == 0)) {
+        if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: _frameNumber never moves (TickFast runs only for art with an animation, the Compound's has none),
+            // so it looked over every monster in its range on every step. It looks only when what it sees is used: sending
+            // its monsters out (below), or one of them asking for a target (GetTarget); each sees what it saw before)
+            this._ioStale = true;
+            if ((this._tickNumber + 1) % 30 == 0) {
+                this.ioLook();
+            }
+        } else if (this._countdownUpgrade.Get() == 0 && ((!this._hasTargets || _loc2_) && this._frameNumber % 10 == 0 || this._frameNumber % 60 == 0)) {
             this.FindTargets(3);
         }
         ++this._tickNumber;
@@ -456,8 +464,22 @@ export class HOUSINGBUNKER extends Bunker {
         BASE.Save();
     }
 
+    /** Inferno-only (21 December): its targets not looked for yet this step (TickAttack). */
+    private _ioStale: boolean = false;
+
+    /** Inferno-only (21 December): its targets looked for now, once a step at most. */
+    private ioLook(): void {
+        if (this._ioStale) {
+            this._ioStale = false;
+            if (this._countdownUpgrade.Get() == 0) {
+                this.FindTargets(3);
+            }
+        }
+    }
+
     public GetTarget(param1: int = 0): any {
         let _loc2_: int = 0;
+        this.ioLook();
         if (this._hasTargets) {
             if (param1 > 0 && this._targetFlyers.length > 0) {
                 _loc2_ = (Math.random() * this._targetFlyers.length) | 0;

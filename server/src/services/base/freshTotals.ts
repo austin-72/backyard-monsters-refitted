@@ -1,3 +1,4 @@
+import { helper } from "@mikro-orm/core";
 import type { EntityManager } from "@mikro-orm/postgresql";
 
 import type { Save } from "../../database/models/save.model.js";
@@ -86,6 +87,10 @@ const rebase = (mine: unknown, before: Record<string, unknown>, now: unknown): R
 export const flushWithFreshTotals = async (em: EntityManager, saves: (Save | null | undefined)[]) => {
   const live = [...new Set(saves.filter((s): s is Save => Boolean(s && s.basesaveid && BEFORE.has(s))))];
   if (!live.length) return em.flush();
+  // (21 December: the rows locked in one order, the lowest first: two players raiding each other each locked their own
+  // yard first and then the other's, waited for each other, and Postgres stopped one ("deadlock detected"): its save a
+  // 500, the attack's game stopped)
+  live.sort((a, b) => a.basesaveid - b.basesaveid);
   await em.begin();
   try {
     for (const save of live) {
@@ -120,6 +125,15 @@ export const flushWithFreshTotals = async (em: EntityManager, saves: (Save | nul
       const holder = save as unknown as { iresources?: unknown };
       const iresources = rebase(holder.iresources, before.iresources, now.iresources);
       if (iresources) holder.iresources = iresources;
+      // (21 December: MikroORM writes only what differs from what the request loaded, so a change that brought a total
+      // back to that very number (100 loaded, 10 gained elsewhere, 10 spent here: 100) wasn't written, and the spend
+      // was free or the gain lost: compared with what the database holds now instead)
+      const loaded = helper(save as object).__originalEntityData as Record<string, unknown> | undefined;
+      if (loaded) {
+        if ("credits" in loaded) loaded.credits = num(now.credits);
+        if ("resources" in loaded) loaded.resources = now.resources;
+        if ("iresources" in loaded) loaded.iresources = now.iresources;
+      }
     }
     await em.flush();
     await em.commit();

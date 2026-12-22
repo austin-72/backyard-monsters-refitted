@@ -439,7 +439,7 @@ const actions: Record<string, Action> = {
       },
       // (QoL #404: the main yard's base id, for "View yard in game")
       baseid: save?.baseid ?? null,
-      kits: playerKits(user).map((kit, i) =>
+      kits: (await playerKits(user)).map((kit, i) =>
         kit ? { slot: i + 1, name: kit.name, savedAt: kit.savedAt, buildings: Object.keys(kit.buildings).length } : { slot: i + 1 }
       ),
     };
@@ -702,7 +702,7 @@ const actions: Record<string, Action> = {
   kitRename: async (admin, body) => {
     const user = await findUser(body);
     const slot = int(body.slot);
-    const kits = playerKits(user);
+    const kits = await playerKits(user);
     const kit = kits[slot - 1];
     if (!kit) throw new AdminError("That slot is empty.");
     const old = kit.name;
@@ -714,7 +714,7 @@ const actions: Record<string, Action> = {
   kitDelete: async (admin, body) => {
     const user = await findUser(body);
     const slot = int(body.slot);
-    const kits = playerKits(user);
+    const kits = await playerKits(user);
     const kit = kits[slot - 1];
     if (!kit) throw new AdminError("That slot is empty.");
     kits[slot - 1] = null;

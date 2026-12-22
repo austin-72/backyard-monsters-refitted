@@ -212,7 +212,7 @@ export const shopOf = async (userid: number, em: Em = postgres.em): Promise<Shop
 
 /** Runs fn on a player's state with their row locked (inside `em`'s transaction), writing back what it returns. */
 const withShop = async <T>(em: Em, userid: number, fn: (state: ShopState) => T | Promise<T>): Promise<{ value: T; state: ShopState }> => {
-  const rows = await sql<{ io_shop: unknown }>(em, `SELECT io_shop FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+  const rows = await sql<{ io_shop: unknown }>(em, `SELECT io_shop FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
   if (!rows.length) throw new ShopError("That player could not be found.");
   const state = parseShop(rows[0].io_shop);
   const value = await fn(state);
@@ -220,8 +220,15 @@ const withShop = async <T>(em: Em, userid: number, fn: (state: ShopState) => T |
   return { value, state };
 };
 
-/** The main save locked (always first: every request here locks it before the player's row, so none wait on each other). */
-const lockSave = async (em: Em, userid: number) => {
+/**
+ * The player's row (and a gift's receiver's), then the main save, locked in that order. (21 December: the save was locked
+ * first here, and the daily reward, the streak's buy-back, the events and a rename lock the player's row first: a
+ * purchase beside one of them made each wait for the other, and the database ended one ("Something went wrong").
+ * NO KEY UPDATE, here and in those: two of them still wait for each other, but a Pit bet doesn't. A bet's row names its
+ * player, which FOR UPDATE holds up, while the bet holds the save: the same knot.)
+ */
+const lockSave = async (em: Em, userid: number, target = userid) => {
+  await sql(em, `SELECT userid FROM bym."user" WHERE userid IN (?, ?) ORDER BY userid FOR NO KEY UPDATE`, [userid, target]);
   const rows = await sql<{ credits: number }>(em, `SELECT credits FROM bym.save WHERE userid = ? AND type = ? FOR UPDATE`, [userid, BaseType.MAIN]);
   if (!rows.length) throw new ShopError("Your yard could not be found.");
   return Number(rows[0].credits) || 0;
@@ -373,7 +380,7 @@ export const buyShopItem = async (user: User, item: unknown, forUserId = 0) => {
   const gift = target !== user.userid;
   const now = getCurrentDateTime();
   const result = await postgres.em.fork().transactional(async (em) => {
-    await lockSave(em, user.userid);
+    await lockSave(em, user.userid, target);
     const credits = await charge(em, user.userid, item);
     const { state } = await withShop(em, target, (s) => {
       grant(s, item, now, gift);

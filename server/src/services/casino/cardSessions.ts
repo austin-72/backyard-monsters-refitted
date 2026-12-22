@@ -64,6 +64,14 @@ const lockSession = async (em: Em, userid: number, sessionId: number, game: Game
   return rows[0];
 };
 
+/**
+ * (21 December) A move made on a game as it no longer is: the screen's count of it (`seen`, sent with the move) isn't the
+ * game's. A move whose answer was lost (a phone's connection) had been played: pressing Hit or Higher again, still
+ * looking at the cards from before, played a second one unseen, and could lose the bet. Such a move is not played: it is
+ * answered with the game as it stands. A game that sends no `seen` (one opened before this) plays as before.
+ */
+const stale = (seen: string | undefined, now: string | number) => seen != null && seen !== "" && seen !== String(now);
+
 /** Takes `amount` more from the player (a double, a split): false if they haven't got it. */
 const takeMore = async (em: Em, userid: number, amount: number): Promise<boolean> => {
   const rows = await sqlAll<{ credits: number }>(em,
@@ -238,7 +246,7 @@ export const startBlackjack = async (user: User, requestId: string, stake: numbe
 };
 
 /** One action (hit, stand, double, split) on the hand being played; the last hand done settles the game. */
-export const actBlackjack = async (user: User, sessionId: number, action: string) => {
+export const actBlackjack = async (user: User, sessionId: number, action: string, seen?: string) => {
   const result = await postgres.em.fork().transactional(async (em) => {
     const s = await lockSession(em, user.userid, sessionId, "blackjack");
     if (s.status !== "open") {
@@ -246,6 +254,8 @@ export const actBlackjack = async (user: User, sessionId: number, action: string
       return { s, credits: await balance(em, user.userid), payout: bet[0]?.payout ?? 0 as number | null };
     }
     const t = s.revealed as Table;
+    // (the hand being played, and the cards on the table)
+    if (stale(seen, `${t.at}.${t.hands.reduce((a, h) => a + h.cards.length, 0)}`)) return { s, credits: await balance(em, user.userid), payout: null as number | null };
     const o = bjOptions(bjRules(), t) as Record<string, boolean>;
     if (!o[action]) throw casinoErr(action === "double" || action === "split" ? `You can't ${action} that hand.` : "That can't be done now.", Status.CONFLICT);
     if (action === "double" || action === "split") {
@@ -365,7 +375,7 @@ const hlSettle = async (em: Em, s: SessionRow, lost: boolean) => {
  * A guess ("hi": the same or higher, "lo": the same or lower) or a skip (a new card, nothing staked on it).
  * Wrong: the bet is lost. The Pit's most reached, or the game's cards used up: cashed out.
  */
-export const guessHiLo = async (user: User, sessionId: number, guess: string) => {
+export const guessHiLo = async (user: User, sessionId: number, guess: string, seen?: string) => {
   const result = await postgres.em.fork().transactional(async (em) => {
     const s = await lockSession(em, user.userid, sessionId, "hilo");
     if (s.status !== "open") {
@@ -373,6 +383,7 @@ export const guessHiLo = async (user: User, sessionId: number, guess: string) =>
       return { s, credits: await balance(em, user.userid), payout: bet[0]?.payout ?? 0 as number | null, right: null as boolean | null };
     }
     const st = s.revealed as HiLoState;
+    if (stale(seen, st.shown.length)) return { s, credits: await balance(em, user.userid), payout: null as number | null, right: null as boolean | null };
     const cards = s.layout.cards as Card[];
     const cur = st.shown[st.shown.length - 1][0];
     if (guess === "skip") {
@@ -516,11 +527,11 @@ const dlSettle = async (em: Em, s: SessionRow, mult: number, end: string) => {
 };
 
 /** Opens a coffin (not the kept one); the round's last makes the Undertaker's offer. */
-export const openDealCoffin = async (user: User, sessionId: number, coffin: number) => {
+export const openDealCoffin = async (user: User, sessionId: number, coffin: number, seen?: string) => {
   const result = await postgres.em.fork().transactional(async (em) => {
     const s = await lockSession(em, user.userid, sessionId, "deal");
     const st = s.revealed as DealState;
-    if (s.status !== "open") return { s, credits: await balance(em, user.userid) };
+    if (s.status !== "open" || stale(seen, `${st.opened.length}.${st.offers.length}`)) return { s, credits: await balance(em, user.userid) };
     if (st.phase !== "open") throw casinoErr(st.phase === "offer" ? "Answer the Undertaker first: deal or no deal?" : "Keep your coffin or swap it.", Status.CONFLICT);
     if (!Number.isInteger(coffin) || coffin < 0 || coffin >= dlRules().prizes.length || coffin === st.kept || st.opened.includes(coffin)) throw casinoErr("Open one of the other sealed coffins.", Status.CONFLICT);
     st.opened.push(coffin);
@@ -536,7 +547,7 @@ export const openDealCoffin = async (user: User, sessionId: number, coffin: numb
 };
 
 /** The player's answer: "deal" or "nodeal" to an offer; "keep" or "swap" at the end. */
-export const decideDeal = async (user: User, sessionId: number, choice: string) => {
+export const decideDeal = async (user: User, sessionId: number, choice: string, seen?: string) => {
   const result = await postgres.em.fork().transactional(async (em) => {
     const s = await lockSession(em, user.userid, sessionId, "deal");
     const st = s.revealed as DealState;
@@ -544,6 +555,7 @@ export const decideDeal = async (user: User, sessionId: number, choice: string) 
       const bet = await sqlAll<{ payout: number }>(em, `SELECT payout FROM bym.casino_bet WHERE id = ?`, [s.bet_id]);
       return { s, credits: await balance(em, user.userid), payout: bet[0]?.payout ?? 0 as number | null };
     }
+    if (stale(seen, `${st.opened.length}.${st.offers.length}`)) return { s, credits: await balance(em, user.userid), payout: null as number | null };
     if (st.phase === "offer" && (choice === "deal" || choice === "nodeal")) {
       if (choice === "deal") {
         const done = await dlSettle(em, s, Number(st.offer), "deal");

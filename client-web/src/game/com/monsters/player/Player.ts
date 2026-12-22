@@ -153,6 +153,9 @@ export class Player extends ASObject {
                 if (param1[_loc2_].duration) {
                     this.m_upgrades[_loc2_].duration = param1[_loc2_].duration;
                 }
+                if (param1[_loc2_].pm) {
+                    this.m_upgrades[_loc2_].pm = param1[_loc2_].pm;
+                }
                 if (param1[_loc2_].powerup) {
                     this.m_upgrades[_loc2_].powerup = param1[_loc2_].powerup;
                 }
@@ -177,6 +180,9 @@ export class Player extends ASObject {
                 }
                 if (this.m_upgrades[_loc2_].duration) {
                     _loc1_[_loc2_].duration = this.m_upgrades[_loc2_].duration;
+                }
+                if (this.m_upgrades[_loc2_].pm && this.m_upgrades[_loc2_].time) {
+                    _loc1_[_loc2_].pm = this.m_upgrades[_loc2_].pm;
                 }
                 if (this.m_upgrades[_loc2_].powerup) {
                     _loc1_[_loc2_].powerup = this.m_upgrades[_loc2_].powerup;

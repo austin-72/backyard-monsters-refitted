@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int } from "as3";
 import { Point } from "flash/geom";
-import { EFFECTS, GIBLET, GLOBAL, GRID, LOGGER, MAP } from "@game";
+import { EFFECTS, GIBLET, GLOBAL, GRID, LOGGER, MAP, TweenLite } from "@game";
 
 export class GIBLETS extends ASObject {
     public static _giblets: any = {};
@@ -28,12 +28,22 @@ export class GIBLETS extends ASObject {
                     giblet.parent.removeChild(giblet);
                 }
                 giblet.Clear();
+                if (GLOBAL.INFERNO_ONLY) {
+                    // (its flight ends too: used again, it was taken off by the last one's end)
+                    TweenLite.killTweensOf(giblet);
+                    TweenLite.killTweensOf(giblet.mcDot);
+                }
                 GIBLETS.PoolSet(giblet);
                 delete GIBLETS._giblets[g];
             }
             GIBLETS._giblets = {};
             GIBLETS._gibletCount = 0;
             GIBLETS._frame = 0;
+            // (21 December: the ones in the air when a yard was left were never counted off: 20 in all, and no monster of
+            // that visit splattered again)
+            if (GLOBAL.INFERNO_ONLY) {
+                GIBLETS._tmpGibCount = 0;
+            }
         } catch (e) {
             LOGGER.Log("err", "Giblets Clear" + " " + e.getStackTrace());
         }

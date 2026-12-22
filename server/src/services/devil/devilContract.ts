@@ -155,7 +155,7 @@ export const devilEffects = async (userid: number): Promise<Record<string, any>>
 /** Runs fn on the player's state with their row locked, writing back what it leaves. */
 const withDevil = async <T>(userid: number, fn: (state: DevilState, now: number) => T | Promise<T>): Promise<{ value: T; state: DevilState }> =>
   postgres.em.transactional(async (em) => {
-    const rows = await sql<{ io_devil: unknown }>(em, `SELECT io_devil FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+    const rows = await sql<{ io_devil: unknown }>(em, `SELECT io_devil FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
     if (!rows.length) throw new DevilError("That player could not be found.");
     const state = parseDevil(rows[0].io_devil);
     const now = getCurrentDateTime();

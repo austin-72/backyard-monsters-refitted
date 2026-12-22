@@ -144,6 +144,7 @@ export class BookmarksManager extends ASObject {
         _loc1_[BookmarksManager.BOOKMARKS_ENEMIES_SAVE_DATA_FIELD] = this.SaveBookmarksOfType(BookmarksManager.TYPE_ENEMIES);
         _loc1_[BookmarksManager.BOOKMARKS_FRIENDS_SAVE_DATA_FIELD] = this.SaveBookmarksOfType(BookmarksManager.TYPE_FRIENDS);
         MapRoomManager.instance.bookmarkData = _loc1_;
+        MapRoom3.ioBookmarksTouched = true;
         // (Inferno-only, admintester's #187: the kept copy of the last opening has them as they are now)
         if (GLOBAL.INFERNO_ONLY) {
             MapRoom3Data.ioCacheBookmarks(_loc1_);

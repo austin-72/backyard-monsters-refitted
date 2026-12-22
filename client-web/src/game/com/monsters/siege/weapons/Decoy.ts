@@ -181,6 +181,23 @@ export class Decoy extends SiegeWeapon {
         this._isActive = false;
     }
 
+    /** Inferno-only (21 December): her yard is going: she goes with it, without her blast (SiegeWeapons.ioLetGo). */
+    public ioLetGo(): void {
+        this._isActive = false;
+        this._attractedCreeps = [];
+        TweenLite.killDelayedCallsTo(as3.bind(this, this.startFuseAnimation));
+        if (this._loopingChannel) {
+            this._loopingChannel.stop();
+        }
+        if (this._container) {
+            TweenLite.killTweensOf(this._container);
+            this._container.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.onEnterFrame));
+            if (this._container.parent) {
+                this._container.parent.removeChild(this._container);
+            }
+        }
+    }
+
     private setDecoyGraphic(param1: SpriteSheetAnimation): void {
         if (Boolean(this.decoyGraphic) && Boolean(this.decoyGraphic.parent)) {
             this.decoyGraphic.parent.removeChild(this.decoyGraphic);

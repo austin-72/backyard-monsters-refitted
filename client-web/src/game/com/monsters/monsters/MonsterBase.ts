@@ -53,7 +53,7 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
     public static readonly k_ATTACK_DELAY_PROPERTY: string = "attackDelayProperty";
 
     public static readonly k_MOVE_SPEED_PROPERTY: string = "moveSpeedProperty";
-    private static readonly COMPONENT_TICK_INTERVAL: int = 3;
+    public static readonly COMPONENT_TICK_INTERVAL: int = 3;
     // Tick components every 3 frames
     private static readonly RENDER_INTERVAL: int = 2;
     public spriteAction: string;
@@ -1267,13 +1267,25 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
             }
         } else if (this._targetGroup == 6) {
             if (CREATURES._creatureCount > 0 || CREATURES._hasLivingGuardian) {
+                let ioWay: any[] = this._waypoints;
                 this.findHuntingTargets();
                 if (this._targetCreep) {
                     this._hasTarget = true;
                     this._hasPath = true;
+                    // (Inferno-only, 21 December: looking again (every 150 steps) at the monster he is on his way to: his way
+                    // round the walls kept, not the straight line findHuntingTargets makes, over them)
+                    if (GLOBAL.INFERNO_ONLY && this._ioChaseOf === this._targetCreep && ioWay && ioWay.length) {
+                        this._waypoints = ioWay;
+                    }
+                    // (Inferno-only, 21 December: hitting a building when he looked again, he hit the monster from there,
+                    // wherever it was: he goes to it first)
+                    if (GLOBAL.INFERNO_ONLY && this._atTarget && GLOBAL.QuickDistanceSquared(this._targetCreep._tmpPoint, this._tmpPoint) >= 2500) {
+                        this._atTarget = false;
+                        this._attacking = false;
+                    }
                     // (Inferno-only, 1 December: Balthazar's way to a monster round walls: ioChase)
                     this.ioChase(this._targetCreep);
-                    this._targetPosition = this._targetCreep._tmpPoint;
+                    this._targetPosition = this._waypoints.length ? as3.cast(this._waypoints[0], Point) : this._targetCreep._tmpPoint;
                     this._targetCenter = this._targetCreep._tmpPoint;
                 }
             }
@@ -1391,6 +1403,10 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
                     this._waypoints = [flyWaypoint];
                     this._targetPosition = as3.cast(this._waypoints[0], Point);
                 }
+            } else if (this._targetCreep && this.ioWalledFlyer()) {
+                // (Inferno-only, 21 December: Balthazar after a monster asks no way to a bunker as well (as the flying branch
+                // above): it took the place of his way to the monster and back again, and he turned back and forth)
+                this._looking = false;
             } else if (GLOBAL._catchup) {
                 this.WaypointTo(new Point(closestBuilding.building._mc.x, closestBuilding.building._mc.y), as3.cast(closestBuilding.building, BFOUNDATION));
             } else {
@@ -1603,6 +1619,13 @@ export class MonsterBase extends GameObject implements IAttackable, IComponentOw
                     break;
                 case MonsterBase.k_sBHVR_HOUSING:
                     this.changeModeHousing();
+                    break;
+                // (Inferno-only, 21 December: a defender whose way back to its Compound was waiting asks for it again; it was
+                // left standing where the fight ended)
+                case MonsterBase.k_sBHVR_BUNKER:
+                    if (GLOBAL.INFERNO_ONLY && typeof (this as any).changeModeBunker == "function") {
+                        (this as any).changeModeBunker();
+                    }
                     break;
                 case MonsterBase.k_sBHVR_RETREAT:
                     this.changeModeRetreat();

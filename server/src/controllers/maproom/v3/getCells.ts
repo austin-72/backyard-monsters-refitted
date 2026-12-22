@@ -20,7 +20,6 @@ import type { CellData } from "../../../types/CellData.js";
 import { wrappedRanges, type Coord } from "../../../services/maproom/v3/utils/getCellBounds.js";
 import { mr3WildGen } from "../../../services/maproom/v3/mr3Wild.js";
 import { generateBaseId } from "../../../utils/generateBaseId.js";
-import { Save } from "../../../database/models/save.model.js";
 import { getDefenderLevels } from "../../../services/maproom/v3/getDefenderLevels.js";
 import { TRIBE_REGEN_TIME } from "../../../config/MapRoom3Config.js";
 import { getLastSeen } from "../../../services/maproom/getLastSeen.js";
@@ -400,7 +399,9 @@ export const getMapRoomCells: KoaController = async (ctx) => {
         if (mr3WildGen(worldid, x, y)?.type === EnumYardType.OUTPOST) ids.push(generateBaseId(worldid, x, y, MapRoomVersion.V3));
       }
       if (ids.length) {
-        const saves = await postgres.em.find(Save, { baseid: { $in: ids }, type: "tribe" }, { fields: ["baseid", "damage", "destroyed"] as never });
+        // (21 December: as plain rows, as the cells above: a quarter of the request's time was making entities of these)
+        const saves = await postgres.em.getConnection().execute<{ baseid: string; damage: number; destroyed: number }[]>(
+          `SELECT baseid, damage, destroyed FROM bym.save WHERE type = 'tribe' AND baseid IN (${ids.map(() => "?").join(",")}) ORDER BY basesaveid`, ids);
         for (const sv of saves) wildSaves.set(String(sv.baseid), { damage: Number(sv.damage) || 0, destroyed: Number(sv.destroyed) || 0 });
       }
     }
@@ -415,7 +416,10 @@ export const getMapRoomCells: KoaController = async (ctx) => {
 
       const isBorder = x < 0 || x >= MapRoom3.WIDTH || y < 0 || y >= MapRoom3.HEIGHT;
 
-      if (!isBorder && defenderPositions.has(key) && !dbCell?.uid) {
+      // (21 December: a wild defender's own row (attacked, not taken) kept: beside a place a player holds it was made anew,
+      // and the map showed it whole when it was damaged)
+      const ownDefender = infernoOnlyConfig.enabled && dbCell?.base_type === EnumYardType.FORTIFICATION;
+      if (!isBorder && defenderPositions.has(key) && !dbCell?.uid && !ownDefender) {
         // Tribe outpost at a fortification position - defender wins
         cell = new WorldMapCell(undefined, x, y, 0);
         cell.base_type = EnumYardType.FORTIFICATION;

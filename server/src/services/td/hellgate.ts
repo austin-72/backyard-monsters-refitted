@@ -230,6 +230,16 @@ export const finishedBefore = async (userid: number, runId: unknown, v2: boolean
 };
 
 /**
+ * (21 December) Whether the open run is the one a finish names (`run`: its yard's createtime; none sent by an older
+ * game: any). A finish sent again, or late, after the next run was opened ended that one: its yard gone, the old run's
+ * waves recorded for it.
+ */
+export const isRun = (run: Save, runId: unknown) => {
+  const id = Math.floor(Number(runId)) || 0;
+  return id <= 0 || Number(run.createtime) === id;
+};
+
+/**
  * The run is over (lost, or left): `wave` waves survived, `kills` monsters killed. The best wave is kept (and
  * the kills of that run: they break ties on the board). A run is recorded once; its yard is gone afterwards.
  * A linked run (Versus, Co-op) only lets its yard go. `runId` (QoL #459): the run's id, io_td.started; the same
@@ -238,7 +248,8 @@ export const finishedBefore = async (userid: number, runId: unknown, v2: boolean
 export const finishRun = async (user: User, wave: unknown, kills: unknown, linked: unknown = 0, runId: unknown = 0) => {
   const baseid = tdBaseId(user.userid);
   const em = postgres.em.fork();
-  const run = await em.findOne(Save, { baseid, type: "td", userid: user.userid });
+  const open = await em.findOne(Save, { baseid, type: "td", userid: user.userid });
+  const run = open && isRun(open, runId) ? open : null;
   if (!run) {
     // (QoL #459: recorded already, its answer lost on the way)
     const kept = Number(linked) === 1 ? null : await finishedBefore(user.userid, runId, false);

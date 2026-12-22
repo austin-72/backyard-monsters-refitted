@@ -290,7 +290,7 @@ export class HiLoGame extends Sprite {
         }
         this._pending = true;
         this.buttons();
-        CASINO.hiloGuess(this._game.session_id | 0, g, (r: any): void => {
+        CASINO.hiloGuess(this._game.session_id | 0, g, String(this._game.shown.length), (r: any): void => {
             this._pending = false;
             if (!this.parent) {
                 CASINO.late(r);

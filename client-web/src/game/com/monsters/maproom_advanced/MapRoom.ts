@@ -217,8 +217,31 @@ export class MapRoom extends ASObject implements IMapRoom {
             MapRoom.ClearCells();
             MapRoom._mc.Cleanup();
             MapRoom._mc = null;
+            MapRoom.ioForgetPending();
         }
         MapRoom._open = false;
+    }
+
+    /**
+     * Inferno-only (21 December): what was under way on a map that closes: a transfer whose target was not picked yet
+     * (the next map took no click on another player's yard, with nothing on it to cancel), a click waiting for its zone
+     * (made, or its Attack pressed, on the next map), and the zones not asked for yet (all of them were still asked for
+     * one after the other, before the next map's own). The one BASE waits for (an outpost to open) stays.
+     */
+    private static ioForgetPending(): void {
+        if (!GLOBAL.INFERNO_ONLY) {
+            return;
+        }
+        MapRoom._monsterTransferInProgress = false;
+        MapRoom._ioPendingClick = null;
+        MapRoom._ioPendingAttack = false;
+        MapRoom.ioActWait = "";
+        MapRoom._priorityMapCellsToRequest = [];
+        let keep: int = -1;
+        if (BASE._needCurrentCell && BASE._currentCellLoc) {
+            keep = MapRoom.GetPendingZoneRequestIndex(BASE._currentCellLoc.x | 0, BASE._currentCellLoc.y | 0);
+        }
+        MapRoom._pendingMapCellDataRequests = MapRoom._pendingMapCellDataRequests.filter((request: any, i: int): boolean => i < MapRoom._ioInFlight || i == keep);
     }
 
     public static ClearCells(): void {
@@ -357,6 +380,7 @@ export class MapRoom extends ASObject implements IMapRoom {
             };
             handleAcceptError = (param1: IOErrorEvent): void => {
                 LOGGER.Log("err", "MapRoom.AcceptInvitation HTTP");
+                MapRoom.ioNoAnswer();
             };
             url = GLOBAL._baseURL + "migratetofriend";
             loadvars = [["baseid", MapRoom._inviteBaseID], ["threadid", MapRoom._migrateThread.data.threadid]];
@@ -399,6 +423,14 @@ export class MapRoom extends ASObject implements IMapRoom {
         }
     }
 
+    /** Inferno-only (21 December): no answer to a request: "please wait" stayed on the screen for good. */
+    private static ioNoAnswer(): void {
+        if (GLOBAL.INFERNO_ONLY) {
+            PLEASEWAIT.Hide();
+            GLOBAL.Message(KEYS.Get("io_yard2_sac_noanswer"));
+        }
+    }
+
     public static ReturnFromFailedInvite(): void {
         MapRoomManager.instance.Hide();
         BASE.Load();
@@ -429,6 +461,7 @@ export class MapRoom extends ASObject implements IMapRoom {
             };
             handleRejectError = (param1: IOErrorEvent): void => {
                 LOGGER.Log("err", "MapRoom.RejectInvitation HTTP");
+                MapRoom.ioNoAnswer();
             };
             PLEASEWAIT.Show(KEYS.Get("wait_rejecting"));
             url = GLOBAL._baseURL + "rejectmigratetofriend";
@@ -688,7 +721,9 @@ export class MapRoom extends ASObject implements IMapRoom {
         if (param1.length > 20) {
             return { "hide": false, "message": KEYS.Get("newmap_bm_long") };
         }
-        if (MapRoom._currentPosition.x < 0 || MapRoom._currentPosition.x >= MapRoom._mapWidth || MapRoom._currentPosition.y < 0 || MapRoom._currentPosition.y >= MapRoom._mapHeight) {
+        // (Inferno-only, 21 December: a place in the Depths is on the map too, whichever layer shows: read back while the
+        // map showed the world above, its bookmark was dropped, and the next one added took another's number)
+        if (!(GLOBAL.INFERNO_ONLY && IoUnderworld.isUnder(MapRoom._currentPosition.x | 0, MapRoom._currentPosition.y | 0)) && (MapRoom._currentPosition.x < 0 || MapRoom._currentPosition.x >= MapRoom._mapWidth || MapRoom._currentPosition.y < 0 || MapRoom._currentPosition.y >= MapRoom._mapHeight)) {
             return { "hide": true, "message": "ERROR: Bookmark point is not on the map." };
         }
         if (MapRoom._bookmarks.length >= 8 && !GLOBAL.INFERNO_ONLY) {
@@ -836,6 +871,9 @@ export class MapRoom extends ASObject implements IMapRoom {
                     if (MapRoom._open) {
                         MapRoom._mc.Update(true);
                         MapRoom.ioPendingClickCheck();
+                    } else if (GLOBAL.INFERNO_ONLY && BASE._needCurrentCell && (serverData.data[BASE._currentCellLoc.x] == null || serverData.data[BASE._currentCellLoc.x][BASE._currentCellLoc.y] == null) && MapRoom.GetPendingZoneRequestIndex(BASE._currentCellLoc.x | 0, BASE._currentCellLoc.y | 0) != -1) {
+                        // (21 December: a zone the closed map had asked for: the outpost's own is still to come)
+                        return;
                     } else if (BASE._needCurrentCell) {
                         if (MapRoom._zones && MapRoom._zones[zoneId] && Boolean(MapRoom._zones[zoneId].data) && Boolean(MapRoom._zones[zoneId].data[BASE._currentCellLoc.x])) {
                             cell = MapRoom._zones[zoneId].data[BASE._currentCellLoc.x][BASE._currentCellLoc.y];
@@ -866,6 +904,12 @@ export class MapRoom extends ASObject implements IMapRoom {
                     // until the map was closed. Its zones are asked for again on the map's next pass.
                     failed = as3.cast(MapRoom._pendingMapCellDataRequests.splice(0, Math.max(1, MapRoom._ioInFlight)), Array);
                     MapRoom._ioInFlight = 0;
+                    if (BASE._needCurrentCell && !MapRoom._open && MapRoom._pendingMapCellDataRequests.length == 0) {
+                        // (21 December: an outpost to open (BASE.ioLoadOutpost, LoadNext), its cell never came: "please
+                        // wait" stayed for good, as nothing asks again while the map is closed)
+                        BASE._needCurrentCell = false;
+                        MapRoom.ioNoAnswer();
+                    }
                     for (request of as3.values(failed)) {
                         failedZone = ((request.loadvars[0][1] | 0) * 10000 + (request.loadvars[1][1] | 0)) | 0;
                         if (MapRoom._zones[failedZone]) {
@@ -941,6 +985,16 @@ export class MapRoom extends ASObject implements IMapRoom {
             };
             z.updated = (GLOBAL.Timestamp() + ((Math.random() * 10) | 0)) | 0;
             MapRoom._saveErrors = 0;
+            if (GLOBAL.INFERNO_ONLY) {
+                // (21 December: in the queue already and not sent yet: once is enough)
+                let queued: int = MapRoom.GetPendingZoneRequestIndex(zonePoint.x | 0, zonePoint.y | 0);
+                if (queued >= MapRoom._ioInFlight && queued > 0) {
+                    if (getResources) {
+                        MapRoom._pendingMapCellDataRequests[queued].loadvars[4][1] = 1;
+                    }
+                    return;
+                }
+            }
             addRequestToQueue(zonePoint, getResources);
             if (MapRoom._pendingMapCellDataRequests.length == 1) {
                 if (GLOBAL.INFERNO_ONLY) {
@@ -1145,6 +1199,11 @@ export class MapRoom extends ASObject implements IMapRoom {
                 MapRoom._monsterSource.cellX = cell.X;
                 MapRoom._monsterSource.cellY = cell.Y;
                 MapRoom._monsterSourceRef = cell;
+            } else if (GLOBAL.INFERNO_ONLY) {
+                // (21 December: its zone isn't here: the yard of the transfer before was taken from instead)
+                MapRoom._monsterTransfer = {};
+                MapRoom._monsterTransferInProgress = false;
+                return;
             }
             if (MapRoom._bubbleSelectTarget.parent) {
                 MapRoom._bubbleSelectTarget.parent.removeChild(MapRoom._bubbleSelectTarget);
@@ -1244,8 +1303,11 @@ export class MapRoom extends ASObject implements IMapRoom {
                                     }
                                 }
                             }
-                            // update the cells within their zone data
-                            if (MapRoom._zones) {
+                            if (GLOBAL.INFERNO_ONLY) {
+                                MapRoom.ioYardChanged(MapRoom._monsterSource.cellX, MapRoom._monsterSource.cellY, srcMonsterData);
+                                MapRoom.ioYardChanged(MapRoom._monsterTargetRef.cellX, MapRoom._monsterTargetRef.cellY, targetMonsterData);
+                            } else if (MapRoom._zones) {
+                                // update the cells within their zone data
                                 if (MapRoom._zones[zoneSource.id] && MapRoom._zones[zoneSource.id].data) {
                                     MapRoom._zones[zoneSource.id].data[MapRoom._monsterSource.cellX][MapRoom._monsterSource.cellY].m.housed = finalSrcMonsters;
                                 } else {
@@ -1282,6 +1344,10 @@ export class MapRoom extends ASObject implements IMapRoom {
                     for (dst in MapRoom._monsterTargetRef._monsters) {
                         finalMonsters[dst] = MapRoom._monsterTargetRef._monsters[dst].Get();
                         spaceRemaining = (spaceRemaining - MapRoom._monsterTargetRef._monsters[dst].Get() * CREATURES.GetProperty(dst, "cStorage")) | 0;
+                    }
+                    // (Inferno-only, 21 December: a target over its room (a power-up ran out) took monsters the other way)
+                    if (GLOBAL.INFERNO_ONLY) {
+                        spaceRemaining = Math.max(0, spaceRemaining) | 0;
                     }
                     for (src in MapRoom._monsterSource._monsters) {
                         finalSrcMonsters[src] = MapRoom._monsterSource._monsters[src].Get();
@@ -1370,6 +1436,34 @@ export class MapRoom extends ASObject implements IMapRoom {
         }
         PLEASEWAIT.Hide();
         return KEYS.Get("newmap_tr_err3");
+    }
+
+    /**
+     * Inferno-only (21 December): a yard's monsters after a transfer, on the map: its zone's data and the cell drawn from
+     * it. Only the housed ones were written to the zone's data, beside the queue and the time of the yard's save, so
+     * what was hatched on the map since was hatched once more; and a yard drawn from it (after Transfer went to
+     * its target) went on showing the monsters it had before.
+     */
+    private static ioYardChanged(cellX: int, cellY: int, monsters: any): void {
+        let zone: any = MapRoom._zones ? MapRoom._zones[MapRoom.GetCellZone(cellX, cellY).id] : null;
+        let was: any = zone && zone.data && zone.data[cellX] ? zone.data[cellX][cellY] : null;
+        if (!was) {
+            return;
+        }
+        let data: any = {};
+        for (let k in was) {
+            data[k] = was[k];
+        }
+        data.m = JSON.parse(JSON.stringify(monsters));
+        if (was.m) {
+            data.m.finishtimes = was.m.finishtimes;
+        }
+        zone.data[cellX][cellY] = data;
+        let shown: MapRoomCell = MapRoom._open && MapRoom._mc ? MapRoom._mc.ioCellAt(cellX, cellY) : null;
+        if (shown && shown._updated) {
+            shown._ioShownData = data;
+            shown.Setup(data);
+        }
     }
 
     public static TransferCancel(param1: MouseEvent = null): void {
@@ -1628,6 +1722,7 @@ export class MapRoom extends ASObject implements IMapRoom {
                 MapRoom._mc.Cleanup();
                 MapRoom._mc = null;
             }
+            MapRoom.ioForgetPending();
         }
         MapRoom._open = false;
     }

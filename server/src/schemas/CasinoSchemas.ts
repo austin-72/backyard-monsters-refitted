@@ -77,8 +77,15 @@ export const BlackjackStartSchema = z.object({
   bet: stake,
 });
 
+/**
+ * (21 December) The game as the screen shows it when a move is sent (cardSessions.ts `stale`): a move sent again because
+ * its answer was lost is answered with the game as it is, not played twice. Older games don't send it.
+ */
+const seen = z.coerce.string().max(20).optional();
+
 export const BlackjackActSchema = z.object({
   session_id: z.coerce.number().int().positive("That game could not be found."),
+  seen,
   action: z.enum(["hit", "stand", "double", "split"], { message: "Hit, stand, double or split." }),
 });
 
@@ -90,6 +97,7 @@ export const HiLoStartSchema = z.object({
 
 export const HiLoGuessSchema = z.object({
   session_id: z.coerce.number().int().positive("That game could not be found."),
+  seen,
   guess: z.enum(["hi", "lo", "skip"], { message: "Higher, lower or skip." }),
 });
 
@@ -106,11 +114,13 @@ export const DealStartSchema = z.object({
 
 export const DealOpenSchema = z.object({
   session_id: z.coerce.number().int().positive("That game could not be found."),
+  seen,
   coffin: z.coerce.number().int().min(0, "That is not a coffin.").max(11, "That is not a coffin."),
 });
 
 export const DealDecideSchema = z.object({
   session_id: z.coerce.number().int().positive("That game could not be found."),
+  seen,
   choice: z.enum(["deal", "nodeal", "keep", "swap"], { message: "Deal, no deal, keep or swap." }),
 });
 

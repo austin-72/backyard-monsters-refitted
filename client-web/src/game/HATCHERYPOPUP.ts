@@ -419,7 +419,7 @@ export class HATCHERYPOPUP extends HATCHERYPOPUP_CLIP {
         } else {
             q.push([param2, 1]);
         }
-        BASE.Charge(4, cost);
+        HATCHERY.ioQueued(param2, BASE.Charge(4, cost));
         if (!param1._inProduction) {
             param1.StartProduction();
         }
@@ -427,7 +427,7 @@ export class HATCHERYPOPUP extends HATCHERYPOPUP_CLIP {
     }
 
     private Charge(param1: string): void {
-        BASE.Charge(4, CREATURES.GetProperty(param1, "cResource"));
+        HATCHERY.ioQueued(param1, BASE.Charge(4, CREATURES.GetProperty(param1, "cResource")));
         ResourcePackages.Create(BASE.isInfernoMainYardOrOutpost ? 8 : 4, this._hatchery, CREATURES.GetProperty(param1, "cResource") | 0, true);
         if (!this._ioHolding) {
             BASE.Save();
@@ -629,13 +629,13 @@ export class HATCHERYPOPUP extends HATCHERYPOPUP_CLIP {
                     if (_loc3_[n - 1][1] <= 0) {
                         _loc3_.splice(n - 1, 1);
                     }
-                    BASE.Fund(4, CREATURES.GetProperty(as3.str(_loc2_), "cResource"), GLOBAL.INFERNO_ONLY);
+                    BASE.Fund(4, HATCHERY.ioRefundOf(_loc2_), GLOBAL.INFERNO_ONLY);
                     BASE.Save();
                 } else {
                     SOUNDS.Play("error1");
                 }
             } else if (this._hatchery._inProduction != "") {
-                BASE.Fund(4, CREATURES.GetProperty(this._hatchery._inProduction, "cResource"), GLOBAL.INFERNO_ONLY);
+                BASE.Fund(4, HATCHERY.ioRefundOf(this._hatchery._inProduction), GLOBAL.INFERNO_ONLY);
                 this._hatchery.StartProduction();
             }
             this.RenderQueue();

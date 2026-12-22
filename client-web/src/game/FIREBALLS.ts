@@ -170,6 +170,14 @@ export class FIREBALLS extends ASObject {
             _loc1_ = new FIREBALL();
         }
         _loc1_.Setup(FIREBALLS._type);
+        if (GLOBAL.INFERNO_ONLY) {
+            // (21 December: one used before flew off the way it last flew, for up to 4 steps, till its heading was next worked
+            // out: as a new one's, at once; and its last target, passed over by a bouncing shot, forgotten)
+            _loc1_._frameNumber = 4;
+            _loc1_._previousTarget = null;
+            _loc1_._targetCreep = null;
+            _loc1_._targetBuilding = null;
+        }
         return _loc1_;
     }
 }

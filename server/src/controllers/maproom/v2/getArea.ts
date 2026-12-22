@@ -9,7 +9,8 @@ import { WorldMapCell } from "../../../database/models/worldmapcell.model.js";
 import { postgres } from "../../../server.js";
 import { devConfig } from "../../../config/GameConfig.js";
 import { Status } from "../../../enums/StatusCodes.js";
-import { createCellData } from "../../../services/maproom/v2/createCellData.js";
+import { createCellData, type MapCell } from "../../../services/maproom/v2/createCellData.js";
+import type { UserCellOwner } from "./cells/userCell.js";
 import { generateNoise, getTerrainHeight } from "../../../services/maproom/v2/generateMap.js";
 import { isUnder, portalsFor, underworldOn } from "../../../services/maproom/v2/underworld.js";
 import { underworldConfig } from "../../../config/UnderworldConfig.js";
@@ -50,40 +51,57 @@ const OWN_SAVE_FIELDS = [
 ] as const;
 
 /**
- * User fields fetched alongside each WorldMapCell in the DB query for cell owners.
- * Restricted to only what the cell handlers need.
+ * The stored cells of the zones and their owners, as plain objects with only what the cell handlers read (userCell,
+ * wildMonsterCell).
+ *
+ * (21 December: read as the ORM's entities before, whose making held the server's one thread for some 35 ms for every
+ * 280 stored cells.)
  */
-const CELL_OWNER_FIELDS = [
-  "userid",
-  "username",
-  "pic_square",
-  "save.points",
-  "save.basevalue",
-  "alliance_id",
-] as const;
+interface AreaCellRow {
+  baseid: string;
+  uid: number;
+  x: number;
+  y: number;
+  base_type: number;
+  terrain_height: number;
+  basesaveid: number | null;
+  locked: number;
+  empirevalue: number;
+  flinger: number;
+  catapult: number;
+  protected: number;
+  resources: unknown;
+  monsters: unknown;
+  damage: number;
+  destroyed: number;
+  savetime: number;
+  attackid: number;
+  attacks: unknown;
+}
 
-/**
- * Save fields fetched alongside each WorldMapCell in the DB query.
- * Restricted to only what the cell handlers need.
- */
-const CELL_SAVE_FIELDS = [
-  "*",
-  "save.basesaveid",
-  "save.locked",
-  "save.empirevalue",
-  "save.flinger",
-  "save.catapult",
-  "save.protected",
-  "save.resources",
-  "save.monsters",
-  "save.damage",
-  "save.destroyed",
-  "save.savetime",
-  "save.points",
-  "save.basevalue",
-  "save.attackid",
-  "save.attacks",
-] as const;
+const areaCells = async (worldid: string, zones: { x: number; y: number }[]): Promise<MapCell[]> => {
+  if (!zones.length) return [];
+  const rows = await postgres.em.getConnection().execute<AreaCellRow[]>(
+    `SELECT w.baseid, w.uid, w.x, w.y, w.base_type, w.terrain_height, s.basesaveid, s.locked, s.empirevalue, s.flinger,
+            s.catapult, s.protected, s.resources, s.monsters, s.damage, s.destroyed, s.savetime, s.attackid, s.attacks
+       FROM bym.world_map_cell w LEFT JOIN bym.save s ON s.cell_cellid = w.cellid
+      WHERE w.world_id = ? AND w.map_version = ? AND (${zones.map(() => "(w.x >= ? AND w.x < ? AND w.y >= ? AND w.y < ?)").join(" OR ")})`,
+    [worldid, MapRoomVersion.V2, ...zones.flatMap((zone) => [zone.x, zone.x + ZONE, zone.y, zone.y + ZONE])]
+  );
+  return rows.map(({ baseid, uid, x, y, base_type, terrain_height, ...save }) =>
+    ({ baseid, uid, x, y, base_type, terrainHeight: terrain_height, save: save.basesaveid === null ? undefined : save }) as unknown as MapCell);
+};
+
+const areaOwners = async (ids: number[]): Promise<UserCellOwner[]> => {
+  if (!ids.length) return [];
+  const rows = await postgres.em.getConnection().execute<{ userid: number; username: string; pic_square: string | null; alliance_id: number | null; basesaveid: number | null; points: string; basevalue: string }[]>(
+    `SELECT u.userid, u.username, u.pic_square, u.alliance_id, s.basesaveid, s.points, s.basevalue
+       FROM bym."user" u LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid WHERE u.userid IN (${ids.map(() => "?").join(",")})`,
+    ids
+  );
+  return rows.map(({ basesaveid, points, basevalue, ...owner }) =>
+    ({ ...owner, save: basesaveid === null ? null : { points, basevalue } }) as unknown as UserCellOwner);
+};
 
 /** A zone is 10 x 10 cells (the game's MapRoom._zoneWidth/_zoneHeight); x + 10 is the next zone's. */
 const ZONE = 10;
@@ -155,19 +173,7 @@ export const getArea: KoaController = async (ctx) => {
   if (!worldid) throw new Error(`${user.username} has no world ID.`);
 
   // First, get persistant cells which have been stored in the database: every zone asked for, in one query.
-  const zoneWhere = zones.map((zone) => ({
-    x: { $gte: zone.x, $lt: zone.x + ZONE },
-    y: { $gte: zone.y, $lt: zone.y + ZONE },
-  }));
-  const dbCells = !zones.length ? [] : await postgres.em.find(
-    WorldMapCell,
-    {
-      world: worldid,
-      map_version: MapRoomVersion.V2,
-      ...(zoneWhere.length === 1 ? zoneWhere[0] : { $or: zoneWhere }),
-    },
-    { populate: ["save"], fields: CELL_SAVE_FIELDS }
-  );
+  const dbCells = await areaCells(worldid, zones);
 
   // Batch load all unique cell owners in a single query
   const ownerIds = [...new Set(dbCells.map(cell => cell.uid).filter(Boolean))] as number[];
@@ -178,12 +184,7 @@ export const getArea: KoaController = async (ctx) => {
     .map((cell) => cell.baseid!);
 
   const [ownersList, lastSeen, pendingInvites] = await Promise.all([
-    ownerIds.length
-      ? postgres.em.find(User, { userid: { $in: ownerIds } }, {
-        populate: ["save"],
-        fields: CELL_OWNER_FIELDS,
-      })
-      : Promise.resolve([]),
+    areaOwners(ownerIds),
     getLastSeen(ownerIds, BaseType.MAIN),
     pendingInviteThreads(ownOutposts, user.userid),
   ]);

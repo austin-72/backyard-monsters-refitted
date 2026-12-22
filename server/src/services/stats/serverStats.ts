@@ -283,7 +283,7 @@ const worldStats = async () => {
               (SELECT count(*) FROM bym.replay) AS replays,
               (SELECT count(*) FROM bym.pet) AS pets,
               (SELECT count(*) FROM bym.casino_bet) AS bets,
-              (SELECT count(*) FROM bym.casino_round WHERE status = 'settled') AS rounds,
+              (SELECT COALESCE(max(id), 0) FROM bym.casino_round) AS rounds,
               (SELECT COALESCE(sum(runs), 0) FROM bym.arcade_score) AS arcade,
               (SELECT count(*) FROM bym.message) AS mail`,
     ),

@@ -1,22 +1,29 @@
 import * as as3 from "as3";
 import { int } from "as3";
 import { ColorMatrixFilter, GlowFilter } from "flash/filters";
-import { Component, MultiplicationPropertyModifier, SPRITES, SpriteData, SpriteSheetAnimation } from "@game";
+import { Component, MonsterBase, MultiplicationPropertyModifier, SPRITES, SpriteData, SpriteSheetAnimation } from "@game";
 
 /**
  * Hell Freezes Over: a monster frozen by an ice monster's hit (IoIce): for one second it can't move or
  * attack. It glows blue, wears an icy shell (effects/monsterfreeze.png, 8 frames looping) and the frost icon.
  * Hit again while frozen, the second starts again; it never adds up. One per monster (NAME).
+ * (21 December, the user's: a frozen monster must not attack. It still did: its next attack was put 2 steps off, but
+ * components tick once in several steps. Now it can't for as long as it is frozen; so that one ice monster can't hold a
+ * champion for good, hits hold it 2 seconds at most (MOST), and then it can't be frozen for 2 seconds (IoThaw).)
  */
 export class IoFreezeEffect extends Component {
     static {
-        as3.fields(this, { m_left: 0, m_hold: null, m_glow: null, m_tint: null, m_shell: null, m_icon: null, m_step: 0 });
+        as3.fields(this, { m_left: 0, m_hold: null, m_glow: null, m_tint: null, m_shell: null, m_icon: null, m_step: 0, m_held: 0 });
     }
 
     public static readonly NAME: string = "ioFreeze";
 
     /** One second of game steps (80 a second). */
     public static readonly TICKS: int = 80;
+
+    /** The longest one freeze lasts, however often it is hit, and how long after it no hit freezes it: two seconds each. */
+    public static readonly MOST: int = 160;
+    public static readonly THAW: int = 160;
 
     public static readonly HOLD: number = 0.001;
     private m_left: int;
@@ -26,6 +33,7 @@ export class IoFreezeEffect extends Component {
     private m_shell: SpriteSheetAnimation;
     private m_icon: SpriteSheetAnimation;
     private m_step: int;
+    private m_held: int;
 
     public $ctor(): void {
         this.m_left = IoFreezeEffect.TICKS;
@@ -40,6 +48,9 @@ export class IoFreezeEffect extends Component {
         if (!monster || monster.health <= 0 || monster.dead) {
             return;
         }
+        if (monster.getComponentByName(IoThaw.NAME)) {
+            return;
+        }
         let had: IoFreezeEffect = as3.as(monster.getComponentByName(IoFreezeEffect.NAME), IoFreezeEffect);
         if (had) {
             had.renew();
@@ -49,7 +60,12 @@ export class IoFreezeEffect extends Component {
     }
 
     public renew(): void {
-        this.m_left = IoFreezeEffect.TICKS;
+        this.m_left = Math.min(IoFreezeEffect.TICKS, IoFreezeEffect.MOST - this.m_held) | 0;
+    }
+
+    /** Its next attack is always further off than this component's next tick. */
+    private holdAttack(): void {
+        this.owner.attackCooldown = Math.max(this.owner.attackCooldown, MonsterBase.COMPONENT_TICK_INTERVAL + 1) | 0;
     }
 
     public get left(): int {
@@ -65,7 +81,7 @@ export class IoFreezeEffect extends Component {
         }
         this.owner.addFilter(this.m_tint);
         this.owner.addFilter(this.m_glow);
-        this.owner.attackCooldown = Math.max(this.owner.attackCooldown, 2) | 0;
+        this.holdAttack();
         SPRITES.SetupSprite("monsterfreeze");
         SPRITES.SetupSprite("frost");
         let shellData: SpriteData = as3.as(SPRITES.GetSpriteDescriptor("monsterfreeze"), SpriteData);
@@ -109,15 +125,44 @@ export class IoFreezeEffect extends Component {
 
     public override tick(param1: int = 1): void {
         this.m_left -= param1;
+        this.m_held += param1;
         if (this.owner) {
             // (it can't strike: its next attack never comes while it is frozen)
-            this.owner.attackCooldown = Math.max(this.owner.attackCooldown, 2) | 0;
+            if (this.m_left > 0) {
+                this.holdAttack();
+            }
             if (this.m_shell && ++this.m_step % 6 == 0) {
                 this.m_shell.update();
             }
             if (this.m_left <= 0 || this.owner.health <= 0) {
-                this.owner.removeComponent(this);
+                let owner: any = this.owner;
+                owner.removeComponent(this);
+                if (owner.health > 0) {
+                    owner.addComponent(new IoThaw(), IoThaw.NAME);
+                }
             }
+        }
+    }
+}
+
+/** Just thawed: no ice hit freezes it again until this is gone (IoFreezeEffect.freeze). */
+class IoThaw extends Component {
+    static {
+        as3.fields(this, { m_left: 0 });
+    }
+
+    public static readonly NAME: string = "ioThaw";
+    private m_left: int;
+
+    public $ctor(): void {
+        this.m_left = IoFreezeEffect.THAW;
+        super.$ctor();
+    }
+
+    public override tick(param1: int = 1): void {
+        this.m_left -= param1;
+        if (this.owner && (this.m_left <= 0 || this.owner.health <= 0)) {
+            this.owner.removeComponent(this);
         }
     }
 }

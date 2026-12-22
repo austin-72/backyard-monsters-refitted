@@ -36,23 +36,19 @@ const HOUSED_TOTAL = `
  * whose build, upgrade or fortify countdown (cB, cU, cF: seconds left at the save) is longer than the time since.
  * The list shows the outpost's idle workers from it.
  */
-const num = (f: string) => `CASE WHEN (b.v ->> '${f}') ~ '^[0-9]+(\\.[0-9]+){0,1}$' THEN (b.v ->> '${f}')::numeric ELSE 0 END`;
-const BUSY_JOBS = (now: number) => `
-  COALESCE((
-    SELECT count(*)
-    FROM jsonb_each(CASE WHEN jsonb_typeof(s.buildingdata) = 'object' THEN s.buildingdata ELSE '{}'::jsonb END) AS b(k, v)
-    WHERE jsonb_typeof(b.v) = 'object'
-      AND GREATEST(${num("cB")}, ${num("cU")}, ${num("cF")}) > (${Math.floor(now)} - COALESCE(s.savetime, 0))
-  ), 0)`;
+// (21 December: a pattern only for a text; matching one for every number was most of the list's time)
+const num = (f: string) => `CASE jsonb_typeof(b.v -> '${f}') WHEN 'number' THEN GREATEST((b.v ->> '${f}')::numeric, 0)
+  WHEN 'string' THEN CASE WHEN (b.v ->> '${f}') ~ '^[0-9]+(\\.[0-9]+){0,1}$' THEN (b.v ->> '${f}')::numeric ELSE 0 END ELSE 0 END`;
 
 /**
  * (QoL #325, 14 October) Defenders left wounded by an attack: a health record per monster in place of the count
  * (`housed` lists), or a Monster Bunker's wounded (`mh`). Opening the outpost heals them (defenderHealth.ts), and so
  * does healOutposts.ts for all of them at once.
  */
+const WOUNDED_HOUSED = `(jsonb_typeof(s.monsters -> 'housed') = 'object'
+    AND EXISTS (SELECT 1 FROM jsonb_each(s.monsters -> 'housed') AS h(k, v) WHERE jsonb_typeof(h.v) = 'array'))`;
 export const WOUNDED = `(
-  (jsonb_typeof(s.monsters -> 'housed') = 'object'
-    AND EXISTS (SELECT 1 FROM jsonb_each(s.monsters -> 'housed') AS h(k, v) WHERE jsonb_typeof(h.v) = 'array'))
+  ${WOUNDED_HOUSED}
   OR (jsonb_typeof(s.buildingdata) = 'object'
     AND EXISTS (SELECT 1 FROM jsonb_each(s.buildingdata) AS w(k, v) WHERE jsonb_typeof(w.v) = 'object' AND (w.v -> 'mh') IS NOT NULL))
 )`;
@@ -64,12 +60,6 @@ export const WOUNDED = `(
  */
 const lvl = `CASE WHEN (b.v ->> 'l') ~ '^[0-9]+$' THEN (b.v ->> 'l')::int ELSE 1 END`;
 const OF_BUILDINGS = `jsonb_each(CASE WHEN jsonb_typeof(s.buildingdata) = 'object' THEN s.buildingdata ELSE '{}'::jsonb END) AS b(k, v)`;
-const COMPOUNDS = `
-  COALESCE((
-    SELECT jsonb_agg(jsonb_build_array((b.v ->> 't')::int, ${lvl}))
-    FROM ${OF_BUILDINGS}
-    WHERE jsonb_typeof(b.v) = 'object' AND (b.v ->> 't') IN ('15', '128')
-  ), '[]'::jsonb)`;
 const HOUSED_BY = `
   COALESCE((
     SELECT jsonb_object_agg(h.k,
@@ -81,12 +71,6 @@ const HOUSED_BY = `
       END)
     FROM jsonb_each(CASE WHEN jsonb_typeof(s.monsters -> 'housed') = 'object' THEN s.monsters -> 'housed' ELSE '{}'::jsonb END) AS h(k, v)
   ), '{}'::jsonb)`;
-const INCUBATORS = `
-  COALESCE((
-    SELECT jsonb_build_array(count(*), count(*) FILTER (WHERE jsonb_typeof(b.v -> 'mq') = 'array' AND jsonb_array_length(b.v -> 'mq') > 0))
-    FROM ${OF_BUILDINGS}
-    WHERE jsonb_typeof(b.v) = 'object' AND (b.v ->> 't') = '13'
-  ), '[0, 0]'::jsonb)`;
 
 /**
  * (QoL #323, 15 October) The outpost's towers for the list's Towers column: how many (sharpshooter, quake, blast,
@@ -94,12 +78,6 @@ const INCUBATORS = `
  * lowest fortification among them (`fort`; 0 when none is fortified), as [count, lowest fort].
  */
 const fortLevel = `CASE WHEN (b.v ->> 'fort') ~ '^[0-9]+$' THEN (b.v ->> 'fort')::int ELSE 0 END`;
-const DEFENCES = `
-  COALESCE((
-    SELECT jsonb_build_array(count(*), COALESCE(min(${fortLevel}), 0))
-    FROM ${OF_BUILDINGS}
-    WHERE jsonb_typeof(b.v) = 'object' AND (b.v ->> 't') IN ('21', '129', '130', '132', '144', '145')
-  ), '[0, 0]'::jsonb)`;
 
 /**
  * (QoL #322, 15 October) The outpost's harvesters (types 1-4) as [type, l, prefab, cU, health], health from
@@ -107,14 +85,26 @@ const DEFENCES = `
  * (BASE's load, BFOUNDATION.Setup). For an outpost the game has never written an auto-bank line for, its production
  * is worked out from them (services/maproom/v2/outpostProduction.ts).
  */
-const HARVESTERS = `
-  COALESCE((
-    SELECT jsonb_agg(jsonb_build_array(b.v -> 't', b.v -> 'l', b.v -> 'prefab', b.v -> 'cU',
-      CASE WHEN jsonb_typeof(s.buildinghealthdata) = 'object' AND (s.buildinghealthdata -> b.k) IS NOT NULL
-        THEN s.buildinghealthdata -> b.k ELSE b.v -> 'hp' END))
+
+/**
+ * (21 December) Everything above that is read from the buildings, in one pass over them: each on its own unpacked the
+ * outpost's whole buildingdata again, six times an outpost (100 outposts: a quarter of a second of the database).
+ */
+const BUILDINGS_READ = (now: number) => `
+  LEFT JOIN LATERAL (
+    SELECT count(*) FILTER (WHERE GREATEST(${num("cB")}, ${num("cU")}, ${num("cF")}) > (${Math.floor(now)} - COALESCE(s.savetime, 0))) AS busy,
+      bool_or((b.v -> 'mh') IS NOT NULL) AS bunker,
+      jsonb_agg(jsonb_build_array((b.v ->> 't')::int, ${lvl})) FILTER (WHERE (b.v ->> 't') IN ('15', '128')) AS compounds,
+      jsonb_build_array(count(*) FILTER (WHERE (b.v ->> 't') = '13'),
+        count(*) FILTER (WHERE (b.v ->> 't') = '13' AND jsonb_typeof(b.v -> 'mq') = 'array' AND jsonb_array_length(b.v -> 'mq') > 0)) AS incubators,
+      jsonb_build_array(count(*) FILTER (WHERE (b.v ->> 't') IN ('21', '129', '130', '132', '144', '145')),
+        COALESCE(min(${fortLevel}) FILTER (WHERE (b.v ->> 't') IN ('21', '129', '130', '132', '144', '145')), 0)) AS defences,
+      jsonb_agg(jsonb_build_array(b.v -> 't', b.v -> 'l', b.v -> 'prefab', b.v -> 'cU',
+        CASE WHEN jsonb_typeof(s.buildinghealthdata) = 'object' AND (s.buildinghealthdata -> b.k) IS NOT NULL
+          THEN s.buildinghealthdata -> b.k ELSE b.v -> 'hp' END)) FILTER (WHERE (b.v ->> 't') IN ('1', '2', '3', '4')) AS harvesters
     FROM ${OF_BUILDINGS}
-    WHERE jsonb_typeof(b.v) = 'object' AND (b.v ->> 't') IN ('1', '2', '3', '4')
-  ), '[]'::jsonb)`;
+    WHERE jsonb_typeof(b.v) = 'object'
+  ) y ON true`;
 
 interface OutpostRow {
   baseid: string;
@@ -164,12 +154,12 @@ export const myOutposts: KoaController = async (ctx) => {
 
   const rows = listed.length
     ? await db.execute<OutpostRow[]>(
-        `SELECT s.baseid, s.empirevalue, s.protected, s.damage, ${HOUSED_TOTAL} AS housed, ${BUSY_JOBS(now)} AS busy, ${WOUNDED} AS wounded,
-                ${COMPOUNDS} AS compounds, ${HOUSED_BY} AS housedby, ${INCUBATORS} AS incubators, ${DEFENCES} AS defences,
-                ${HARVESTERS} AS harvesters,
+        `SELECT s.baseid, s.empirevalue, s.protected, s.damage, ${HOUSED_TOTAL} AS housed, y.busy, (${WOUNDED_HOUSED} OR COALESCE(y.bunker, false)) AS wounded,
+                COALESCE(y.compounds, '[]'::jsonb) AS compounds, ${HOUSED_BY} AS housedby, y.incubators, y.defences,
+                COALESCE(y.harvesters, '[]'::jsonb) AS harvesters,
                 (s.attackid <> 0 AND jsonb_typeof(s.attacks::jsonb) = 'array'
                   AND coalesce((s.attacks::jsonb -> -1 ->> 'starttime')::bigint, 0) > ${now - ATTACK_TIMEOUT}) AS attacked
-           FROM bym.save s
+           FROM bym.save s ${BUILDINGS_READ(now)}
           WHERE s.saveuserid = ? AND s.type = ?`,
         [user.userid, BaseType.OUTPOST]
       )

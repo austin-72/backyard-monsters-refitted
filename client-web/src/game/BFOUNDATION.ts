@@ -5,7 +5,7 @@ import { Event, MouseEvent } from "flash/events";
 import { BitmapFilter, ColorMatrixFilter, GlowFilter } from "flash/filters";
 import { Matrix, Point, Rectangle } from "flash/geom";
 import { Dictionary, getTimer } from "flash/utils";
-import { AllianceArmamentBuff, ATTACK, BASE, BMUSHROOM, BTOTEM, BTRAP, BUILDINGINFO, BUILDINGOPTIONS, BUILDINGS, BWALL, BYMConfig, BYMDevConfig, BuildingAssetContainer, BuildingEvent, BuildingOverlay, CModifiableProperty, Console, EnumYardType, Fire, GLOBAL, GRID, GameObject, HOUSING, ICoreBuilding, ITargetable, ImageCache, ImageCallbackHelper, InstanceManager, InventoryManager, IoLighting, IoPinchZoom, IoPlaceMany, IoQuests, IoTd, IoToast, KEYS, LOGGER, LOGIN, MAP, MONSTERBUNKER, MapRoomManager, MonsterBase, MovieClipUtils, PATHING, PLANNER, POPUPS, QUESTS, QUEUE, RasterData, ResourcePackages, SOUNDS, STORE, SecNum, Smoke, TUTORIAL, UI2, UPDATES, boneCrusherHit, building100hit, building101hit, building102hit, building103hit, building104hit, building105hit, building106hit, building10hit, building110hit, building111hit, building112hit, building113hit, building114hit, building115hit, building116hit, building117hit, building118hit, building119hit, building11hit, building120hit, building121hit, building122hit, building123hit, building124hit, building125hit, building126hit, building12hit, building131hit, building135hit, building13hit, building14hit, building15hit, building16hit, building17hit, building18hit, building19hit, building1hit, building20hit, building21hit, building22hit, building23hit, building24hit, building25hit, building26hit, building27hit, building2hit, building3hit, building4hit, building51hit, building53hit, building54hit, building55hit, building56hit, building57hit, building5hit, building63hit, building64hit, building65hit, building66hit, building68hit, building6hit, building71hit, building72hit, building73hit, building7hit, building86hit, building87hit, building88hit, building89hit, building8hit, building90hit, building96hit, building97hit, building98hit, building99hit, building9hit, buildingFootprint100x100, buildingFootprint130x130, buildingFootprint160x160, buildingFootprint190x160, buildingFootprint20x20, buildingFootprint30x30, buildingFootprint40x40, buildingFootprint70x70, buildingFootprint80x80, buildingFootprint90x90, buildingcubehit, buildingflaghit, buildingflowershit, buildinggnomehit, buildingheadhit, cannonTowerHit, coalProducerHit, hatcheryHit, housingBunkerHit, infernoAcademyHit, infernoPortalHit, magmaProducerHit, magmaTowerHit, monsterLockerHit, popup_biggulp, popup_helpme, print, quakeTowerHit, siloHit, sniperTowerHit, sulpherProducerHit, townHallHit, wallHit, IoTilt, IoAllianceBanner, POWERUPS, IoChampionStatue, IoWallSkins, IoUnderHallSkins, IoShop } from "@game";
+import { AllianceArmamentBuff, ATTACK, BASE, BMUSHROOM, BTOTEM, BTRAP, BUILDINGINFO, BUILDINGOPTIONS, BUILDINGS, BWALL, BYMConfig, BYMDevConfig, BuildingAssetContainer, BuildingEvent, BuildingOverlay, CModifiableProperty, Console, EnumYardType, Fire, GLOBAL, GRID, GameObject, HOUSING, ICoreBuilding, ITargetable, ImageCache, ImageCallbackHelper, InstanceManager, InventoryManager, IoDevil, IoLighting, IoPinchZoom, IoPlaceMany, IoQuests, IoTd, IoToast, KEYS, LOGGER, LOGIN, MAP, MONSTERBUNKER, MapRoomManager, MonsterBase, MovieClipUtils, PATHING, PLANNER, POPUPS, QUESTS, QUEUE, RasterData, ResourcePackages, SOUNDS, STORE, SecNum, Smoke, TUTORIAL, UI2, UPDATES, boneCrusherHit, building100hit, building101hit, building102hit, building103hit, building104hit, building105hit, building106hit, building10hit, building110hit, building111hit, building112hit, building113hit, building114hit, building115hit, building116hit, building117hit, building118hit, building119hit, building11hit, building120hit, building121hit, building122hit, building123hit, building124hit, building125hit, building126hit, building12hit, building131hit, building135hit, building13hit, building14hit, building15hit, building16hit, building17hit, building18hit, building19hit, building1hit, building20hit, building21hit, building22hit, building23hit, building24hit, building25hit, building26hit, building27hit, building2hit, building3hit, building4hit, building51hit, building53hit, building54hit, building55hit, building56hit, building57hit, building5hit, building63hit, building64hit, building65hit, building66hit, building68hit, building6hit, building71hit, building72hit, building73hit, building7hit, building86hit, building87hit, building88hit, building89hit, building8hit, building90hit, building96hit, building97hit, building98hit, building99hit, building9hit, buildingFootprint100x100, buildingFootprint130x130, buildingFootprint160x160, buildingFootprint190x160, buildingFootprint20x20, buildingFootprint30x30, buildingFootprint40x40, buildingFootprint70x70, buildingFootprint80x80, buildingFootprint90x90, buildingcubehit, buildingflaghit, buildingflowershit, buildinggnomehit, buildingheadhit, cannonTowerHit, coalProducerHit, hatcheryHit, housingBunkerHit, infernoAcademyHit, infernoPortalHit, magmaProducerHit, magmaTowerHit, monsterLockerHit, popup_biggulp, popup_helpme, print, quakeTowerHit, siloHit, sniperTowerHit, sulpherProducerHit, townHallHit, wallHit, IoTilt, IoAllianceBanner, POWERUPS, IoChampionStatue, IoWallSkins, IoUnderHallSkins, IoShop } from "@game";
 
 export class BFOUNDATION extends GameObject {
     static {
@@ -1262,6 +1262,16 @@ export class BFOUNDATION extends GameObject {
         if (this._countdownFortify.Get() > 0) {
             _loc1_ = Math.min(_loc1_, this._countdownFortify.Get()) | 0;
         }
+        // (Inferno-only, 21 December: the catch-up stops where a repair ends too. A step that was longer went to the repair
+        // whole, so a building repaired while its player was away lost the rest of that step, up to hours, of its upgrade
+        // or fortifying, and an incubator of its hatching)
+        if (GLOBAL.INFERNO_ONLY && this._repairing == 1 && this.health < this.maxHealth) {
+            let ioLvl: int = this._lvl.Get() == 0 ? 0 : (this._lvl.Get() - 1) | 0;
+            let ioRate: number = Math.ceil(this.maxHealth / Math.min(3600, Number(this._buildingProps.repairTime[ioLvl])));
+            if (ioRate > 0) {
+                _loc1_ = Math.min(_loc1_, Math.ceil((this.maxHealth - this.health) / ioRate)) | 0;
+            }
+        }
         return _loc1_;
     }
 
@@ -1533,6 +1543,18 @@ export class BFOUNDATION extends GameObject {
     /** Inferno-only (4 December, Goldair1's #101): the job's worker as last saved (`iw`): 1 the Devil's lent worker, 2 an
      *  Apprentice, 0 one of the player's own (QUEUE.ioExtraOn). Read at the load, so he takes his own job back (WORKERS.Assign). */
     public _ioWorkerMark: int;
+
+    /**
+     * Inferno-only (21 December): what the job under way was bought at, of its full price: 0.75 with the Devil's
+     * Contract's Merchant's Due, else 1 (or nothing). Saved with it (`pm`): cancelled, it gives back what was paid. The
+     * full price came back, so an upgrade started and stopped again and again made resources from nothing.
+     */
+    public _ioPaid: number;
+
+    /** A price as it was paid for the job under way (_ioPaid). */
+    private ioPaidOf(price: number): number {
+        return this._ioPaid > 0 && this._ioPaid < 1 ? Math.floor(price * this._ioPaid) : price;
+    }
 
     /** Where it is from the finger, in the ground's pixels, while carried. */
     private _ioGrabX: number;
@@ -2038,7 +2060,7 @@ export class BFOUNDATION extends GameObject {
                     this.Cancel();
                     return;
                 }
-                if (BASE._credits.Get() < this._buildInstantCost.Get()) {
+                if (BASE.ioShinyLeft() < this._buildInstantCost.Get()) {
                     this.Cancel();
                     POPUPS.ioShinyNeed(this._buildInstantCost.Get());
                     return;
@@ -2081,6 +2103,7 @@ export class BFOUNDATION extends GameObject {
             if (!fromStorage) {
                 if (!this._buildInstant) {
                     isInfernoBuilding = BASE.isInfernoBuilding(this._type >>> 0);
+                    this._ioPaid = GLOBAL.INFERNO_ONLY ? IoDevil.costMul() : 1;
                     BASE.Charge(1, Number(this._buildingProps.costs[0].r1.Get()), false, isInfernoBuilding);
                     BASE.Charge(2, Number(this._buildingProps.costs[0].r2.Get()), false, isInfernoBuilding);
                     BASE.Charge(3, Number(this._buildingProps.costs[0].r3.Get()), false, isInfernoBuilding);
@@ -2533,7 +2556,7 @@ export class BFOUNDATION extends GameObject {
 
     public DoInstantUpgrade(): boolean {
         let _loc1_: int = this.InstantUpgradeCost();
-        if (BASE._credits.Get() >= _loc1_) {
+        if (BASE.ioShinyLeft() >= _loc1_) {
             this.Upgraded();
             BASE.Purchase("IU", _loc1_, "upgrade");
             LOGGER.Stat([72, _loc1_, this._type, this._lvl.Get()]);
@@ -2545,7 +2568,7 @@ export class BFOUNDATION extends GameObject {
 
     public DoInstantFortify(): boolean {
         let _loc1_: int = this.InstantFortifyCost();
-        if (BASE._credits.Get() >= _loc1_) {
+        if (BASE.ioShinyLeft() >= _loc1_) {
             this.Fortified();
             BASE.Purchase("IF", _loc1_, "fortify");
             return true;
@@ -2595,6 +2618,7 @@ export class BFOUNDATION extends GameObject {
                 if (_loc2_.r4.Get() > 0) {
                     BASE.Charge(4, Number(_loc2_.r4.Get()));
                 }
+                this._ioPaid = GLOBAL.INFERNO_ONLY ? IoDevil.costMul() : 1;
                 _loc3_ = (this._buildingProps.fortify_costs[this._fortification.Get()].time.Get() * GLOBAL.ioBuildTime()) | 0;
                 this._countdownFortify.Set(_loc3_);
                 this._hasResources = false;
@@ -2638,16 +2662,16 @@ export class BFOUNDATION extends GameObject {
             this._countdownFortify.Set(0);
             _loc1_ = this.FortifyCost();
             if (_loc1_.r1.Get() > 0) {
-                BASE.Fund(1, _loc1_.r1.Get() | 0, GLOBAL.INFERNO_ONLY);
+                BASE.Fund(1, this.ioPaidOf(_loc1_.r1.Get()), GLOBAL.INFERNO_ONLY);
             }
             if (_loc1_.r2.Get() > 0) {
-                BASE.Fund(2, _loc1_.r2.Get() | 0, GLOBAL.INFERNO_ONLY);
+                BASE.Fund(2, this.ioPaidOf(_loc1_.r2.Get()), GLOBAL.INFERNO_ONLY);
             }
             if (_loc1_.r3.Get() > 0) {
-                BASE.Fund(3, _loc1_.r3.Get() | 0, GLOBAL.INFERNO_ONLY);
+                BASE.Fund(3, this.ioPaidOf(_loc1_.r3.Get()), GLOBAL.INFERNO_ONLY);
             }
             if (_loc1_.r4.Get() > 0) {
-                BASE.Fund(4, _loc1_.r4.Get() | 0, GLOBAL.INFERNO_ONLY);
+                BASE.Fund(4, this.ioPaidOf(_loc1_.r4.Get()), GLOBAL.INFERNO_ONLY);
             }
             BASE.Save();
         }
@@ -2698,6 +2722,7 @@ export class BFOUNDATION extends GameObject {
                 if (o.r4.Get() > 0) {
                     BASE.Charge(4, Number(o.r4.Get()), false, isInfernoBuilding);
                 }
+                this._ioPaid = GLOBAL.INFERNO_ONLY ? IoDevil.costMul() : 1;
                 tmpUpgradeTime = (this._buildingProps.costs[this._lvl.Get()].time.Get() * GLOBAL.ioBuildTime()) | 0;
                 this._countdownUpgrade.Set(tmpUpgradeTime);
                 if (this._type != 14 && this._countdownUpgrade.Get() > 60 * 60 * 2 && TUTORIAL._stage > 200) {
@@ -2808,7 +2833,7 @@ export class BFOUNDATION extends GameObject {
             let cost: any = this.UpgradeCost();
             let parts: any[] = [];
             for (let n: int = 1; n <= 4; n++) {
-                let v: number = cost && cost["r" + n] ? cost["r" + n].Get() : 0;
+                let v: number = cost && cost["r" + n] ? this.ioPaidOf(cost["r" + n].Get()) : 0;
                 if (v > 0) {
                     parts.push(GLOBAL.FormatNumber(v) + " " + KEYS.Get(String(GLOBAL._resourceNames[n - 1])));
                 }
@@ -2832,16 +2857,16 @@ export class BFOUNDATION extends GameObject {
             _loc1_ = this.UpgradeCost();
             _loc2_ = BASE.isInfernoBuilding(this._type >>> 0);
             if (_loc1_.r1.Get()) {
-                BASE.Fund(1, _loc1_.r1.Get() | 0, GLOBAL.INFERNO_ONLY, null, _loc2_);
+                BASE.Fund(1, this.ioPaidOf(_loc1_.r1.Get()), GLOBAL.INFERNO_ONLY, null, _loc2_);
             }
             if (_loc1_.r2.Get()) {
-                BASE.Fund(2, _loc1_.r2.Get() | 0, GLOBAL.INFERNO_ONLY, null, _loc2_);
+                BASE.Fund(2, this.ioPaidOf(_loc1_.r2.Get()), GLOBAL.INFERNO_ONLY, null, _loc2_);
             }
             if (_loc1_.r3.Get()) {
-                BASE.Fund(3, _loc1_.r3.Get() | 0, GLOBAL.INFERNO_ONLY, null, _loc2_);
+                BASE.Fund(3, this.ioPaidOf(_loc1_.r3.Get()), GLOBAL.INFERNO_ONLY, null, _loc2_);
             }
             if (_loc1_.r4.Get()) {
-                BASE.Fund(4, _loc1_.r4.Get() | 0, GLOBAL.INFERNO_ONLY, null, _loc2_);
+                BASE.Fund(4, this.ioPaidOf(_loc1_.r4.Get()), GLOBAL.INFERNO_ONLY, null, _loc2_);
             }
             BASE.Save();
         }
@@ -3078,10 +3103,10 @@ export class BFOUNDATION extends GameObject {
             return _loc1_;
         }
         if (this._lvl.Get() == 0) {
-            _loc1_.r1.Add(this._buildingProps.costs[0].r1.Get());
-            _loc1_.r2.Add(this._buildingProps.costs[0].r2.Get());
-            _loc1_.r3.Add(this._buildingProps.costs[0].r3.Get());
-            _loc1_.r4.Add(this._buildingProps.costs[0].r4.Get());
+            _loc1_.r1.Add(this.ioPaidOf(this._buildingProps.costs[0].r1.Get()));
+            _loc1_.r2.Add(this.ioPaidOf(this._buildingProps.costs[0].r2.Get()));
+            _loc1_.r3.Add(this.ioPaidOf(this._buildingProps.costs[0].r3.Get()));
+            _loc1_.r4.Add(this.ioPaidOf(this._buildingProps.costs[0].r4.Get()));
             _loc1_.r5 += this._buildingProps.costs[0].r5;
         } else {
             _loc2_ = 0;
@@ -3631,6 +3656,9 @@ export class BFOUNDATION extends GameObject {
             if (ioW > 0) {
                 _loc1_.iw = ioW;
             }
+            if (this._ioPaid > 0 && this._ioPaid < 1) {
+                _loc1_.pm = this._ioPaid;
+            }
         }
         return _loc1_;
     }
@@ -3643,6 +3671,7 @@ export class BFOUNDATION extends GameObject {
         let _loc6_: int = 0;
         this._type = building.t | 0;
         this._ioWorkerMark = GLOBAL.INFERNO_ONLY ? (building.iw | 0) : 0;
+        this._ioPaid = GLOBAL.INFERNO_ONLY && building.pm > 0 && building.pm < 1 ? Number(building.pm) : 1;
         this._id = building.id | 0;
         _loc2_ = GRID.ToISO(Number(building.X), Number(building.Y), 0);
         if (this._type == 112) {
@@ -4310,6 +4339,8 @@ export class BFOUNDATION extends GameObject {
                 }
                 r++;
             }
+            // (21 December: read once, the squares are kept: a copy of every building's whole picture stayed, 20 MB in a big yard)
+            (bmd as any).$forgetData?.();
         }
         // the footprint (a point's grid position: x = gx - gy, y = (gx + gy) / 2)
         r = 0;

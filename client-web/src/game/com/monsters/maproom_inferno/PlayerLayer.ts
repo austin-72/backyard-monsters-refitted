@@ -151,6 +151,12 @@ export class PlayerLayer extends Sprite {
                     } catch (e) {
                         LOGGER.Log("err", "PlayerLayer Create: " + e.message);
                     }
+                } else if (GLOBAL.INFERNO_ONLY && this._lastUpdated > 0) {
+                    // (21 December: its refresh refused (a limit, the server restarting), the players shown already: asked
+                    // again in 15 s, as with no answer (#119), not the window that ends the game)
+                    LOGGER.Log("log", "MAPROOMPOPUP.Get: " + serverData.error);
+                    this._getting = false;
+                    this._lastUpdated = GLOBAL.Timestamp() | 0;
                 } else {
                     LOGGER.Log("err", "MAPROOMPOPUP.Get: " + serverData.error);
                     GLOBAL.ErrorMessage("MAPROOMPOPUP.Get 1");

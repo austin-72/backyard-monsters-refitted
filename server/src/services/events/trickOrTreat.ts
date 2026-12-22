@@ -200,7 +200,7 @@ const settleStale = (s: TotState, now: number): boolean => {
 
 const withTot = <T>(userid: number, fn: (stored: TotState | null, em: Em) => Promise<{ value: T; put?: TotState }>): Promise<T> =>
   postgres.em.fork().transactional(async (em) => {
-    const rows = await sqlAll<{ io_tot: unknown }>(em, `SELECT io_tot FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+    const rows = await sqlAll<{ io_tot: unknown }>(em, `SELECT io_tot FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
     if (!rows.length) throw new Error(`No player #${userid}.`);
     const { value, put } = await fn(parseState(rows[0].io_tot), em);
     if (put) await sqlAll(em, `UPDATE bym."user" SET io_tot = CAST(? AS jsonb) WHERE userid = ? RETURNING userid`, [JSON.stringify(put), userid]);

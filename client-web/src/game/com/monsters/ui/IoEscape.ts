@@ -222,7 +222,8 @@ export class IoEscape {
             if (!d.visible) {
                 continue;
             }
-            if (d.name && /(^|[a-z_])(close|Close|CLOSE)$/.test(d.name) && d.hasEventListener(MouseEvent.CLICK)) {
+            // (21 December: a digit before it too: the events calendar's, "ioEv2Close", never closed with Esc or Back)
+            if (d.name && /(^|[a-z0-9_])(close|Close|CLOSE)$/.test(d.name) && d.hasEventListener(MouseEvent.CLICK)) {
                 return d;
             }
             if (d instanceof DisplayObjectContainer) {

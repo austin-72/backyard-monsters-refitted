@@ -53,6 +53,7 @@ import { startCardGameJobs } from "./services/casino/cardSessions.js";
 import { startAscent } from "./services/casino/ascentRounds.js";
 import { startDerby } from "./services/casino/derbyRounds.js";
 import { startDice } from "./services/casino/diceRounds.js";
+import { ensureLedgerIndex } from "./services/casino/ledgerIndex.js";
 import { startTribeReset } from "./services/maproom/v2/tribeReset.js";
 import { startIdleHeal } from "./services/yard/idleHeal.js";
 import { startRepairSweep } from "./services/maproom/v3/mr3Repair.js";
@@ -61,6 +62,7 @@ import "./services/maproom/v3/mr3StrongholdSync.js";
 import { cleanDuplicateYards } from "./services/maproom/v2/duplicateYards.js";
 import { startWartBloom } from "./services/events/wartBloom.js";
 import { startReplayCleanup } from "./services/replays/replays.js";
+import { startRetention } from "./services/maintenance/retention.js";
 import { attachArcadeSocket } from "./services/arcade/hub.js";
 import { ensureAppearOffline } from "./services/user/presence.js";
 import { startSessions } from "./services/user/sessionStore.js";
@@ -201,6 +203,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   await ensureYardHelp().catch((err) => logger.error(`Yard help: table not ready: ${err}`));
   // (28 November: the Jobs window's queue kept with the account, services/yard/jobs.ts)
   await ensureJobs().catch((err) => logger.error(`Jobs: table not ready: ${err}`));
+  // (21 December: the Pit's bets by player, for the leaderboards' and the quests' sums, services/casino/ledgerIndex.ts)
+  await ensureLedgerIndex().catch((err) => logger.error(`Casino: ledger index not ready: ${err}`));
   // (30 November: the public stats page's samples, players and downtime, services/stats/serverStats.ts)
   await ensureStats()
     .then(() => startStats())
@@ -284,6 +288,8 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   startWartBloom();
   // Attack replays: stale recordings finished, old replays forgotten (Inferno-only)
   startReplayCleanup();
+  // (21 December: old casino rounds without bets and closed reports' pictures, services/maintenance/retention.ts)
+  startRetention();
 
   // Version control: report what is published at startup (also read again whenever the file changes).
   getPublishedBuild();

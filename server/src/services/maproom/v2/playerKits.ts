@@ -78,8 +78,15 @@ const writePictures = (buildings: PlayerKit["buildings"]) => {
 
 const toInt = (value: unknown) => (Number.isFinite(Number(value)) ? Math.trunc(Number(value)) : null);
 
-export const playerKits = (user: User): (PlayerKit | null)[] => {
-  const stored = Array.isArray(user.player_kits) ? user.player_kits : [];
+export const playerKits = async (user: User): Promise<(PlayerKit | null)[]> => {
+  let own: unknown = user.player_kits;
+  // (21 December: not read with the player (user.model.ts, lazy): read here)
+  if (own === undefined) {
+    const rows = await postgres.em.getConnection().execute<{ player_kits: unknown }[]>(`SELECT player_kits FROM bym."user" WHERE userid = ?`, [user.userid]);
+    own = rows[0]?.player_kits;
+    if (typeof own === "string") own = JSON.parse(own);
+  }
+  const stored = Array.isArray(own) ? (own as (PlayerKit | null)[]) : [];
   return Array.from({ length: PLAYER_KIT_SLOTS }, (_, i) => stored[i] ?? null);
 };
 
@@ -133,7 +140,7 @@ export const savePlayerKit = async (user: User, baseid: string, slot: number, na
   if (count === 0) throw new PlayerKitError("This outpost has no buildings to save.");
   if (count > MAX_BUILDINGS) throw new PlayerKitError("This outpost has too many buildings to save as a kit.");
 
-  const kits = playerKits(user);
+  const kits = await playerKits(user);
   const replaced = kits[slot - 1]?.image;
   // (QoL #492: the kit it replaces is kept 7 days, for Restore)
   await keepPreviousKit(user.userid, slot, kits[slot - 1]);
@@ -147,9 +154,9 @@ export const savePlayerKit = async (user: User, baseid: string, slot: number, na
 };
 
 /** (QoL #337) The kit in slot 1-6, or an error when the slot is not there or empty. */
-const filledSlot = (user: User, slot: number) => {
+const filledSlot = async (user: User, slot: number) => {
   if (!Number.isInteger(slot) || slot < 1 || slot > PLAYER_KIT_SLOTS) throw new PlayerKitError("There is no such kit slot.");
-  const kits = playerKits(user);
+  const kits = await playerKits(user);
   const kit = kits[slot - 1];
   if (!kit) throw new PlayerKitError("That kit slot is empty.");
   return { kits, kit };
@@ -157,7 +164,7 @@ const filledSlot = (user: User, slot: number) => {
 
 /** (QoL #337) Renames the kit in slot 1-6 (cleaned as when it was saved). Answers every slot. */
 export const renamePlayerKit = async (user: User, slot: number, name: unknown) => {
-  const { kits, kit } = filledSlot(user, slot);
+  const { kits, kit } = await filledSlot(user, slot);
   const renamed = { ...kit, name: cleanKitName(name, slot) };
   kits[slot - 1] = renamed;
   await postgres.em.nativeUpdate(User, { userid: user.userid }, { player_kits: kits });
@@ -168,7 +175,7 @@ export const renamePlayerKit = async (user: User, slot: number, name: unknown) =
 
 /** (QoL #337) Empties slot 1-6 and removes the kit's pictures. Answers every slot. */
 export const deletePlayerKit = async (user: User, slot: number) => {
-  const { kits, kit } = filledSlot(user, slot);
+  const { kits, kit } = await filledSlot(user, slot);
   // (QoL #492: a deleted kit is kept 7 days too, for Restore)
   await keepPreviousKit(user.userid, slot, kit);
   kits[slot - 1] = null;
@@ -236,7 +243,7 @@ export const restorePlayerKit = async (user: User, slot: number) => {
   if (!Number.isInteger(slot) || slot < 1 || slot > PLAYER_KIT_SLOTS) throw new PlayerKitError("There is no such kit slot.");
   const prev = await previousKit(user.userid, slot);
   if (!prev) throw new PlayerKitError("There's no earlier version of that kit (they are kept 7 days).");
-  const kits = playerKits(user);
+  const kits = await playerKits(user);
   const current = kits[slot - 1];
   const restored: PlayerKit = { name: cleanKitName(prev.name, slot), savedAt: Math.floor(Number(prev.savedAt) || Date.now() / 1000), buildings: prev.buildings, image: writePictures(prev.buildings) };
   kits[slot - 1] = restored;

@@ -93,7 +93,16 @@ export const ioPlayerTakeoverPrice = (value: number) => {
  */
 export const takeoverCell: KoaController = async (ctx) =>
   // (18 October) one map move at a time per player: takeovers, moves of the main yard (services/maproom/v2/moveGuard.ts)
-  withMoveLock(ctx.authUser.userid, (message) => takeoverRefusedErr(message), () => takeoverCellLocked(ctx), "Your last takeover or move is still going through. Please wait a moment.");
+  withMoveLock(ctx.authUser.userid, (message) => takeoverRefusedErr(message), async () => {
+    try {
+      await takeoverCellLocked(ctx);
+    } catch (e) {
+      // (21 December: one that failed holds the yard no longer: paid with resources and short of them, the player was
+      // told for 15 s that it was already being taken over when paying with Shiny)
+      if (ctx.state.ioTakeoverHeld) await redis.del(ctx.state.ioTakeoverHeld).catch(() => 0);
+      throw e;
+    }
+  }, "Your last takeover or move is still going through. Please wait a moment.");
 
 const takeoverCellLocked: KoaController = async (ctx) => {
   const { baseid, resources, shiny } = TakeoverCellSchema.parse(ctx.request.body);
@@ -230,6 +239,7 @@ const takeoverCellLocked: KoaController = async (ctx) => {
   if (infernoOnlyConfig.enabled) {
     const held = await redis.send("SET", [`io:takeover:${baseid}`, String(currentUser.userid), "NX", "EX", "15"]).catch(() => "OK");
     if (held !== "OK") throw takeoverRefusedErr("This yard is already being taken over. Wait a moment.");
+    ctx.state.ioTakeoverHeld = `io:takeover:${baseid}`;
   }
 
   // Shiny can't go below 0 (the database refuses it, which failed the whole request with a 500).

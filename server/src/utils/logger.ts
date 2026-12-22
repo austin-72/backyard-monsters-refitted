@@ -6,6 +6,7 @@ import {
   getConsoleSink,
   getJsonLinesFormatter,
   getLogger,
+  type LogRecord,
   type Sink,
 } from "@logtape/logtape";
 import { getRotatingFileSink } from "@logtape/file";
@@ -20,6 +21,17 @@ import { Env } from "../enums/Env.js";
 const LOG_DIR = fileURLToPath(new URL("../../logs", import.meta.url));
 
 const isLocal = process.env.ENV === Env.LOCAL;
+
+/**
+ * (21 December) A line with JSON in it, given as plain text (`...: ${JSON.stringify(x)}`): LogTape read each {...} of it
+ * as a placeholder, found no such property, and the console showed "undefined" there (the cheat detector's proof was
+ * unreadable). When none of a message's placeholders has a value it is that: shown as it was given.
+ */
+const plainText = (format: (record: LogRecord) => string) => (record: LogRecord) => {
+  const values = record.message.filter((_, i) => i % 2 === 1);
+  const plain = typeof record.rawMessage === "string" && values.length > 0 && values.every((v) => v === undefined);
+  return format(plain ? { ...record, message: [record.rawMessage as string] } : record);
+};
 
 if (!isLocal) mkdirSync(LOG_DIR, { recursive: true });
 
@@ -37,17 +49,17 @@ if (!isLocal) mkdirSync(LOG_DIR, { recursive: true });
  */
 const sinks: Record<string, Sink> = isLocal
   ? {
-      console: getConsoleSink({ formatter: getPrettyFormatter({ properties: true }) }),
+      console: getConsoleSink({ formatter: plainText(getPrettyFormatter({ properties: true })) }),
     }
   : {
       console: getConsoleSink({
-        formatter: getPrettyFormatter({
+        formatter: plainText(getPrettyFormatter({
           timestamp: "date-time",
           categorySeparator: ".",
           categoryWidth: 10,
           properties: false,
           wordWrap: false,
-        }),
+        })),
       }),
       file: getRotatingFileSink(`${LOG_DIR}/bymr.jsonl`, {
         formatter: getJsonLinesFormatter({ message: "template" }),

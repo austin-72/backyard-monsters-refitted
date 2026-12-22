@@ -9,7 +9,7 @@
  * embedded files load side by side: all of it is in before the game's code runs, as before.
  */
 import { registerEmbeddedFonts } from "flash/text";
-import { embeddedImages } from "../flash/display/BitmapData";
+import { embeddedImages, packedImage } from "../flash/display/BitmapData";
 import { loadLibrary, packedBlob } from "../flash/display/library";
 import { embeddedSounds } from "../flash/media/index";
 
@@ -100,7 +100,7 @@ export async function preloadLibrary(base: string): Promise<void> {
     Promise.all(manifest.filter((src) => /\.(png|jpe?g|gif)$/i.test(src)).map(async (src) => {
       const packed = pack?.get(`embed${src}`);
       const blob = packed ? packedBlob(packed, src) : await (await fetch(versioned(`${base}embed${src}`))).blob();
-      embeddedImages.set(src, await createImageBitmap(blob));
+      embeddedImages.set(src, blob.size >= 40000 ? await packedImage(blob) : await createImageBitmap(blob));
       fileDone();
     })),
     Promise.all(manifest.filter((src) => /\.(mp3|wav)$/i.test(src)).map(async (src) => {

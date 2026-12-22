@@ -855,10 +855,9 @@ export class IoMr3AttackPlan {
                         return;
                     }
                 }
-                for (let i: int = 1; i <= 4; i++) {
-                    let have: SecNum = GLOBAL._resources["r" + i];
-                    GLOBAL._resources["r" + i] = new SecNum(have.Get() - t.each);
-                }
+                // (21 December: taken off the game's own count only as the attack leaves (UI_VISITOR.ioMr3Paid): taken here, an
+                // attack that then didn't start (no answer for its army, no monsters) still showed them gone, and the next
+                // try's price was looked for in what was left)
                 params = { "resources": [t.each, t.each, t.each, t.each] };
             }
             if (t.ext.length) {

@@ -218,6 +218,8 @@ export const tickDice = async (): Promise<void> => {
   const seated = [...tables.values()].some((t) => t.seats.length > 0);
   if (quiet && !seated && now - checked < 2000) return;
   checked = now;
+  // (21 December: with nobody seated, looked for without a transaction and its lock first)
+  if (quiet && !seated && !(await sqlAll(postgres.em.fork(), `SELECT id FROM bym.casino_round WHERE game = 'dice' AND status <> 'settled' LIMIT 1`)).length) return;
   let wrote = false;
   let openRounds = -1;
   try {

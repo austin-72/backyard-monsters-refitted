@@ -6,6 +6,7 @@ import { postgres, redis } from "../../server.js";
 import { getCurrentDateTime } from "../../utils/getCurrentDateTime.js";
 import { logger } from "../../utils/logger.js";
 import { flagCheat } from "./cheatReports.js";
+import { hatchedOnMap, storedQueue } from "../base/mapHatch.js";
 import { buildingProps, storageCeiling, type SaveCheckInput } from "./saveChecks.js";
 
 /**
@@ -283,12 +284,15 @@ const ownerChecks = async ({ user, baseSave, body, saveData }: SaveCheckInput, w
   // spent now or lately: two trainings finished with Shiny while a save is on its way go in the next save together.
   const academy = obj(body.academy);
   if (academy && !bought && !paidLately) {
-    const before = (obj(baseSave.academy) ?? {}) as Record<string, any>;
+    // (21 December: an outpost is sent the main yard's (mapSaveData), and was checked against its own old copy: a player
+    // opening one after two trainings of a monster was reported. A monster never trained is level 1: one that came
+    // out several levels up wasn't reported)
+    const before = (obj(baseSave.type === BaseType.OUTPOST ? user.save?.academy : baseSave.academy) ?? {}) as Record<string, any>;
     const jumped: unknown[] = [];
     for (const [id, a] of Object.entries(academy)) {
       const l = Number((a as any)?.level) || 0;
-      const was = Number(before[id]?.level) || (before[id] ? 1 : 0);
-      if (was > 0 && l - was >= 2) jumped.push({ monster: id, from: was, to: l });
+      const was = Number(before[id]?.level) || 1;
+      if (l - was >= 2) jumped.push({ monster: id, from: was, to: l });
     }
     if (jumped.length) await flagCheat(who, "academy_level_jump", { ...where, monsters: jumped.slice(0, 10) });
   }
@@ -448,6 +452,10 @@ export const applyMonsterUpdate = async (who: { userid: number; username: string
   }
   // (newly hatched only of a kind housed at the load or in a hatchery's queue: 3 free of every kind otherwise)
   const queued = JSON.stringify([stored.h ?? null, stored.hcc ?? null]);
+  // (21 December: the map runs the yard's queue on until the attack leaves it, more than a few: what left the queue the
+  // game sends is hatched (mapHatch.ts), and the queue kept with it. The rest of it than the few above was cut off as
+  // never hatched, though gone from the queue, and reported as a cheat's.)
+  const map = hatchedOnMap(before, after);
   // (only kinds a hatchery has queued: a raid on the attacker between its map's snapshot and its load made the
   // allowance add monsters that never were)
   const canHatch = (k: string) => queued.includes(`"${k}"`);
@@ -455,21 +463,23 @@ export const applyMonsterUpdate = async (who: { userid: number; username: string
   const farPast = (upd: number, was: number) => upd > was * 1.5 + 10;
   const raised: Record<string, { before: number; after: number }> = {};
   const housed: Record<string, unknown> = {};
-  for (const k of new Set([...Object.keys(now), ...Object.keys(sent)])) {
-    const have = now[k] ?? 0;
+  for (const k of new Set([...Object.keys(now), ...Object.keys(sent), ...Object.keys(map?.hatched ?? {})])) {
+    const fromMap = map?.hatched[k] ?? 0;
+    const have = (now[k] ?? 0) + fromMap;
     const upd = sent[k] ?? 0;
     let keep: number;
     if (atLoad) {
+      if (fromMap > 0) atLoad[k] = (atLoad[k] ?? 0) + fromMap;
       const was = atLoad[k] ?? 0;
       const used = Math.max(0, was - upd);
       // (a hatchery's few finished meanwhile come in too, a few in the whole attack)
-      const room = canHatch(k) ? Math.max(0, spare - (hatchedSoFar[k] ?? 0)) : 0;
+      const room = !map && canHatch(k) ? Math.max(0, spare - (hatchedSoFar[k] ?? 0)) : 0;
       const hatched = Math.min(Math.max(0, upd - was), room);
       if (upd - was > room && farPast(upd, was)) raised[k] = { before: was, after: upd };
       if (hatched > 0) hatchedSoFar[k] = (hatchedSoFar[k] ?? 0) + hatched;
       keep = Math.max(0, have - used) + hatched;
     } else {
-      const room = canHatch(k) ? spare : 0;
+      const room = !map && canHatch(k) ? spare : 0;
       if (upd > have + room && farPast(upd, have)) raised[k] = { before: have, after: upd };
       keep = Math.min(upd, have + room);
     }
@@ -485,5 +495,6 @@ export const applyMonsterUpdate = async (who: { userid: number; username: string
   }
   if (Object.keys(raised).length)
     await flagCheat(who, "attack_monsters_not_owned", { baseid, raised, monsters: sent, atLoad: atLoad ?? undefined }, { refused: true }).catch(() => null);
-  return { ...(obj(after) ?? {}), housed };
+  // (21 December: the sent queue only when it is the stored one run on: any queue at all was taken as sent)
+  return { ...(obj(after) ?? {}), ...("space" in stored ? { space: stored.space } : {}), ...(Array.isArray(stored.h) ? { ...storedQueue(stored), ...map?.queue } : { h: [], hcc: [], hstage: [], hcount: 0 }), housed };
 };

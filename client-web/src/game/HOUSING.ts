@@ -544,7 +544,11 @@ export class HOUSING extends ASObject {
                 _loc6_ = as3.vget(GLOBAL.player.monsterList, _loc5_).numCreeps;
                 _loc7_ = 0;
                 while (_loc7_ < _loc6_) {
-                    if (!as3.vget(as3.vget(GLOBAL.player.monsterList, _loc5_).m_creeps, _loc7_).ownerID) {
+                    // (Inferno-only, 21 December, 72's #229 "I have too many korath on my yard": the ones hatched in the load's
+                    // catch-up are in the yard already (HousingStore); put here again, each stood in it twice, and fought
+                    // in its defence twice)
+                    let ioHere: any = GLOBAL.INFERNO_ONLY ? as3.vget(as3.vget(GLOBAL.player.monsterList, _loc5_).m_creeps, _loc7_).self : null;
+                    if (!as3.vget(as3.vget(GLOBAL.player.monsterList, _loc5_).m_creeps, _loc7_).ownerID && !(ioHere && ioHere.health > 0)) {
                         _loc8_ = (Math.random() * _loc1_.length) | 0;
                         _loc9_ = as3.cast(_loc1_[_loc8_], BFOUNDATION);
                         _loc10_ = GRID.FromISO(_loc9_.x, _loc9_.y);

@@ -8,6 +8,7 @@ import { isAttackActive } from "../base/isAttackActive.js";
 import { calculateBaseLevel } from "../base/calculateBaseLevel.js";
 import type { NeighbourData } from "../../types/NeighbourData.js";
 import { BaseType } from "../../enums/Base.js";
+import { infernoOnlyConfig } from "../../config/InfernoOnlyConfig.js";
 
 
 type Base = BaseType.MAIN | BaseType.INFERNO;
@@ -72,7 +73,11 @@ export const updateNeighbourData = async (cachedNeighbours: NeighbourData[], bas
   const currentTime = getCurrentDateTime();
   let needsFlush = false;
 
-  for (const save of neighbourSaves) {
+  // (Inferno-only, 21 December: nothing is written to the yards listed: a run-out protection says its yard was repaired
+  // since it was wrecked (Map Room 2 and an attack's start count its damage as none: getArea, createAttackLog). Set to 0
+  // here, by anyone opening Map Room 1, every listed yard went back to its old damage: wrecked on Map Room 2, and no Blood
+  // Oath points for attacking it.)
+  for (const save of infernoOnlyConfig.enabled ? [] : neighbourSaves) {
     if (save.protected > 0 && save.protected <= currentTime) {
       save.protected = 0;
       postgres.em.persist(save);
@@ -89,7 +94,7 @@ export const updateNeighbourData = async (cachedNeighbours: NeighbourData[], bas
     const lastAttack = neighbourSave.attacks.at(-1);
     const isUnderAttack = isAttackActive(neighbourSave);
 
-    if (neighbourSave.attackid !== 0 && !isUnderAttack) {
+    if (!infernoOnlyConfig.enabled && neighbourSave.attackid !== 0 && !isUnderAttack) {
       neighbourSave.attackid = 0;
       postgres.em.persist(neighbourSave);
       needsFlush = true;

@@ -148,7 +148,17 @@ export class PopupRelocateMe extends PopupRelocateMe_CLIP {
                     if (!GLOBAL.INFERNO_ONLY) {
                         MapRoomManager.instance.BookmarksClear();
                     }
-                    GLOBAL._mapOutpost.shift();
+                    if (GLOBAL.INFERNO_ONLY) {
+                        // (21 December: the outpost moved onto, not the first one)
+                        for (let i: int = 0; i < GLOBAL._mapOutpost.length; i++) {
+                            if (GLOBAL._mapOutpost[i].x == this._cell.X && GLOBAL._mapOutpost[i].y == this._cell.Y) {
+                                GLOBAL._mapOutpost.splice(i, 1);
+                                break;
+                            }
+                        }
+                    } else {
+                        GLOBAL._mapOutpost.shift();
+                    }
                     if (param1.coords && param1.coords.length == 2 && param1.coords[0] > -1 && param1.coords[1] > -1) {
                         GLOBAL._mapHome = new Point(param1.coords[0], param1.coords[1]);
                         MapRoom._Setup(GLOBAL._mapHome);
@@ -184,6 +194,8 @@ export class PopupRelocateMe extends PopupRelocateMe_CLIP {
             }
         };
         RelocateFail = (param1: IOErrorEvent): void => {
+            // (21 December: "please wait" stayed under the message)
+            PLEASEWAIT.Hide();
             this.Hide();
             GLOBAL.Message(KEYS.Get("msg_err_relocate") + param1.text);
         };
@@ -213,9 +225,14 @@ export class PopupRelocateMe extends PopupRelocateMe_CLIP {
     }
 
     private RelocateComplete(param1: Event): void {
-        if (this._cell._updated && this._oldCell._updated) {
+        // (Inferno-only, 21 December: the map closes with the move, so its cells are never drawn again: this ran every
+        // frame from then on)
+        if (this._cell._updated && this._oldCell && this._oldCell._updated || GLOBAL.INFERNO_ONLY && !MapRoom._open) {
             this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.RelocateComplete));
             PLEASEWAIT.Hide();
+        }
+        if (!this._oldCell) {
+            return;
         }
         this._oldCell._updated = true;
     }

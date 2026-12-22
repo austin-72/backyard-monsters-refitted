@@ -74,9 +74,9 @@ export class BUILDING13 extends HatcheryBase {
         }
         if (this._inProduction != "") {
             if (BASE.isInfernoCreep(this._inProduction)) {
-                as3.vget(_loc2_, 1).Add(CREATURES.GetProperty(this._inProduction, "cResource"));
+                as3.vget(_loc2_, 1).Add(HATCHERY.ioRefundOf(this._inProduction));
             } else {
-                as3.vget(_loc2_, 0).Add(CREATURES.GetProperty(this._inProduction, "cResource"));
+                as3.vget(_loc2_, 0).Add(HATCHERY.ioRefundOf(this._inProduction));
             }
             this._inProduction = "";
         }
@@ -85,9 +85,9 @@ export class BUILDING13 extends HatcheryBase {
             _loc3_ = 0;
             while (_loc3_ < _loc5_) {
                 if (BASE.isInfernoCreep(as3.str(this._monsterQueue[_loc3_][0]))) {
-                    as3.vget(_loc2_, 1).Add(CREATURES.GetProperty(as3.str(this._monsterQueue[_loc3_][0]), "cResource") * this._monsterQueue[_loc3_][1]);
+                    as3.vget(_loc2_, 1).Add(HATCHERY.ioRefundOf(this._monsterQueue[_loc3_][0]) * this._monsterQueue[_loc3_][1]);
                 } else {
-                    as3.vget(_loc2_, 0).Add(CREATURES.GetProperty(as3.str(this._monsterQueue[_loc3_][0]), "cResource") * this._monsterQueue[_loc3_][1]);
+                    as3.vget(_loc2_, 0).Add(HATCHERY.ioRefundOf(this._monsterQueue[_loc3_][0]) * this._monsterQueue[_loc3_][1]);
                 }
                 _loc3_++;
             }
@@ -479,12 +479,12 @@ export class BUILDING13 extends HatcheryBase {
     public static ioRefundQueue(b: any): void {
         let magma: number = 0;
         if (b._inProduction && b._inProduction != "") {
-            magma += Number(CREATURES.GetProperty(as3.str(b._inProduction), "cResource")) || 0;
+            magma += HATCHERY.ioRefundOf(b._inProduction);
             b._inProduction = "";
         }
         let q: any[] = b._monsterQueue || [];
         for (let i: int = 0; i < q.length; i++) {
-            magma += (Number(CREATURES.GetProperty(as3.str(q[i][0]), "cResource")) || 0) * (Number(q[i][1]) || 0);
+            magma += HATCHERY.ioRefundOf(q[i][0]) * (Number(q[i][1]) || 0);
         }
         b._monsterQueue = [];
         if (magma > 0) {

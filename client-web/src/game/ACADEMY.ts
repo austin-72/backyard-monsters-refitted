@@ -1,7 +1,7 @@
 import * as as3 from "as3";
 import { ASObject, Vector, int } from "as3";
 import { MouseEvent } from "flash/events";
-import { ACADEMYPOPUP, BASE, BFOUNDATION, BUILDING26, CREATURELOCKER, GLOBAL, InstanceManager, KEYS, LOGGER, POPUPS, SOUNDS, SecNum, popup_monster, IoSocial, IoShop } from "@game";
+import { ACADEMYPOPUP, BASE, BFOUNDATION, BUILDING26, CREATURELOCKER, GLOBAL, InstanceManager, KEYS, LOGGER, POPUPS, SOUNDS, SecNum, popup_monster, IoSocial, IoShop, IoDevil } from "@game";
 
 export class ACADEMY extends ASObject {
     public static readonly ID: int = 26;
@@ -85,6 +85,11 @@ export class ACADEMY extends ASObject {
                                     let ioTrain: number = GLOBAL.INFERNO_ONLY ? IoShop.trainTime(Number(_loc6_[1])) : Number(_loc6_[1]);
                                     GLOBAL.player.m_upgrades[param1].time = new SecNum(Number(GLOBAL.Timestamp() + (GLOBAL.ioTestMode() ? 0 : ioTrain)));
                                     GLOBAL.player.m_upgrades[param1].duration = ioTrain;
+                                    // (Inferno-only, 21 December: what it was bought at, for a cancel: BFOUNDATION._ioPaid)
+                                    delete GLOBAL.player.m_upgrades[param1].pm;
+                                    if (GLOBAL.INFERNO_ONLY && IoDevil.costMul() < 1) {
+                                        GLOBAL.player.m_upgrades[param1].pm = IoDevil.costMul();
+                                    }
                                     ACADEMY._building._upgrading = param1;
                                     BASE.Save();
                                     LOGGER.Stat([11, Number(param1.substr(1)) | 0, GLOBAL.player.m_upgrades[param1].level + 1]);
@@ -158,7 +163,9 @@ export class ACADEMY extends ASObject {
                 break;
             }
         }
-        BASE.Fund(3, Number(CREATURELOCKER._creatures[param1].trainingCosts[GLOBAL.player.m_upgrades[param1].level - 1][0]), GLOBAL.INFERNO_ONLY);
+        let ioPaid: number = GLOBAL.INFERNO_ONLY && GLOBAL.player.m_upgrades[param1].pm > 0 && GLOBAL.player.m_upgrades[param1].pm < 1 ? Number(GLOBAL.player.m_upgrades[param1].pm) : 1;
+        delete GLOBAL.player.m_upgrades[param1].pm;
+        BASE.Fund(3, Number(CREATURELOCKER._creatures[param1].trainingCosts[GLOBAL.player.m_upgrades[param1].level - 1][0]) * ioPaid, GLOBAL.INFERNO_ONLY);
         BASE.Save();
     }
 
@@ -176,6 +183,7 @@ export class ACADEMY extends ASObject {
         monsterID = param1;
         delete GLOBAL.player.m_upgrades[monsterID].time;
         delete GLOBAL.player.m_upgrades[monsterID].duration;
+        delete GLOBAL.player.m_upgrades[monsterID].pm;
         ++GLOBAL.player.m_upgrades[monsterID].level;
         if (GLOBAL.INFERNO_ONLY) {
             // Inferno-only (14 October, QoL #284): as an instant training does, the housed monsters' health

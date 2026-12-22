@@ -57,7 +57,12 @@ export class IoMr3Reach extends ASObject {
         for (let c of places) {
             let cx: int = c.cellX | 0;
             let cy: int = c.cellY | 0;
-            let r: int = Math.max(1, c.attackRange | 0) | 0;
+            // (21 December: a defender has no reach (the server's price counts the home, resource outposts and strongholds
+            // only): one held drew a cell of reach round it, places there shown in reach and priced as out of it)
+            let r: int = c.attackRange | 0;
+            if (r <= 0) {
+                continue;
+            }
             // (17 December, the user's "make the side wrap": a reach over the map's side goes on at the other; the rows'
             // shift lines up across it, the height being even)
             for (let y: int = (cy - r) | 0; y <= cy + r; y++) {
@@ -191,30 +196,15 @@ export class IoMr3Reach extends ASObject {
         // even-odd, that sliver was left unfilled along every row: 17 both ways, the rows meet exactly)
         const BOT: number = 67;
         const SIDE: number = 50;
-        gFill.beginFill(0xFFFFFF, 1);
-        for (let cp of copies) {
-        let cx0: number = cp[0] * w * W;
-        let cy0: number = cp[1] * h * ROW;
-        for (let e of IoMr3Reach._f) {
-            let y: int = e[0] | 0;
-            let ox: number = cx0 + (y & 1) * W * 0.5;
-            let y0: number = cy0 + y * ROW;
-            gFill.moveTo(ox + e[1] * W, y0 + SIDE);
-            gFill.lineTo(ox + e[1] * W, y0 + TOP);
-            for (let x: int = e[1]; x < e[2]; x++) {
-                gFill.lineTo(ox + x * W + W * 0.5, y0);
-                gFill.lineTo(ox + x * W + W, y0 + TOP);
+        // (21 December: drawn as the outline's own loops. The fill was every hex of every row, and the edge a line of its own
+        // for each hex side, hundreds of them, all drawn again with every frame the map moved or anything on it did: a
+        // player with 30 places had 19 frames a second at rest instead of 47, half the speed while dragging. The same
+        // shape: a hex side lies between a cell in reach and one out of it, and the sides join into closed loops, whose
+        // inside is the reach)
+        let inside = (x: int, y: int, wrap: boolean): boolean => {
+            if (!wrap && (x < 0 || y < 0 || x >= w || y >= h)) {
+                return false;
             }
-            gFill.lineTo(ox + e[2] * W, y0 + SIDE);
-            for (let x: int = (e[2] - 1) | 0; x >= e[1]; x--) {
-                gFill.lineTo(ox + x * W + W * 0.5, y0 + BOT);
-                gFill.lineTo(ox + x * W, y0 + SIDE);
-            }
-        }
-        }
-        gFill.endFill();
-        gEdge.lineStyle(edgeWidth, 0xFFFFFF, 0.9);
-        let inside = (x: int, y: int): boolean => {
             x = (((x % w) + w) % w) | 0;
             y = (((y % h) + h) % h) | 0;
             for (let e of IoMr3Reach._rows[y] || []) {
@@ -224,46 +214,95 @@ export class IoMr3Reach extends ASObject {
             }
             return false;
         };
+        // (`wrap`: a reach over the map's side has no edge there (the edge); without, it is closed along the side (the
+        // fill), and the next copy of the map goes on from it)
+        let loops = (wrap: boolean): number[][] => {
+            // each side from its start point to its end, clockwise round its cell: at most one starts at any point
+            let next: Map<int, number[]> = new Map();
+            let ends: Set<int> = new Set();
+            let id = (px: number, py: number): int => (Math.round(px / (W * 0.5)) + 4) * 100000 + py + 1000;
+            for (let e of IoMr3Reach._f) {
+                let y: int = e[0] | 0;
+                let odd: boolean = (y & 1) == 1;
+                let y0: number = y * ROW;
+                for (let x: int = e[1]; x < e[2]; x++) {
+                    let L: number = (y & 1) * W * 0.5 + x * W;
+                    // the six sides (odd rows shifted right: the server's getHexNeighborOffsets)
+                    let ne: int = odd ? x + 1 : x;
+                    let nw: int = odd ? x : x - 1;
+                    let add = (ax: number, ay: number, bx: number, by: number): void => {
+                        next.set(id(ax, ay), [ax, ay, bx, by]);
+                        ends.add(id(bx, by));
+                    };
+                    if (!inside(ne, y - 1, wrap)) {
+                        add(L + W * 0.5, y0, L + W, y0 + TOP);
+                    }
+                    if (!inside(x + 1, y, wrap)) {
+                        add(L + W, y0 + TOP, L + W, y0 + SIDE);
+                    }
+                    if (!inside(ne, y + 1, wrap)) {
+                        add(L + W, y0 + SIDE, L + W * 0.5, y0 + BOT);
+                    }
+                    if (!inside(nw, y + 1, wrap)) {
+                        add(L + W * 0.5, y0 + BOT, L, y0 + SIDE);
+                    }
+                    if (!inside(x - 1, y, wrap)) {
+                        add(L, y0 + SIDE, L, y0 + TOP);
+                    }
+                    if (!inside(nw, y - 1, wrap)) {
+                        add(L, y0 + TOP, L + W * 0.5, y0);
+                    }
+                }
+            }
+            let out: number[][] = [];
+            let walk = (from: int): void => {
+                let side: number[] = next.get(from);
+                let line: number[] = [side[0], side[1]];
+                while (side) {
+                    next.delete(id(side[0], side[1]));
+                    line.push(side[2], side[3]);
+                    side = next.get(id(side[2], side[3]));
+                }
+                out.push(line);
+            };
+            // (the open ones first, from their start: those cut by the map's side)
+            for (let from of Array.from(next.keys())) {
+                if (next.has(from) && !ends.has(from)) {
+                    walk(from);
+                }
+            }
+            for (let from of Array.from(next.keys())) {
+                if (next.has(from)) {
+                    walk(from);
+                }
+            }
+            return out;
+        };
+        let fills: number[][] = loops(false);
+        let edges: number[][] = loops(true);
+        gFill.beginFill(0xFFFFFF, 1);
+        gEdge.lineStyle(edgeWidth, 0xFFFFFF, 0.9);
         for (let cp of copies) {
-        let cx0: number = cp[0] * w * W;
-        let cy0: number = cp[1] * h * ROW;
-        for (let e of IoMr3Reach._f) {
-            let y: int = e[0] | 0;
-            let odd: boolean = (y & 1) == 1;
-            let ox: number = cx0 + (y & 1) * W * 0.5;
-            let y0: number = cy0 + y * ROW;
-            for (let x: int = e[1]; x < e[2]; x++) {
-                let L: number = ox + x * W;
-                // the six sides: E, W, NE, NW, SE, SW (odd rows shifted right: the server's getHexNeighborOffsets)
-                let ne: int = odd ? x + 1 : x;
-                let nw: int = odd ? x : x - 1;
-                if (!inside(x + 1, y)) {
-                    gEdge.moveTo(L + W, y0 + TOP);
-                    gEdge.lineTo(L + W, y0 + SIDE);
+            let cx0: number = cp[0] * w * W;
+            let cy0: number = cp[1] * h * ROW;
+            for (let l of fills) {
+                gFill.moveTo(cx0 + l[0], cy0 + l[1]);
+                for (let i: int = 2; i < l.length; i += 2) {
+                    gFill.lineTo(cx0 + l[i], cy0 + l[i + 1]);
                 }
-                if (!inside(x - 1, y)) {
-                    gEdge.moveTo(L, y0 + TOP);
-                    gEdge.lineTo(L, y0 + SIDE);
-                }
-                if (!inside(ne, y - 1)) {
-                    gEdge.moveTo(L + W * 0.5, y0);
-                    gEdge.lineTo(L + W, y0 + TOP);
-                }
-                if (!inside(nw, y - 1)) {
-                    gEdge.moveTo(L, y0 + TOP);
-                    gEdge.lineTo(L + W * 0.5, y0);
-                }
-                if (!inside(ne, y + 1)) {
-                    gEdge.moveTo(L + W, y0 + SIDE);
-                    gEdge.lineTo(L + W * 0.5, y0 + BOT);
-                }
-                if (!inside(nw, y + 1)) {
-                    gEdge.moveTo(L + W * 0.5, y0 + BOT);
-                    gEdge.lineTo(L, y0 + SIDE);
+            }
+            for (let l of edges) {
+                gEdge.moveTo(cx0 + l[0], cy0 + l[1]);
+                for (let i: int = 2; i < l.length; i += 2) {
+                    gEdge.lineTo(cx0 + l[i], cy0 + l[i + 1]);
+                    // (in lengths of 48 sides, so those out of sight are passed over)
+                    if (i % 96 == 0) {
+                        gEdge.moveTo(cx0 + l[i], cy0 + l[i + 1]);
+                    }
                 }
             }
         }
-        }
+        gFill.endFill();
         gEdge.lineStyle();
         return true;
     }

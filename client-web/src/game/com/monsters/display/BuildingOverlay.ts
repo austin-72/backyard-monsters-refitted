@@ -72,20 +72,20 @@ export class BuildingOverlay extends ASObject {
                 BuildingOverlay.labelWidth = BuildingOverlay.labelWidth > _loc7_.width ? BuildingOverlay.labelWidth : _loc7_.width;
             }
         }
-        BuildingOverlay._buildings[param1._id] = { "container": new Sprite(), "bmdtext": new BitmapData(BuildingOverlay.labelWidth, 21, true, 16777215), "bmdprogress": new BitmapData(51, 6, true, 16777215), "bmdhp": new BitmapData(51, 6, true, 16777215), "indextext": "", "indexprogress": -1, "indexhp": -1 };
+        BuildingOverlay._buildings[param1._id] = { "container": new Sprite(), "bmdtext": null, "bmdprogress": null, "bmdhp": null, "indextext": "", "indexprogress": -1, "indexhp": -1 };
         _loc3_ = as3.cast(BuildingOverlay._buildings[param1._id].container, Sprite);
         _loc3_.mouseEnabled = false;
         _loc3_.mouseChildren = false;
         // Inferno-only (from the base game's pull request #292): shown only while it has something to show
         // (a label, a progress bar or a health bar); most buildings have none, and every shown one is drawn
         _loc3_.visible = false;
-        _loc2_ = _loc3_.addChild(new Bitmap(BuildingOverlay._buildings[param1._id].bmdtext));
+        _loc2_ = _loc3_.addChild(new Bitmap());
         _loc2_.x = -26 + _loc4_.x + (51 - BuildingOverlay.labelWidth) * 0.5;
         _loc2_.y = -32 + _loc4_.y;
-        _loc2_ = _loc3_.addChild(new Bitmap(BuildingOverlay._buildings[param1._id].bmdprogress));
+        _loc2_ = _loc3_.addChild(new Bitmap());
         _loc2_.x = -26 + _loc4_.x;
         _loc2_.y = -20 + _loc4_.y;
-        _loc2_ = _loc3_.addChild(new Bitmap(BuildingOverlay._buildings[param1._id].bmdhp));
+        _loc2_ = _loc3_.addChild(new Bitmap());
         _loc2_.x = -26 + _loc4_.x;
         _loc2_.y = -14 + _loc4_.y;
         if (!BYMConfig.instance.RENDERER_ON) {
@@ -100,6 +100,20 @@ export class BuildingOverlay extends ASObject {
             BuildingOverlay.debugHealth.defaultTextFormat = new TextFormat("Arial", 10, 16777215, true);
         }
         BuildingOverlay.Update(param1);
+    }
+
+    /**
+     * (21 December) One of a building's three pictures (its label, progress bar and health bar), made when first
+     * needed: every building had all three from the start, 1,500 canvases in a yard of 500, nearly all of them never
+     * drawn on. `make` false: null while there is none.
+     */
+    private static ioPic(o: any, which: string, make: boolean): BitmapData {
+        if (!o[which] && make) {
+            let text: boolean = which == "bmdtext";
+            o[which] = new BitmapData(text ? BuildingOverlay.labelWidth : 51, text ? 21 : 6, true, 16777215);
+            as3.cast(as3.cast(o.container, Sprite).getChildAt(text ? 0 : which == "bmdprogress" ? 1 : 2), Bitmap).bitmapData = o[which];
+        }
+        return as3.cast(o[which], BitmapData);
     }
 
     public static Update(param1: BFOUNDATION, param2: boolean = false): void {
@@ -157,7 +171,7 @@ export class BuildingOverlay extends ASObject {
             }
             if (_loc4_ != _loc8_.indextext || param2) {
                 _loc8_.indextext = _loc4_;
-                _loc5_ = as3.cast(_loc8_.bmdtext, BitmapData);
+                _loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdtext", _loc4_ != "");
                 if (_loc4_ == "repairing") {
                     _loc5_.copyPixels(BuildingOverlay.r_bmd, new Rectangle(0, 0, BuildingOverlay.r_bmd.width, BuildingOverlay.r_bmd.height), new Point((BuildingOverlay.labelWidth - BuildingOverlay.r_bmd.width) * 0.5, -1));
                 }
@@ -174,14 +188,16 @@ export class BuildingOverlay extends ASObject {
             if (_loc3_ == -1) {
                 if (_loc8_.indexprogress != -1) {
                     _loc8_.indexprogress = -1;
-                    _loc5_ = as3.cast(_loc8_.bmdtext, BitmapData);
-                    _loc5_.fillRect(_loc5_.rect, 0);
-                    _loc5_ = as3.cast(_loc8_.bmdprogress, BitmapData);
-                    _loc5_.fillRect(_loc5_.rect, 0);
+                    if ((_loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdtext", false))) {
+                        _loc5_.fillRect(_loc5_.rect, 0);
+                    }
+                    if ((_loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdprogress", false))) {
+                        _loc5_.fillRect(_loc5_.rect, 0);
+                    }
                 }
             } else if (_loc3_ != _loc8_.indexprogress) {
                 _loc8_.indexprogress = _loc3_;
-                _loc5_ = as3.cast(_loc8_.bmdprogress, BitmapData);
+                _loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdprogress", true);
                 if (param1._repairing) {
                     _loc5_.fillRect(_loc5_.rect, 0);
                 } else {
@@ -195,18 +211,20 @@ export class BuildingOverlay extends ASObject {
             }
             if (param1.health <= 0) {
                 _loc8_.indexhp = -1;
-                _loc5_ = as3.cast(_loc8_.bmdhp, BitmapData);
-                _loc5_.fillRect(_loc5_.rect, 0);
+                if ((_loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdhp", false))) {
+                    _loc5_.fillRect(_loc5_.rect, 0);
+                }
             } else if (param1.health < param1.maxHealth) {
                 _loc3_ = (19 - ((19 / param1.maxHealth * param1.health) | 0)) | 0;
                 if (_loc3_ != _loc8_.indexhp) {
                     _loc8_.indexhp = _loc3_;
-                    (_loc5_ = as3.cast(_loc8_.bmdhp, BitmapData)).copyPixels(BuildingOverlay._bmdHPbarLarge, new Rectangle(0, 6 * _loc3_, 51, 6), new Point(0, 0));
+                    (_loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdhp", true)).copyPixels(BuildingOverlay._bmdHPbarLarge, new Rectangle(0, 6 * _loc3_, 51, 6), new Point(0, 0));
                 }
             } else if (_loc8_.indexhp != -1) {
                 _loc8_.indexhp = -1;
-                _loc5_ = as3.cast(_loc8_.bmdhp, BitmapData);
-                _loc5_.fillRect(_loc5_.rect, 0);
+                if ((_loc5_ = BuildingOverlay.ioPic(_loc8_, "bmdhp", false))) {
+                    _loc5_.fillRect(_loc5_.rect, 0);
+                }
             }
             // (5 December, 72's report: "shows as not destroyed yet monsters dont target it": a trap is hidden from an
             // attacker, but with the renderer its bars are on a layer of their own, so splash damage showed a health

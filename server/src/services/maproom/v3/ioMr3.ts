@@ -554,10 +554,15 @@ export const mr3Release = async (userid: number, worldid: string, refuseIfAttack
     if (ids.length) {
       const saves = await em.fork().find(Save, { baseid: { $in: ids }, userid }, { fields: ["baseid", "attackid", "attacks", "type", "savetime"] as never });
       if (refuseIfAttacked && saves.some((sv) => isAttackActive(sv))) throw mr3Refusal("One of your places is being attacked right now: move once the attack is over.");
+      // (21 December: what its resource outposts made since the last banking kept for the next load, as for a place taken or
+      // abandoned: a move to another world (mr3LeaveOldWorld) lost it. Relocate has banked it just before: nothing more)
+      for (const h of await mr3Holdings(userid, worldid).catch(() => [] as Mr3Holding[]))
+        if (h.type === EnumYardType.RESOURCE) await mr3SettleLoser(userid, h.level, h.since ?? 0).catch((e) => logger.error(`MR3 release settle: ${e}`));
       await em.nativeDelete(Save, { baseid: { $in: ids }, userid });
     }
-    for (const c of cells) em.remove(c);
-    await em.flush();
+    // (21 December: only those still the player's: one taken by another player while this waited for its lock was deleted
+    // from under them, its yard left with no place on the map)
+    await em.nativeDelete(WorldMapCell, { cellid: { $in: cells.map((c) => c.cellid) }, uid: userid });
   };
   await run(0);
   logger.info(`MR3 relocate: ${userid} let go of ${cells.length} place(s)`);
@@ -1223,7 +1228,16 @@ export const mr3AttackPlan = async (user: User, save: Save, x: number, y: number
 };
 
 /** What the plan costs with these strongholds (base ids, of those it offers) and the Catapult bought. */
-export const mr3PlanTotal = (plan: Mr3Plan, ext: string[], cat: boolean): { each: number; shiny: number; ext: string[]; cat: boolean } => {
+export interface Mr3Charge {
+  each: number;
+  shiny: number;
+  ext: string[];
+  cat: boolean;
+  /** (21 December) its parts: the attack itself, the Catapult ("cat") and each stronghold bought (its base id). */
+  items: { id: string; each: number; shiny: number }[];
+}
+
+export const mr3PlanTotal = (plan: Mr3Plan, ext: string[], cat: boolean): Mr3Charge => {
   const want = [...new Set(ext.map(String))];
   const bought = plan.strongholds.filter((p) => p.state === "buy" && want.includes(p.baseid));
   if (bought.length !== want.length) throw mr3Refusal("That stronghold can't be brought in range any more: open the attack again to see why.");
@@ -1233,7 +1247,31 @@ export const mr3PlanTotal = (plan: Mr3Plan, ext: string[], cat: boolean): { each
     shiny: plan.attack.shiny + bought.reduce((t, p) => t + p.shiny, 0) + (catBought ? plan.catapult.shiny : 0),
     ext: bought.map((p) => p.baseid),
     cat: catBought,
+    items: [
+      { id: "attack", each: plan.attack.each, shiny: plan.attack.shiny },
+      ...bought.map((p) => ({ id: p.baseid, each: p.each, shiny: p.shiny })),
+      ...(catBought ? [{ id: "cat", each: plan.catapult.each, shiny: plan.catapult.shiny }] : []),
+    ],
   };
+};
+
+/** (21 December) What an attack under way has paid for, by item (Mr3Charge.items), until it ends or its 7 minutes are up. */
+export const mr3PaidKey = (userid: number, baseid: string | number) => `mr3:paid:${userid}:${baseid}`;
+
+export const mr3PaidItems = async (userid: number, baseid: string | number): Promise<string[]> => {
+  try {
+    const v = JSON.parse(String((await redis.get(mr3PaidKey(userid, baseid))) ?? "null"));
+    // (1: written before 21 December: the attack itself)
+    return Array.isArray(v) ? v.map(String) : v ? ["attack"] : [];
+  } catch {
+    return [];
+  }
+};
+
+/** What of a charge isn't paid yet. */
+export const mr3Unpaid = (items: Mr3Charge["items"], paid: string[]): { each: number; shiny: number } => {
+  const left = items.filter((i) => !paid.includes(i.id));
+  return { each: left.reduce((t, i) => t + i.each, 0), shiny: left.reduce((t, i) => t + i.shiny, 0) };
 };
 
 /** What an attack's load bought ({ext: base ids, cat}), kept for its army and its saves until it ends. */

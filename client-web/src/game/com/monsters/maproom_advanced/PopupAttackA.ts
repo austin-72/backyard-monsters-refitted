@@ -91,7 +91,11 @@ export class PopupAttackA extends PopupAttackA_CLIP {
         this.Update();
     }
 
+    /** (21 December) the map this window belongs to is gone. */
+    private _ioClosed: boolean;
+
     public Cleanup(): void {
+        this._ioClosed = true;
         this.bAttack.removeEventListener(MouseEvent.CLICK, as3.bind(this, this.Attack));
         this.bCancel.removeEventListener(MouseEvent.CLICK, as3.bind(this, this.Hide));
         this._cellsInRange = new Vector<CellData>(0, true, CellData);
@@ -99,7 +103,9 @@ export class PopupAttackA extends PopupAttackA_CLIP {
 
     private Attack(param1: MouseEvent): void {
         let baseType: int = 0;
-        if (!this._enabled) {
+        // (Inferno-only, 21 December: asked first (ioAskFirst), the map closed or was laid out again (a phone turned)
+        // before the answer: this window has no yards left to send monsters from, and the attack took them from none)
+        if (!this._enabled || GLOBAL.INFERNO_ONLY && (!MapRoom._mc || this._ioClosed)) {
             return;
         }
         MapRoom._mc.HideAttack();

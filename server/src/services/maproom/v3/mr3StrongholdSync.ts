@@ -44,6 +44,19 @@ const signature = (data: unknown): string => {
     .join(",");
 };
 
+/**
+ * (21 December) A stronghold just taken with the layout of now: noted at once (takeoverCellMR3), not at the next hourly run.
+ * Its new owner may have upgraded or sold a building in it by then: it no longer looked like the layout, and was
+ * rebuilt to it, what they had built (and paid) gone.
+ */
+export const mr3NoteStronghold = async (save: Save): Promise<void> => {
+  const key = mr3LayoutKey(EnumYardType.STRONGHOLD, -1, Number(save.level));
+  const design = key ? getDesign("mr3", key) : null;
+  const yard = key && design ? mr3Yard(key) : null;
+  if (!design || !yard || signature(save.buildingdata) !== signature(yard.buildingdata)) return;
+  await redis.send("HSET", [HASH, String(save.baseid), String(design.updatedAt || 0)]).catch(() => 0);
+};
+
 let running = false;
 
 /** Rebuilds the strongholds whose layout is not the Designer's. How many were rebuilt. */

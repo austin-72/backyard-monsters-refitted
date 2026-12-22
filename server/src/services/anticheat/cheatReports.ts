@@ -204,7 +204,10 @@ export const flagCheat = async (
   if (!anticheatOn()) return;
   const proof = { at: new Date().toISOString(), ...evidence };
   try {
-    const json = JSON.stringify(proof).slice(0, 4000);
+    // (21 December: cut at 4,000 characters it was no JSON any more, and a NUL character is none to Postgres: the
+    // report wasn't kept at all) the long proof kept as text, its start
+    let json = JSON.stringify(proof, (_, v) => (typeof v === "string" ? v.replace(/\0/g, "").toWellFormed() : v));
+    if (json.length > 4000) json = JSON.stringify({ at: proof.at, baseid: evidence.baseid, yard: evidence.yard, cut: json.slice(0, 3000).toWellFormed() });
     const refused = opts.refused ? 1 : 0;
     const rows = await postgres.em.getConnection().execute(
       `INSERT INTO bym.cheat_report (userid, username, rule, count, refused, evidence, samples)

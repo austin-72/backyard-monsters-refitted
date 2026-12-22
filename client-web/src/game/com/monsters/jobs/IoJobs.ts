@@ -229,7 +229,9 @@ export class IoJobs extends ASObject {
     // ---- the jobs
     private static building(id: int): BFOUNDATION {
         for (let b of (InstanceManager.getInstancesByClass(BFOUNDATION) ?? [])) {
-            if (b && b._id == id && !b._destroyed) {
+            // (21 December: a wrecked building is still the yard's, repaired soon: its jobs were dropped from the queue after a
+            // raid. Not a wart: those have small ids of their own)
+            if (b && b._id == id && b._type != 7) {
                 return b;
             }
         }
@@ -497,7 +499,7 @@ export class IoJobs extends ASObject {
         for (let i: int = 0; i < IoJobs._queue.length; i++) {
             let e: any = IoJobs._queue[i];
             let b: BFOUNDATION = IoJobs.building(e.id);
-            if (!b || IoJobs.busy(b) || IoJobs.nextLevel(b, e.kind) != e.lvl || IoJobs.whyNot(b, e.kind) != null) {
+            if (!b || b._destroyed || IoJobs.busy(b) || IoJobs.nextLevel(b, e.kind) != e.lvl || IoJobs.whyNot(b, e.kind) != null) {
                 continue;
             }
             if (IoJobs.start(b, e.kind)) {

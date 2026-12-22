@@ -42,9 +42,11 @@ export const BaseSaveSchema = z.object({
   purchase: z
     .string()
     .optional()
-    .transform((data) =>
-      data ? (parseJson(data) as [string, number]) : undefined
-    ),
+    .transform((data) => {
+      const bought = data ? parseJson(data) : undefined;
+      // (21 December: anything but a list was a 500)
+      return Array.isArray(bought) ? (bought as [string, number]) : undefined;
+    }),
 
   /**
    * The champions belonging to the base being saved. During an attack this is

@@ -9,7 +9,7 @@ import { BFOUNDATION, BTOWER, FIREBALL, FIREBALLS, GLOBAL, IoFreezeEffect, IoHfo
  * Hailspitter's hailstones) count when they land, the same as a strike.
  *  - A tower hit is iced over (BTOWER.ioIceHit): its next shot takes one more reload to come, and breaks the
  *    ice when it does. More hits while it is iced do nothing more.
- *  - A monster hit is frozen for one second (IoFreezeEffect): no moving, no attacking.
+ *  - A monster hit is frozen for one second (IoFreezeEffect): no moving, no attacking; two at most, then none for two.
  * Every hit shows the frost burst (effects/frosthit.png).
  */
 export class IoIce extends ASObject {

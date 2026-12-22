@@ -47,6 +47,10 @@ export class Alliance {
   @Property({ type: Date })
   created_at: Opt<Date> = new Date();
 
-  @OneToOne({ entity: () => AllianceStats, mappedBy: "alliance" })
+  // (21 December: lazy. For a 1:1 kept on the other side the ORM joins that side to every read of this one, only to know
+  // its key: every findOne(Alliance), so every base load, save and half-minute poll of a player in an alliance, worked
+  // out the whole view, every alliance's members and every outpost of theirs, 30 ms and thousands of reads each. Read
+  // only when asked for: populate ["stats"])
+  @OneToOne({ entity: () => AllianceStats, mappedBy: "alliance", lazy: true })
   stats?: AllianceStats;
 }

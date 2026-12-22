@@ -406,10 +406,12 @@ export const buyDave = async (user: User, key: string, raw: unknown) => {
   const price = wall ? wallSkinPrice(skin) : skinPrice(skin);
   const credits = await postgres.em.fork().transactional(async (em) => {
     const conn = em.getConnection();
+    // (21 December: the player's row, then the save, as every other purchase: services/shop/ioShop.ts lockSave)
+    await conn.execute(`SELECT userid FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [user.userid], "all", em.getTransactionContext());
     const bal = (await conn.execute(`SELECT credits FROM bym.save WHERE userid = ? AND type = ? FOR UPDATE`, [user.userid, BaseType.MAIN], "all", em.getTransactionContext())) as { credits: number }[];
     if (!bal.length) throw new DaveError("Your yard could not be found.");
     if (Number(bal[0].credits) < price) throw new DaveError(`That skin costs ${price} Shiny: you don't have enough.`);
-    const rows = (await conn.execute(`SELECT io_dave FROM bym."user" WHERE userid = ? FOR UPDATE`, [user.userid], "all", em.getTransactionContext())) as { io_dave: unknown }[];
+    const rows = (await conn.execute(`SELECT io_dave FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [user.userid], "all", em.getTransactionContext())) as { io_dave: unknown }[];
     const d = parse(rows[0]?.io_dave);
     if (d.ownedSkins?.includes(own)) return null;
     const paid = (await conn.execute(

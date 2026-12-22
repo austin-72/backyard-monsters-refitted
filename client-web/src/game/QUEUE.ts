@@ -222,6 +222,12 @@ export class QUEUE extends ASObject {
         _loc2_ = 2000000000;
         _loc3_ = 0;
         while (_loc3_ < QUEUE._stack.length) {
+            // (Inferno-only, 21 December: a worker back from his job keeps its building here: an Apprentice or the Devil's worker
+            // whose time was up made "all your workers are busy" name one long finished, "0 s left, free to finish")
+            if (GLOBAL.INFERNO_ONLY && !QUEUE._stack[_loc3_].active) {
+                _loc3_++;
+                continue;
+            }
             // (Inferno: an outpost's worker may be idle, with no building)
             if ((_loc4_ = as3.cast(QUEUE._stack[_loc3_].building, BFOUNDATION)) != null && _loc4_._type != 7 && _loc4_._countdownUpgrade.Get() + _loc4_._countdownBuild.Get() + _loc4_._countdownFortify.Get() < _loc2_) {
                 _loc1_ = _loc4_;

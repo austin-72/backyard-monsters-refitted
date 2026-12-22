@@ -3,7 +3,7 @@ import { ASObject, int, uint } from "as3";
 import { Bitmap, BitmapData, IBitmapDrawable, Shape, Sprite } from "flash/display";
 import { GlowFilter } from "flash/filters";
 import { Point } from "flash/geom";
-import { BFOUNDATION, BYMConfig, CHAMPIONCAGE, CREATURELOCKER, CREATURES, CreepBase, FIREBALL, FIREBALLS, FlameEffect, GLOBAL, IAttackable, ITargetable, MAP, MonsterBase, PATHING, ProjectileEvent, RasterData, SOUNDS, SPRITES, Targeting, TweenLite, IoDave, IoSkins } from "@game";
+import { BFOUNDATION, BYMConfig, CHAMPIONCAGE, CREATURELOCKER, CREATURES, CreepBase, FIREBALL, FIREBALLS, FlameEffect, GLOBAL, IAttackable, ITargetable, MAP, MonsterBase, ProjectileEvent, RasterData, SOUNDS, SPRITES, Targeting, TweenLite, IoDave, IoSkins } from "@game";
 
 /**
  * Inferno-only: Korath (IC9) and Drull (IC10) as ordinary monsters, hatched, housed, flung and
@@ -182,7 +182,9 @@ export class IoChampionCreep extends CreepBase {
     /** Korath's champion answer to flyers: a magma fireball at the nearest flying enemy close by. */
     private fireballAtFlyer(): void {
         let flags: int = Targeting.getEnemyFlag(this) | Targeting.k_TARGETS_FLYING;
-        let found: any[] = Targeting.getCreepsInRange(this.m_range * 3, PATHING.FromISO(this._tmpPoint), flags, this);
+        // (21 December: where he is on the screen: getCreepsInRange turns it into the yard's units itself. Turned twice, he
+        // looked for flyers round another place, up to the whole yard away from him, and only found them near its middle)
+        let found: any[] = Targeting.getCreepsInRange(this.m_range * 3, this._tmpPoint, flags, this);
         let entry: any = null;
         let target: MonsterBase = null;
         let nearest: number = Number.MAX_VALUE;

@@ -10,6 +10,7 @@ import { configuredAdmins } from "../admin/admin.js";
 import { hashSeed, newServerSeed, roundPayout } from "./rng.js";
 import { refundOpenBets, sqlAll, type Em } from "./wallet.js";
 import { changed, sharedView } from "./sharedView.js";
+import { roundClock } from "./roundClock.js";
 import { derbyRace, type DerbyRace } from "./games/derby.js";
 
 /**
@@ -36,44 +37,50 @@ interface RoundRow {
 
 const ms = (d: Date | string | null) => (d == null ? 0 : new Date(d).getTime());
 
-const createRound = async (em: Em, opensAt: number) => {
+const createRound = async (em: Em, opensAt: number): Promise<RoundRow> => {
   const seed = newServerSeed();
   const race = derbyRace(rules(), seed);
   const starts = opensAt + rules().bettingSeconds * 1000;
-  await sqlAll(em,
+  const rows = await sqlAll<RoundRow>(em,
     `INSERT INTO bym.casino_round (game, seed, seed_hash, params, betting_opens_at, starts_at, ends_at, status)
-     VALUES ('derby', ?, ?, CAST(? AS jsonb), to_timestamp(? / 1000.0), to_timestamp(? / 1000.0), to_timestamp(? / 1000.0), 'betting') RETURNING id`,
+     VALUES ('derby', ?, ?, CAST(? AS jsonb), to_timestamp(? / 1000.0), to_timestamp(? / 1000.0), to_timestamp(? / 1000.0), 'betting') RETURNING *`,
     [seed, hashSeed(seed), JSON.stringify(race), opensAt, starts, starts + rules().raceSeconds * 1000]);
+  return rows[0];
 };
+
+/** (21 December) When the loop next has anything to do (roundClock.ts). */
+const clock = roundClock("derby");
 
 /** One step of the loop. */
 export const tickDerby = async (): Promise<void> => {
+  if (!(await clock.due())) return;
   // (anything written: the view every player polls is read afresh; sharedView.ts)
   let wrote = false;
   try {
-    await postgres.em.fork().transactional(async (em) => {
+    const left = await postgres.em.fork().transactional(async (em): Promise<{ round: RoundRow; at: number } | null> => {
     const lock = await sqlAll<{ ok: boolean }>(em, `SELECT pg_try_advisory_xact_lock(?) AS ok`, [LOCK]);
-    if (!lock[0]?.ok) return;
+    if (!lock[0]?.ok) return null;
     const now = Date.now();
     const r = (await sqlAll<RoundRow>(em, `SELECT * FROM bym.casino_round WHERE game = 'derby' ORDER BY id DESC LIMIT 1 FOR UPDATE`))[0];
     if (!r) {
       wrote = true;
-      await createRound(em, now);
-      return;
+      const made = await createRound(em, now);
+      return { round: made, at: ms(made.starts_at) };
     }
     // (18 October, SUSPECTED-BUGS.md: a last round already settled with no round after it, as a restored database or
     // a round deleted by hand can leave, stopped the races for good) a new one, as Ascent does
     if (r.status === "settled") {
       wrote = true;
-      await createRound(em, now);
-      return;
+      const made = await createRound(em, now);
+      return { round: made, at: ms(made.starts_at) };
     }
     if (r.status === "betting" && now >= ms(r.starts_at)) {
       wrote = true;
       await sqlAll(em, `UPDATE bym.casino_round SET status = 'running' WHERE id = ? RETURNING id`, [r.id]);
       r.status = "running";
     }
-    if (r.status !== "running" || now < ms(r.ends_at)) return;
+    if (r.status !== "running") return { round: r, at: ms(r.starts_at) };
+    if (now < ms(r.ends_at)) return { round: r, at: ms(r.ends_at) };
     wrote = true;
     // the race is over: the winner's bets paid, the rest lost
     const race = r.params;
@@ -93,8 +100,10 @@ export const tickDerby = async (): Promise<void> => {
     }
     await sqlAll(em, `UPDATE bym.casino_round SET status = 'settled', result = CAST(? AS jsonb) WHERE id = ? RETURNING id`,
       [JSON.stringify({ order: race.order, seed: r.seed }), r.id]);
-    await createRound(em, Math.max(now, ms(r.ends_at)) + rules().resultSeconds * 1000);
+    const next = await createRound(em, Math.max(now, ms(r.ends_at)) + rules().resultSeconds * 1000);
+    return { round: next, at: ms(next.starts_at) };
     });
+    clock.left(left?.round ?? null, left?.at);
   } finally {
     if (wrote) changed("derby");
   }

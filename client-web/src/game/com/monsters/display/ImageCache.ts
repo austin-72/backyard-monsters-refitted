@@ -157,6 +157,19 @@ export class ImageCache extends ASObject {
                 break;
             }
         }
+        // (Inferno-only, 21 December: one already on its way: neither waiting nor come, it was fetched and unpacked again,
+        // and both copies were kept, by those who had asked for each)
+        if (GLOBAL.INFERNO_ONLY && !_loc7_ && !_loc8_) {
+            for (let l of ImageCache.load) {
+                if (l.key == param1) {
+                    if (param2 != null) {
+                        l.callbacks.push([param2, param5, param6]);
+                    }
+                    _loc8_ = true;
+                    break;
+                }
+            }
+        }
         if (!_loc7_ && !_loc8_) {
             _loc10_ = new Loadable();
             if (param2 != null) {

@@ -164,13 +164,13 @@ const build = async (generatedAt: number, nextAt: number): Promise<Board> => {
   }
 
   const bets = await postgres.em.getConnection().execute<{ user_id: number; username: string; worldid: string | null; wagered: string; net: string; bets: string }[]>(
-    `SELECT b.user_id, u.username, s.worldid,
-            SUM(b.stake)::bigint AS wagered, SUM(b.payout - b.stake)::bigint AS net, COUNT(*)::bigint AS bets
-       FROM bym.casino_bet b
+    // (21 December: added up first, from casino_bet_ledger_idx alone; joined first, every bet's whole row was read, the
+    // 190 MB of them, every 5 minutes)
+    `SELECT b.user_id, u.username, s.worldid, b.wagered, b.net, b.bets
+       FROM (SELECT user_id, SUM(stake)::bigint AS wagered, SUM(payout - stake)::bigint AS net, COUNT(*)::bigint AS bets
+               FROM bym.casino_bet WHERE status = 'settled' GROUP BY user_id) b
        JOIN bym."user" u ON u.userid = b.user_id
-       LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid
-      WHERE b.status = 'settled'
-      GROUP BY b.user_id, u.username, s.worldid`
+       LEFT JOIN bym.save s ON s.basesaveid = u.save_basesaveid`
   );
   const gamblers = bets
     .filter((row) => !admins.has(Number(row.user_id)) && !hidden.has(Number(row.user_id)))

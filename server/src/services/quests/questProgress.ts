@@ -352,6 +352,26 @@ const json = (v: unknown): Record<string, unknown> => {
   return v as Record<string, unknown>;
 };
 
+/**
+ * (21 December) Every alliance's rank in its world, read once for all for 30 seconds: the view adds up every member's
+ * main yard and outposts whichever alliance is asked for (30 ms, thousands of rows), and the book is worked out again
+ * for every player at every save of theirs.
+ */
+let ranksKept: { at: number; ranks: Promise<Map<number, number>> } | null = null;
+const allianceRanks = (): Promise<Map<number, number>> => {
+  const now = Date.now();
+  if (ranksKept && now - ranksKept.at < 30_000 && now >= ranksKept.at) return ranksKept.ranks;
+  // (on a connection of its own: a failed query in the caller's transaction would end it)
+  const ranks = sql<{ id: number; r: number }>(`SELECT alliance_id AS id, value_world_rank AS r FROM bym.alliance_stats`, [], null)
+    .then((rows) => new Map(rows.map((x) => [Number(x.id), Number(x.r)])));
+  const kept = { at: now, ranks };
+  ranksKept = kept;
+  ranks.catch(() => {
+    if (ranksKept === kept) ranksKept = null;
+  });
+  return ranks;
+};
+
 /** Every value a quest can count, for one player (counters, then what is read from the yard and the database). */
 export const questValues = async (user: User, row: Row, em?: Em) => {
   const v: Record<string, number> = {};
@@ -458,8 +478,8 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
     }
     try {
       v.alliance_gain7 = (await outpostTally(user.alliance_id, 7)).gained;
-      const rank = await sql<{ r: number }>(`SELECT value_world_rank AS r FROM bym.alliance_stats WHERE alliance_id = ?`, [user.alliance_id], em);
-      v.alliance_top3 = rank[0] && Number(rank[0].r) > 0 && Number(rank[0].r) <= 3 ? 1 : 0;
+      const rank = (await allianceRanks()).get(Number(user.alliance_id)) ?? 0;
+      v.alliance_top3 = rank > 0 && rank <= 3 ? 1 : 0;
     } catch {
       // (before migrations 20261006 / 20261007)
     }
@@ -498,19 +518,24 @@ export const questValues = async (user: User, row: Row, em?: Em) => {
   let pit = pitCache.get(userid);
   if (!pit || pit.sig !== sig) {
     const pv: Record<string, number> = {};
-    const bets = await sql<{ game: string; n: string; jackpots: string }>(
-      `SELECT game, count(*) AS n, count(*) FILTER (WHERE game IN ('slots', 'fortune', 'favor') AND outcome->>'line' = 'jackpot') AS jackpots
-         FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded' GROUP BY game`,
+    // (21 December: counted from casino_bet_ledger_idx, the jackpots from theirs, casino_bet_jackpot_idx: the two in
+    // one read every bet's whole row)
+    const bets = await sql<{ game: string; n: string }>(
+      `SELECT game, count(*) AS n FROM bym.casino_bet WHERE user_id = ? AND status <> 'refunded' GROUP BY game`,
       [userid],
       em
     );
     pv.pit_rounds = 0;
-    pv.pit_jackpot = 0;
     for (const b of bets) {
       pv[`pit_${b.game}`] = Number(b.n);
       pv.pit_rounds += Number(b.n);
-      pv.pit_jackpot += Number(b.jackpots);
     }
+    const jackpots = await sql<{ n: string }>(
+      `SELECT count(*) AS n FROM bym.casino_bet WHERE (outcome->>'line') = 'jackpot' AND user_id = ? AND status <> 'refunded' AND game IN ('slots', 'fortune', 'favor')`,
+      [userid],
+      em
+    );
+    pv.pit_jackpot = Number(jackpots[0]?.n ?? 0);
     // (read outside the caller's transaction: a failed query there would end it)
     await pitValues(userid, pv, null);
     pit = { sig, v: pv };
@@ -772,6 +797,22 @@ export const dailyPick = (userid: number, v: Record<string, number>, user: User,
 };
 
 /**
+ * What the player has done, for a claim or a reroll, read before its transaction (21 December: read inside it, on
+ * connections of their own (pitValues, arcadeValues, lastWildAttack), so each claim held one connection and waited for
+ * another: 20 at once took the whole pool, and every player's request waited 30 seconds for them to give up). What was
+ * done only grows; what was collected is read under the row's lock, after.
+ */
+const valuesBefore = async (user: User, today: string) => {
+  const row = await readRow(user.userid);
+  row.daily = rollDaily(row.daily, today);
+  return {
+    v: await questValues(user, row),
+    dv: await dailyValues(user.userid, row),
+    pv: row.daily.prev ? await prevDailyValues(user.userid, row.daily.prev) : {},
+  };
+};
+
+/**
  * Inferno-only (QoL #119, 15 October): POST /quests/reroll { id }: the day's one free reroll. Today's daily quest `id`
  * (not done, not collected) is swapped for another the player can do and doesn't have today, in its place; the server
  * keeps that the day's reroll is used (daily.rerolled). Throws a quest error (shown as it is) when it can't.
@@ -779,15 +820,16 @@ export const dailyPick = (userid: number, v: Record<string, number>, user: User,
 export const questReroll = async (user: User, id: string) => {
   // (each refusal with a code the game words in the player's language: io_q2_reroll_<code>)
   const refuse = (code: string, message: string) => Object.assign(QUEST_ERROR(message), { code });
+  const today = questDay();
+  const { v, dv } = await valuesBefore(user, today);
   const em = postgres.orm.em.fork();
   return em.transactional(async (tx) => {
     await sql(`INSERT INTO bym.quest_progress (userid) VALUES (?) ON CONFLICT DO NOTHING`, [user.userid], tx as Em);
     const row = await readRow(user.userid, tx as Em, true);
-    const today = questDay();
+    // (midnight has come between the two reads: the quest asked for is yesterday's)
+    if (questDay() !== today) throw refuse("notdaily", "That isn't one of today's daily quests.");
     row.daily = rollDaily(row.daily, today);
     if (row.daily.rerolled) throw refuse("used", "You have used today's free reroll.");
-    const v = await questValues(user, row, tx as Em);
-    const dv = await dailyValues(user.userid, row, tx as Em);
     const picked = dailyPick(user.userid, v, user, row, today);
     const at = picked.findIndex((d) => d.id === id);
     if (at < 0) throw refuse("notdaily", "That isn't one of today's daily quests.");
@@ -1026,10 +1068,14 @@ export const questClaim = async (user: User, ids: string[] | "all") => {
 };
 
 const questClaimInner = async (user: User, ids: string[] | "all") => {
+  const today = questDay();
+  const known = await valuesBefore(user, today);
   const em = postgres.orm.em.fork();
   return em.transactional(async (tx) => {
     await sql(`INSERT INTO bym.quest_progress (userid) VALUES (?) ON CONFLICT DO NOTHING`, [user.userid], tx as Em);
     const row = await readRow(user.userid, tx as Em, true);
+    // (midnight has come between the two reads: the day's counts just read are the wrong day's)
+    if (questDay() !== today) throw QUEST_ERROR("Nothing to collect.");
     const wanted = ids === "all" ? null : new Set(ids);
     const got: string[] = [];
     const sum = { r1: 0, r2: 0, r3: 0, r4: 0, shiny: 0 };
@@ -1040,15 +1086,8 @@ const questClaimInner = async (user: User, ids: string[] | "all") => {
       sum.r4 += r.r4;
       sum.shiny += r.shiny;
     };
-    const today = questDay();
     row.daily = rollDaily(row.daily, today);
     row.daily.claimed = row.daily.claimed ?? [];
-    // (what was done doesn't change while collecting: read it once)
-    const known = {
-      v: await questValues(user, row, tx as Em),
-      dv: await dailyValues(user.userid, row, tx as Em),
-      pv: row.daily.prev ? await prevDailyValues(user.userid, row.daily.prev, tx as Em) : {},
-    };
     for (let pass = 0; pass < 20; pass++) {
       const c = await computeAll(user, row, tx as Em, known);
       let more = false;

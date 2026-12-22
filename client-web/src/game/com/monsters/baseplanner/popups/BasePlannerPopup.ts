@@ -847,6 +847,9 @@ export class BasePlannerPopup extends Sprite {
             this._ioKeyStage.removeEventListener(KeyboardEvent.KEY_DOWN, as3.bind(this, this.ioOnKey));
             this._ioKeyStage = null;
         }
+        // (21 December: the history's frame listener was never taken off: every planner opened, with all its buildings,
+        // stayed in memory and was called each frame until the page was reloaded)
+        this.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.ioHistoryTick));
         // (QoL #683: nor Apply's confirmation)
         if (this._ioApplyAsk) {
             let ask: MESSAGE = this._ioApplyAsk;

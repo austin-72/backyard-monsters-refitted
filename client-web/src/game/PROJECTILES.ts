@@ -94,6 +94,11 @@ export class PROJECTILES extends ASObject {
         let _loc1_: PROJECTILE = null;
         if (PROJECTILES._pool.length) {
             _loc1_ = as3.cast(PROJECTILES._pool.pop(), PROJECTILE);
+            if (GLOBAL.INFERNO_ONLY) {
+                // (21 December: one used before flew off the way it last flew, for up to 4 steps, till its heading was next
+                // worked out: as a new one's, at once)
+                _loc1_._frameNumber = 4;
+            }
         } else {
             _loc1_ = new PROJECTILE();
         }

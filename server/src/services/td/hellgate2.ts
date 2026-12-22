@@ -6,7 +6,7 @@ import { postgres, redis } from "../../server.js";
 import { logger } from "../../utils/logger.js";
 import { hellgateWavesIn, noteHellgateRun } from "../anticheat/requestChecks.js";
 import { recordScore } from "../arcade/scores.js";
-import { HellgateError, finishedBefore, keepFinished, tdBaseId } from "./hellgate.js";
+import { HellgateError, finishedBefore, isRun, keepFinished, tdBaseId } from "./hellgate.js";
 
 /**
  * Inferno-only (10 October, the user's: "Build out Hellgate Defense 2 ... twice as much to it"): the sequel, a
@@ -516,7 +516,8 @@ export const embersOf = (waves: number, difficulty: string, victory: boolean, ne
 export const finishRun2 = async (user: User, wave: unknown, kills: unknown, won: unknown = 0, runId: unknown = 0) => {
   const baseid = tdBaseId(user.userid);
   const em = postgres.em.fork();
-  const run = await em.findOne(Save, { baseid, type: "td", userid: user.userid });
+  const open = await em.findOne(Save, { baseid, type: "td", userid: user.userid });
+  const run = open && isRun(open, runId) ? open : null;
   const meta = await runMeta(user.userid);
   if (!run || !meta) {
     if (run) await em.nativeDelete(Save, { baseid, type: "td" });

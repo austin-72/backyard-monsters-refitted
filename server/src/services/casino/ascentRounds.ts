@@ -9,11 +9,12 @@ import { casinoErr } from "./access.js";
 import { hashSeed, newServerSeed, roundPayout } from "./rng.js";
 import { refundOpenBets, sqlAll, type Em } from "./wallet.js";
 import { changed, sharedView } from "./sharedView.js";
+import { roundClock } from "./roundClock.js";
 import { ascentCrash, ascentFlightMs, ascentMultiplier } from "./games/ascent.js";
 
 /**
  * Balthazar's Ascent: one round at a time for every player. Rounds are rows of casino_round (game
- * 'ascent'); a loop on the server (every 200 ms, one server at a time: a transaction-level advisory lock)
+ * 'ascent'); a loop on the server (every 200 ms while there is something to do, one server at a time: a transaction-level advisory lock)
  * moves the latest round on: betting -> running (Balthazar flies) -> settled (shot down), pays automatic
  * cash-outs as the multiplier passes them, settles what is left at the crash, and opens the next round.
  * The crash point is drawn from the round's seed when the round is made; only the seed's hash is shown
@@ -71,42 +72,49 @@ const payBet = async (em: Em, r: RoundRow, bet: BetRow, mult: number, how: strin
   return payout;
 };
 
+/** (21 December) When the loop next has anything to do (roundClock.ts). */
+const clock = roundClock("ascent");
+/** What a step left: the latest round, and when it next needs one (0: at the next tick). */
+type Left = { round: RoundRow; at: number } | null;
+
 /** One step of the loop: the latest round moved on as far as the clock says. */
 export const tickAscent = async (): Promise<void> => {
+  if (!(await clock.due())) return;
   // (anything written: the view every player polls is read afresh; sharedView.ts)
   let wrote = false;
   try {
-    await tickAscentIn((w) => (wrote = wrote || w));
+    const left = await tickAscentIn((w) => (wrote = wrote || w));
+    clock.left(left?.round ?? null, left?.at);
   } finally {
     if (wrote) changed("ascent");
   }
 };
 
-const tickAscentIn = async (note: (wrote: boolean) => void): Promise<void> => {
-  await postgres.em.fork().transactional(async (em) => {
+const tickAscentIn = async (note: (wrote: boolean) => void): Promise<Left> =>
+  postgres.em.fork().transactional(async (em): Promise<Left> => {
     const lock = await sqlAll<{ ok: boolean }>(em, `SELECT pg_try_advisory_xact_lock(?) AS ok`, [LOCK]);
-    if (!lock[0]?.ok) return;
+    if (!lock[0]?.ok) return null;
     const now = Date.now();
     const rows = await sqlAll<RoundRow>(em, `SELECT * FROM bym.casino_round WHERE game = 'ascent' ORDER BY id DESC LIMIT 1 FOR UPDATE`);
     let r = rows[0];
     if (!r) {
       note(true);
-      await createRound(em, now);
-      return;
+      const made = await createRound(em, now);
+      return { round: made, at: ms(made.starts_at) };
     }
     // (a last round already settled with no round after it, as a database restored from a dump or a round
     // deleted by hand can leave: a new one, or the loop would wait on it for ever)
     if (r.status === "settled") {
       note(true);
-      await createRound(em, Math.max(now, ms(r.ends_at) + rules().resultSeconds * 1000));
-      return;
+      const made = await createRound(em, Math.max(now, ms(r.ends_at) + rules().resultSeconds * 1000));
+      return { round: made, at: ms(made.starts_at) };
     }
     if (r.status === "betting" && now >= ms(r.starts_at)) {
       note(true);
       await sqlAll(em, `UPDATE bym.casino_round SET status = 'running' WHERE id = ? RETURNING id`, [r.id]);
       r = { ...r, status: "running" };
     }
-    if (r.status !== "running") return;
+    if (r.status !== "running") return { round: r, at: ms(r.starts_at) };
     const crash = Number(r.params.crash);
     const ended = now >= ms(r.ends_at);
     const reached = ended ? crash : Math.min(crash, ascentMultiplier(rules(), now - ms(r.starts_at)));
@@ -116,7 +124,11 @@ const tickAscentIn = async (note: (wrote: boolean) => void): Promise<void> => {
       [r.id, reached]);
     if (autos.length) note(true);
     for (const b of autos) await payBet(em, r, b, Number(b.outcome.auto), "auto");
-    if (!ended) return;
+    if (!ended) {
+      // (no bet can be placed in flight: with no automatic cash-out left to pay, nothing more until the crash)
+      const left = await sqlAll(em, `SELECT id FROM bym.casino_bet WHERE round_id = ? AND status = 'open' AND (outcome->>'auto') IS NOT NULL LIMIT 1`, [r.id]);
+      return { round: r, at: left.length ? 0 : ms(r.ends_at) };
+    }
     note(true);
     // shot down: the rest lose
     await sqlAll(em,
@@ -124,9 +136,9 @@ const tickAscentIn = async (note: (wrote: boolean) => void): Promise<void> => {
       [r.id]);
     await sqlAll(em, `UPDATE bym.casino_round SET status = 'settled', result = CAST(? AS jsonb) WHERE id = ? RETURNING id`,
       [JSON.stringify({ crash, seed: r.seed }), r.id]);
-    await createRound(em, Math.max(now, ms(r.ends_at)) + rules().resultSeconds * 1000);
+    const next = await createRound(em, Math.max(now, ms(r.ends_at)) + rules().resultSeconds * 1000);
+    return { round: next, at: ms(next.starts_at) };
   });
-};
 
 let timer: ReturnType<typeof setInterval> | null = null;
 let busy = false;

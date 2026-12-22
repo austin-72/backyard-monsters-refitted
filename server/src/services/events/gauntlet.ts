@@ -308,7 +308,7 @@ export const readState = async (userid: number, month = monthKey(), test = false
 const withState = <T>(userid: number, fn: (state: GauntletState, em: Em) => Promise<T>, test = false): Promise<T> =>
   postgres.em.fork().transactional(async (em) => {
     const month = monthKey();
-    const rows = await sqlAll<{ gauntlet: unknown }>(em, `SELECT gauntlet FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+    const rows = await sqlAll<{ gauntlet: unknown }>(em, `SELECT gauntlet FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
     if (!rows.length) throw new Error(`No player #${userid}.`);
     const root = parseState(rows[0].gauntlet);
     // Admin test mode's ladder lives inside the real one's record (which it leaves as it is).
@@ -715,7 +715,7 @@ export const resetGauntlet = async (user: User) =>
 export const clearTestGauntlet = async (userid: number) =>
   postgres.em.fork().transactional(async (em) => {
     const ids = yardIds(userid, true);
-    await sqlAll(em, `SELECT userid FROM bym."user" WHERE userid = ? FOR UPDATE`, [userid]);
+    await sqlAll(em, `SELECT userid FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`, [userid]);
     await sqlAll(em, `DELETE FROM bym.save WHERE type = ? AND baseid IN (${ids.map(() => "?").join(", ")}) RETURNING basesaveid`, [BaseType.TRIBE, ...ids]);
     await sqlAll(em, `UPDATE bym."user" SET gauntlet = gauntlet - 'test' WHERE userid = ? AND gauntlet IS NOT NULL RETURNING userid`, [userid]);
   });

@@ -495,7 +495,7 @@ export class DevilsDealGame extends Sprite {
         }
         this._pending = true;
         this.drawCoffins();
-        CASINO.dealOpen(g.session_id | 0, c, (r: any): void => {
+        CASINO.dealOpen(g.session_id | 0, c, g.opened.length + "." + g.offers.length, (r: any): void => {
             this._pending = false;
             if (!this.parent) {
                 return;
@@ -579,7 +579,7 @@ export class DevilsDealGame extends Sprite {
         if (choice == "swap") {
             this._keptBefore = this.kept();
         }
-        CASINO.dealDecide(this._game.session_id | 0, choice, (r: any): void => {
+        CASINO.dealDecide(this._game.session_id | 0, choice, this._game.opened.length + "." + this._game.offers.length, (r: any): void => {
             this._pending = false;
             if (!this.parent) {
                 return;

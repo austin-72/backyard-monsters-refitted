@@ -87,6 +87,12 @@ export class BHEAVYTRAP extends BTRAP {
                 }
             }
         }
+        if (_loc8_ == 0 && GLOBAL.INFERNO_ONLY) {
+            // (21 December: what stepped on it died before it went off (another trap's blast, a tower): it hit nothing, so it
+            // isn't spent. In its owner's own yard it was taken away for good (RecycleC below), not left to be re-armed)
+            this._hasTargets = false;
+            return;
+        }
         if (_loc8_ > 0) {
             this._fired = true;
             if (_loc9_ == _loc8_) {

@@ -34,9 +34,12 @@ const balance = async (user: User): Promise<number> => {
 const liveRounds = async () => {
   // (each game's latest round from its index: the rounds table only grows, a round every few seconds, and the
   // whole of it was gone through for this; 9 October)
+  // (21 December: it still was. With "game = ... ORDER BY id" the database took the table's own key backwards until it
+  // met a round of the game: for Devil's Dice, played now and then, back past every Ascent flight since. Asked by game,
+  // then id, only the index of the two gives that order.)
   const rows = (await postgres.em.getConnection().execute(
     `SELECT r.game, r.status, r.betting_opens_at, r.starts_at FROM (VALUES ('ascent'), ('derby'), ('dice')) g(game)
-       CROSS JOIN LATERAL (SELECT game, status, betting_opens_at, starts_at FROM bym.casino_round WHERE game = g.game ORDER BY id DESC LIMIT 1) r`, [], "all")) as
+       CROSS JOIN LATERAL (SELECT game, status, betting_opens_at, starts_at FROM bym.casino_round WHERE game >= g.game AND game <= g.game ORDER BY game, id DESC LIMIT 1) r`, [], "all")) as
     { game: string; status: string; betting_opens_at: Date; starts_at: Date }[];
   const now = Date.now();
   const live: Record<string, { phase: string; starts_at: number }> = {};
@@ -329,8 +332,8 @@ export const blackjackStart: KoaController = async (ctx) => {
 /** casino/blackjack/act: hit, stand, double or split. (A hand once dealt can be finished even if the Pit is not open.) */
 export const blackjackAct: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { session_id, action } = parseInput(BlackjackActSchema, ctx.request.body);
-  const r = await actBlackjack(user, session_id, action);
+  const { session_id, action, seen } = parseInput(BlackjackActSchema, ctx.request.body);
+  const r = await actBlackjack(user, session_id, action, seen);
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...r.view, payout: r.payout, credits: visibleCredits(user, r.credits) };
 };
@@ -349,8 +352,8 @@ export const hiloStart: KoaController = async (ctx) => {
 /** casino/hilo/guess: higher, lower or skip; the next card. */
 export const hiloGuess: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { session_id, guess } = parseInput(HiLoGuessSchema, ctx.request.body);
-  const r = await guessHiLo(user, session_id, guess);
+  const { session_id, guess, seen } = parseInput(HiLoGuessSchema, ctx.request.body);
+  const r = await guessHiLo(user, session_id, guess, seen);
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...r.view, right: r.right, payout: r.payout, credits: visibleCredits(user, r.credits) };
 };
@@ -378,8 +381,8 @@ export const dealStart: KoaController = async (ctx) => {
 /** casino/deal/open: a coffin opened (its prize shown); the round's last brings the Devil's offer. */
 export const dealOpen: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { session_id, coffin } = parseInput(DealOpenSchema, ctx.request.body);
-  const r = await openDealCoffin(user, session_id, coffin);
+  const { session_id, coffin, seen } = parseInput(DealOpenSchema, ctx.request.body);
+  const r = await openDealCoffin(user, session_id, coffin, seen);
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...r.view, coffin, credits: visibleCredits(user, r.credits) };
 };
@@ -387,8 +390,8 @@ export const dealOpen: KoaController = async (ctx) => {
 /** casino/deal/decide: deal, no deal; keep or swap. */
 export const dealDecide: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
-  const { session_id, choice } = parseInput(DealDecideSchema, ctx.request.body);
-  const r = await decideDeal(user, session_id, choice);
+  const { session_id, choice, seen } = parseInput(DealDecideSchema, ctx.request.body);
+  const r = await decideDeal(user, session_id, choice, seen);
   ctx.status = Status.OK;
   ctx.body = { error: 0, ...r.view, payout: r.payout, credits: visibleCredits(user, r.credits) };
 };

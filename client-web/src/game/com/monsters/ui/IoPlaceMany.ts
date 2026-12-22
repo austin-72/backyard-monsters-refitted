@@ -120,7 +120,7 @@ export class IoPlaceMany extends ASObject {
             GLOBAL.Message(String(can.errorMessage));
             return;
         }
-        if (m.instant && BASE._credits.Get() < (m.cost | 0)) {
+        if (m.instant && BASE.ioShinyLeft() < (m.cost | 0)) {
             IoPlaceMany.stop();
             POPUPS.DisplayGetShiny();
             return;

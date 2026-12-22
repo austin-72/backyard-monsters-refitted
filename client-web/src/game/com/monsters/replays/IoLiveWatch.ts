@@ -35,6 +35,9 @@ export class IoLiveWatch extends ASObject {
 
     private static _waitingSpectator: boolean = false;
 
+    /** (21 December) The base id of the yard on screen whose saves are held for an attack on it, or null. */
+    private static _held: string = null;
+
     public $ctor(): void {
         super.$ctor();
     }
@@ -107,6 +110,7 @@ export class IoLiveWatch extends ASObject {
             }
             if (!IoLiveWatch.busy()) {
                 IoLiveWatch.seen(as3.as(r.attacks, Array) || []);
+                IoLiveWatch.release(as3.as(r.attacks, Array) || []);
             }
         }, (e: IOErrorEvent): void => {
             IoLiveWatch._busy = false;
@@ -132,6 +136,38 @@ export class IoLiveWatch extends ASObject {
             }
             IoLiveWatch._told[id] = true;
             IoLiveWatch.tell(a);
+        }
+    }
+
+    /**
+     * (21 December) The yard the player is in, its saves held for an attack that couldn't be watched (no recording of it,
+     * no answer when it was asked for), and the attack over: loaded again as the attack left it. It stayed on screen
+     * with its saves held for good: everything done in it from then on was lost.
+     */
+    private static release(attacks: any[]): void {
+        let held: any = { "baseid": IoLiveWatch._held };
+        if (!IoLiveWatch._held || IoLiveWatch._waiting != null || IoReplayPlayer.liveKey) {
+            return;
+        }
+        if (!BASE._blockSave || !IoLiveWatch.inYard(held)) {
+            // (loaded since: a load lets the saves go)
+            IoLiveWatch._held = null;
+            return;
+        }
+        for (let a of as3.values(attacks)) {
+            if (a && String(a.baseid) == IoLiveWatch._held) {
+                return;
+            }
+        }
+        if (GLOBAL.isMapOpen() || PLEASEWAIT._mc) {
+            return;
+        }
+        IoLiveWatch._held = null;
+        LOGGER.Log("log", "The attack on this yard is over: loaded again");
+        if (BASE.isMainYard) {
+            BASE.LoadBase(null, 0, GLOBAL._homeBaseID, GLOBAL.e_BASE_MODE.BUILD, false, EnumYardType.MAIN_YARD);
+        } else {
+            BASE.LoadBase(null, 0, BASE._loadedBaseID, GLOBAL.e_BASE_MODE.BUILD, false, BASE._loadedYardType);
         }
     }
 
@@ -166,6 +202,7 @@ export class IoLiveWatch extends ASObject {
         if (!spectator && IoLiveWatch.inYard(a)) {
             // (its saves would be refused: the yard is the attacker's until the attack is over)
             BASE._blockSave = true;
+            IoLiveWatch._held = String(a.baseid);
         }
         if (!a.key) {
             GLOBAL.Message(KEYS.Get("io_live_norecord", { "v1": IoLiveWatch.esc(a.attacker) }));

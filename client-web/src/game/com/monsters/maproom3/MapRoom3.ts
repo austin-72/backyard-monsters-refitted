@@ -55,7 +55,11 @@ export class MapRoom3 extends ASObject implements IMapRoom {
      */
     public static ioBookmarksLoaded: boolean = false;
 
+    /** Inferno-only (21 December): the bookmarks changed (saved) since the header was asked for: its own are older. */
+    public static ioBookmarksTouched: boolean = false;
+
     private ioAskHeader(): void {
+        MapRoom3.ioBookmarksTouched = false;
         let req: URLRequest = new URLRequest(this.ioHeaderUrl);
         req.method = URLRequestMethod.POST;
         req.data = new URLVariables();
@@ -125,6 +129,12 @@ export class MapRoom3 extends ASObject implements IMapRoom {
             return true;
         }
         let fresh: any = serverData.io_bookmarks || {};
+        // (21 December: a bookmark added on the kept copy's map before the header came was put back out by the header's
+        // older list, and lost for good at the next change)
+        if (MapRoom3.ioBookmarksTouched) {
+            fresh = this.m_CurrentBookmarkData || {};
+            serverData.io_bookmarks = fresh;
+        }
         let changed: boolean = JSON.stringify(fresh) != JSON.stringify(this.m_CurrentBookmarkData || {});
         MapRoom3.ioSetWorld(String(serverData.world || ""));
         MapRoom3.ioRules = serverData.io_rules || null;
@@ -329,9 +339,10 @@ export class MapRoom3 extends ASObject implements IMapRoom {
                 }
                 let cell: MapRoom3Cell = this.m_MapRoom3Data.GetMapRoom3Cell(at.x | 0, at.y | 0);
                 if (cell && cell.isDataLoaded) {
-                    if (cell.isOwnedByPlayer) {
-                        cell.LoadForBuild();
-                    }
+                    // (21 December: "Enter it" after a take only opened the map: the map opens on its kept copy, which still
+                    // has the place as the tribe's, and it was left at that. LoadForBuild asks the server first, and says so
+                    // if it isn't the player's)
+                    cell.LoadForBuild();
                     return;
                 }
                 if (Date.now() < until) {

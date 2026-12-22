@@ -2,7 +2,7 @@ import * as as3 from "as3";
 import { ASObject, int } from "as3";
 import { MovieClip } from "flash/display";
 import { MouseEvent, ProgressEvent } from "flash/events";
-import { BASE, GLOBAL, HOUSING, KEYS, LOGGER, LOGIN, MAPROOM, MapRoom3, MapRoomManager, PLEASEWAIT, POPUPS, SOUNDS, TRIBES, TUTORIAL, URLLoaderApi, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, popup_truce, popup_truce_accept, popup_truce_sent } from "@game";
+import { BASE, GLOBAL, HOUSING, KEYS, LOGGER, LOGIN, MapRoom3, MapRoomManager, PLEASEWAIT, POPUPS, SOUNDS, TRIBES, TUTORIAL, URLLoaderApi, WMBASE, com_monsters_mailbox_Message as Message, com_monsters_maproom_inferno_MapRoom as MapRoom, popup_truce, popup_truce_accept, popup_truce_sent } from "@game";
 
 export class MAPROOM_INFERNO extends ASObject {
     public static _mc: MapRoom = null;
@@ -354,7 +354,8 @@ export class MAPROOM_INFERNO extends ASObject {
 
     private static setLastSort(param1: int): void {
         MAPROOM_INFERNO._lastSort = param1;
-        GLOBAL.StatSet("mrls", MAPROOM._lastSort);
+        // (21 December: this map's: the old one's was saved, so the list's order was forgotten each time the map closed)
+        GLOBAL.StatSet("mrls", MAPROOM_INFERNO._lastSort);
     }
 
     private static setLastView(param1: int): void {
@@ -364,6 +365,6 @@ export class MAPROOM_INFERNO extends ASObject {
 
     private static setLastSortReversed(param1: int): void {
         MAPROOM_INFERNO._lastSortReversed = param1;
-        GLOBAL.StatSet("mrlsr", MAPROOM._lastSortReversed);
+        GLOBAL.StatSet("mrlsr", MAPROOM_INFERNO._lastSortReversed);
     }
 }

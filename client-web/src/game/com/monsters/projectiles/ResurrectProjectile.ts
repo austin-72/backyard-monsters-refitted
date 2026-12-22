@@ -38,12 +38,18 @@ export class ResurrectProjectile extends Projectilev2 {
 
     protected override render(): void {
         let _loc1_: BitmapData = as3.cast(this.m_rasterData.data, BitmapData);
-        let _loc2_: BitmapData = this.getBitmapData();
-        _loc1_.applyFilter(_loc2_, _loc2_.rect, new Point(), this.m_filter);
+        // (Inferno-only, 21 December: its picture's source as it is, not a copy of it, and glowing and sparking only on the step
+        // that is drawn (twice the chance of a spark, for the usual two steps a frame): each one flying made a new
+        // picture, a glow and a search of the whole yard, step after step)
+        let ioDrawn: boolean = !GLOBAL.INFERNO_ONLY || GLOBAL._render;
+        let _loc2_: BitmapData = GLOBAL.INFERNO_ONLY ? this.ioSource() : this.getBitmapData();
+        if (ioDrawn) {
+            _loc1_.applyFilter(_loc2_, _loc2_.rect, new Point(), this.m_filter);
+        }
         this.m_orbitAngle += ResurrectProjectile.k_ORBIT_SPEED;
         let _loc3_: number = this.m_x + Math.cos(this.m_orbitAngle) * ResurrectProjectile.k_ORBIT_RADIUS;
         let _loc4_: number = this.m_y + Math.sin(this.m_orbitAngle) * ResurrectProjectile.k_ORBIT_RADIUS;
-        if (Math.random() > 0.75) {
+        if (ioDrawn && Math.random() > (GLOBAL.INFERNO_ONLY ? 0.5 : 0.75)) {
             this.randerElectricityAroundProjectile(new Point(_loc3_, _loc4_), _loc2_);
         }
         let _loc5_: Point = MAP.instance.offset;
@@ -70,6 +76,11 @@ export class ResurrectProjectile extends Projectilev2 {
             _loc3_ = new Point(param1.x + Math.random() * param2.width, param1.y + Math.random() * param2.height);
         }
         EFFECTS.Lightning((param1.x + Math.random() * param2.width) | 0, (param1.y + Math.random() * param2.height) | 0, _loc3_.x | 0, _loc3_.y | 0, null, 65280);
+    }
+
+    private ioSource(): BitmapData {
+        let sprite: BitmapData = as3.cast(SPRITES.GetSpriteDescriptor(ResurrectProjectile.k_resurecctProjectile), SpriteData).sprite;
+        return sprite ? sprite : ProjectileUtils.getFireballBitmapData();
     }
 
     private getBitmapData(): BitmapData {

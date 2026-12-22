@@ -233,7 +233,7 @@ export const buyBackStreak = async (user: User, expected: number) => {
     const conn = em.getConnection();
     const tx = em.getTransactionContext();
     const rows = (await conn.execute(
-      `SELECT login_streak, login_last_claim, login_savers FROM bym."user" WHERE userid = ? FOR UPDATE`,
+      `SELECT login_streak, login_last_claim, login_savers FROM bym."user" WHERE userid = ? FOR NO KEY UPDATE`,
       [user.userid], "all", tx
     )) as StreakColumns[];
     if (!rows.length) throw new StreakError("Your account could not be found.");

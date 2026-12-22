@@ -135,6 +135,20 @@ export class SiegeWeapons extends ASObject {
         SiegeWeapons.activeWeaponID = null;
     }
 
+    /** Inferno-only (21 December): the yard is going (ResourceBombs.Clear): a weapon still at work goes too, with no blast. */
+    public static ioLetGo(): void {
+        let weapon: SiegeWeapon = SiegeWeapons.activeWeapon;
+        if (SiegeWeapons.activeWeaponTimer) {
+            SiegeWeapons.activeWeaponTimer.removeEventListener(TimerEvent.TIMER_COMPLETE, SiegeWeapons.onDurationTimerComplete);
+            SiegeWeapons.activeWeaponTimer.stop();
+            SiegeWeapons.activeWeaponTimer = null;
+        }
+        SiegeWeapons.activeWeaponID = null;
+        if (weapon instanceof Decoy) {
+            as3.cast(weapon, Decoy).ioLetGo();
+        }
+    }
+
     public static importWeapons(param1: any): void {
         let _loc2_: string = null;
         let _loc3_: SiegeWeapon = null;

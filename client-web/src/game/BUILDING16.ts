@@ -3,7 +3,7 @@ import { Vector, int } from "as3";
 import { MovieClip } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { Point } from "flash/geom";
-import { BASE, BUILDING13, CREATURES, GLOBAL, HATCHERYCC, HOUSING, HatcheryBase, InstanceManager, IoQuests, KEYS, POPUPS, ResourcePackages, STORE, SecNum, popup_building } from "@game";
+import { BASE, BUILDING13, CREATURES, GLOBAL, HATCHERY, HATCHERYCC, HOUSING, HatcheryBase, InstanceManager, IoQuests, KEYS, POPUPS, ResourcePackages, STORE, SecNum, popup_building } from "@game";
 
 export class BUILDING16 extends HatcheryBase {
     public $ctor(): void {
@@ -33,9 +33,9 @@ export class BUILDING16 extends HatcheryBase {
             _loc3_ = 0;
             while (_loc3_ < _loc5_) {
                 if (BASE.isInfernoCreep(as3.str(this._monsterQueue[_loc3_][0]))) {
-                    as3.vget(_loc2_, 1).Add(CREATURES.GetProperty(as3.str(this._monsterQueue[_loc3_][0]), "cResource") * this._monsterQueue[_loc3_][1]);
+                    as3.vget(_loc2_, 1).Add(HATCHERY.ioRefundOf(this._monsterQueue[_loc3_][0]) * this._monsterQueue[_loc3_][1]);
                 } else {
-                    as3.vget(_loc2_, 0).Add(CREATURES.GetProperty(as3.str(this._monsterQueue[_loc3_][0]), "cResource") * this._monsterQueue[_loc3_][1]);
+                    as3.vget(_loc2_, 0).Add(HATCHERY.ioRefundOf(this._monsterQueue[_loc3_][0]) * this._monsterQueue[_loc3_][1]);
                 }
                 _loc3_++;
             }
@@ -44,7 +44,8 @@ export class BUILDING16 extends HatcheryBase {
         let _loc4_: int = 0;
         _loc3_ = 0;
         while (_loc3_ < _loc2_.length) {
-            BASE.Fund(4, Math.ceil(as3.vget(_loc2_, _loc3_).Get() * 0.75), false, this, Boolean(_loc3_));
+            // (Inferno-only, 21 December: over the storage cap, as a wrecked Incubator's; with the magma full it was lost)
+            BASE.Fund(4, Math.ceil(as3.vget(_loc2_, _loc3_).Get() * 0.75), GLOBAL.INFERNO_ONLY, GLOBAL.INFERNO_ONLY ? null : this, Boolean(_loc3_));
             _loc4_ = 0;
             if (as3.vget(_loc2_, _loc3_).Get() > 20000) {
                 _loc4_ = 12;
@@ -177,6 +178,18 @@ export class BUILDING16 extends HatcheryBase {
             GLOBAL.Message(KEYS.Get("building_hcc_cantfunction"));
             return;
         }
+        // (Inferno-only, 21 December: with every Incubator damaged or still being built there is none to hatch in: said, where
+        // the first monster of the queue was taken off it and an error thrown)
+        if (GLOBAL.INFERNO_ONLY) {
+            let ioReady: boolean = false;
+            for (let b of (InstanceManager.getInstancesByClass(BUILDING13) ?? [])) {
+                ioReady = ioReady || b._canFunction;
+            }
+            if (!ioReady) {
+                GLOBAL.Message(KEYS.Get("building_hcc_cantfunction"));
+                return;
+            }
+        }
         if (BASE._credits.Get() >= this._finishCost.Get()) {
             if (!GLOBAL.ioConfirmShiny(this._finishCost.Get() | 0, KEYS.Get("io_t3k_for_hatch_all_now"), as3.bind(this, this.FinishNow))) {
                 return;
@@ -238,7 +251,9 @@ export class BUILDING16 extends HatcheryBase {
         for (building of (hatcheryInstances ?? [])) {
             i = 0;
             while (i < building._monsterQueue.length) {
-                BASE.Fund(4, building._monsterQueue[i][1] * CREATURES.GetProperty(as3.str(building._monsterQueue[i][0]), "cResource"));
+                // (Inferno-only, 21 December: over the storage cap, as every refund: a player whose magma was full when the
+                // Station was finished lost what the incubators' queues had cost)
+                BASE.Fund(4, building._monsterQueue[i][1] * HATCHERY.ioRefundOf(building._monsterQueue[i][0]), GLOBAL.INFERNO_ONLY);
                 i++;
             }
             building._monsterQueue = [];

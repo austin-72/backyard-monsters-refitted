@@ -148,6 +148,10 @@ export class PopupMonstersA extends PopupMonstersA_CLIP {
             _loc5_ = 0;
             _loc6_ = 0;
             for (_loc7_ in this._cell._monsters) {
+                // (21 December: a kind hatched on the map since the monsters were chosen: none of it chosen)
+                if (param2 && !this._transfer[_loc7_]) {
+                    this._transfer[_loc7_] = new SecNum(0);
+                }
                 _loc8_ = new MonsterTransferBar();
                 (_loc9_ = new PopupInfoMonster()).Setup(0, 0, _loc7_, 0);
                 _loc8_.addChild(_loc9_);

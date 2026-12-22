@@ -4,7 +4,7 @@ import { Bitmap, BitmapData, Graphics, MovieClip, Shape, Sprite } from "flash/di
 import { Event, MouseEvent } from "flash/events";
 import { ColorTransform, Point } from "flash/geom";
 import { GlowFilter } from "flash/filters";
-import { BASE, BRESOURCE, BUILDING13, CREATURELOCKER, CREATURES, Circ, GLOBAL, HATCHERYCC, HATCHERYCCPOPUP_CLIP, HOUSING, HatcheryCCMonsterIcon_CLIP, ImageCache, InstanceManager, IoLockIcon, IoPhoneText, IoPinchZoom, IoQuests, KEYS, POPUPS, POPUPSETTINGS, ResourcePackages, SOUNDS, STORE, ScrollSet, SubscriptionHandler, TweenLite, frame } from "@game";
+import { BASE, BRESOURCE, BUILDING13, CREATURELOCKER, CREATURES, Circ, GLOBAL, HATCHERY, HATCHERYCC, HATCHERYCCPOPUP_CLIP, HOUSING, HatcheryCCMonsterIcon_CLIP, ImageCache, InstanceManager, IoLockIcon, IoPhoneText, IoPinchZoom, IoQuests, KEYS, POPUPS, POPUPSETTINGS, ResourcePackages, SOUNDS, STORE, ScrollSet, SubscriptionHandler, TweenLite, frame } from "@game";
 
 export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
     static {
@@ -443,7 +443,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
         } else {
             return false;
         }
-        BASE.Charge(4, cost, false, inferno);
+        HATCHERY.ioQueued(param1, BASE.Charge(4, cost, false, inferno));
         IoQuests.event("ics_queue");
         return true;
     }
@@ -486,7 +486,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
 
     private Charge(param1: string): void {
         let _loc2_: boolean = BASE.isInfernoCreep(param1);
-        BASE.Charge(4, CREATURES.GetProperty(param1, "cResource"), false, _loc2_);
+        HATCHERY.ioQueued(param1, BASE.Charge(4, CREATURES.GetProperty(param1, "cResource"), false, _loc2_));
         // Inferno-only quest book: a monster queued in the Incubator Control Center
         if (GLOBAL.INFERNO_ONLY) {
             IoQuests.event("ics_queue");
@@ -524,7 +524,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
             return;
         }
         if (_loc2_.length >= this._monsterIndex) {
-            BASE.Fund(4, CREATURES.GetProperty(as3.str(_loc2_[this._monsterIndex - 1][0]), "cResource"), GLOBAL.INFERNO_ONLY, null, BASE.isInfernoCreep(as3.str(_loc2_[this._monsterIndex - 1][0])));
+            BASE.Fund(4, HATCHERY.ioRefundOf(_loc2_[this._monsterIndex - 1][0]), GLOBAL.INFERNO_ONLY, null, BASE.isInfernoCreep(as3.str(_loc2_[this._monsterIndex - 1][0])));
             --_loc2_[this._monsterIndex - 1][1];
             if (_loc2_[this._monsterIndex - 1][1] <= 0) {
                 _loc2_.splice(this._monsterIndex - 1, 1);
@@ -553,7 +553,7 @@ export class HATCHERYCCPOPUP extends HATCHERYCCPOPUP_CLIP {
             let _loc3_: any = InstanceManager.getInstancesByClass(BUILDING13);
             for (_loc4_ of as3.values(_loc3_)) {
                 if (_loc4_._inProduction != "" && _loc2_ == n) {
-                    BASE.Fund(4, CREATURES.GetProperty(as3.str(_loc4_._inProduction), "cResource"), GLOBAL.INFERNO_ONLY, null, BASE.isInfernoCreep(as3.str(_loc4_._inProduction)));
+                    BASE.Fund(4, HATCHERY.ioRefundOf(_loc4_._inProduction), GLOBAL.INFERNO_ONLY, null, BASE.isInfernoCreep(as3.str(_loc4_._inProduction)));
                     _loc4_._inProduction = "";
                     _loc4_.ResetProduction();
                 }

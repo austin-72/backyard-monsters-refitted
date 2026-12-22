@@ -170,8 +170,13 @@ export class User {
   @Property({ type: "string", nullable: true, length: 16 })
   admin_role?: string | null;
 
-  /** Inferno-only: the player's own saved outpost kits, 3 slots (services/maproom/v2/playerKits.ts). */
-  @Property({ type: "json", nullable: true })
+  /**
+   * Inferno-only: the player's own saved outpost kits, 3 slots (services/maproom/v2/playerKits.ts).
+   * (21 December: lazy, and so are the layouts below. With every slot used the two are 80 KB and more, and every
+   * request of the player's, the watch's poll every few seconds too, read them, parsed them and kept a copy to compare.
+   * Undefined until read: playerKits() and plannerSave() read them.)
+   */
+  @Property({ type: "json", nullable: true, lazy: true })
   player_kits?: (PlayerKit | null)[] | null;
 
   /**
@@ -179,7 +184,7 @@ export class User {
    * the player's outposts (controllers/yardplanner/plannerSave.ts): [{ slotid, name, data, saved, from }], from: the
    * outpost (baseid) it was saved in. Null until first used (then filled from the outposts' own slots).
    */
-  @Property({ type: "json", nullable: true })
+  @Property({ type: "json", nullable: true, lazy: true })
   outpost_layouts?: any[] | null;
 }
 

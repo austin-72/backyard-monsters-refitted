@@ -255,13 +255,25 @@ export class IoEmotes extends ASObject {
             if (frames.length > 1) {
                 let fps: number = Number(e[3]) || 8;
                 let shown: int = 0;
-                s.addEventListener(Event.ENTER_FRAME, (ev: Event): void => {
+                let tick: Function = (ev: Event): void => {
                     let f: int = (Math.floor(getTimer() / 1000 * fps) % frames.length) | 0;
                     if (f != shown) {
                         shown = f;
                         bm.bitmapData = frames[f];
                     }
+                };
+                // (21 December: only while it is on the stage: a frame's listener keeps its object, so every animated
+                // emote of a picker closed or a chat line gone went on playing, unseen, as long as the game was open)
+                let play: Function = (ev: Event = null): void => {
+                    s.addEventListener(Event.ENTER_FRAME, tick);
+                };
+                s.addEventListener(Event.ADDED_TO_STAGE, play);
+                s.addEventListener(Event.REMOVED_FROM_STAGE, (ev: Event): void => {
+                    s.removeEventListener(Event.ENTER_FRAME, tick);
                 });
+                if (s.stage) {
+                    play();
+                }
             }
         });
         return s;

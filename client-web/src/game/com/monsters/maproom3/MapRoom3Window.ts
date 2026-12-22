@@ -936,9 +936,8 @@ export class MapRoom3Window extends Sprite {
             }
             let cell: MapRoom3Cell = this.m_MapData.GetMapRoom3Cell(at.x | 0, at.y | 0);
             if (cell && cell.isDataLoaded) {
-                if (cell.isOwnedByPlayer) {
-                    cell.LoadForBuild();
-                }
+                // (21 December: whoever the map last knew it was: LoadForBuild asks the server: MapRoom3.ShowDelayed)
+                cell.LoadForBuild();
                 return;
             }
             if (Date.now() < until) {

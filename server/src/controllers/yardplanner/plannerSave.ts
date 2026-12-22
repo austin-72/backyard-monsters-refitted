@@ -104,6 +104,9 @@ export const plannerSave = async (user: User, baseid: unknown): Promise<PlannerS
       return mr3Slots(user.userid, Number(outpost.wmid), Math.max(0, Math.floor(Number(outpost.level) || 0)), id);
     }
     if (outpost) {
+      // (21 December: not read with the player (user.model.ts, lazy): read here, or the first use's slots below would
+      // replace the player's own)
+      if (user.outpost_layouts === undefined) await postgres.em.populate(user, ["outpost_layouts"]);
       if (!Array.isArray(user.outpost_layouts)) {
         user.outpost_layouts = await firstOutpostSlots(user);
         await postgres.em.flush();

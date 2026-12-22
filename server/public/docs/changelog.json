@@ -65,6 +65,41 @@
           "area": "Fixes",
           "title": "Fewer crashes",
           "text": "An error in a battle no longer freezes the yard, and a yard that can't be opened takes you home with a message instead of stopping the game. Closing Map Room 1 while it loads no longer causes an error."
+        },
+        {
+          "area": "Fixes",
+          "title": "Bad connections no longer cost you",
+          "text": "When the answer to a save got lost, resources could be counted twice, Shiny purchases could go missing, and a place you had just taken could turn up wrecked. Each save, purchase and attack is now counted exactly once, and several quick Shiny purchases in a row no longer stop the game."
+        },
+        {
+          "area": "Monsters",
+          "title": "Monsters counted right",
+          "text": "Monsters hatched while you were away no longer show twice in your yard. Monsters you fling are always taken from the right yard, and transfers on Map Room 2 no longer fail when a monster has just hatched."
+        },
+        {
+          "area": "Battles",
+          "title": "Balthazar flies straight again",
+          "text": "Balthazar no longer trembles in the air on his way round walls. Defenders go home after a fight, traps that hit nobody stay armed, Korath's fireball finds flyers next to him, and a buffed monster's glow no longer covers its shadow."
+        },
+        {
+          "area": "Map",
+          "title": "Map Room 3: Enter it goes in",
+          "text": "\"Enter it\" now opens the place you took, not just the map. What you upgrade or sell in a stronghold you just took stays that way. With many places held, the map runs up to twice as smoothly."
+        },
+        {
+          "area": "Buildings",
+          "title": "Time away counts in full",
+          "text": "A building that was repaired while you were away no longer loses upgrade time. Cancelling an upgrade, training, unlock or queued monster gives back what you paid for it."
+        },
+        {
+          "area": "Browser",
+          "title": "Less memory, more reliable windows",
+          "text": "Big yards use less memory, the Yard Planner no longer uses more each time you open it, and windows open again after your phone was locked."
+        },
+        {
+          "area": "Brimstone Pit",
+          "title": "No card played unseen",
+          "text": "If your connection drops during a card game, the game shows the cards as they really are before your next move."
         }
       ]
     },

@@ -24,6 +24,7 @@ import { recordTakeover } from "../../alliance/allianceOutposts.js";
 import { markAttackLogTook } from "../../base/createAttackLog.js";
 import { mr3CellTribe } from "./mr3Tribes.js";
 import { mr3SettleLoser } from "./ioMr3.js";
+import { mr3NoteStronghold } from "./mr3StrongholdSync.js";
 import { mr3WholeOnTakeover } from "./mr3Repair.js";
 
 interface ResourceTakeover {
@@ -143,6 +144,8 @@ const takeoverCellMR3Inner = async (baseSave: Save, user: User, userSave: Save):
   }
   // (Inferno-only, 21 December, the user's: everything at full health as soon as it is taken)
   if (infernoOnlyConfig.enabled) await mr3WholeOnTakeover(baseSave);
+  // (21 December: a stronghold's layout noted, so what its owner builds in it isn't taken for an old layout: mr3StrongholdSync.ts)
+  if (infernoOnlyConfig.enabled && wmid === EnumYardType.STRONGHOLD) await mr3NoteStronghold(baseSave).catch((e) => logger.error(`MR3 stronghold layout: ${e}`));
   baseSave.resources = {};
   baseSave.monsters = {};
   baseSave.attacks = [];

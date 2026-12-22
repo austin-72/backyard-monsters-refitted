@@ -1578,7 +1578,9 @@ export class IoReplayPlayer extends ASObject {
         if (IoReplayPlayer._liveShownEnd) {
             let dmg: int = (IoReplayPlayer._liveFinalDamage >= 0 ? IoReplayPlayer._liveFinalDamage : IoReplayPlayer._damage) | 0;
             IoReplayPlayer._title.htmlText = "<b>" + IoReplayPlayer.esc(KEYS.Get("io_live_over", { "v1": String(dmg) })) + "</b>";
-            IoReplayPlayer._clock.htmlText = IoReplayPlayer._spectator ? IoReplayPlayer.esc(KEYS.Get("io_watch_over_hint")) : IoReplayPlayer.esc(KEYS.Get("io_live_over_hint", { "v1": IoReplayPlayer.esc(meta.attacker) }));
+            IoReplayPlayer._clock.htmlText = IoReplayPlayer._spectator ? IoReplayPlayer.esc(KEYS.Get("io_watch_over_hint")) : IoReplayPlayer.esc(
+                // (21 December: a Map Room 3 place at 90% is the attacker's: "your yard is yours again" wasn't so)
+                IoLiveWatch.ioMr3At && dmg >= 90 && String(meta.yard_type) == "outpost" ? KEYS.Get("io_away_wb_lost_place") : KEYS.Get("io_live_over_hint", { "v1": IoReplayPlayer.esc(meta.attacker) }));
             if (IoReplayPlayer._liveHome) {
                 IoReplayPlayer._liveHome.visible = true;
             }

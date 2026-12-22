@@ -4,7 +4,7 @@ import { MovieClip, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
 import { TextField, TextFieldAutoSize, TextFormat, TextFormatAlign } from "flash/text";
-import { ACHIEVEMENTS, Ashkarr, BASE, BFOUNDATION, BYMConfig, CREATURES, MAP, Balthazar, Basilisk, Bandito, Bolt, Brain, CREATURELOCKERPOPUP, Clinkerjaw, CreepTypeManager, DAVE, Emberghoul, Eyera, Fang, Fink, Flickerfiend, Fusebug, GLOBAL, IoTargets, IoTeleport, HATCHERYCC, IoChampionCreep, IoHailspitter, IoHfo, IoIceCreep, IoRimegrave, KEYS, KingWormzer, LOGGER, MAPROOM_DESCENT, MapRoomManager, POPUPS, ProjectX, QUESTS, RebalancedCreatures, Rezghul, SOUNDS, STORE, Sabnox, Slimeattikus, Spurtz, SubscriptionHandler, Teratorn, Vorg, Wormzer, Zafreeti, md5, popup_monster, IoSocial, IoShop, IoSynergy } from "@game";
+import { ACHIEVEMENTS, Ashkarr, BASE, BFOUNDATION, BYMConfig, CREATURES, MAP, Balthazar, Basilisk, Bandito, Bolt, Brain, CREATURELOCKERPOPUP, Clinkerjaw, CreepTypeManager, DAVE, Emberghoul, Eyera, Fang, Fink, Flickerfiend, Fusebug, GLOBAL, IoTargets, IoTeleport, HATCHERYCC, IoChampionCreep, IoHailspitter, IoHfo, IoIceCreep, IoRimegrave, KEYS, KingWormzer, LOGGER, MAPROOM_DESCENT, MapRoomManager, POPUPS, ProjectX, QUESTS, RebalancedCreatures, Rezghul, SOUNDS, STORE, Sabnox, Slimeattikus, Spurtz, SubscriptionHandler, Teratorn, Vorg, Wormzer, Zafreeti, md5, popup_monster, IoSocial, IoShop, IoSynergy, IoDevil } from "@game";
 
 export class CREATURELOCKER extends ASObject {
     public static readonly k_USE_REBALANCED_MONSTERS: boolean = false;
@@ -623,6 +623,10 @@ export class CREATURELOCKER extends ASObject {
             };
             // (Inferno-only, 22 October: a fifth less with a Training Manual running: IoShop)
             CREATURELOCKER._lockerData[creatureID] = { "t": 1, "s": GLOBAL.Timestamp(), "e": GLOBAL.Timestamp() + (GLOBAL.INFERNO_ONLY ? IoShop.unlockTime(Number(creature.time)) : creature.time) };
+            // (Inferno-only, 21 December: what it was bought at, for a cancel: BFOUNDATION._ioPaid)
+            if (GLOBAL.INFERNO_ONLY && IoDevil.costMul() < 1) {
+                CREATURELOCKER._lockerData[creatureID].pm = IoDevil.costMul();
+            }
             CREATURELOCKER._unlocking = creatureID;
             BASE.Save();
             LOGGER.Stat([9, Number(creatureID.substr(1)) | 0]);
@@ -701,8 +705,10 @@ export class CREATURELOCKER extends ASObject {
 
     public static Cancel(): void {
         if (CREATURELOCKER._unlocking) {
+            let ioData: any = CREATURELOCKER._lockerData[CREATURELOCKER._unlocking];
+            let ioPaid: number = GLOBAL.INFERNO_ONLY && ioData && ioData.pm > 0 && ioData.pm < 1 ? Number(ioData.pm) : 1;
             delete CREATURELOCKER._lockerData[CREATURELOCKER._unlocking];
-            BASE.Fund(3, Number(CREATURELOCKER._creatures[CREATURELOCKER._unlocking].resource), GLOBAL.INFERNO_ONLY);
+            BASE.Fund(3, Number(CREATURELOCKER._creatures[CREATURELOCKER._unlocking].resource) * ioPaid, GLOBAL.INFERNO_ONLY);
             CREATURELOCKER._unlocking = null;
         }
         CREATURELOCKER.Update();

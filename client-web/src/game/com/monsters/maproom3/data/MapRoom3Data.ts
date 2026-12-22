@@ -620,8 +620,7 @@ export class MapRoom3Data extends ASObject {
             _loc6_.push(["worldid", MapRoom3Data.DEBUG_WORLD_ID]);
         }
         _loc6_.push(["token", LOGIN.token]);
-        this.m_PendingCellDataRequest = _loc6_;
-        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc6_, as3.bind(this, this.OnCellDataLoaded), as3.bind(this, this.ioCellsFailed));
+        this.ioAskCells(_loc6_);
     }
 
     public UpdateCellLoading(param1: Point): void {
@@ -687,8 +686,26 @@ export class MapRoom3Data extends ASObject {
             _loc12_.push(["worldid", MapRoom3Data.DEBUG_WORLD_ID]);
         }
         _loc12_.push(["token", LOGIN.token]);
-        this.m_PendingCellDataRequest = _loc12_;
-        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), _loc12_, as3.bind(this, this.OnCellDataLoaded), as3.bind(this, this.ioCellsFailed));
+        this.ioAskCells(_loc12_);
+    }
+
+    /**
+     * Cells asked for: one request at a time (m_PendingCellDataRequest). (Inferno-only, 21 December: the answer to a request
+     * of before the map was shut, come after it was open again, was taken for the new request's: the new one's own answer
+     * was then thrown away and its cells, marked as asked for, stayed empty until the map was opened again. Only the
+     * answer of the request under way counts.)
+     */
+    private ioAskCells(request: any[]): void {
+        this.m_PendingCellDataRequest = request;
+        new URLLoaderApi().load(MapRoom3Data.GetCellsRequestURL(), request, (data: any): void => {
+            if (this.m_PendingCellDataRequest === request) {
+                this.OnCellDataLoaded(data);
+            }
+        }, (e: any = null): void => {
+            if (this.m_PendingCellDataRequest === request) {
+                this.ioCellsFailed(e);
+            }
+        });
     }
 
     /** Inferno-only: cells that didn't come are asked for again (after a few seconds), not left waiting for good. */
@@ -789,9 +806,25 @@ export class MapRoom3Data extends ASObject {
     private UpdateCellsInAttackRange(param1: MapRoom3Cell): void {
         let _loc2_: MapRoom3Cell = null;
         let _loc3_: Vector<MapRoom3Cell> = null;
+        // (Inferno-only, 21 December: the player's own places are read again every 30 seconds, and each time every cell in
+        // their reach was looked up and added again (each searched for among the 1,951 of a stronghold's 25): 150 ms for
+        // 30 places on a computer, a hitch twice a minute. Linked once; again only when the reach changes)
+        let ioFirst: boolean = GLOBAL.INFERNO_ONLY && !param1.hasCellsInAttackRange;
+        if (GLOBAL.INFERNO_ONLY && !ioFirst && param1.ioReachLinked == param1.attackRange) {
+            return;
+        }
+        param1.ioReachLinked = param1.attackRange;
         _loc3_ = this.GetHexCellsInRange(param1, param1.attackRange);
         let _loc4_: uint = _loc3_.length >>> 0;
         let _loc5_: uint = 0;
+        if (ioFirst) {
+            while (_loc5_ < _loc4_) {
+                as3.vget(_loc3_, _loc5_).AddInAttackRangeOf(param1);
+                _loc5_++;
+            }
+            param1.ioSetCellsInAttackRange(_loc3_);
+            return;
+        }
         while (_loc5_ < _loc4_) {
             _loc2_ = as3.vget(_loc3_, _loc5_);
             param1.AddCellInAttackRange(_loc2_);
@@ -812,6 +845,7 @@ export class MapRoom3Data extends ASObject {
     /** Inferno-only: a place no longer the player's: out of their list, its reach gone. */
     private ioUnlinkHeld(c: MapRoom3Cell): void {
         MapRoom3Data.ioDrop(this.m_PlayerOwnedCells as any, c);
+        c.ioReachLinked = -1;
         let reach: Vector<MapRoom3Cell> = c.cellsInAttackRange;
         if (reach) {
             for (let t of reach) {
@@ -821,9 +855,10 @@ export class MapRoom3Data extends ASObject {
         }
     }
 
-    /** Inferno-only: a stronghold no more: the places around it no longer in its range (22, the largest: 17 December, +2). */
+    /** Inferno-only: a stronghold no more: the places around it no longer in its range (25, the largest since 18 December). */
     private ioUnlinkStronghold(c: MapRoom3Cell): void {
-        for (let t of this.GetHexCellsInRange(c, 22)) {
+        c.ioHoldLinked = -1;
+        for (let t of this.GetHexCellsInRange(c, 25)) {
             MapRoom3Data.ioDrop(t.inRangeOfStrongholds, c);
         }
     }
@@ -831,6 +866,11 @@ export class MapRoom3Data extends ASObject {
     private UpdateCellsInStrongholdRange(param1: MapRoom3Cell): void {
         let _loc2_: MapRoom3Cell = null;
         let _loc3_: Vector<MapRoom3Cell> = null;
+        // (21 December: once, as the reach above: every stronghold in sight, each time its cell was read again)
+        if (GLOBAL.INFERNO_ONLY && param1.ioHoldLinked == param1.attackRange) {
+            return;
+        }
+        param1.ioHoldLinked = param1.attackRange;
         _loc3_ = this.GetHexCellsInRange(param1, param1.attackRange);
         let _loc4_: uint = _loc3_.length >>> 0;
         let _loc5_: uint = 0;

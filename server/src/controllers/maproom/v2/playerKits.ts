@@ -8,7 +8,7 @@ import { questBump } from "../../../services/quests/questProgress.js";
 export const getPlayerKits: KoaController = async (ctx) => {
   const user: User = ctx.authUser;
   ctx.status = Status.OK;
-  ctx.body = { error: 0, kits: playerKits(user) };
+  ctx.body = { error: 0, kits: await playerKits(user) };
 };
 
 /** POST worldmapv2/saveplayerkit {baseid, slot, name}: saves one of the player's outposts into a slot. */

@@ -465,7 +465,12 @@ export class BlackjackGame extends Sprite {
         }
         this._pending = true;
         this.buttons();
-        CASINO.blackjackAct(this._game.session_id | 0, action, (r: any): void => {
+        // (the hand being played, and the cards on the table: what this move is made on; cardSessions.ts `stale`)
+        let cards: int = 0;
+        for (let h of as3.values(as3.as(this._game.hands, Array))) {
+            cards = (cards + h.cards.length) | 0;
+        }
+        CASINO.blackjackAct(this._game.session_id | 0, action, (this._game.at | 0) + "." + cards, (r: any): void => {
             this._pending = false;
             if (!this.parent) {
                 CASINO.late(r);

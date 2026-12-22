@@ -79,16 +79,13 @@ export const alliancePowerup = async (allianceId: number): Promise<Powerup[]> =>
     let status = rows.find((row) => row.powerup === rules.type);
 
     if (!status) {
-      status = postgres.em.create(AlliancePowerup, {
-        alliance_id: allianceId,
-        powerup: rules.type,
-        active: false,
-        end_time: now + rules.recharge_time,
-        tier: 1,
-        updated_at: new Date(),
-      });
-
-      postgres.em.persist(status);
+      // (21 December: two members' windows opened at once each made the missing rows, and one got a 500: the first
+      // one's row is both's)
+      await powerupSql(
+        `INSERT INTO bym.alliance_powerup (alliance_id, powerup, active, end_time, tier, updated_at) VALUES (?, ?, false, ?, 1, now()) ON CONFLICT DO NOTHING`,
+        [allianceId, rules.type, now + rules.recharge_time]
+      );
+      status = await postgres.em.findOneOrFail(AlliancePowerup, { alliance_id: allianceId, powerup: rules.type });
     } else if (status.active && status.end_time <= now) {
       // (18 October, SUSPECTED-BUGS.md: a run's end was written from a copy read without a lock, so Shiny paid for
       // hours at that moment (the purchase locks the row) could be written over: one conditional update now)

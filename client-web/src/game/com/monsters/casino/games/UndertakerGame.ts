@@ -502,7 +502,7 @@ export class UndertakerGame extends Sprite {
         }
         this._pending = true;
         this.drawCoffins();
-        CASINO.dealOpen(g.session_id | 0, c, (r: any): void => {
+        CASINO.dealOpen(g.session_id | 0, c, g.opened.length + "." + g.offers.length, (r: any): void => {
             this._pending = false;
             if (!this.parent) {
                 CASINO.late(r);
@@ -520,6 +520,11 @@ export class UndertakerGame extends Sprite {
                 if ((o[0] | 0) == c) {
                     prize = Number(o[1]);
                 }
+            }
+            // (21 December: the game had gone on without this screen (an answer lost, another window): shown as it is)
+            if (r.status == "open" && (as3.as(r.opened, Array)).length != Object.keys(this._shownOpen).length + 1) {
+                this.resume(r);
+                return;
             }
             this.turn(c, prize);
             if (prize >= 1) {
@@ -596,7 +601,7 @@ export class UndertakerGame extends Sprite {
         if (choice == "swap") {
             this._keptBefore = this.kept();
         }
-        CASINO.dealDecide(this._game.session_id | 0, choice, (r: any): void => {
+        CASINO.dealDecide(this._game.session_id | 0, choice, this._game.opened.length + "." + this._game.offers.length, (r: any): void => {
             this._pending = false;
             if (!this.parent) {
                 CASINO.late(r);

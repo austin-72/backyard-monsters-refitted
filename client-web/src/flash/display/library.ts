@@ -114,6 +114,7 @@ async function loadBitmaps(load: (file: string) => Promise<ImageBitmap>): Promis
     }
     ctx.putImageData(px, 0, 0);
     libraryImages.set(+id, c);
+    img.close(); a.close(); // (21 December: not kept till the browser tidies up)
   }));
 }
 

@@ -128,7 +128,10 @@ export class CASINO extends ASObject {
             // Inferno-only (14 October, QoL #429): a bet whose answer was lost may still have been played. Each
             // bet has its own request_id, which the server answers the same way a second time without playing
             // again, so it is asked again (twice, after 1 s and 2.5 s) before the game gives the bet back on screen.
-            let hasId: boolean = params.some((p: any[]): boolean => p && p[0] == "request_id");
+            // (21 December: a move in a game under way too: it says what the screen showed (`seen`), and the server plays
+            // it once; a cash-out or a pile is only ever done once. Its lost answer left the old cards up, and the next
+            // press played on cards the player had never seen)
+            let hasId: boolean = params.some((p: any[]): boolean => p && (p[0] == "request_id" || p[0] == "session_id"));
             if (hasId && tries < 2) {
                 setTimeout((): void => {
                     CASINO.call(path, params, onDone, takeCredits, tries + 1);
@@ -342,8 +345,8 @@ export class CASINO extends ASObject {
     }
 
     /** Cinderjack: hit, stand, double or split (a double or split takes its stake at once). */
-    public static blackjackAct(sessionId: int, action: string, onDone: Function): void {
-        CASINO.call("blackjack/act", [["session_id", sessionId], ["action", action]], (r: any): void => {
+    public static blackjackAct(sessionId: int, action: string, seen: string, onDone: Function): void {
+        CASINO.call("blackjack/act", [["session_id", sessionId], ["action", action], ["seen", seen]], (r: any): void => {
             if (!r.error && CASINO.state) {
                 CASINO.state.blackjack = r.status == "open" ? r : null;
             }
@@ -365,8 +368,8 @@ export class CASINO extends ASObject {
     }
 
     /** Higher or Lower: "hi", "lo" or "skip"; the next card. */
-    public static hiloGuess(sessionId: int, guess: string, onDone: Function): void {
-        CASINO.call("hilo/guess", [["session_id", sessionId], ["guess", guess]], (r: any): void => {
+    public static hiloGuess(sessionId: int, guess: string, seen: string, onDone: Function): void {
+        CASINO.call("hilo/guess", [["session_id", sessionId], ["guess", guess], ["seen", seen]], (r: any): void => {
             if (!r.error && CASINO.state) {
                 CASINO.state.hilo = r.status == "open" ? r : null;
             }
@@ -397,8 +400,8 @@ export class CASINO extends ASObject {
     }
 
     /** The Undertaker's Offer: a coffin opened; the round's last brings the Undertaker's offer. */
-    public static dealOpen(sessionId: int, coffin: int, onDone: Function): void {
-        CASINO.call("deal/open", [["session_id", sessionId], ["coffin", coffin]], (r: any): void => {
+    public static dealOpen(sessionId: int, coffin: int, seen: string, onDone: Function): void {
+        CASINO.call("deal/open", [["session_id", sessionId], ["coffin", coffin], ["seen", seen]], (r: any): void => {
             if (!r.error && CASINO.state) {
                 CASINO.state.deal = r.status == "open" ? r : null;
             }
@@ -407,8 +410,8 @@ export class CASINO extends ASObject {
     }
 
     /** The Undertaker's Offer: "deal" or "nodeal" to an offer; "keep" or "swap" at the end. */
-    public static dealDecide(sessionId: int, choice: string, onDone: Function): void {
-        CASINO.call("deal/decide", [["session_id", sessionId], ["choice", choice]], (r: any): void => {
+    public static dealDecide(sessionId: int, choice: string, seen: string, onDone: Function): void {
+        CASINO.call("deal/decide", [["session_id", sessionId], ["choice", choice], ["seen", seen]], (r: any): void => {
             if (!r.error && CASINO.state) {
                 CASINO.state.deal = r.status == "open" ? r : null;
             }

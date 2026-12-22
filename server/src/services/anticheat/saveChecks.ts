@@ -31,6 +31,8 @@ export const STOCK_SAVE_KEYS = new Set([
   "rewards", "krallen", "subscriptions", "buffs",
   // (18 October: the name of a save's resource changes, so one sent again counts once: baseSave)
   "ioseq",
+  // (21 December: and the name of a save's purchase)
+  "iopid",
 ]);
 
 // ---- the game's own building tables (client-web/tools/anticheat/dump-building-props.mjs)

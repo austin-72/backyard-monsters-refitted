@@ -21,10 +21,25 @@ export const drawHooks = {
 };
 
 /** Images for [Embed(source=...)] BitmapData classes, preloaded by the player before game code runs. */
-export const embeddedImages = new Map<string, ImageBitmap>();
+export const embeddedImages = new Map<string, ImageBitmap | HTMLImageElement>();
 /** Bitmaps of the SWF library, by character id (bitmap fills, placed bitmaps). */
 export const libraryImages = new Map<number, CanvasImageSource & { width: number; height: number }>();
-function embeddedImageFor(ctor: any): ImageBitmap | null {
+/**
+ * (21 December) A picture out of a file, loaded but not unpacked: the browser does that when it is drawn. For the big ones
+ * (preload.ts: the grounds of yards with another look, 2 MB each unpacked, of which a yard uses one or two): they were all
+ * unpacked as the page started and kept so for as long as it was open, 29 MB a phone hasn't got to spare. Not for the
+ * small ones: making 500 of these takes longer than unpacking them.
+ */
+export function packedImage(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); img.onload = img.onerror = null; resolve(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); img.onload = img.onerror = null; reject(new Error("a picture that can't be read")); };
+    img.src = url;
+  });
+}
+function embeddedImageFor(ctor: any): ImageBitmap | HTMLImageElement | null {
   for (let c = ctor; c && c !== BitmapData; c = Object.getPrototypeOf(c)) {
     if (Object.prototype.hasOwnProperty.call(c, "$embed")) {
       const src = c.$embed?.source;
@@ -174,6 +189,8 @@ export class BitmapData extends ASObject {
     if (!this.$pixels) this.$pixels = this.$ctx.getImageData(0, 0, this.$w, this.$h);
     return this.$pixels;
   }
+  /** (21 December) Lets go the copy of the pixels data() keeps for the next getPixel: read again if asked for. */
+  $forgetData(): void { this.$pixels = null; }
   /** Pixels (all of them, as data() gave them, changed) put back. */
   $putData(img: ImageData): void {
     this.check();

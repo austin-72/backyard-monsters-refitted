@@ -130,7 +130,11 @@ export class IoGlowCache extends ASObject {
         // (MonsterBase.render, SPRITES.ioOverlay) took the glow too, a dark or coloured halo round it. The glow is made
         // from the frame without the bar, and the bar put back over it as it is.)
         let bar: Rectangle = IoGlowCache.barOf(src);
-        bm.bitmapData = bar ? IoGlowCache.bare(src, bar) : src;
+        // (21 December, 72's #230 "stop putting the glow on shadows": a monster's shadow is painted on its picture, and took
+        // the glow as its body does. The glow is made from the body alone, and the shadow put under it as it is.)
+        let body: BitmapData = IoGlowCache.bare(src, bar);
+        IoGlowCache.takeShadow(body, out, px);
+        bm.bitmapData = body;
         bm.filters = filters;
         // (its layer made for this picture, not one kept from another)
         bm.$fx = undefined;
@@ -164,7 +168,7 @@ export class IoGlowCache extends ASObject {
 
     private static _bare: BitmapData = null;
 
-    /** A copy of `src` without its health bar (cleared), kept to be drawn over again. */
+    /** A copy of `src` without its health bar (cleared), if it has one, kept to be drawn over again. */
     private static bare(src: BitmapData, bar: Rectangle): BitmapData {
         let k: BitmapData = IoGlowCache._bare;
         if (!k || k.width != src.width || k.height != src.height) {
@@ -174,8 +178,32 @@ export class IoGlowCache extends ASObject {
             k = IoGlowCache._bare = new BitmapData(src.width, src.height, true, 0);
         }
         k.copyPixels(src, src.rect, new Point(0, 0));
-        k.fillRect(bar, 0);
+        if (bar) {
+            k.fillRect(bar, 0);
+        }
         return k;
+    }
+
+    /** The shadow on `body` (its see-through, black pixels) taken off it and put on `out`, `px` in from its corner. */
+    private static takeShadow(body: BitmapData, out: BitmapData, px: int): void {
+        let all: any = body.getVector(body.rect);
+        let shadow: number[] = new Array(all.length);
+        let any: boolean = false;
+        for (let i: int = 0; i < all.length; i++) {
+            let c: number = all[i] >>> 0;
+            let a: int = c >>> 24;
+            if (a > 0 && a < 200 && ((c >> 16) & 255) < 40 && ((c >> 8) & 255) < 40 && (c & 255) < 40) {
+                shadow[i] = c;
+                all[i] = 0;
+                any = true;
+            } else {
+                shadow[i] = 0;
+            }
+        }
+        if (any) {
+            out.setVector(new Rectangle(px, px, body.width, body.height), shadow);
+            body.setVector(body.rect, all);
+        }
     }
 
     /** How many are kept (a test). */
