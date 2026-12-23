@@ -46,6 +46,9 @@ server/dump.rdb
 # client-web/src and client-web/public are the game's sources.
 server/public/web/
 server/public/web-dev/
+client-web/dist-single/
+client-web/dist-pages/
+.wrangler/
 
 # The balance runs (client-web/tools/hfo-balance, fmi-balance): the test account kept while they run, and a cache.
 client-web/tools/*-balance/account-backup-*.json

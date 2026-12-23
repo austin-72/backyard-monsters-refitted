@@ -1,3 +1,4 @@
+import { SITE_ORIGINS } from "../../middleware/corsCacheControlSetup.js";
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { readdirSync, readFileSync, statSync } from "fs";
 import path from "path";
@@ -137,7 +138,7 @@ export const foreignOriginWhy = (ctx: Context): string | null => {
   const origin = ctx.get("origin");
   const site = ctx.get("sec-fetch-site");
   const own = new Set(
-    [ctx.hostname, String(ctx.get("x-forwarded-host") || "").split(":")[0], hostOf(process.env.BASE_URL), hostOf(infernoOnlyConfig.seo?.siteUrl), hostOf(infernoOnlyConfig.referral?.inviteUrl)]
+    [ctx.hostname, String(ctx.get("x-forwarded-host") || "").split(":")[0], hostOf(process.env.BASE_URL), hostOf(infernoOnlyConfig.seo?.siteUrl), hostOf(infernoOnlyConfig.referral?.inviteUrl), ...[...SITE_ORIGINS].map(hostOf)]
       .map((h) => String(h || "").toLowerCase())
       .filter(Boolean),
   );

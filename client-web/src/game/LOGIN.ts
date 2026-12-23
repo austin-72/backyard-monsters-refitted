@@ -148,16 +148,19 @@ export class LOGIN extends ASObject {
             }
             // (QoL #212: a save still waiting goes now, and the server signs this game out after it; the sign-out
             // here could beat it to the server and the save be refused. One already on its way: no sign-out)
+            // (22 December: one already on its way: the sign-out goes too, asked to wait for it; without it the next
+            // visit was told "already playing")
+            const sent: boolean = BASE._saving;
             let saving: boolean = false;
             try {
                 saving = BASE.ioSaveOnClose();
             } catch (err) {
             }
-            if (saving) {
+            if (saving && !sent) {
                 return;
             }
             try {
-                w.fetch(GLOBAL._apiURL + "player/logout", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "Authorization": "Bearer " + LOGIN.token, "Content-Type": "application/x-www-form-urlencoded" }, body: "v=1" });
+                w.fetch(GLOBAL._apiURL + "player/logout", { method: "POST", keepalive: true, credentials: "same-origin", headers: { "Authorization": "Bearer " + LOGIN.token, "Content-Type": "application/x-www-form-urlencoded" }, body: sent ? "after=1" : "v=1" });
             } catch (err) {
             }
         });

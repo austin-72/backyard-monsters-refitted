@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit -p .",
     "watch": "tsx tools/watch.ts",
     "check": "tsx tools/check-build.ts",
-    "publish": "tsx tools/publish.ts"
+    "publish": "tsx tools/publish.ts",
+    "single": "tsx single/build.ts",
+    "pages": "tsx pages/build.ts"
   },
   "devDependencies": {
     "esbuild": "^0.25.0",

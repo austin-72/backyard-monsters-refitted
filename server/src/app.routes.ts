@@ -1,4 +1,5 @@
 import { takeLead, undoKick } from "./controllers/alliance/ioAllianceRoster.js";
+import { carryLogins } from "./controllers/auth/carryLogins.js";
 import { inviter } from "./controllers/auth/inviter.js";
 import { guideMore, guideMorePage, guidePage, rulesPage, whatsDifferentGuide } from "./controllers/guide.js";
 import { PLAYER_PAGES, playerPage } from "./controllers/playerPages.js";
@@ -251,6 +252,7 @@ router.get("/client/version", clientVersion);
 * ──────────────────────────────────────────────── */
 router.post("/api/:apiVersion/player/getinfo", apiVersion, loginLimiter, logRequest, login);
 router.post("/api/:apiVersion/player/forgetlogin", apiVersion, loginLimiter, forgetLogin);
+router.post("/api/:apiVersion/player/carrylogins", apiVersion, carryLogins); // (22 December: the page on Cloudflare Pages; it gives nothing away and is asked once a browser, so no limit)
 router.post("/api/:apiVersion/player/logout", apiVersion, verifyUserAuth, logout);
 router.post("/api/:apiVersion/player/register", apiVersion, registerLimiter, logRequest, register);
 // (Inferno-only, QoL #520: who an invite code belongs to, for the sign-up form before login)

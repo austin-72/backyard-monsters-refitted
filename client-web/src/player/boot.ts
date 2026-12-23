@@ -2,6 +2,7 @@
  * What runs before the game's classes are set up (main.ts imports this first): the page around the game, and the
  * start of the library's loading (fonts, embedded pictures and sounds), which goes on while the classes are set up.
  */
+import { api as siteApi, ready as siteReady } from "./site";
 import { renderSettings } from "../flash/_internal";
 import { preloadLibrary } from "./preload";
 import { createShell } from "./Shell";
@@ -26,6 +27,11 @@ export function failed(e: unknown): void {
 // (an error while the classes are set up, before main.ts's own lines: they take this off again)
 export const onClassError = () => failed(null);
 window.addEventListener("error", onClassError);
+
+/** The game's server decided on (site.ts: Cloudflare Pages' page, single player); the game starts after it. */
+export const server = siteReady(parameters);
+server.catch(() => {});
+export const serverAt = siteApi;
 
 /** The library, on its way. */
 export const library = preloadLibrary("./");

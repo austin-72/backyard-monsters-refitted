@@ -8,10 +8,11 @@
 import { SharedObject, netHooks } from "../flash/net/index";
 
 /** The game's language as GLOBAL.LanguageSetup picks it: the address's, the one kept, `browser`'s. */
-export function askEarly(parameters: Record<string, string>, apiVersion: string, browser: () => string): void {
+export function askEarly(parameters: Record<string, string>, apiVersion: string, browser: () => string, api: string | null = null): void {
   try {
-    if (parameters.serverUrl) return; // (another server: the game asks it itself)
-    const server = `${location.origin}/`;
+    if (parameters.serverUrl && !api) return; // (another server: the game asks it itself)
+    // (22 December: the page on Cloudflare Pages: its files are here, the lists at the server: site.ts)
+    const server = `${location.origin}/`, lists = api ?? server;
     const early = netHooks.early;
     const ask = (url: string) => {
       const p = fetch(url, { credentials: "same-origin" });
@@ -22,10 +23,10 @@ export function askEarly(parameters: Record<string, string>, apiVersion: string,
     const language = parameters.language || (kept && kept !== "null" ? String(kept) : browser());
     if (/^[a-z]+$/i.test(language)) ask(`${server}gamestage/assets/${language}.json`);
     if (language !== "english") ask(`${server}gamestage/assets/english.json`); // (fills the gaps: KEYS.ioFillFromEnglish)
-    ask(`${server}api/${apiVersion}/supportedLangs`);
+    ask(`${lists}api/${apiVersion}/supportedLangs`);
     // (the list as it was last time, out of the browser's cache; a newer one has another address)
     const map = localStorage.getItem("bymr-assetmap");
-    if (map && /^[0-9a-z]+$/.test(map)) ask(`${server}assetmap?v=${map}`);
+    if (map && /^[0-9a-z]+$/.test(map)) ask(`${lists}assetmap?v=${map}`);
     // (what wasn't taken after a while is let go)
     setTimeout(() => early.clear(), 60000);
   } catch { /* the game asks itself */ }

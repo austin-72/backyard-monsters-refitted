@@ -18,6 +18,7 @@ rem
 rem Switches (set them before running, e.g. "set SKIP_GITHUB=1"):
 rem   SKIP_SERVER=1   no backup and no server update (only the game, then GitHub)
 rem   SKIP_GITHUB=1   don't publish to GitHub
+rem   SKIP_PAGES=1    don't publish the site to Cloudflare Pages (players there keep the last one)
 rem   SERVER_URL, CDN_URL   the address the game is built for (default https://inferno.maproom2.com/)
 rem What step 4 printed is in publish-github.log.
 setlocal
@@ -94,6 +95,28 @@ echo Building...
 rem RELEASE=1: minified, the art in one file, everything compressed ahead (client-web\tools\build.ts)
 set RELEASE=1
 call npm run build || (echo Building the game FAILED & pause & exit /b 1)
+if "%SKIP_PAGES%"=="1" goto :copygame
+rem ---- The site (22 December): Cloudflare Pages, https://inferno.maproom2.com/ (client-web\pages\README.md), before the
+rem server gets the new build: once it has it, it asks every open game to reload, and they reload from Pages.
+echo Building single player (the server, to run in the player's own browser while this one is away)...
+if not exist "single\node_modules\@electric-sql\pglite" (
+  pushd single
+  call npm install --no-audit --no-fund || (popd & echo npm install FAILED & pause & exit /b 1)
+  popd
+)
+call node_modules\.bin\tsx.cmd single\schema.ts || echo The database's structure was not read again: the last one is used.
+call node_modules\.bin\tsx.cmd single\build.ts || (echo Building single player FAILED & pause & exit /b 1)
+call node_modules\.bin\tsx.cmd pages\build.ts || (echo Making the site FAILED & pause & exit /b 1)
+echo Publishing the site to Cloudflare Pages...
+set WRANGLER_SEND_METRICS=false
+call npx --yes wrangler@4.177.0 pages deploy dist-pages --project-name inferno-mr2 --branch main --commit-dirty=true
+if errorlevel 1 (
+  echo Publishing to Cloudflare Pages FAILED, so the game was not published. Signed out? Run: npx wrangler login
+  echo To publish without it: set SKIP_PAGES=1
+  pause
+  exit /b 1
+)
+:copygame
 call npm run --silent publish -- --root || (echo Copying to server\public FAILED & pause & exit /b 1)
 if not exist "..\server\public\web\index.html" (echo server\public\web\index.html is missing after the copy & pause & exit /b 1)
 rem (QoL #645) the players' Shiny page, server\public\docs\shiny.html (/shiny), written again from the server's settings
@@ -176,7 +199,7 @@ robocopy "%SRC%" "%DST%" /MIR /R:1 /W:1 /NFL /NDL /NJH /NP ^
       "%SRC%\server\public\assets\archived" "%SRC%\server\public\assets\kits\player" ^
       "%SRC%\server\src\scripts\anticheat\priv" "%SRC%\server\client-keys" ^
       "%SRC%\client-web\tools\test" "%SRC%\client-web\tools\video" "%SRC%\client-web\tools\trophy-art" ^
-      "%SRC%\client-web\tools\hfo-balance" "%SRC%\client-web\tools\fmi-balance" node_modules dist .git ^
+      "%SRC%\client-web\tools\hfo-balance" "%SRC%\client-web\tools\fmi-balance" node_modules dist dist-single dist-pages .wrangler .git ^
   /XF .env dump.rdb *.dump *.log bymr-stable.swf firewall-event-*.json CLAUDE.md .inferno-kits.*.json ^
       "%SRC%\SUSPECTED-BUGS.md" "%SRC%\HANDOFF.md" "%SRC%\INFERNO-ONLY-NOTES.md" "%SRC%\NOTES-INDEX.md" ^
       "%SRC%\hell_freezes_over.md" "%SRC%\commit-message.txt" "%SRC%\commit-message.last.txt" ^

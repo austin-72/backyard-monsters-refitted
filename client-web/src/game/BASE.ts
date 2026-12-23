@@ -1196,6 +1196,14 @@ export class BASE extends ASObject {
                 if (GLOBAL.INFERNO_ONLY && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && serverData && serverData.type == "main") {
                     BASE.ioMr3Storage = serverData.io_mr3 ? Number(serverData.io_mr3.storage) || 0 : 0;
                     BASE.ioMr3PerHour = serverData.io_mr3 ? Number(serverData.io_mr3.perhour) || 0 : 0;
+                    // (22 December: kept in this browser for single player to start from: src/player/site.ts)
+                    if (!GLOBAL.ioTestMode() && Number(serverData.userid) == Number(LOGIN._playerID)) {
+                        try {
+                            (globalThis as any).__ioKeepYard?.(String(LOGIN._playerName || ""), serverData);
+                        } catch (e) {
+                            LOGGER.Log("log", "keepYard: " + e);
+                        }
+                    }
                 }
                 if (MapRoomManager.instance.isInMapRoom3) {
                     BASE._baseID = Number(BASE.loadObject.baseid);

@@ -272,6 +272,14 @@ export class IoServerHold {
                 LOGGER.Log("log", "IoServerHold: " + e);
             }
         }
+        if (how == "timeout") {
+            // (22 December: the page on Cloudflare Pages: single player offered while it is away, src/player/site.ts)
+            try {
+                (globalThis as any).__ioOutage?.();
+            } catch (e) {
+                LOGGER.Log("log", "IoServerHold: " + e);
+            }
+        }
         if (GLOBAL._layerTop) {
             IoToast.Show(KEYS.Get(how == "back" ? "io_restart_back" : "io_restart_timeout"), how == "back" ? 2500 : 4000);
         }

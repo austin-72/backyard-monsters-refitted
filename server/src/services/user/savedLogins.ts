@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { Context } from "koa";
 import { postgres } from "../../server.js";
+import { setSiteCookie } from "../../utils/siteCookies.js";
 
 /**
  * Inferno-only (13 October): saved logins, so a player picks their name on the login page instead of typing the
@@ -38,10 +39,17 @@ const cookiesOf = (ctx: Context): { name: string; id: number; secret: string }[]
 
 // (days null: a session cookie, gone when the browser closes; QoL #516)
 const setCookie = (ctx: Context, name: string, value: string, days: number | null) =>
-  ctx.cookies.set(name, value, { httpOnly: true, sameSite: "lax", path: PATH, ...(days != null ? { maxAge: days * 864e5 } : {}), secure: ctx.secure, overwrite: true });
+  setSiteCookie(ctx, name, value, PATH, days);
 
 const dropCookie = (ctx: Context, name: string) =>
-  ctx.cookies.set(name, "", { httpOnly: true, sameSite: "lax", path: PATH, maxAge: 0, secure: ctx.secure, overwrite: true });
+  setSiteCookie(ctx, name, "", PATH, 0);
+
+/** (22 December) This browser's saved logins as the domain's cookies (utils/siteCookies.ts, auth.ts carryDevice). */
+export const carrySavedLogins = (ctx: Context): number => {
+  const mine = cookiesOf(ctx);
+  for (const c of mine) setCookie(ctx, c.name, `${c.id}.${c.secret}`, savedLoginDays());
+  return mine.length;
+};
 
 /**
  * This browser's saved login for `email`, if it has a good one (not expired, not ended): the account's email as

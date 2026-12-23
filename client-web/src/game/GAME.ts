@@ -45,6 +45,10 @@ export class GAME extends Sprite {
 
         if (flashVarServerUrl != undefined && flashVarServerUrl != "") {
             GLOBAL.serverUrl = String(flashVarServerUrl);
+            // (Inferno-only, 22 December: the page on Cloudflare Pages, src/player/site.ts: its pictures and texts are its own)
+            if (this.loaderInfo.parameters["cdnUrl"]) {
+                GLOBAL.cdnUrl = String(this.loaderInfo.parameters["cdnUrl"]);
+            }
         } else {
             // Started from a web address (flashplayer.exe https://host/bymr-stable.swf): the server
             // that handed out this client is the server to play on, whatever address was compiled

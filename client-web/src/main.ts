@@ -9,7 +9,7 @@
  * a library symbol or a text field while it is set up (none does; p22-start-test.mjs checks it): such a thing belongs in
  * as3.lazyStatics or a method.
  */
-import { container, failed, ioLoad, library, onClassError, parameters, shell } from "./player/boot";
+import { container, failed, ioLoad, library, onClassError, parameters, server, serverAt, shell } from "./player/boot";
 import * as game from "@game";
 import { classByName } from "as3";
 import "./game/registry";
@@ -18,10 +18,11 @@ import { askEarly } from "./player/early";
 
 window.removeEventListener("error", onClassError);
 
-askEarly(parameters, "v1.7.3-beta", () => game.GLOBAL.ioBrowserLanguage());
+askEarly(parameters, "v1.7.3-beta", () => game.GLOBAL.ioBrowserLanguage(), serverAt);
 
 async function boot(): Promise<void> {
   await library;
+  await server;
   game.MAPBG.ioEarly();
   // Debugging aid: the converted game's classes, e.g. __game.MAP._GROUND.x in the console.
   (window as any).__game = game;

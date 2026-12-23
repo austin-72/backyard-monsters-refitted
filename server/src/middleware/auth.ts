@@ -19,6 +19,7 @@ import type { SessionType } from "../enums/SessionType.js";
 import { logger } from "../utils/logger.js";
 import { isCurrentSession, sessionWhere } from "../services/user/sessionStore.js";
 import { markActive, markLeft } from "../services/user/presence.js";
+import { setSiteCookie } from "../utils/siteCookies.js";
 
 export interface JwtClaims {
   user: {
@@ -210,7 +211,7 @@ export const bindsTokensToDevice = (): boolean => process.env.SESSION_BIND_DEVIC
  * cookies means logging in again.
  */
 export const DEVICE_COOKIE = "bymr_device";
-const DEVICE_COOKIE_MS = 400 * 24 * 60 * 60 * 1000;
+const DEVICE_COOKIE_DAYS = 400;
 
 /** What a token holds of the key (a hash: a token's contents can be read by anyone holding it). */
 const deviceHash = (key: string): string => createHash("sha256").update(`bymr-device:${key}`).digest("base64url").slice(0, 32);
@@ -223,8 +224,18 @@ const deviceKeyOf = (ctx: Context): string | null => {
 /** At a login: this browser's key (a new one if it has none), its cookie renewed, and the hash for the token. */
 export const deviceForLogin = (ctx: Context): string => {
   const key = deviceKeyOf(ctx) ?? randomBytes(32).toString("base64url");
-  ctx.cookies.set(DEVICE_COOKIE, key, { httpOnly: true, sameSite: "lax", path: "/", maxAge: DEVICE_COOKIE_MS, secure: ctx.secure, overwrite: true });
+  setSiteCookie(ctx, DEVICE_COOKIE, key, "/", DEVICE_COOKIE_DAYS);
   return deviceHash(key);
+};
+
+/**
+ * (22 December) This browser's key as the domain's cookie, for the game's page at the site's own address and this server
+ * at the API's (utils/siteCookies.ts): the page asks once, through the site's address, which still has the old one.
+ */
+export const carryDevice = (ctx: Context): boolean => {
+  const key = deviceKeyOf(ctx);
+  if (key) setSiteCookie(ctx, DEVICE_COOKIE, key, "/", DEVICE_COOKIE_DAYS);
+  return key !== null;
 };
 
 /**

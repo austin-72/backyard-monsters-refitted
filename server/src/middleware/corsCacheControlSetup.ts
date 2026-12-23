@@ -49,6 +49,9 @@ const pictureVersion = (path: string, query: string): "keep" | "short" | "no" =>
   return "short";
 };
 
+/** The sites whose page is the game's own (InfernoOnlyConfig.site.origins; SITE_ORIGINS, comma-separated, adds some). */
+export const SITE_ORIGINS = new Set([...(infernoOnlyConfig.site?.origins ?? []), ...(process.env.SITE_ORIGINS ?? "").split(",")].map((s) => s.trim().replace(/\/+$/, "")).filter(Boolean));
+
 const cacheStaticAssets = process.env.ENV !== Env.LOCAL;
 
 /**
@@ -59,7 +62,17 @@ const cacheStaticAssets = process.env.ENV !== Env.LOCAL;
  * @returns {Promise<void>} - A promise that resolves when the middleware is complete.
  */
 export const corsCacheControl = async (ctx: Context, next: Next) => {
-  ctx.set("Access-Control-Allow-Origin", "*");
+  // (Inferno-only, 22 December: the game's page is another site now, on Cloudflare Pages: it may send a player's login
+  // cookies here and read the restart's header; any other site gets what it did, without them)
+  const origin = String(ctx.headers?.origin ?? "");
+  const ours = infernoOnlyConfig.enabled && origin !== "" && SITE_ORIGINS.has(origin);
+  ctx.set("Access-Control-Allow-Origin", ours ? origin : "*");
+  if (ours) {
+    ctx.set("Access-Control-Allow-Credentials", "true");
+    ctx.set("Access-Control-Expose-Headers", "X-Io-Restart");
+    // (what the browser asks before each address's first request, kept two hours: the longest Chrome does)
+    ctx.set("Access-Control-Max-Age", "7200");
+  }
 
   ctx.set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
   ctx.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
@@ -70,6 +83,7 @@ export const corsCacheControl = async (ctx: Context, next: Next) => {
   ctx.set("Cache-Control", cacheable ? (isVersionedGameFile(ctx.path, ctx.querystring) || picture === "keep" ? IMMUTABLE : picture === "no" ? NO_STORE : STATIC_CACHE_CONTROL) : NO_STORE);
   // (the game's text files are also kept compressed, file.br / file.gz, and sent so to browsers that take them)
   if (isStaticPath(ctx.path)) ctx.set("Vary", "Accept-Encoding");
+  else if (infernoOnlyConfig.enabled) ctx.set("Vary", "Origin");
 
   if (ctx.method === "OPTIONS") {
     ctx.status = Status.NO_CONTENT;

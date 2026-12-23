@@ -102,6 +102,20 @@ export const infernoOnlyConfig = {
    * should list it (the front page's canonical link, its share image, robots.txt's sitemap); every other address
    * the server answers on points there. Empty: referral.inviteUrl, else the address the page was asked for.
    */
+  /**
+   * (22 December, the user's: "make inferno mr2 run with cloudflare pages ... infernoapi.maproom2.com to be the backend
+   * link") The game's page is served by Cloudflare Pages (client-web/pages/README.md), this server is its API.
+   *  - apiUrl: this server's own address, which that page asks;
+   *  - origins: the sites whose page may use a player's login here (middleware/corsCacheControlSetup.ts), besides its own;
+   *  - cookieDomain: the domain both are in, so a login's cookies made on one address are good on the other
+   *    (utils/siteCookies.ts). SITE_ORIGINS / SITE_COOKIE_DOMAIN in the environment add to / replace them (tests).
+   */
+  site: {
+    apiUrl: "https://infernoapi.maproom2.com/",
+    origins: ["https://inferno.maproom2.com"] as string[],
+    cookieDomain: "maproom2.com",
+  },
+
   seo: {
     siteUrl: "https://inferno.maproom2.com/",
   },

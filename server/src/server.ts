@@ -32,6 +32,7 @@ import { ErrorInterceptor } from "./middleware/clientSafeError.js";
 import { processLanguagesFile } from "./middleware/processLanguageFile.js";
 import { logMissingAssets, requestLogging } from "./middleware/requestLogging.js";
 import { corsCacheControl } from "./middleware/corsCacheControlSetup.js";
+import { loginInForm } from "./middleware/loginInForm.js";
 import { isStaticPath } from "./utils/staticPaths.js";
 import { seo } from "./middleware/seo.js";
 import { slowRequests } from "./middleware/slowRequests.js";
@@ -256,6 +257,7 @@ redis.onclose = (err) => logger.error(`Redis disconnected: ${err.message}`);
   // (16 October: a restart coming said on every answer, X-Io-Restart, so the games hold their requests)
   app.use(restartNoticeHeader);
   app.use(bodyParser({ enableTypes: ["json", "form"], jsonLimit: "8mb", formLimit: "8mb"}));
+  app.use(loginInForm);
   app.use((_, next: Next) => RequestContext.create(postgres.orm.em, next));
 
   // Logs

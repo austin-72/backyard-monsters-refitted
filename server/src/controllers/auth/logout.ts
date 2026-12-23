@@ -14,6 +14,8 @@ import { endSession } from "../../services/user/sessionStore.js";
 export const logout: KoaController = async (ctx) => {
   const token = String(ctx.headers.authorization ?? "").replace("Bearer ", "");
   const { user } = verifyJwtToken(token);
+  // (22 December: the page closed with a save already on its way: that one first, or it would be refused)
+  if (String((ctx.request.body as Record<string, unknown> | undefined)?.after ?? "") === "1") await new Promise((r) => setTimeout(r, 700));
   await endSession(user.sessionType, user.email, token);
   await Promise.all([BaseType.MAIN, BaseType.INFERNO].map((t) => redis.del(`last-seen:${t}:${ctx.authUser.userid}`).catch(() => 0)));
   await unmarkPlaying(ctx.authUser.userid);
