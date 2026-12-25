@@ -1293,6 +1293,7 @@ export { IoPhoneText } from "./com/monsters/ui/IoPhoneText";
 export { IoTakeoverBar } from "./com/monsters/maproom_advanced/IoTakeoverBar";
 export { IoYardPick } from "./com/monsters/ui/IoYardPick";
 export { IoVisitUi } from "./com/monsters/ui/IoVisitUi";
+export { IoHudIcons } from "./com/monsters/ui/IoHudIcons";
 export { IoTerrainPopup } from "./com/monsters/subscriptions/IoTerrainPopup";
 export { IoDave } from "./com/monsters/subscriptions/IoDave";
 export { IoSkins } from "./com/monsters/subscriptions/IoSkins";

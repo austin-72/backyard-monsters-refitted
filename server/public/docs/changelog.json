@@ -1,11 +1,52 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-22",
+  "updated": "2026-12-24",
   "entries": [
+    {
+      "date": "2026-12-24",
+      "headline": "A tidier yard screen",
+      "items": [
+        {
+          "area": "Yard",
+          "title": "Free workers share one circle",
+          "text": "All your free workers are now in one circle with their number under it (\"3/5\"). Each busy worker still has its own, with its time."
+        },
+        {
+          "area": "Yard",
+          "title": "The screen fades while you move",
+          "text": "When you drag your yard, the buttons and bars fade so you can see what's behind them. They come back when you let go."
+        },
+        {
+          "area": "Yard",
+          "title": "No empty Quests bar",
+          "text": "When you close the quest list, its bar goes too and the menu moves down. To bring the list back, open Quests and press \"Show in the yard\"."
+        },
+        {
+          "area": "Yard",
+          "title": "Invite friends is in the Daily Reward",
+          "text": "The invite button moved into the Daily Reward window. The round buttons on the left are now side by side."
+        },
+        {
+          "area": "Yard",
+          "title": "Buttons and bars that match",
+          "text": "The menu buttons are all one size, the pictures at the top have a stone bar behind them, and the small buttons at the top right are all brown and gold, with a new settings icon. The contract button looks like the other lava buttons."
+        },
+        {
+          "area": "Yard",
+          "title": "Full storage and your name",
+          "text": "A resource's bar turns red when its storage is full, and nothing covers the + any more. The bar next to your level now shows your name."
+        }
+      ]
+    },
     {
       "date": "2026-12-22",
       "headline": "The game opens faster, and big battles run smoother",
       "items": [
+        {
+          "area": "Browser",
+          "title": "Single player when the server is down",
+          "text": "If the game server can't be reached, you can play a single player game in your browser until it's back. Start with a new yard or a copy of your own. It's saved in that browser only, and nothing in it counts online."
+        },
         {
           "area": "Browser",
           "title": "Opens faster",

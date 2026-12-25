@@ -3730,7 +3730,8 @@ export class GLOBAL extends ASObject {
             GLOBAL._SCREENHUDLEFT = new Point(GLOBAL._SCREEN.x, GLOBAL._SCREEN.y + GLOBAL._SCREEN.height - 208);
         }
         if (UI_BOTTOM && UI_BOTTOM._missions && !UI_BOTTOM._missions._open) {
-            GLOBAL._SCREENHUD = new Point(GLOBAL._SCREEN.x, GLOBAL._SCREEN.y + GLOBAL._SCREEN.height - 30 - 0);
+            // (24 December: the closed quests bar is gone here: UI_MISSIONMENU.ioClosedProps)
+            GLOBAL._SCREENHUD = new Point(GLOBAL._SCREEN.x, GLOBAL._SCREEN.y + GLOBAL._SCREEN.height - (GLOBAL.INFERNO_ONLY && TUTORIAL.hasFinished ? 0 : 30));
         }
         if (Chat._chatInited && Chat._bymChat && !Chat._bymChat._open) {
             GLOBAL._SCREENHUDLEFT = new Point(GLOBAL._SCREEN.x, GLOBAL._SCREEN.y + GLOBAL._SCREEN.height - 30 - 0);

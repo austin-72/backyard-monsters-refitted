@@ -3,16 +3,16 @@ import { int, uint } from "as3";
 import { Bitmap, BitmapData, DisplayObject, DisplayObjectContainer, IBitmapDrawable, Loader, MovieClip, Shape, Sprite } from "flash/display";
 import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { DropShadowFilter, GlowFilter } from "flash/filters";
-import { Matrix, Point, Rectangle } from "flash/geom";
+import { ColorTransform, Matrix, Point, Rectangle } from "flash/geom";
 import { SharedObject, URLRequest, navigateToURL } from "flash/net";
 import { System } from "flash/system";
 import { TextField, TextFieldAutoSize, TextFormat } from "flash/text";
 import { Dictionary, getTimer } from "flash/utils";
-import { IoBaiter, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup, MapRoom3, PLANNER, BasePlanner } from "@game";
+import { IoBaiter, IoHudIcons, MAP, ALLIANCES, ALLIANCEWINDOW, IoWatch, BRESOURCE, LOGIN, UI2, SOUNDS, ATTACK, AutoBankBaseBuff, BASE, IoTerrainPopup, SubscriptionResourceIcon, BUY, BYMConfig, BaseBuff, BaseBuffHandler, Button_CLIP, CATAPULTPOPUP, CHAMPIONBUTTON, CHAMPIONCAGE, CREATUREBUTTON, CREATURELOCKER, CREATURES, ChampionBase, DealSpot, DescentDebuffPopup, Elastic, EnumYardType, GAME, GLOBAL, ImageCache, InstanceManager, IoAttackLogs, IoChangelog, IoDesigner, IoFmi, IoGauntlet, IoHfo, IoHfoUi, IoKit, IoLeaderboards, IoOutpostsPopup, IoTd, IoTestMode, IoWin, KEYS, KOTHHUDGraphic, LOGGER, Linear, MAILBOX, MAPROOM_DESCENT, MapRoom3Cell, MapRoomManager, POPUPS, POWERUPS, ResourceOutpost, SIEGEWEAPONPOPUP, STORE, ScrollSetV, SiegeWeapons, SubscriptionHandler, TUTORIAL, TweenLite, UI_TOP_CLIP, UI_WORKERS, URLLoaderApi, YARD_PROPS, bubblepopup3, bubblepopup4, bubblepopupBuff, flingerLevel, io_invite_friends, io_switch_account, popup_generic, ui_buffIcon_CLIP, IoTilt, IoFormat, IoTot, IoMr3HeldPopup, MapRoom3, PLANNER, BasePlanner } from "@game";
 
 export class UI_TOP extends UI_TOP_CLIP {
     static {
-        as3.fields(this, { _popupWarning: null, _popupBuff: null, _creatureButtons: null, _creatureButtonsMC: null, _bubbleDo: null, _catapult: null, _siegeweapon: null, _buttonIcons: null, _descentDebuff: null, extraResourceRows: 0, _dealspot: null, _resourceUI: null, _resourceR1: 0, _resourceR2: 0, _resourceR3: 0, _resourceR4: 0, _kothIcon: null, _daveClub: null, _RESOURCEBAR_HEIGHT: 37, m_creatureContainer: null, m_scrollBar: null, _ioTexts: null, _ioSwitch: null, _ioGauntlet: null, _ioTd: null, _ioHfo: null, _ioFmi: null, _ioTot: null, _ioLeaderboards: null, _ioAttackLogs: null, _ioWatch: null, _ioChangelog: null, _ioAlliances: null, _ioBars: null, _ioBarsCompact: -1, _ioAdmin: null, _ioDesigner: null, _ioTilt: null, _ioDesignBar: null, _ioDesignBarFor: null, _ioTest: null, _ioTestShown: -1, _ioTools: null, _ioTestBanner: null, _ioGear: null, _ioMr3Bars: null, _ioMr3Rows: 0, _ioPlanBtn: null });
+        as3.fields(this, { _ioStripBar: null, _ioMoving: 0, _popupWarning: null, _popupBuff: null, _creatureButtons: null, _creatureButtonsMC: null, _bubbleDo: null, _catapult: null, _siegeweapon: null, _buttonIcons: null, _descentDebuff: null, extraResourceRows: 0, _dealspot: null, _resourceUI: null, _resourceR1: 0, _resourceR2: 0, _resourceR3: 0, _resourceR4: 0, _kothIcon: null, _daveClub: null, _RESOURCEBAR_HEIGHT: 37, m_creatureContainer: null, m_scrollBar: null, _ioTexts: null, _ioSwitch: null, _ioGauntlet: null, _ioTd: null, _ioHfo: null, _ioFmi: null, _ioTot: null, _ioLeaderboards: null, _ioAttackLogs: null, _ioWatch: null, _ioChangelog: null, _ioAlliances: null, _ioBars: null, _ioBarsCompact: -1, _ioAdmin: null, _ioDesigner: null, _ioTilt: null, _ioDesignBar: null, _ioDesignBarFor: null, _ioTest: null, _ioTestShown: -1, _ioTools: null, _ioTestBanner: null, _ioGear: null, _ioMr3Bars: null, _ioMr3Rows: 0, _ioPlanBtn: null });
     }
 
     public static readonly CREATUREBUTTONOVER: string = "creatureButtonOver";
@@ -88,6 +88,10 @@ export class UI_TOP extends UI_TOP_CLIP {
     private _ioTestBanner: TextField;
     /** Inferno-only (QoL #312): the page's menu button, on a phone, in the right-hand row of icons (ioPageGear). */
     private _ioGear: Sprite;
+    /** The stone bar behind the shortcuts' pictures (ioStrip). */
+    private _ioStripBar: Sprite;
+    /** Frames the yard has been dragged for (ioFade). */
+    private _ioMoving: int;
 
     public $ctor(): void {
         this._ioTexts = new Dictionary(true);
@@ -134,6 +138,13 @@ export class UI_TOP extends UI_TOP_CLIP {
         }
         if (this.mc && this.mc.mcPoints) {
             this.mc.mcPoints.stop();
+        }
+        if (GLOBAL.INFERNO_ONLY) {
+            // (24 December: the top-right buttons all brown and gold)
+            IoHudIcons.dress(this);
+            if (GLOBAL._layerUI) {
+                GLOBAL._layerUI.alpha = 1;
+            }
         }
         if (GLOBAL._loadmode == GLOBAL.e_BASE_MODE.BUILD || GLOBAL._loadmode == GLOBAL.e_BASE_MODE.IBUILD) {
             this.setupBuildMode();
@@ -289,7 +300,28 @@ export class UI_TOP extends UI_TOP_CLIP {
         }
     }
 
+    /**
+     * Inferno-only (24 December, the owner's: "fades while you move"): while one's own yard is dragged the screen's
+     * buttons and bars fade, and come back when it is let go. Looked at every frame, so it can't be left faded.
+     */
+    private ioFade(): void {
+        let layer: Sprite = GLOBAL._layerUI;
+        if (!GLOBAL.INFERNO_ONLY || !layer || UI2._top != this) {
+            return;
+        }
+        let moving: boolean = MAP._dragging && MAP._dragged && UI2._scrollMap && TUTORIAL._stage >= 200;
+        // (not for a nudge of a few frames)
+        this._ioMoving = moving ? this._ioMoving + 1 : 0;
+        let to: number = this._ioMoving > 4 ? 0.3125 : 1;
+        if (layer.alpha == to) {
+            return;
+        }
+        let next: number = layer.alpha + (to - layer.alpha) * (to < 1 ? 0.25 : 0.4);
+        layer.alpha = Math.abs(next - to) < 0.03 ? to : next;
+    }
+
     private onSpinnerTick(e: Event): void {
+        this.ioFade();
         for (let btn of as3.values(this._buttonIcons)) {
             if (btn && btn.mcSpinner && btn.mcSpinner.visible) {
                 btn.mcSpinner.rotation += 4;
@@ -551,6 +583,9 @@ export class UI_TOP extends UI_TOP_CLIP {
 
     public Clear(): void {
         let _loc1_: int = 0;
+        if (GLOBAL.INFERNO_ONLY && GLOBAL._layerUI) {
+            GLOBAL._layerUI.alpha = 1;
+        }
         if (GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
             if (this.mc.mcPoints) {
                 this.mc.mcPoints.removeEventListener(MouseEvent.MOUSE_OVER, as3.bind(this, this.InfoShow));
@@ -686,6 +721,7 @@ export class UI_TOP extends UI_TOP_CLIP {
             this.mc.mcPoints.tName.htmlText = KEYS.Get("uitop_backyardmonsters");
         } else {
             this.mc.mcPoints.tName.htmlText = KEYS.Get("uitop_backyardmonstersinferno");
+            this.ioOwnName();
         }
         if ((GLOBAL._loadmode == GLOBAL.e_BASE_MODE.IWMATTACK || GLOBAL._loadmode == GLOBAL.e_BASE_MODE.IATTACK) && !MAPROOM_DESCENT.DescentPassed) {
             if (BASE.isInfernoMainYardOrOutpost && !MAPROOM_DESCENT.DescentPassed) {
@@ -694,6 +730,21 @@ export class UI_TOP extends UI_TOP_CLIP {
                 this.DescentDebuffHide();
             }
         }
+    }
+
+    /** Inferno-only (24 December, the owner's): the level bar in one's own yards carries one's own name (INFERNO before). */
+    private ioOwnName(): void {
+        let name: string = LOGIN._playerName ? String(LOGIN._playerName) : "";
+        let field: TextField = this.mc && this.mc.mcPoints ? this.mc.mcPoints.tName : null;
+        if (!GLOBAL.INFERNO_ONLY || !field || !name || this._ioTexts.get(field) === name) {
+            return;
+        }
+        this._ioTexts.set(field, name);
+        // (between the star and the first counter, a long name drawn smaller)
+        field.x = 48;
+        field.width = 165;
+        field.htmlText = name.split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;");
+        GLOBAL.ioFitText(field, 9);
     }
 
     public addIcon(param1: DisplayObject): void {
@@ -870,37 +921,22 @@ export class UI_TOP extends UI_TOP_CLIP {
         return out;
     }
 
-    /** Inferno-only (QoL #23): "FULL" on a resource's bar while its storage is full. */
-    private ioFullTags(): void {
+    /**
+     * Inferno-only (QoL #23): a resource's bar red while its storage is full (24 December, the owner's: a FULL tag before,
+     * over half of the +). Its tip says it is full.
+     */
+    private ioFullBars(): void {
         for (let n: int = 1; n <= 4; n++) {
             let bar: any = this.mc["mcR" + n];
-            if (!bar) {
+            if (!bar || !bar.mcBar) {
                 continue;
             }
-            let tag: TextField = as3.as(bar.getChildByName("ioFull"), TextField);
             let max: number = Number(BASE._resources["r" + n + "max"]);
             let full: boolean = GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD && max > 0 && Number(BASE._resources["r" + n].Get()) >= max && !GLOBAL.ioFreeBuild();
-            if (!full) {
-                if (tag) {
-                    tag.visible = false;
-                }
-                continue;
+            if (Boolean(bar.ioRed) != full) {
+                bar.ioRed = full;
+                bar.mcBar.transform.colorTransform = full ? new ColorTransform(0.35, 0.09, 0.08, 1, 112, 14, 10, 0) : new ColorTransform();
             }
-            if (!tag) {
-                tag = new TextField();
-                tag.name = "ioFull";
-                tag.defaultTextFormat = new TextFormat("Verdana", 8, 0xFFFFFF, true);
-                tag.autoSize = TextFieldAutoSize.LEFT;
-                tag.selectable = false;
-                tag.mouseEnabled = false;
-                tag.background = true;
-                tag.backgroundColor = 0xB0201A;
-                tag.text = KEYS.Get("io_res_full_tag");
-                tag.x = 104;
-                tag.y = 1;
-                bar.addChild(tag);
-            }
-            tag.visible = true;
         }
     }
 
@@ -1559,7 +1595,7 @@ export class UI_TOP extends UI_TOP_CLIP {
         if (!this._ioSwitch) {
             this._ioSwitch = new Sprite();
             this._ioSwitch.name = "ioSwitch";
-            this._ioSwitch.addChild(new Bitmap(new io_switch_account(0, 0)));
+            IoHudIcons.person(this._ioSwitch.graphics);
             this._ioSwitch.buttonMode = true;
             this._ioSwitch.mouseChildren = false;
             this._ioSwitch.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
@@ -1621,17 +1657,7 @@ export class UI_TOP extends UI_TOP_CLIP {
             g.name = "ioPageGear";
             g.buttonMode = true;
             g.mouseChildren = false;
-            g.graphics.lineStyle(1.5, 14708778, 1);
-            g.graphics.beginFill(0x1E1210, 0.92);
-            g.graphics.drawCircle(12, 12, 12);
-            g.graphics.endFill();
-            g.graphics.lineStyle(2.5, 0xFFC870, 1);
-            g.graphics.drawCircle(12, 12, 4.5);
-            for (let i: int = 0; i < 8; i++) {
-                let a: number = i * Math.PI / 4;
-                g.graphics.moveTo(12 + Math.cos(a) * 6.5, 12 + Math.sin(a) * 6.5);
-                g.graphics.lineTo(12 + Math.cos(a) * 9.5, 12 + Math.sin(a) * 9.5);
-            }
+            IoHudIcons.gear(g.graphics);
             g.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
                 e.stopPropagation();
                 SOUNDS.Play("click1");
@@ -1688,6 +1714,9 @@ export class UI_TOP extends UI_TOP_CLIP {
                 right = Math.max(right, b.x + this.ioBarWidth(b));
             }
         }
+        if (this._ioStripBar && this._ioStripBar.visible) {
+            right = Math.max(right, this._ioStripBar.x + Number(this._ioStripBar["ioW"]));
+        }
         return right + 8;
     }
 
@@ -1712,6 +1741,7 @@ export class UI_TOP extends UI_TOP_CLIP {
                 b.visible = false;
             }
         }
+        this.ioStrip(0);
     }
 
     private ioBarArt(): BitmapData {
@@ -2089,6 +2119,13 @@ export class UI_TOP extends UI_TOP_CLIP {
             b.graphics.endFill();
         }
         b["ioW"] = w;
+        // (on the strip the pictures are a little smaller, inside it)
+        let icon: DisplayObject = b.getChildByName("icon");
+        if (icon && GLOBAL.INFERNO_ONLY) {
+            icon.scaleX = icon.scaleY = compact ? 30 / 38 : 1;
+            icon.x = compact ? 4 : 0;
+            icon.y = compact ? 3 : 0;
+        }
         text.visible = !compact;
         text.x = 36;
         text.y = (((h - text.height) / 2) | 0) + 1;
@@ -2109,6 +2146,38 @@ export class UI_TOP extends UI_TOP_CLIP {
         });
         icon.filters = [new DropShadowFilter(2, 60, 0, 0.55, 3, 3, 1, 2)];
         return icon;
+    }
+
+    /**
+     * (24 December, the owner's: "a bar behind the top icons") The stone bar, as Shiny's, behind the `n` shortcuts while
+     * they show as just their pictures; none for 0 (each has its own bar with its name on it then).
+     */
+    private ioStrip(n: int): void {
+        let bar: Sprite = this._ioStripBar;
+        if (n <= 0) {
+            if (bar) {
+                bar.visible = false;
+            }
+            return;
+        }
+        if (!bar) {
+            bar = this._ioStripBar = new Sprite();
+            bar.name = "ioTopStrip";
+            bar.mouseEnabled = false;
+            bar.mouseChildren = false;
+        }
+        let first: DisplayObject = this._ioBars[0];
+        if (bar.parent != this.mc && first.parent == this.mc) {
+            this.mc.addChildAt(bar, this.mc.getChildIndex(first));
+        }
+        let w: number = n * 38 + (n - 1) * 6 + 12;
+        if (bar["ioW"] != w) {
+            bar["ioW"] = w;
+            this.ioDrawBar(bar, w);
+        }
+        bar.x = this.ioShinyRight() + 8;
+        bar.y = Number(this.mc.mcR5 ? this.mc.mcR5.y + (this.mc.mcR5.mcBG ? this.mc.mcR5.mcBG.y : 0) : 6);
+        bar.visible = true;
     }
 
     /** Makes, shows or hides, and lays out the shortcut bars. */
@@ -2178,7 +2247,8 @@ export class UI_TOP extends UI_TOP_CLIP {
             room = Math.min(room, this.mc.globalToLocal(new Point(screen.x + screen.width / 2 - Math.max(70, screen.width * 0.08), 0)).x - this.ioShinyRight() - 8);
         }
         let compact: boolean = full > room;
-        let x: number = this.ioShinyRight() + 8;
+        let x: number = this.ioShinyRight() + (compact ? 14 : 8);
+        this.ioStrip(compact ? shown.length : 0);
         let h: number = Number(this.mc.mcR5 && this.mc.mcR5.mcBG ? this.mc.mcR5.mcBG.height : 33);
         for (b of as3.values(shown)) {
             this.ioShapeBar(b, compact);
@@ -2362,7 +2432,8 @@ export class UI_TOP extends UI_TOP_CLIP {
         this.ioTweenResource(3, _loc5_);
         this.ioTweenResource(4, _loc6_);
         if (GLOBAL.INFERNO_ONLY) {
-            this.ioFullTags();
+            this.ioFullBars();
+            this.ioOwnName();
         }
         this.ioSetText(as3.cast(this.mc["mcR" + 5].tR, TextField), GLOBAL.ioFreeBuild() ? "<b>Unlimited</b>" : "<b>" + GLOBAL.FormatNumber(BASE._credits.Get()) + "</b>");
         this.ioTopBars();
@@ -2419,7 +2490,8 @@ export class UI_TOP extends UI_TOP_CLIP {
                 // Inferno-only referrals: the button is always there, and it wears the alert ring
                 // (the same spinner the notification button uses) until the player has opened it
                 // this session. Every login starts with the ring on.
-                this.mc.bInvite.visible = !GLOBAL.ioUiHidden("invite");
+                // (24 December, the owner's: it is inside the Daily Reward now (IoDailyPopup); here only without one)
+                this.mc.bInvite.visible = !GLOBAL.ioUiHidden("invite") && !UI_TOP.ioStreak();
                 this.mc.bInvite.mcSpinner.visible = this.mc.bInvite.visible && !GLOBAL._ioInviteSeen;
             } else if (GLOBAL._canInvite && !GLOBAL._flags.kongregate) {
                 if (GLOBAL._sessionCount >= 2 && !GLOBAL._canGift && GLOBAL.Timestamp() - GLOBAL.StatGet("pi") > 60 * 60 * 36) {
@@ -2663,6 +2735,17 @@ export class UI_TOP extends UI_TOP_CLIP {
         let _loc13_: int = 0;
         if (MapRoomManager.instance.isInMapRoom2) {
             _loc10_ += 35;
+        }
+        if (GLOBAL.INFERNO_ONLY) {
+            // (24 December, the owner's: side by side, a row under the counters; one under the other before)
+            for (let b of as3.values(this._buttonIcons)) {
+                if (b.visible) {
+                    b.x = _loc4_ + _loc11_;
+                    b.y = _loc5_ + _loc10_;
+                    _loc11_ += 60;
+                }
+            }
+            return;
         }
         let _loc14_: int = 0;
         while (_loc14_ < this._buttonIcons.length) {

@@ -3,7 +3,7 @@ import { int } from "as3";
 import { DisplayObject, MovieClip, Shape, Sprite } from "flash/display";
 import { MouseEvent } from "flash/events";
 import { SharedObject } from "flash/net";
-import { BASE, Expo, GLOBAL, IoQuestTracker, IoQuests, KEYS, MISSIONS_ITEM, MapRoomManager, QUESTS, Quad, SOUNDS, ScrollSet, TUTORIAL, TweenLite, UI_BOTTOM, UI_MISSIONMENU_CLIP } from "@game";
+import { BASE, Expo, GLOBAL, IoQuestBook, IoQuestTracker, IoQuests, IoToast, KEYS, MISSIONS_ITEM, MapRoomManager, QUESTS, Quad, SOUNDS, ScrollSet, TUTORIAL, TweenLite, UI_BOTTOM, UI_MISSIONMENU_CLIP } from "@game";
 
 export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
     static {
@@ -253,6 +253,7 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
 
     public Update(): void {
         this.Skin();
+        this.ioKeepClosed();
         if (!this.frame.mcToggle.visible && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
             this.frame.mcToggle.visible = TUTORIAL.hasFinished;
         }
@@ -466,6 +467,49 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
         }
     }
 
+    /**
+     * Inferno-only (24 December, the owner's: "no empty Quests bar"): the closed dock goes below the screen, and the
+     * menu of buttons sits at its bottom. The quest book's "In the yard" (IoQuestBook) opens it again. (Not before the
+     * tutorial's end, which points at it.)
+     */
+    private ioClosedProps(): any {
+        if (GLOBAL.INFERNO_ONLY && this._closeProps.y != this.ioClosedY) {
+            this._closeProps.y = this.ioClosedY;
+        }
+        return this._closeProps;
+    }
+
+    private get ioClosedY(): number {
+        return GLOBAL.INFERNO_ONLY && TUTORIAL.hasFinished ? 34 : 0;
+    }
+
+    /** A closed dock kept below the screen (the tutorial ending, a row redrawn), out of what takes clicks. */
+    private ioKeepClosed(): void {
+        if (!GLOBAL.INFERNO_ONLY || this._animating) {
+            return;
+        }
+        let away: boolean = !this._open && this.ioClosedY > 0;
+        if (!this._open && this.frame.y != this.ioClosedY) {
+            this.frame.y = this.ioClosedY;
+            UI_BOTTOM.Resize();
+        }
+        if (this.frame.visible == away) {
+            this.frame.visible = !away;
+        }
+    }
+
+    /** Whether the dock is open (the quest book's button shows it). */
+    public get ioIsOpen(): boolean {
+        return this._open;
+    }
+
+    /** Opens or closes the dock, as its X does. */
+    public ioSetOpen(on: boolean): void {
+        if (on != this._open && !this._animating && TUTORIAL.hasFinished) {
+            this.frame.mcToggle.dispatchEvent(new MouseEvent(MouseEvent.MOUSE_DOWN));
+        }
+    }
+
     private toggleHide(param1: MouseEvent = null): void {
         let _loc4_: any = null;
         this.CheckMissionsStatus();
@@ -508,7 +552,7 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
             if (this._open) {
                 _loc4_ = this.ioOpenProps();
             } else {
-                _loc4_ = this._closeProps;
+                _loc4_ = this.ioClosedProps();
             }
             this._maximized = false;
             this.frame.arrowUp.gotoAndStop("on" + this._skinTag);
@@ -528,7 +572,7 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
             GLOBAL.StatSet("missionmin", 0);
         } else if (this._open) {
             if (!_loc2_) {
-                _loc4_ = this._closeProps;
+                _loc4_ = this.ioClosedProps();
                 this._maximized = false;
                 this.frame.arrowUp.gotoAndStop("on" + this._skinTag);
                 this.frame.arrowDown.gotoAndStop("off" + this._skinTag);
@@ -561,6 +605,7 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
         if (_loc4_ == null) {
             return;
         }
+        this.frame.visible = true;
         this._ScrollBar.visible = false;
         TweenLite.to(this.frame, _loc5_, { "y": _loc4_.y, "onUpdate": as3.bind(this, this.toggleOnUpdate), "onComplete": as3.bind(this, this.toggleVisibleB) });
         TweenLite.to(this.frame.mcScreen, _loc5_, { "height": _loc4_.screenHeight });
@@ -591,6 +636,7 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
 
     private toggleVisibleB(): void {
         this._animating = false;
+        this.ioKeepClosed();
         let _loc1_: any = this._maximized ? this._maxProps : this._openProps;
         this._ScrollBar.Update();
         this._ScrollBar.visible = this._Container.height > this.frame.mcMask.height;
@@ -628,6 +674,10 @@ export class UI_MISSIONMENU extends UI_MISSIONMENU_CLIP {
             }
             this.frame.mcToggle.gotoAndStop(this._enabled ? "on" + this._skinTag : "close" + this._skinTag);
             this.toggleHide(param1);
+            if (GLOBAL.INFERNO_ONLY && param1 && !this._open && !IoQuestBook.isOpen) {
+                // (closed with its X: where it is now)
+                IoToast.Show(KEYS.Get("io_quest_dock_closed"), 4000);
+            }
         }
     }
 

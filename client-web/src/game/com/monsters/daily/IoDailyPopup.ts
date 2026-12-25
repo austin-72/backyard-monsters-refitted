@@ -5,7 +5,7 @@ import { Event, MouseEvent } from "flash/events";
 import { DropShadowFilter, GlowFilter } from "flash/filters";
 import { Matrix } from "flash/geom";
 import { AntiAliasType, TextField, TextFormat, TextFormatAlign } from "flash/text";
-import { BASE, Button_CLIP, GLOBAL, KEYS, POPUPSETTINGS, SOUNDS, URLLoaderApi, frame_CLIP, io_daily_tile7_done, io_daily_tile7_future, io_daily_tile7_today, io_daily_tile_done, io_daily_tile_future, io_daily_tile_today } from "@game";
+import { BASE, Button_CLIP, GLOBAL, KEYS, POPUPSETTINGS, SOUNDS, UI_TOP, URLLoaderApi, frame_CLIP, io_daily_tile7_done, io_daily_tile7_future, io_daily_tile7_today, io_daily_tile_done, io_daily_tile_future, io_daily_tile_today } from "@game";
 
 /**
  * Inferno-only daily login reward popup (opened from the Daily Reward button, the gift button's place
@@ -39,6 +39,9 @@ export class IoDailyPopup extends ASObject {
     /** Tiles overlap by their transparent glow margins. */
     private static readonly TILE_GAP: int = -4;
 
+    /** Inferno-only (24 December, the owner's: "put the invite friend button inside the daily reward menu"): its strip. */
+    private static readonly INVITE_H: int = 48;
+
     private static _open: IoDailyPopup = null;
     private _mc: MovieClip;
     private _status: any;
@@ -63,7 +66,8 @@ export class IoDailyPopup extends ASObject {
 
         let frame: frame_CLIP = as3.as(this._mc.addChild(new frame_CLIP()), frame_CLIP);
         frame.width = IoDailyPopup.BG_W;
-        frame.height = IoDailyPopup.BG_H;
+        let invite: boolean = GLOBAL.INFERNO_ONLY && Boolean(GLOBAL._flags && GLOBAL._flags.io_invite) && !GLOBAL.ioUiHidden("invite");
+        frame.height = IoDailyPopup.BG_H + (invite ? IoDailyPopup.INVITE_H : 0);
         frame.x = frameX;
         frame.y = frameY;
         frame.Setup(true, as3.bind(this, this.close));
@@ -110,12 +114,69 @@ export class IoDailyPopup extends ASObject {
             this._buyButton.addEventListener(MouseEvent.CLICK, as3.bind(this, this.onBuyBack));
         }
 
+        if (invite) {
+            this.makeInvite(frameX, frameY + IoDailyPopup.BG_H - 16);
+        }
+
         this.render();
 
         GLOBAL.BlockerAdd(GLOBAL._layerTop);
         GLOBAL._layerTop.addChild(this._mc);
         POPUPSETTINGS.AlignToCenter(this._mc);
+        if (invite) {
+            this._mc.y -= IoDailyPopup.INVITE_H / 2;
+        }
         POPUPSETTINGS.ScaleUp(this._mc);
+    }
+
+    /** The strip under the reward: two friends, what an invite pays, and its button (the invite's own window). */
+    private makeInvite(x: number, y: number): void {
+        let strip: Sprite = as3.as(this._mc.addChild(new Sprite()), Sprite);
+        strip.name = "ioDailyInviteStrip";
+        strip.x = x + 28;
+        strip.y = y;
+        let w: int = IoDailyPopup.BG_W - 56;
+        strip.graphics.lineStyle(1.5, 0x8C6A3C, 1);
+        strip.graphics.beginFill(0xF6E3B4, 0.75);
+        strip.graphics.drawRoundRect(0, 0, w, 42, 12, 12);
+        strip.graphics.endFill();
+        let friends: Shape = new Shape();
+        for (let f of [[15, 0x9AA2A8], [0, 0x2F86D8]]) {
+            friends.graphics.lineStyle(1.5, 0x3A2410, 1);
+            friends.graphics.beginFill(f[1] >>> 0, 1);
+            friends.graphics.moveTo(f[0], 28);
+            friends.graphics.curveTo(f[0] + 1, 15, f[0] + 11, 15);
+            friends.graphics.curveTo(f[0] + 21, 15, f[0] + 22, 28);
+            friends.graphics.lineTo(f[0], 28);
+            friends.graphics.endFill();
+            friends.graphics.beginFill(f[1] >>> 0, 1);
+            friends.graphics.drawCircle(f[0] + 11, 9, 7);
+            friends.graphics.endFill();
+        }
+        friends.x = 12;
+        friends.y = 6;
+        strip.addChild(friends);
+        // (the button's old tip: its title and what it pays)
+        let words: any[] = KEYS.Get("io_invite_tip", { "v1": GLOBAL.FormatNumber(Number(GLOBAL._flags.io_invite_shiny)) }).split("<br>");
+        let line: TextField = as3.as(strip.addChild(this.text("Verdana", 12, 4600350, false)), TextField);
+        let format: TextFormat = line.defaultTextFormat;
+        format.align = TextFormatAlign.LEFT;
+        line.defaultTextFormat = format;
+        line.x = 60;
+        line.y = 11;
+        line.width = w - 60 - 170;
+        line.height = 20;
+        line.text = String(words[words.length - 1]);
+        GLOBAL.ioFitText(line, 8);
+        let go: Button_CLIP = as3.as(strip.addChild(new Button_CLIP()), Button_CLIP);
+        go.name = "ioDailyInvite";
+        go.Setup(String(words[0]).replace(/<[^>]*>/g, ""), false, 150, 30);
+        go.x = w - 158;
+        go.y = 6;
+        go.addEventListener(MouseEvent.CLICK, (e: MouseEvent): void => {
+            this.close();
+            UI_TOP.ioShowInvite();
+        });
     }
 
     /** "Next reward in 5h 12m (at 02:00 your time)": the days are UTC days. */

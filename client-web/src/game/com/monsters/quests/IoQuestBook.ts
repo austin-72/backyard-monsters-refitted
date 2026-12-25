@@ -6,7 +6,7 @@ import { GlowFilter } from "flash/filters";
 import { Matrix, Rectangle } from "flash/geom";
 import { TextField, TextFormatAlign } from "flash/text";
 import { getTimer, setTimeout } from "flash/utils";
-import { LOGIN, IoWin, BASE, CasinoUI, GLOBAL, IoAllianceUi, IoKit, IoQuestArt, IoQuests, IoToast, KEYS, POPUPSETTINGS, QUESTS, SOUNDS } from "@game";
+import { LOGIN, IoWin, BASE, CasinoUI, GLOBAL, IoAllianceUi, IoKit, IoQuestArt, IoQuests, IoToast, KEYS, POPUPSETTINGS, QUESTS, SOUNDS, TUTORIAL, UI_BOTTOM, UI_MISSIONMENU } from "@game";
 
 /**
  * Inferno-only: the quest book (the user's design of 2 October: "something like a tree of quests"), opened
@@ -162,10 +162,22 @@ export class IoQuestBook extends ASObject {
         this._hideToggle.x = IoQuestBook.CANVAS_X + IoQuestBook.CANVAS_W - 120;
         this._hideToggle.y = IoQuestBook.CANVAS_Y - 28;
         CasinoUI.choose(this._hideToggle, IoQuestBook._hideDone);
+        // (24 December: the quests list on the yard screen, shown or put away: its closed bar is gone)
+        let dock: UI_MISSIONMENU = UI_BOTTOM._missions;
+        if (dock && TUTORIAL.hasFinished) {
+            let pin: Sprite = as3.as(this.mc.addChild(CasinoUI.toggle(KEYS.Get("io_quest_dock_toggle"), 170, 22, (e: any): void => {
+                dock.ioSetOpen(!dock.ioIsOpen);
+                CasinoUI.choose(pin, dock.ioIsOpen);
+            })), Sprite);
+            pin.name = "ioQuestDockToggle";
+            pin.x = IoQuestBook.PANEL_X + IoQuestBook.PANEL_W - 170;
+            pin.y = IoQuestBook.H / 2 - 34;
+            CasinoUI.choose(pin, dock.ioIsOpen);
+        }
         this._hint = as3.as(this.mc.addChild(CasinoUI.label(KEYS.Get("io_quest_drag_hint"), 10, CasinoUI.ASH, false, (IoQuestBook.CANVAS_W - 130) | 0, TextFormatAlign.LEFT)), TextField);
         this._hint.x = IoQuestBook.CANVAS_X + 2;
         this._hint.y = IoQuestBook.CANVAS_Y - 24;
-        this._status = as3.as(this.mc.addChild(CasinoUI.label("", 12, CasinoUI.GOLD, true, (IoQuestBook.W - 200) | 0, TextFormatAlign.LEFT)), TextField);
+        this._status = as3.as(this.mc.addChild(CasinoUI.label("", 12, CasinoUI.GOLD, true, (IoQuestBook.W - 390) | 0, TextFormatAlign.LEFT)), TextField);
         this._status.name = "ioQuestStatus";
         this._status.x = IoQuestBook.CAT_X + IoQuestBook.CAT_W + 14;
         this._status.y = IoQuestBook.H / 2 - 24;

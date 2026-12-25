@@ -1,15 +1,12 @@
 import * as as3 from "as3";
 import { int } from "as3";
-import { GradientType, MovieClip, Sprite } from "flash/display";
+import { Bitmap, BitmapData, MovieClip, Sprite } from "flash/display";
 import { IOErrorEvent, MouseEvent } from "flash/events";
-import { GlowFilter } from "flash/filters";
-import { Matrix } from "flash/geom";
-import { TextField, TextFormatAlign } from "flash/text";
+import { TextField } from "flash/text";
 import {
     BASE,
     BTOWER,
     BTRAP,
-    CasinoUI,
     ChampionBase,
     CREEPS,
     GLOBAL,
@@ -37,6 +34,7 @@ import {
     URLLoaderApi,
     WORKERS,
 } from "@game";
+import { IoStone } from "../ui/IoStone";
 
 /**
  * Inferno-only (13 November, the user's): the Devil's Contract. At most once every 23 hours (the server's
@@ -630,9 +628,12 @@ export class IoDevil {
             p.name = "ioDevilPill";
             p.buttonMode = true;
             p.mouseChildren = false;
-            let t: TextField = CasinoUI.label("", 12, 0xFFF1D6, true, 210, TextFormatAlign.RIGHT, "Verdana");
+            // (its words as text too, unseen: the lettering is a picture)
+            let t: TextField = new TextField();
             t.name = "t";
-            t.height = 18;
+            t.alpha = 0;
+            t.width = t.height = 1;
+            t.mouseEnabled = false;
             p.addChild(t);
             p.addEventListener(MouseEvent.CLICK, (ev: MouseEvent): void => {
                 if (IoDevil.offer().length > 0 && IoDevil.ownMainBuild()) {
@@ -654,25 +655,31 @@ export class IoDevil {
             }
         }
         let text: string = offering ? KEYS.Get("io_dv_pill_offer") : live.length == 1 ? KEYS.Get("io_dv_pill", { "v1": KEYS.Get("io_dv_name_" + live[0].id), "v2": GLOBAL.ioDuration(ends - now) }) : KEYS.Get("io_dv_pill_many", { "v1": live.length, "v2": GLOBAL.ioDuration(ends - now) });
-        let t: TextField = as3.as(IoDevil._pill.getChildByName("t"), TextField);
-        if (t.text != text) {
-            t.text = text;
-            let w: number = Math.min(210, t.textWidth + 34);
-            let g: any = IoDevil._pill.graphics;
-            g.clear();
-            let m: Matrix = new Matrix();
-            m.createGradientBox(w, 22, Math.PI / 2, -w, 0);
-            g.lineStyle(1.5, 0x5E0D0D, 1);
-            g.beginGradientFill(GradientType.LINEAR, [0xB3260F, 0x7A1208], [1, 1], [0, 255], m);
-            g.drawRoundRect(-w, 0, w, 22, 22, 22);
-            g.endFill();
-            g.lineStyle(1.5, 0xF0C060, 1);
-            g.beginFill(0x9E1B1B, 1);
-            g.drawCircle(-w + 11, 11, 8);
-            g.endFill();
-            t.x = -210 - 6;
-            t.y = 2;
-            IoDevil._pill.filters = [new GlowFilter(0x000000, 0.5, 4, 4, 2, 1)];
+        // (24 December, the owner's: in the menu buttons' lava rock and lettering)
+        let pill: any = IoDevil._pill;
+        if (pill.ioWords != text) {
+            pill.ioWords = text;
+            as3.cast(pill.getChildByName("t"), TextField).text = text;
+            let size: int = 12;
+            while (size > 9 && IoStone.widthOf(text, size) > 230) {
+                size--;
+            }
+            let w: int = IoStone.widthOf(text, size) + 4;
+            IoStone.picture(text, w, 28, size, (face: BitmapData): void => {
+                if (pill.ioWords != text) {
+                    face.dispose();
+                    return;
+                }
+                let old: Bitmap = as3.as(pill.getChildByName("face"), Bitmap);
+                if (old) {
+                    pill.removeChild(old);
+                    old.bitmapData.dispose();
+                }
+                let b: Bitmap = new Bitmap(face);
+                b.name = "face";
+                b.x = -w;
+                pill.addChild(b);
+            });
         }
         let prot: any = top.mcProtected;
         IoDevil._pill.x = prot ? prot.x + (prot.width || 0) : 1260;

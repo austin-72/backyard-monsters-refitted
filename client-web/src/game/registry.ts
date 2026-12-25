@@ -1218,6 +1218,7 @@ registerClasses({
     "com.monsters.maproom_advanced::IoTakeoverBar": G.IoTakeoverBar,
     "com.monsters.ui::IoYardPick": G.IoYardPick,
     "com.monsters.ui::IoVisitUi": G.IoVisitUi,
+    "com.monsters.ui::IoHudIcons": G.IoHudIcons,
     "com.monsters.subscriptions::IoTerrainPopup": G.IoTerrainPopup,
     "com.monsters.subscriptions::IoDave": G.IoDave,
     "com.monsters.subscriptions::IoSkins": G.IoSkins,

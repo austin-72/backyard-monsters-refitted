@@ -6,7 +6,7 @@ import { GLOBAL, ImageCache, ImageText, KEYS, ScaleBitmap, button_alert } from "
 
 export class StoneButton extends Sprite {
     static {
-        as3.fields(this, { _enabled: true, _bmd: null, _bm: null, label: null, size: 0, _alert: "", _multiline: false, spinnerInset: 7, alertMC: null, _tgtWidth: 0, margin: 12, ioHeight: 36 });
+        as3.fields(this, { _enabled: true, _bmd: null, _bm: null, label: null, size: 0, _alert: "", _multiline: false, spinnerInset: 7, alertMC: null, _tgtWidth: 0, margin: 12, ioHeight: 36, ioMinWidth: 0, ioNatural: 0 });
     }
 
     /** (18 December, night) Buttons' finished pictures by background, words, size, state and width (Setup), oldest first. */
@@ -29,6 +29,12 @@ export class StoneButton extends Sprite {
 
     /** Inferno-only (16 December, the user's): the button's height (the bottom bar's are shorter); 36 as before. */
     public ioHeight: int;
+
+    /** Inferno-only (24 December): at least this wide, the words in its middle (the bottom bar's are all one width). */
+    public ioMinWidth: int;
+
+    /** The width its words alone would give it. */
+    public ioNatural: int;
 
     public $ctor(): void {
         super.$ctor();
@@ -142,7 +148,7 @@ export class StoneButton extends Sprite {
             this._bmd = new BitmapData(_loc5_.width, _loc5_.height, true, 0);
             this._bmd.draw(as3.cast(_loc5_, IBitmapDrawable));
             let _loc6_: Matrix = null;
-            (_loc6_ = new Matrix()).translate(this.margin, 2 + ((_loc5_.height * 0.5 - tx.height * 0.5) | 0));
+            (_loc6_ = new Matrix()).translate(this.ioMinWidth > 0 ? Math.round((this._tgtWidth - tx.width) / 2) : this.margin, 2 + ((_loc5_.height * 0.5 - tx.height * 0.5) | 0));
             this._bmd.draw(as3.cast(tx, IBitmapDrawable), _loc6_);
             this._bm = new Bitmap(this._bmd);
             this.addChild(this._bm);
@@ -174,7 +180,10 @@ export class StoneButton extends Sprite {
         }
         tgt = 0;
         tgtDiff = -1;
-        this._tgtWidth = (tx.width + 2 * this.margin) | 0;
+        this._tgtWidth = this.ioNatural = (tx.width + 2 * this.margin) | 0;
+        if (this._tgtWidth < this.ioMinWidth) {
+            this._tgtWidth = this.ioMinWidth;
+        }
         imgArray = StoneButton._bgKeys;
         if (GLOBAL.InfernoMode()) {
             imgArray = StoneButton._bgKeysInferno;

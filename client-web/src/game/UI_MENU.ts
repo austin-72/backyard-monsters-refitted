@@ -133,6 +133,20 @@ export class UI_MENU extends Sprite {
                 return false;
             }
         }
+        // (24 December, the owner's: all of one width, the two rows lined up)
+        let wide: int = 0;
+        for (let b of bottom.concat(top)) {
+            wide = Math.max(wide, b.ioNatural) | 0;
+        }
+        for (let b of bottom.concat(top)) {
+            if (b.ioMinWidth != wide) {
+                b.ioMinWidth = wide;
+                b.Setup(b.label, b.size);
+                if (b._alert) {
+                    b.Alert = b._alert;
+                }
+            }
+        }
         let rowWidth = (row: any[]): number => {
             let w: number = 0;
             for (let b of row) {

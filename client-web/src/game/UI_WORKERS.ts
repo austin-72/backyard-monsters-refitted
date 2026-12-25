@@ -129,17 +129,27 @@ export class UI_WORKERS extends ASObject {
             return;
         }
         UI_WORKERS.ioSpaceWorkers();
-        // (26 November: under the last worker shown, a 6th or 7th too, and never above the 5th's place)
-        let last: int = 4;
+        // (26 November: under the last worker shown; 24 December: wherever that is, the free ones being in one circle)
+        let r: Rectangle = null;
         if (UI_WORKERS._workers) {
-            for (let k: int = UI_WORKERS._workers.length - 1; k > 4; k--) {
-                if (UI_WORKERS._workers[k].mc.visible) {
+            let last: int = -1;
+            for (let k: int = 0; k < UI_WORKERS._workers.length; k++) {
+                if (UI_WORKERS._workers[k].mc.visible && (last < 0 || UI_WORKERS._workers[k].mc.y > UI_WORKERS._workers[last].mc.y)) {
                     last = k;
-                    break;
                 }
             }
+            if (last < 0 && UI_WORKERS._workers.length) {
+                last = 0;
+            }
+            if (last >= 0) {
+                let mc: DisplayObject = as3.cast(UI_WORKERS._workers[last].mc, DisplayObject);
+                // (its circle and the words under it, there or not, so nothing shifts as they come and go)
+                r = new Rectangle(mc.x, mc.y, 40, 43);
+            }
         }
-        let r: Rectangle = UI_WORKERS._workers && UI_WORKERS._workers.length > last ? as3.cast(UI_WORKERS._workers[last].mc, DisplayObject).getBounds(UI_WORKERS._mc) : new Rectangle(0, 20 + 4 * UI_WORKERS._workerMCOffset, 40, 40);
+        if (!r) {
+            r = new Rectangle(0, 20, 40, 43);
+        }
         // (29 November: the workers in one button: the rest under it)
         if (UI_WORKERS.ioStacked && UI_WORKERS._ioStackBtn) {
             let s0: Rectangle = UI_WORKERS._ioStackBtn.getBounds(UI_WORKERS._mc);
@@ -458,20 +468,118 @@ export class UI_WORKERS extends ASObject {
                         }
                     }
                     let room: number = top - 20 - under - 46;
-                    let fit: number = Math.floor(room / Math.max(1, UI_WORKERS.ioShownCount() - 1));
+                    let fit: number = Math.floor(room / Math.max(1, UI_WORKERS.ioCircles() - 1));
                     step = Math.max(32, Math.min(UI_WORKERS._workerMCOffset, fit));
                     stack = fit < 32;
                 }
             } catch (e) {
             }
         }
+        // (24 December, the owner's: every free worker in one circle, first; the busy ones under it, each its own)
+        let free: int = UI_WORKERS.ioFirstFree();
+        let at: int = 0;
+        if (free >= 0) {
+            UI_WORKERS.ioPlaceAt(free, at++, step);
+        }
         for (let i: int = 0; i < n; i++) {
-            let y: number = 20 + i * step;
-            if (UI_WORKERS._workers[i].mc.y != y) {
-                UI_WORKERS._workers[i].mc.y = y;
+            if (i != free && (free < 0 || UI_WORKERS.ioShows(i))) {
+                UI_WORKERS.ioPlaceAt(i, at++, step);
             }
         }
         UI_WORKERS.ioStack(stack);
+        UI_WORKERS.ioFreeLabel(free);
+    }
+
+    private static ioPlaceAt(i: int, at: int, step: number): void {
+        let y: number = 20 + at * step;
+        if (UI_WORKERS._workers[i].mc.y != y) {
+            UI_WORKERS._workers[i].mc.y = y;
+        }
+    }
+
+    /** Inferno-only (24 December): the first free worker, whose circle stands for every free one; -1 with none free. */
+    private static ioFirstFree(): int {
+        if (GLOBAL.INFERNO_ONLY) {
+            for (let i: int = 0; i < UI_WORKERS._workers.length; i++) {
+                if (UI_WORKERS._workers[i].purchased && !UI_WORKERS._workers[i].active) {
+                    return i;
+                }
+            }
+        }
+        return -1;
+    }
+
+    /** Whether worker `i` has a circle of its own: a busy one, or the one for all the free ones. */
+    private static ioShows(i: int): boolean {
+        let w: any = UI_WORKERS._workers[i];
+        if (!GLOBAL.INFERNO_ONLY) {
+            return true;
+        }
+        return Boolean(w.purchased) && (Boolean(w.active) || UI_WORKERS.ioFirstFree() == i);
+    }
+
+    /** "3/5" under the free workers' circle: how many are free, of how many. */
+    private static ioFreeLabel(at: int): void {
+        let free: int = UI_WORKERS.ioFreeCount();
+        let text: string = free + "/" + UI_WORKERS.ioShownCount();
+        for (let i: int = 0; i < UI_WORKERS._workers.length; i++) {
+            let mc: MovieClip = UI_WORKERS._workers[i].mc;
+            let label: TextField = as3.as(mc.getChildByName("ioWorkersFree"), TextField);
+            if (i != at) {
+                if (label && label.visible) {
+                    label.visible = false;
+                }
+                continue;
+            }
+            if (!label) {
+                label = UI_WORKERS.ioUnderLabel("ioWorkersFree");
+                mc.addChild(label);
+            }
+            if (label.text != text) {
+                label.text = text;
+            }
+            if (!label.visible) {
+                label.visible = true;
+            }
+        }
+    }
+
+    private static ioFreeCount(): int {
+        let c: int = 0;
+        for (let w of as3.values(UI_WORKERS._workers || [])) {
+            if (w && w.purchased && !w.active) {
+                c++;
+            }
+        }
+        return c;
+    }
+
+    /** The line of small words under a worker's circle (its time, or the free ones' count). */
+    private static ioUnderLabel(name: string): TextField {
+        let label: TextField = new TextField();
+        label.name = name;
+        let f: TextFormat = new TextFormat("Verdana", 9, 0xFFF4E0, true);
+        f.align = TextFormatAlign.CENTER;
+        label.defaultTextFormat = f;
+        label.selectable = false;
+        label.mouseEnabled = false;
+        label.width = 48;
+        label.height = 14;
+        label.x = -4;
+        label.y = 29;
+        label.filters = [new GlowFilter(0x000000, 1, 3, 3, 8, 1)];
+        return label;
+    }
+
+    /** How many circles the column shows. */
+    private static ioCircles(): int {
+        let c: int = 0;
+        for (let i: int = 0; i < UI_WORKERS._workers.length; i++) {
+            if (UI_WORKERS.ioShows(i)) {
+                c++;
+            }
+        }
+        return c;
     }
 
     /** The workers with a button shown (a sacrificed worker's slot is hidden). */
@@ -496,9 +604,10 @@ export class UI_WORKERS extends ASObject {
                 UI_WORKERS.ioStackListHide();
             }
         }
-        for (let w of as3.values(UI_WORKERS._workers || [])) {
+        for (let k: int = 0; k < UI_WORKERS._workers.length; k++) {
+            let w: any = UI_WORKERS._workers[k];
             if (w && w.mc) {
-                let want: boolean = !on && (!GLOBAL.INFERNO_ONLY || Boolean(w.purchased));
+                let want: boolean = !on && UI_WORKERS.ioShows(k);
                 if (w.mc.visible != want) {
                     w.mc.visible = want;
                 }
@@ -764,6 +873,8 @@ export class UI_WORKERS extends ASObject {
             if (_loc2_.purchased) {
                 if (_loc2_.active) {
                     _loc3_ = _loc2_.message;
+                } else if (GLOBAL.INFERNO_ONLY) {
+                    _loc3_ = KEYS.Get("io_workers_free_tip", { "v1": UI_WORKERS.ioFreeCount(), "v2": UI_WORKERS.ioShownCount() });
                 } else {
                     _loc3_ = KEYS.Get("ui_worker_idle");
                 }
@@ -890,18 +1001,7 @@ export class UI_WORKERS extends ASObject {
                 continue;
             }
             if (!label) {
-                label = new TextField();
-                label.name = "ioWorkerTime";
-                let f: TextFormat = new TextFormat("Verdana", 9, 0xFFF4E0, true);
-                f.align = TextFormatAlign.CENTER;
-                label.defaultTextFormat = f;
-                label.selectable = false;
-                label.mouseEnabled = false;
-                label.width = 48;
-                label.height = 14;
-                label.x = -4;
-                label.y = 29;
-                label.filters = [new GlowFilter(0x000000, 1, 3, 3, 8, 1)];
+                label = UI_WORKERS.ioUnderLabel("ioWorkerTime");
                 mc.addChild(label);
             }
             let free: boolean = left <= GLOBAL.ioCloseEnough;
@@ -951,7 +1051,7 @@ export class UI_WORKERS extends ASObject {
             }
             // Inferno-only (10 October): no worker to hire here (every one is there from the start), so a slot
             // left by a sacrificed worker is not shown
-            _loc2_.mc.visible = !UI_WORKERS.ioStacked && (!GLOBAL.INFERNO_ONLY || Boolean(_loc2_.purchased));
+            _loc2_.mc.visible = !UI_WORKERS.ioStacked && UI_WORKERS.ioShows(_loc1_);
             UI_WORKERS.ioLookIcon(as3.as(_loc2_.mc, MovieClip));
             _loc1_++;
         }

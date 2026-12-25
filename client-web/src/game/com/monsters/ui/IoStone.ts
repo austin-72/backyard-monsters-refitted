@@ -66,6 +66,33 @@ export class IoStone extends ASObject {
         return { "size": size, "widths": widths };
     }
 
+    /** (24 December) A lava-rock face w x h with words in its middle, given to `done` once the rock is in. */
+    public static picture(words: string, w: int, h: int, size: int, done: Function): void {
+        let pick: any = IoStone.FACES[0];
+        for (let f of IoStone.FACES) {
+            if (Math.abs(w - Number(f.width)) < Math.abs(w - Number(pick.width))) {
+                pick = f;
+            }
+        }
+        ImageCache.GetImageWithCallBack(String(pick.key), (key: string, bmd: BitmapData): void => {
+            if (!bmd) {
+                return;
+            }
+            let s: ScaleBitmap = new ScaleBitmap(bmd.clone());
+            s.scale9Grid = new Rectangle(10, 10, 10, 10);
+            s.setSize(w, h);
+            let out: BitmapData = new BitmapData(w, h, true, 0);
+            out.draw(as3.cast(s, IBitmapDrawable));
+            let tx: BitmapData = ImageText.Get(words, size);
+            if (tx) {
+                let m: Matrix = new Matrix();
+                m.translate(Math.round((w - tx.width) / 2), 2 + Math.round(h / 2 - tx.height / 2));
+                out.draw(as3.cast(tx, IBitmapDrawable), m);
+            }
+            done(out);
+        });
+    }
+
     /** The build bar's stone plate, w x h (drawn when its picture is in). */
     public static plate(w: number, h: number = 54): Sprite {
         let p: Sprite = new Sprite();
