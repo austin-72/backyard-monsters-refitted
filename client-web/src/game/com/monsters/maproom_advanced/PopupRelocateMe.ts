@@ -3,7 +3,7 @@ import { int } from "as3";
 import { MovieClip } from "flash/display";
 import { Event, IOErrorEvent, MouseEvent } from "flash/events";
 import { Point } from "flash/geom";
-import { GLOBAL, KEYS, LOGGER, MapRoomCell, MapRoomManager, MapRoomPopup, PLEASEWAIT, POPUPS, PopupRelocateMe_CLIP, SecNum, URLLoaderApi, com_monsters_maproom_advanced_MapRoom as MapRoom } from "@game";
+import { BASE, GLOBAL, KEYS, LOGGER, MapRoomCell, MapRoomManager, MapRoomPopup, PLEASEWAIT, POPUPS, PopupRelocateMe_CLIP, SecNum, URLLoaderApi, com_monsters_maproom_advanced_MapRoom as MapRoom } from "@game";
 
 export class PopupRelocateMe extends PopupRelocateMe_CLIP {
     static {
@@ -136,10 +136,10 @@ export class PopupRelocateMe extends PopupRelocateMe_CLIP {
                     GLOBAL.Message(KEYS.Get("movebase_warning", { "v1": GLOBAL.ToTime((param1.cantMoveTill - param1.currenttime) | 0) }));
                     this.Hide();
                 } else {
-                    GLOBAL._resources.r1max -= GLOBAL._outpostCapacity.Get();
-                    GLOBAL._resources.r2max -= GLOBAL._outpostCapacity.Get();
-                    GLOBAL._resources.r3max -= GLOBAL._outpostCapacity.Get();
-                    GLOBAL._resources.r4max -= GLOBAL._outpostCapacity.Get();
+                    GLOBAL._resources.r1max -= BASE.ioOutpostStorage();
+                    GLOBAL._resources.r2max -= BASE.ioOutpostStorage();
+                    GLOBAL._resources.r3max -= BASE.ioOutpostStorage();
+                    GLOBAL._resources.r4max -= BASE.ioOutpostStorage();
                     LOGGER.Stat([45, useShiny ? this.SHINYCOST.Get() : 0]);
                     this.Hide();
                     MapRoom._mc._popupInfoMine.Hide();

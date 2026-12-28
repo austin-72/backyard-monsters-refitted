@@ -106,6 +106,13 @@ const outpostsOf = async (userid: number) => {
   }
 };
 
+/** What the game makes of a yard's Improved Packing (BIP): 10% a level, 10 levels at most (27 December; STORE.ProcessPurchases). */
+export const packingBonus = async (userid: number): Promise<number> => {
+  // (read here: the callers' yard is often loaded without its storedata)
+  const rows = (await postgres.em.getConnection().execute(`SELECT storedata->'BIP'->>'q' AS q FROM bym.save WHERE userid = ? AND type = ? LIMIT 1`, [userid, BaseType.MAIN], "all")) as { q: string | null }[];
+  return 1 + Math.max(0, Math.min(10, Math.floor(Number(rows[0]?.q) || 0))) / 10;
+};
+
 /** Improved Packing (BIP): 10% a level, GLOBAL._upgradePacking = 1 + 0.1 × q. The store sells 10 levels, but the server's own purchases (storedata) have gone past that. */
 const packingOf = async (userid: number) => {
   try {
@@ -161,8 +168,8 @@ export const storageFloor = async (userid: number): Promise<number> => {
 
 /**
  * The most any of this player's yards can store of one resource, as the game works it out (BASE.CalcResources): the
- * yard's (10,000 and every silo at its best) × Improved Packing, and each outpost's share (io_outpost_capacity), both ×
- * the Devil's Contract's storage. Each player's own outposts: some hold over a thousand, billions of storage.
+ * yard's (10,000 and every silo at its best) and its outposts' share (io_outpost_capacity, Map Room 3's), × Improved
+ * Packing (27 December: on the outposts' share too) × the Devil's Contract's storage. Each player's own outposts: some hold over a thousand, billions of storage.
  */
 export const storageCeiling = async (userid: number) => {
   const p = buildingProps();
@@ -173,7 +180,7 @@ export const storageCeiling = async (userid: number) => {
   const perOutpost = Math.max(Number(infernoOnlyConfig.outpostCapacity) || 0, p!.outpostCapacity || 0, 5_000_000);
   const [outposts, packing, mr3] = await Promise.all([outpostsOf(userid), packingOf(userid), mr3StorageOf(userid)]);
   // (and Map Room 3's resource cells' storage: services/maproom/v3/ioMr3.ts)
-  return ((BASE_STORAGE + most * count) * packing + outposts * perOutpost + mr3) * devilStorage();
+  return (BASE_STORAGE + most * count + outposts * perOutpost + mr3) * packing * devilStorage();
 };
 
 const parseObject = (v: unknown): Record<string, unknown> | null => {

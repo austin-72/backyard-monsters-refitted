@@ -28,14 +28,15 @@ export class BUILDING6 extends BSTORAGE {
     }
 
     public override Update(param1: boolean = false): void {
-        let _loc2_: int = 0;
-        let _loc3_: int = 0;
+        // (27 December: four resources' storage together can pass 2^31)
+        let _loc2_: number = 0;
+        let _loc3_: number = 0;
         let _loc4_: int = 0;
         if (GLOBAL._render || param1) {
             _loc4_ = 1;
             while (_loc4_ < 5) {
-                _loc2_ = (_loc2_ + BASE._resources["r" + _loc4_ + "max"]) | 0;
-                _loc3_ = (_loc3_ + BASE._resources["r" + _loc4_].Get()) | 0;
+                _loc2_ += Number(BASE._resources["r" + _loc4_ + "max"]);
+                _loc3_ += BASE._resources["r" + _loc4_].Get();
                 _loc4_++;
             }
             this._animTickTarget = (26 / _loc2_ * _loc3_) | 0;

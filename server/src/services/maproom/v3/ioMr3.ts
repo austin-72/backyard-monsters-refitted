@@ -1,5 +1,5 @@
 import { mr3WildEvict } from "./mr3Wild.js";
-import { storageCeiling, storageFloor } from "../../anticheat/saveChecks.js";
+import { packingBonus, storageCeiling, storageFloor } from "../../anticheat/saveChecks.js";
 import { RequestContext } from "@mikro-orm/core";
 import { logger } from "../../../utils/logger.js";
 import { postgres, redis } from "../../../server.js";
@@ -719,6 +719,10 @@ export const mr3PriceStorage = async (user: User, save: Save): Promise<number> =
   for (const k of ["r1max", "r2max", "r3max", "r4max"]) cap = Math.max(cap, Math.floor(Number(res[k]) || 0));
   const ceiling = await storageCeiling(user.userid);
   if (Number.isFinite(ceiling)) cap = Math.min(cap, ceiling);
+  // (27 December, the owner's: Improved Packing doesn't raise the price. The game's capacity is all of it times the
+  // packing (BASE.CalcResources): without it here. A yard last saved before that change has only its own part times it:
+  // then storageFloor, just under, is the storage without packing.)
+  cap = Math.floor(cap / (await packingBonus(user.userid)));
   // (19 December, the overnight hunt: "one save with r1max=1 makes every far attack ~free": the game writes the
   // capacity it shows, and a lowered one priced far attacks at almost nothing. At least what the server itself knows the
   // yard holds: its silos and outposts, storageFloor.)

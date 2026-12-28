@@ -1,7 +1,23 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-24",
+  "updated": "2026-12-27",
   "entries": [
+    {
+      "date": "2026-12-27",
+      "headline": "Packing skills count your outposts",
+      "items": [
+        {
+          "area": "Store",
+          "title": "Improved Packing Skills cover outposts",
+          "text": "Each level now adds 10% to the storage your outposts give you, on Map Room 2 and Map Room 3, as well as your main yard's. Levels you already own count, up to 10."
+        },
+        {
+          "area": "Map",
+          "title": "Packing doesn't raise attack prices",
+          "text": "The price of an attack past your reach on Map Room 3 is a share of your storage. Improved Packing Skills are no longer counted in it, so more packing doesn't make far attacks cost more."
+        }
+      ]
+    },
     {
       "date": "2026-12-24",
       "headline": "A tidier yard screen",

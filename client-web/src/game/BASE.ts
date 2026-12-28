@@ -541,6 +541,18 @@ export class BASE extends ASObject {
     public static ioMr3Storage: number = 0;
     public static ioMr3PerHour: number = 0;
 
+    /**
+     * Inferno-only (27 December, the owner's: "packing skills also apply to any additional storage from outposts"): the
+     * main yard's Improved Packing (1 to 2), kept as the player goes to their outposts (whose own store has none).
+     */
+    public static ioYardPacking: number = 1;
+
+    /** Inferno-only: what `n` Map Room 2 outposts add to each resource's storage, with Improved Packing and Hoarder's Seal. */
+    public static ioOutpostStorage(n: int = 1): number {
+        let each: number = n * GLOBAL._outpostCapacity.Get();
+        return GLOBAL.INFERNO_ONLY ? Math.floor(each * BASE.ioYardPacking * (IoDevil.ownYard() ? IoDevil.mul("storage") : 1)) : each;
+    }
+
     /** Inferno-only (15 December): the yard on screen came from Map Room 3 (a look or an attack): its way back is there. */
     public static ioFromMr3: boolean = false;
     /** Inferno-only (#219/#220): the loaded yard's kind of Map Room 3 place (102 resource outpost, 103 stronghold, 104 defender), 0 otherwise. */
@@ -5637,6 +5649,9 @@ export class BASE extends ASObject {
         BASE._resources.r3Rate *= GLOBAL.ioHarvestMulFor(3);
         BASE._resources.r4Rate *= GLOBAL.ioHarvestMulFor(4);
         if (BASE.isMainYardOrInfernoMainYard) {
+            if (GLOBAL.INFERNO_ONLY && GLOBAL.mode == GLOBAL.e_BASE_MODE.BUILD) {
+                BASE.ioYardPacking = Number(GLOBAL._upgradePacking) || 1;
+            }
             _loc2_ = 1;
             while (_loc2_ < 5) {
                 BASE._resources["r" + _loc2_ + "max"] *= GLOBAL._upgradePacking;
@@ -5658,11 +5673,12 @@ export class BASE extends ASObject {
                 // (Inferno-only, 19 December, the overnight hunt: with Map Room 3 open too: the yard's storage alone was
                 // counted and saved then, the outposts' and places' left out)
                 if ((MapRoomManager.instance.isInMapRoom2 || (GLOBAL.INFERNO_ONLY && MapRoomManager.instance.isInMapRoom3)) && !BASE.usesInfernoBackend) {
-                    // (Inferno-only, 14 November: Hoarder's Seal on the outposts' share too, as on the yard's above)
-                    GLOBAL._resources["r" + _loc8_ + "max"] = GLOBAL._yardResources["r" + _loc8_ + "max"] + Math.floor(GLOBAL._mapOutpost.length * GLOBAL._outpostCapacity.Get() * (GLOBAL.INFERNO_ONLY && IoDevil.ownYard() ? IoDevil.mul("storage") : 1));
+                    // (Inferno-only, 14 November: Hoarder's Seal on the outposts' share too, as on the yard's above;
+                    // 27 December: and Improved Packing, on Map Room 3's too)
+                    GLOBAL._resources["r" + _loc8_ + "max"] = GLOBAL._yardResources["r" + _loc8_ + "max"] + BASE.ioOutpostStorage(GLOBAL._mapOutpost.length | 0);
                     // (Inferno-only, 15 December: and Map Room 3's resource cells' storage, BASE.ioMr3Storage)
                     if (GLOBAL.INFERNO_ONLY) {
-                        GLOBAL._resources["r" + _loc8_ + "max"] += BASE.ioMr3Storage;
+                        GLOBAL._resources["r" + _loc8_ + "max"] += Math.floor(BASE.ioMr3Storage * BASE.ioYardPacking);
                     }
                     BASE._resources["r" + _loc8_ + "max"] = GLOBAL._resources["r" + _loc8_ + "max"];
                 } else {

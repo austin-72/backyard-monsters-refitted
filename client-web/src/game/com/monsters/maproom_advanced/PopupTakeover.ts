@@ -428,10 +428,10 @@ export class PopupTakeover extends MapRoomPopup_takeover_CLIP {
                 // (QoL #331: Stay on the map: the outpost is added, the map stays open)
                 MapRoom.ioRefreshCell(this._cell.X, this._cell.Y);
                 GLOBAL._mapOutpost.push(new Point(this._cell.X, this._cell.Y));
-                GLOBAL._resources.r1max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r2max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r3max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r4max += GLOBAL._outpostCapacity.Get();
+                GLOBAL._resources.r1max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r2max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r3max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r4max += BASE.ioOutpostStorage();
                 this.ioStayAfterTakeover(useShiny);
                 LOGGER.Stat([37, this._cell._base == 1 ? 1 : 2]);
             } else if (serverData.error == 0) {
@@ -440,10 +440,10 @@ export class PopupTakeover extends MapRoomPopup_takeover_CLIP {
                 // (Inferno-only: a tribe's Inferno name)
                 MapRoom.ioRefreshCell(this._cell.X, this._cell.Y);
                 GLOBAL._mapOutpost.push(new Point(this._cell.X, this._cell.Y));
-                GLOBAL._resources.r1max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r2max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r3max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r4max += GLOBAL._outpostCapacity.Get();
+                GLOBAL._resources.r1max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r2max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r3max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r4max += BASE.ioOutpostStorage();
                 MapRoom.ClearCells();
                 MapRoomManager.instance.Hide();
                 GLOBAL._attackerCellsInRange = new Vector<CellData>(0, true, CellData);

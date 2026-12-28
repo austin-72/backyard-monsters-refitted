@@ -702,10 +702,10 @@ export class PopupInfoEnemy extends PopupInfoEnemy_CLIP {
                 // (Inferno-only: a tribe's Inferno name)
                 MapRoom.GetCell(this._cell.X, this._cell.Y, true);
                 GLOBAL._mapOutpost.push(new Point(this._cell.X, this._cell.Y));
-                GLOBAL._resources.r1max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r2max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r3max += GLOBAL._outpostCapacity.Get();
-                GLOBAL._resources.r4max += GLOBAL._outpostCapacity.Get();
+                GLOBAL._resources.r1max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r2max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r3max += BASE.ioOutpostStorage();
+                GLOBAL._resources.r4max += BASE.ioOutpostStorage();
                 MapRoom.ClearCells();
                 MapRoomManager.instance.Hide();
                 GLOBAL._attackerCellsInRange = new Vector<CellData>(0, true, CellData);

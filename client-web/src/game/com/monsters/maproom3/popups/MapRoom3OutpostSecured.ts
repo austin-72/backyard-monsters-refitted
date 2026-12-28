@@ -76,9 +76,9 @@ export class MapRoom3OutpostSecured extends popup_outpost_secured {
             case EnumYardType.RESOURCE:
                 // (Inferno-only, 16 December: the server's own numbers (io): of each resource an hour into the main yard)
                 if (GLOBAL.INFERNO_ONLY && param2.io) {
-                    return [KEYS.Get("ro_taken_title"), KEYS.Get("io_mr3_ro_taken_desc", { "v1": param2.level, "v2": GLOBAL.FormatNumber(Number(param2.productionRate)), "v3": GLOBAL.FormatNumber(Number(param2.capacity)), "v4": param2.range })];
+                    return [KEYS.Get("ro_taken_title"), KEYS.Get("io_mr3_ro_taken_desc", { "v1": param2.level, "v2": GLOBAL.FormatNumber(Number(param2.productionRate)), "v3": GLOBAL.FormatNumber(Math.floor(Number(param2.capacity) * BASE.ioYardPacking)), "v4": param2.range })];
                 }
-                return [KEYS.Get("ro_taken_title"), KEYS.Get("ro_taken_desc", { "v1": param2.level, "v2": GLOBAL.FormatNumber(param2.productionRate * 60), "v3": GLOBAL.FormatNumber(Number(param2.capacity)), "v4": param2.range })];
+                return [KEYS.Get("ro_taken_title"), KEYS.Get("ro_taken_desc", { "v1": param2.level, "v2": GLOBAL.FormatNumber(param2.productionRate * 60), "v3": GLOBAL.FormatNumber(Math.floor(Number(param2.capacity) * BASE.ioYardPacking)), "v4": param2.range })];
             case EnumYardType.STRONGHOLD:
                 return [KEYS.Get("sh_taken_title"), KEYS.Get("sh_taken_desc", { "v1": param2.level, "v2": param2.monsterBonus, "v3": param2.towerBonus, "v4": param2.range })];
             case EnumYardType.FORTIFICATION:

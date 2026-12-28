@@ -32,7 +32,7 @@ export const storeItems: { [key: string]: StoreItem } = {
   },
   BIP: {
     t: "Improved packing skills",
-    d: "Improves the capacity of all resources by 10%",
+    d: "Improves the capacity of all resources by 10%, your outposts' share too",
     du: 0,
     c: [50, 100, 150, 200, 250, 300, 350, 400, 450, 500],
     i: 0,

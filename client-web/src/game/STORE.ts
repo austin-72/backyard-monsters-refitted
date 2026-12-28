@@ -2443,7 +2443,8 @@ export class STORE extends ASObject {
             }
             GLOBAL._upgradePacking = 1;
             if (STORE._storeData.BIP) {
-                GLOBAL._upgradePacking += 0.1 * STORE._storeData.BIP.q;
+                // (Inferno-only, 27 December, the owner's: 10 levels at most; an old purchase bug left more in a yard)
+                GLOBAL._upgradePacking += 0.1 * (GLOBAL.INFERNO_ONLY ? Math.min(10, Number(STORE._storeData.BIP.q) || 0) : STORE._storeData.BIP.q);
             }
             GLOBAL._upgradePacking = ((GLOBAL._upgradePacking * 100) | 0) / 100;
             GLOBAL._researchTime = 1;
