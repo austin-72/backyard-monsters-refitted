@@ -13,7 +13,7 @@ import { ArcadeArt, ArcadeGame, ArcadeWindow, ArenaGame, CasinoUI, KEYS, SOUNDS 
  */
 export class LavaFloorGame extends ArenaGame {
     static {
-        as3.fields(this, { _cols: 12, _rows: 7, _t: 52, _x0: 48, _y0: 28, _crack: 0.75, _tiles: null, _crackAt: null, _lava: null, _floor: null, _tileShapes: null, _fx: null, _rings: null, _cracking: null, _tileArt: false, _shoves: null });
+        as3.fields(this, { _waitTold: 0, _cols: 12, _rows: 7, _t: 52, _x0: 48, _y0: 28, _crack: 0.75, _tiles: null, _crackAt: null, _lava: null, _floor: null, _tileShapes: null, _fx: null, _rings: null, _cracking: null, _tileArt: false, _shoves: null });
     }
 
     private static readonly TILES: string = "arcade/lavafloor/tiles.png";
@@ -141,6 +141,33 @@ export class LavaFloorGame extends ArenaGame {
         }
     }
 
+    /** (29 December) No shoving in the first three seconds (the server takes none): no lunge either. */
+    protected override ownDashes(): boolean {
+        return this._tm >= LavaFloorGame.NO_SHOVE;
+    }
+
+    private static readonly NO_SHOVE: number = 3;
+
+    /** The status line while no one can shove yet, then its usual words. */
+    private shoveLine(): void {
+        if (this._waitTold == 2) {
+            return;
+        }
+        let left: int = Math.ceil(LavaFloorGame.NO_SHOVE - this._tm) | 0;
+        if (this._tm < 0) {
+            return;
+        }
+        if (left > 0) {
+            this._waitTold = 1;
+            ArcadeGame.setText(this._status, KEYS.Get("io_ar3_lf_wait", { "v1": left }));
+        } else {
+            this._waitTold = 2;
+            this._status.text = KEYS.Get(this.touch ? "io_t3a_lf_status_touch" : "io_t3a_lf_status_keys");
+        }
+    }
+
+    private _waitTold: int;
+
     protected override ownKeptIn(): boolean {
         return false;
     }
@@ -204,6 +231,7 @@ export class LavaFloorGame extends ArenaGame {
     }
 
     protected override drawLive(now: int): void {
+        this.shoveLine();
         // the tiles drawn again from their picture once it has come
         if (!this._tileArt && ArcadeArt.picture(LavaFloorGame.TILES)) {
             this._tileArt = true;

@@ -145,8 +145,8 @@ export class SoulSnatchGame extends ArenaGame {
                 }
             });
         }
-        this._board = ArcadeGame.text(20, 16777215, 360, TextFormatAlign.CENTER);
-        this._board.x = (ArcadeGame.GW - 360) / 2;
+        this._board = ArcadeGame.text(20, 16777215, 520, TextFormatAlign.CENTER);
+        this._board.x = (ArcadeGame.GW - 520) / 2;
         this._board.y = 10;
         this._board.name = "soulScore";
         this.hud.addChild(this._board);
@@ -158,9 +158,10 @@ export class SoulSnatchGame extends ArenaGame {
     }
 
     private board(): void {
+        // (29 December, below 0: level when the time was up, one more minute, the next capture wins)
         let mm: int = (this._clock / 60) | 0;
         let ss: int = (this._clock % 60) | 0;
-        ArcadeGame.setHtml(this._board, "<font color='#FF6A4A'>" + KEYS.Get("io_t3a_red_n", { "v1": this._caps[0] }) + "</font>  <font color='#FFFFFF'>-</font>  <font color='#7AC0FF'>" + KEYS.Get("io_t3a_n_blue", { "v1": this._caps[1] }) + "</font>   <font color='#FFD58A' size='14'>" + mm + ":" + (ss < 10 ? "0" : "") + ss + "</font>");
+        ArcadeGame.setHtml(this._board, "<font color='#FF6A4A'>" + KEYS.Get("io_t3a_red_n", { "v1": this._caps[0] }) + "</font>  <font color='#FFFFFF'>-</font>  <font color='#7AC0FF'>" + KEYS.Get("io_t3a_n_blue", { "v1": this._caps[1] }) + "</font>   <font color='#FFD58A' size='14'>" + (this._clock < 0 ? KEYS.Get("io_ar3_ss_next") : mm + ":" + (ss < 10 ? "0" : "") + ss) + "</font>");
     }
 
     protected override lookOf(i: int): any {
@@ -171,7 +172,7 @@ export class SoulSnatchGame extends ArenaGame {
 
     protected override ownSpeed(): number {
         let f: int = this.mine.flags | 0;
-        return Number((f & 4) != 0 || this._paused ? 0 : ((f & 8) != 0 ? this._speed * 0.8 : this._speed));
+        return Number((f & 4) != 0 || this._paused ? 0 : ((f & 8) != 0 ? this._speed * 0.9 : this._speed));
     }
 
     /** Sent back (jailed): faint (set once with the base's own; the two set it in turn every frame; 9 October). */
@@ -203,7 +204,11 @@ export class SoulSnatchGame extends ArenaGame {
             this._caps = as3.as(msg.sc, Array);
         }
         if (msg.cl != null) {
+            let was: int = this._clock;
             this._clock = msg.cl | 0;
+            if (this._clock < 0 && was >= 0) {
+                this.banner(KEYS.Get("io_ar3_ss_next"), 0xFFE040, 90);
+            }
         }
         this.board();
     }
@@ -231,6 +236,13 @@ export class SoulSnatchGame extends ArenaGame {
                 this.banner(KEYS.Get("io_t3a_ss_caught_drop"), 16747114, 40);
             }
             SOUNDS.Play("ihit" + ((1 + Math.random() * 7) | 0), 0.6);
+        } else if (e.e == "slip") {
+            // (29 December: a dash takes a raider past a guard)
+            let sl: any[] = this.drawnAt(e.i | 0);
+            this.float(KEYS.Get("io_ar3_ss_slip"), Number(sl[0]), sl[1] - 34, ((e.i | 0) == this._you ? 0x9CFF6A : 0xFFD58A) >>> 0);
+            if ((e.i | 0) == this._you || (e.by | 0) == this._you) {
+                SOUNDS.Play("click1", 0.6);
+            }
         } else if (e.e == "cap") {
             this._paused = true;
             this.banner(KEYS.Get((e.team | 0) == mineTeam ? "io_t3a_ss_captured" : "io_t3a_ss_they_scored"), ((e.team | 0) == mineTeam ? 0x9CFF6A : 0xFF6A5A) >>> 0, 60);

@@ -176,6 +176,10 @@ export class BoneBrawlGame extends ArenaGame {
         this.drawFloor();
         // (QoL #235: the games' words in the player's language)
         this._status.text = KEYS.Get(this.touch ? "io_t3a_bb_status_touch" : "io_t3a_bb_status_keys");
+        if (this.touch) {
+            // (29 December: along the bottom, between the stick and the button: at the top it lay over the lives)
+            this._status.y = ArcadeGame.GH - 28;
+        }
     }
 
     private static readonly LAVA: string = "arcade/lavafloor/lava.jpg";

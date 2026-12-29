@@ -22,7 +22,7 @@ import { ArcadeArt, ArcadeGame, ArcadeNet, ArcadeWindow, CasinoUI, KEYS, SOUNDS 
  */
 export class GolfGame extends ArcadeGame {
     static {
-        as3.fields(this, { _course: null, _hole: -1, _h: null, _segs: null, _bx: 0, _by: 0, _vx: 0, _vy: 0, _restX: 0, _restY: 0, _spin: 0, _strokes: 0, _total: 0, _cards: null, _aces: 0, _t: 0, _moving: false, _aiming: false, _sunkT: 0, _sinkX: 0, _sinkY: 0, _done: false, _green: null, _live: null, _pieces: null, _lits: null, _bladeShapes: null, _ball: null, _shadow: null, _aim: null, _aimShown: false, _hudHole: null, _hudCard: null, _hudRival: null, _floats: null, _versus: false, _countdown: 0, _rivalName: "", _rivalHole: 0, _rivalStrokes: 0, _doneSent: false, _greenArt: false });
+        as3.fields(this, { _pullX: 0, _pullY: 0, _course: null, _hole: -1, _h: null, _segs: null, _bx: 0, _by: 0, _vx: 0, _vy: 0, _restX: 0, _restY: 0, _spin: 0, _strokes: 0, _total: 0, _cards: null, _aces: 0, _t: 0, _moving: false, _aiming: false, _sunkT: 0, _sinkX: 0, _sinkY: 0, _done: false, _green: null, _live: null, _pieces: null, _lits: null, _bladeShapes: null, _ball: null, _shadow: null, _aim: null, _aimShown: false, _hudHole: null, _hudCard: null, _hudRival: null, _floats: null, _versus: false, _countdown: 0, _rivalName: "", _rivalHole: 0, _rivalStrokes: 0, _doneSent: false, _greenArt: false });
     }
 
     private static readonly R: number = 8;
@@ -66,6 +66,8 @@ export class GolfGame extends ArcadeGame {
     private _t: int;
     private _moving: boolean;
     private _aiming: boolean;
+    private _pullX: number;
+    private _pullY: number;
     private _sunkT: int;
     private _sinkX: number;
     private _sinkY: number;
@@ -263,6 +265,10 @@ export class GolfGame extends ArcadeGame {
             return;
         }
         this._aiming = true;
+        // (29 December: the pull is measured from where the drag began, not from Valgos: near an edge there was no
+        // room to pull back to full power. Begun on Valgos it is as it was.)
+        this._pullX = this.mouseX;
+        this._pullY = this.mouseY;
         // (the button let go anywhere, not only over the green: 7 October, the user's "when you click and drag
         // off the game screen it won't let you release"; the stage hears it wherever it is let go)
         if (this.stage) {
@@ -281,8 +287,8 @@ export class GolfGame extends ArcadeGame {
         if (this._moving || this._done || this.ended) {
             return;
         }
-        let dx: number = this._bx - this.mouseX;
-        let dy: number = this._by - this.mouseY;
+        let dx: number = this._pullX - this.mouseX;
+        let dy: number = this._pullY - this.mouseY;
         let d: number = Math.sqrt(dx * dx + dy * dy);
         if (d < 8) {
             return;
@@ -847,8 +853,8 @@ export class GolfGame extends ArcadeGame {
         if (this._aiming && !this._moving) {
             g.clear();
             this._aimShown = true;
-            let dx: number = this._bx - this.mouseX;
-            let dy: number = this._by - this.mouseY;
+            let dx: number = this._pullX - this.mouseX;
+            let dy: number = this._pullY - this.mouseY;
             let d: number = Math.sqrt(dx * dx + dy * dy);
             if (d > 4) {
                 let p: number = Math.min(1, d / GolfGame.PULL);

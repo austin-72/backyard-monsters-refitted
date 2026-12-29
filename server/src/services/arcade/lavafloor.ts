@@ -9,6 +9,9 @@ import { type Body, ArenaRoom, DT } from "./arena.js";
  * and you're out, unless you're in the middle of a shove (a short lunge, the action key: it carries you over one
  * gap). A shove that reaches another monster knocks it flying. The last one standing wins (a player out with
  * only bots left loses at once).
+ * (29 December: matches were over in seven seconds, everyone shoved into the trails: nobody can shove for the first
+ * three seconds, a shove pushes a third less far, and for the first 45 seconds a fallen tile cools back into floor
+ * after a second or two, later and later; after that what falls stays fallen)
  */
 const COLS = 24;
 const ROWS = 14;
@@ -18,6 +21,13 @@ const Y0 = (420 - ROWS * T) / 2;
 const CRACK = 2;
 /** Seconds after the start before the floor begins to crack under anyone. */
 const GRACE = 2;
+/** Seconds before anyone can shove, how hard a shove pushes, how long a hole lasts (and how much longer a second in), and
+ * until when holes close. */
+const NO_SHOVE = 3;
+const PUSH = 290;
+const COOL = 1.5;
+const COOL_MORE = 0.07;
+const COOLS_UNTIL = 45;
 const SOLID = 0;
 const CRACKING = 1;
 const GONE = 2;
@@ -81,11 +91,17 @@ export class LavaFloorRoom extends ArenaRoom {
   }
 
   protected update() {
+    // (29 December: a bot looks where it is going between two thoughts: they walked straight into holes)
+    for (const b of this.bodies) {
+      if (!b.alive || !b.seat.bot || b.dash > 0 || Math.random() > 0.3 + 0.7 * b.skill) continue;
+      const sp = Math.max(1, Math.hypot(b.ix, b.iy));
+      if (this.safety(b.x + (b.ix / sp) * 20, b.y + (b.iy / sp) * 20) < -0.75) this.think(b);
+    }
     // shoves: the action key lunges; a lunge that reaches another monster knocks it flying
     for (const b of this.bodies) {
       if (b.alive && b.act) {
         b.act = false;
-        this.startDash(b);
+        if (this.t >= NO_SHOVE) this.startDash(b);
       }
     }
     for (const [a, c] of this.separate()) {
@@ -94,8 +110,8 @@ export class LavaFloorRoom extends ArenaRoom {
         [c, a],
       ]) {
         if (s.dash > 0 && o.dash <= 0) {
-          o.kx += s.dx * 470;
-          o.ky += s.dy * 470;
+          o.kx += s.dx * PUSH;
+          o.ky += s.dy * PUSH;
           s.dash = 0;
           this.shovedBy.set(o.i, [s.i, this.t]);
           this.events.push({ e: "shove", i: s.i, o: o.i });
@@ -113,7 +129,14 @@ export class LavaFloorRoom extends ArenaRoom {
         this.timers[i] -= DT;
         if (this.timers[i] <= 0) {
           this.tiles[i] = GONE;
+          this.timers[i] = COOL + this.t * COOL_MORE;
           this.changes.push([i, GONE]);
+        }
+      } else if (this.tiles[i] === GONE && this.t < COOLS_UNTIL) {
+        this.timers[i] -= DT;
+        if (this.timers[i] <= 0) {
+          this.tiles[i] = SOLID;
+          this.changes.push([i, SOLID]);
         }
       }
     }
@@ -208,11 +231,11 @@ export class LavaFloorRoom extends ArenaRoom {
       b,
       this.bodies.filter((o) => o.alive && o !== b),
     );
-    if (foe && b.cool <= 0 && b.dash <= 0) {
+    if (foe && b.cool <= 0 && b.dash <= 0 && this.t >= NO_SHOVE) {
       const d = Math.hypot(foe.x - b.x, foe.y - b.y);
       const ux = (foe.x - b.x) / Math.max(1, d);
       const uy = (foe.y - b.y) / Math.max(1, d);
-      if (d < 78 && this.safety(b.x + ux * 60, b.y + uy * 60) > -2 && Math.random() < 0.55) {
+      if (d < 78 && this.safety(b.x + ux * 60, b.y + uy * 60) > -2 && this.safety(b.x + ux * 88, b.y + uy * 88) > 0 && Math.random() < (0.06 + 0.24 * b.skill) * (foe.seat.bot ? 1 : 0.3 + 0.7 * b.skill)) {
         b.ix = ux;
         b.iy = uy;
         this.startDash(b);
@@ -231,10 +254,12 @@ export class LavaFloorRoom extends ArenaRoom {
       sc += this.safety(b.x + ux * 50, b.y + uy * 50);
       sc += this.safety(b.x + ux * 80, b.y + uy * 80) * 0.6;
       sc -= Math.hypot(b.x + ux * 50 - cx, b.y + uy * 50 - cy) * 0.006;
+      // (never through a hole to better floor)
+      if (this.safety(b.x + ux * 14, b.y + uy * 14) < -2 || this.safety(b.x + ux * 36, b.y + uy * 36) < -2) sc -= 12;
       sc += (ux * b.ix + uy * b.iy) * 0.5;
       // a little towards a rival far from the edge (to shove), now and then
       if (foe) sc += ((foe.x - b.x) * ux + (foe.y - b.y) * uy) * 0.002 * (b.i % 2 ? 1 : 0.4);
-      sc += Math.random() * 0.4;
+      sc += Math.random() * (0.4 + (1 - b.skill) * 1.4);
       if (sc > best) {
         best = sc;
         bx = ux;

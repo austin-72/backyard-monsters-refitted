@@ -23,7 +23,7 @@ import { ArcadeArt, ArcadeGame, ArcadeNet, ArcadeWindow, CasinoUI, KEYS, SOUNDS 
  */
 export class SmashGame extends ArcadeGame {
     static {
-        as3.fields(this, { _step: 0, _nextSpawn: 20, _score: 0, _chain: 0, _bestChain: 0, _hits: 0, _in: null, _thrown: null, _holeSprites: null, _floats: null, _hudScore: null, _hudTime: null, _hudChain: null, _hudRival: null, _rivalScore: 0, _rivalName: "", _versus: false, _countdown: 0, _sentAt: 0, _doneSent: false, _fx: null, _flashes: null });
+        as3.fields(this, { _swing: null, _step: 0, _nextSpawn: 20, _score: 0, _chain: 0, _bestChain: 0, _hits: 0, _in: null, _thrown: null, _holeSprites: null, _floats: null, _hudScore: null, _hudTime: null, _hudChain: null, _hudRival: null, _rivalScore: 0, _rivalName: "", _versus: false, _countdown: 0, _sentAt: 0, _doneSent: false, _fx: null, _flashes: null });
     }
 
     private static readonly STEPS: int = (60 * 60) | 0;
@@ -284,9 +284,39 @@ export class SmashGame extends ArcadeGame {
         }
     }
 
+    /** (29 December) The hammer's swing: where it comes down, and how far it is (12 to 0). */
+    private _swing: any;
+
+    /** The hammer: an obsidian head with a molten band on a bone handle, its face at (0, 0), swung round the hand. */
+    private static drawHammer(g: any): void {
+        g.lineStyle(9, 0x2A1006, 1);
+        g.moveTo(16, -10);
+        g.lineTo(92, -10);
+        g.lineStyle(6, 0xD8CBA8, 1);
+        g.moveTo(16, -10);
+        g.lineTo(92, -10);
+        g.lineStyle(2, 0x120808, 1);
+        g.beginFill(0x3A3040, 1);
+        g.drawRoundRect(-17, -38, 34, 46, 8, 8);
+        g.endFill();
+        g.lineStyle(0, 0, 0);
+        g.beginFill(0x5A4A66, 1);
+        g.drawRoundRect(-14, -35, 9, 40, 5, 5);
+        g.endFill();
+        g.beginFill(0xFF8A2A, 1);
+        g.drawRect(-16, -20, 32, 7);
+        g.endFill();
+        g.beginFill(0xFFE080, 1);
+        g.drawRect(-16, -18, 32, 3);
+        g.endFill();
+    }
+
     private smash(hole: int): void {
         let c: any = hole >= 0 ? this._in[hole] : null;
         let h: any[] = as3.cast(hole >= 0 ? SmashGame.HOLES[hole] : null, Array);
+        if (h) {
+            this._swing = { "x": h[0], "y": h[1] - h[2] * 0.38, "life": 12, "w": h[2] };
+        }
         if (!c || c.hit >= 0 || SmashGame.upness(c) < 0.35) {
             // a miss breaks the chain
             if (this._chain > 0) {
@@ -421,6 +451,19 @@ export class SmashGame extends ArcadeGame {
             }
         }
         this._flashes = keep;
+        if (this._swing) {
+            // (down in three frames, then it lifts away)
+            this._swing.life -= 1;
+            let sl: number = Number(this._swing.life);
+            if (sl <= 0) {
+                this._swing = null;
+            } else {
+                let hs: Shape = this.poolShape(this._fx, "hammer", SmashGame.drawHammer, Number(this._swing.x), Number(this._swing.y));
+                hs.rotation = 22 + (sl > 9 ? (sl - 9) * 24 : (sl < 6 ? (6 - sl) * 7 : 0));
+                hs.alpha = Math.min(1, sl / 5);
+                hs.scaleX = hs.scaleY = Math.max(0.7, Math.min(1.1, this._swing.w / 120));
+            }
+        }
         this.poolEnd();
         let fl: any[] = [];
         for (let o of as3.values(this._floats)) {
@@ -470,6 +513,11 @@ export class SmashGame extends ArcadeGame {
             return;
         }
         this.over({ "title": KEYS.Get("io_t3a_time_up"), "score": this._score, "score2": this._bestChain, "line": KEYS.Get("io_t3a_score_n", { "v1": CasinoUI.number(this._score) }) + "\n" + KEYS.Get("io_t3a_sm_line", { "v1": this._hits, "v2": this._bestChain }) });
+    }
+
+    /** (29 December) The score so far, for the window's "best". */
+    public override ioScore(): int {
+        return this._score;
     }
 
     public override destroy(): void {

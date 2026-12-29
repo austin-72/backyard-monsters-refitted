@@ -667,6 +667,11 @@ export class FlightGame extends ArcadeGame {
         }
     }
 
+    /** (29 December) The score so far, for the window's "best". */
+    public override ioScore(): int {
+        return this.score | 0;
+    }
+
     public override destroy(): void {
         super.destroy();
         this.removeEventListener(MouseEvent.MOUSE_DOWN, as3.bind(this, this.onDown));

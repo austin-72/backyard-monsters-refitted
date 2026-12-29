@@ -288,7 +288,7 @@ export class BoneBrawlRoom extends ArenaRoom {
       const along = (rx * f.vx + ry * f.vy) / s;
       if (along > 0 && along < 170) {
         const side = (rx * f.vy - ry * f.vx) / s;
-        if (Math.abs(side) < 34 && Math.random() < 0.75) {
+        if (Math.abs(side) < 34 && Math.random() < 0.15 + 0.6 * b.skill) {
           const sgn = side >= 0 ? 1 : -1;
           b.ix = (f.vy / s) * sgn;
           b.iy = (-f.vx / s) * sgn;
@@ -298,7 +298,12 @@ export class BoneBrawlRoom extends ArenaRoom {
     }
     // (a target: one of the two nearest, kept for a while, so the bots don't all pile on one)
     const foes = this.bodies.filter((o) => o.alive && o !== b).sort((p, q) => Math.hypot(p.x - b.x, p.y - b.y) - Math.hypot(q.x - b.x, q.y - b.y));
-    if (!foes.some((o) => o.i === b.g.target) || Math.random() < 0.05) b.g.target = foes.length ? foes[Math.min(foes.length - 1, Math.floor(Math.random() * 2))].i : -1;
+    if (!foes.some((o) => o.i === b.g.target) || Math.random() < 0.05) {
+      // (29 December: bots of a low level go for one another more than for the player)
+      const easy = Math.random() < (1 - b.skill) * 0.7 ? foes.filter((o) => o.seat.bot) : foes;
+      const list = easy.length ? easy : foes;
+      b.g.target = list.length ? list[Math.min(list.length - 1, Math.floor(Math.random() * 2))].i : -1;
+    }
     const foe = foes.find((o) => o.i === b.g.target) ?? null;
     if (b.g.bones <= 0 || (b.g.bones < 2 && this.ground.length && Math.random() < 0.5)) {
       let best: Bone | null = null;
@@ -319,11 +324,11 @@ export class BoneBrawlRoom extends ArenaRoom {
     const dx = foe.x - b.x;
     const dy = foe.y - b.y;
     const d = Math.hypot(dx, dy);
-    if (b.g.bones > 0 && b.cool <= 0 && d < 320 && this.clearShot(b.x, b.y, foe.x, foe.y) && Math.random() < 0.3) {
+    if (b.g.bones > 0 && b.cool <= 0 && d < 320 && this.clearShot(b.x, b.y, foe.x, foe.y) && Math.random() < 0.3 + (1 - b.skill) * 0.1) {
       // (a fair aim: some lead, some miss)
       const lead = (d / BONE_SPEED) * (0.3 + Math.random() * 0.7);
-      b.ax = foe.x + (foe.vx + foe.kx) * lead + (Math.random() - 0.5) * 70;
-      b.ay = foe.y + (foe.vy + foe.ky) * lead + (Math.random() - 0.5) * 70;
+      b.ax = foe.x + (foe.vx + foe.kx) * lead + (Math.random() - 0.5) * (70 + (1 - b.skill) * 110);
+      b.ay = foe.y + (foe.vy + foe.ky) * lead + (Math.random() - 0.5) * (70 + (1 - b.skill) * 110);
       this.throwBone(b);
     }
     // keep a throwing distance, circling

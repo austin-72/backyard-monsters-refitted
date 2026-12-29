@@ -1,3 +1,4 @@
+import { botLevel, loadBotLevels } from "./botLevels.js";
 import { randomBytes } from "crypto";
 import type { IncomingMessage, Server } from "http";
 import type { Duplex } from "stream";
@@ -125,6 +126,8 @@ const onOpen = (ws: WebSocket, uid: number, name: string) => {
   }
   const conn: Conn = { ws, uid, name, room: null, queue: null, queuedAt: 0, closed: false };
   conns.set(uid, conn);
+  // (29 December: the bots' levels for this player's matches alone)
+  void loadBotLevels(conn);
   let alive = true;
   const ping = setInterval(() => {
     if (!alive) {
@@ -280,6 +283,7 @@ const onMessage = (conn: Conn, msg: Record<string, unknown>) => {
       if (key === "fusebug:solo") {
         const room = new FusebugRoom("solo");
         room.join(conn);
+        room.level = botLevel(conn, game);
         room.begin();
         return;
       }
@@ -304,6 +308,7 @@ const onMessage = (conn: Conn, msg: Record<string, unknown>) => {
         if (mode === "solo") {
           const room = ARENA[game](mode);
           room.join(conn);
+          room.level = botLevel(conn, game);
           room.begin();
           return;
         }

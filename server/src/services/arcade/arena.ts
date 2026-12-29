@@ -1,3 +1,4 @@
+import { afterMatch, skillOf } from "./botLevels.js";
 import { questArcadeWin } from "../quests/questHooks.js";
 import { arcadeConfig } from "../../config/ArcadeConfig.js";
 import { logger } from "../../utils/logger.js";
@@ -64,6 +65,8 @@ export interface Body {
   g: Record<string, number>;
   /** A bot's: when it thinks next, and what it is after. */
   thinkAt: number;
+  /** A bot's: how good it is, 0 to 1 (1: at its best; botLevels.ts). */
+  skill: number;
   tx: number;
   ty: number;
 }
@@ -91,6 +94,8 @@ export abstract class ArenaRoom extends Room {
   protected step = 0;
   protected ended = false;
   started = false;
+  /** The bots' level in a match alone, 1 to 10 (0: a live match: the bots at their best). */
+  level = 0;
   /** A live lobby: when the match starts by itself. */
   startsAt = 0;
   readonly lobbyAt = Date.now();
@@ -183,9 +188,19 @@ export abstract class ArenaRoom extends Room {
       score: 0,
       g: {},
       thinkAt: 0,
+      skill: 1,
       tx: 0,
       ty: 0,
     }));
+    if (this.level) {
+      // (29 December: the bots against the player as good as the level says; one on the player's own side always fair)
+      const skill = skillOf(this.level);
+      for (const b of this.bodies) {
+        if (!b.seat.bot) continue;
+        b.skill = this.opt.teamSize && b.team === this.bodies[0].team ? Math.max(0.7, skill) : skill;
+        b.speed *= 0.78 + 0.22 * b.skill;
+      }
+    }
     this.setup();
     const players = this.bodies.map((b) => ({ uid: b.seat.uid, name: b.seat.name, bot: b.seat.bot, team: b.team }));
     const common = {
@@ -203,6 +218,7 @@ export abstract class ArenaRoom extends Room {
       teams: this.opt.teamSize > 0,
       p: this.bodies.map((b) => [Math.round(b.x * 10), Math.round(b.y * 10)]),
       arena: this.arenaInfo(),
+      ...(this.level ? { lv: this.level } : {}),
     };
     this.seats.forEach((s, i) => {
       if (!s.bot) send(s.conn, { ...common, you: i });
@@ -394,6 +410,11 @@ export abstract class ArenaRoom extends Room {
   /** Starts a dash the way the monster goes (or faces). */
   protected startDash(b: Body) {
     if (b.cool > 0 || b.dash > 0 || !b.alive) return false;
+    if (b.seat.bot && Math.random() > 0.3 + 0.7 * b.skill) {
+      // (a bot of a low level often misses its moment)
+      b.cool = 0.5;
+      return false;
+    }
     let dx = b.ix;
     let dy = b.iy;
     if (Math.hypot(dx, dy) < 0.1) {
@@ -442,7 +463,11 @@ export abstract class ArenaRoom extends Room {
     if (this.t >= 0) {
       for (const b of this.bodies) {
         if (!b.alive) continue;
-        if (b.seat.bot && this.t >= b.thinkAt) this.think(b);
+        if (b.seat.bot && this.t >= b.thinkAt) {
+          this.think(b);
+          // (slower to see what is going on, the lower its level)
+          b.thinkAt += (1 - b.skill) * 0.32;
+        }
         this.move(b);
       }
       this.update();
@@ -484,7 +509,9 @@ export abstract class ArenaRoom extends Room {
       if (winner === -1) return teams || b.alive || b.diedAt >= this.t - DT * 1.5 ? "draw" : "loss";
       return "loss";
     });
-    this.broadcast({ t: "end", winner, teams, reason, stats: this.stats(), tm: Math.round(this.t * 10), results });
+    const you = this.bodies.findIndex((b) => b.seat.uid >= 0);
+    const lv = this.level && you >= 0 ? afterMatch(this.seats[you].conn, this.bodies[you].seat.uid, this.game, results[you] as "win" | "loss" | "draw") : null;
+    this.broadcast({ t: "end", winner, teams, reason, stats: this.stats(), tm: Math.round(this.t * 10), results, ...(lv ? { lv } : {}) });
     const humans = this.bodies.filter((b) => b.seat.uid >= 0).length;
     for (const b of this.bodies) {
       // (the players, those who left too: leaving loses; a bot took a leaver's place in a team game)

@@ -21,7 +21,7 @@ import { ArcadeArt, ArcadeGame, ArcadeNet, ArcadeWindow, CasinoUI, KEYS, SOUNDS 
  */
 export class BreakoutGame extends ArcadeGame {
     static {
-        as3.fields(this, { _bricks: null, _brickArt: false, _balls: null, _drops: null, _parts: null, _paddleX: NaN, _paddleW: 96, _wideT: 0, _fireT: 0, _slowT: 0, _lives: 3, _score: 0, _level: 1, _step: 0, _held: true, _mouseUsed: false, _layer: null, _paddleShape: null, _paddleKey: "", _pooled: null, _ballLayer: null, _hudScore: null, _hudInfo: null, _hudRival: null, _versus: false, _rivalName: "Rival", _rivalScore: 0, _countdown: 0, _sentAt: 0, _doneSent: false, _wallDirty: true, _wall: null, _bricksBroken: 0, _cleared: false });
+        as3.fields(this, { _hearts: null, _heartsKey: "", _bricks: null, _brickArt: false, _balls: null, _drops: null, _parts: null, _paddleX: NaN, _paddleW: 96, _wideT: 0, _fireT: 0, _slowT: 0, _lives: 3, _score: 0, _level: 1, _step: 0, _held: true, _mouseUsed: false, _layer: null, _paddleShape: null, _paddleKey: "", _pooled: null, _ballLayer: null, _hudScore: null, _hudInfo: null, _hudRival: null, _versus: false, _rivalName: "Rival", _rivalScore: 0, _countdown: 0, _sentAt: 0, _doneSent: false, _wallDirty: true, _wall: null, _bricksBroken: 0, _cleared: false });
     }
 
     private static readonly COLS: int = 12;
@@ -91,6 +91,9 @@ export class BreakoutGame extends ArcadeGame {
     private _ballLayer: Sprite;
     private _hudScore: TextField;
     private _hudInfo: TextField;
+    /** (29 December) The lives, drawn: the game's font has no heart, so they never showed. */
+    private _hearts: Shape;
+    private _heartsKey: string;
     private _hudRival: TextField;
     private _versus: boolean;
     private _rivalName: string;
@@ -151,6 +154,9 @@ export class BreakoutGame extends ArcadeGame {
         this._hudInfo.x = (ArcadeGame.GW - 300) / 2;
         this._hudInfo.y = 12;
         this.hud.addChild(this._hudInfo);
+        this._hearts = as3.as(this.hud.addChild(new Shape()), Shape);
+        this._hearts.name = "breakoutLives";
+        this._hearts.y = 22;
         this._hudRival = ArcadeGame.text(15, 10148095, 240, TextFormatAlign.RIGHT);
         this._hudRival.x = ArcadeGame.GW - 254;
         this._hudRival.y = 12;
@@ -175,7 +181,8 @@ export class BreakoutGame extends ArcadeGame {
     private makeLevel(): void {
         this._bricks = [];
         let rows: int = Math.min(8, 4 + this._level) | 0;
-        let pattern: int = this.rint(4);
+        // (29 December: eight shapes of wall, were four; the first level always a plain one, or nearly)
+        let pattern: int = this._level == 1 ? this.rint(3) : this.rint(8);
         let r: int = 0;
         while (r < rows) {
             let c: int = 0;
@@ -188,6 +195,18 @@ export class BreakoutGame extends ArcadeGame {
                     keep = c >= r % 3;
                 } else if (pattern == 3) {
                     keep = r % 3 != 2 || c % 2 == 0;
+                } else if (pattern == 4) {
+                    // pillars
+                    keep = c % 3 != 2;
+                } else if (pattern == 5) {
+                    // a diamond
+                    keep = Math.abs(r - (rows - 1) / 2) <= c * 0.8 + 0.6;
+                } else if (pattern == 6) {
+                    // battlements over a gate
+                    keep = r < 2 ? c % 2 == 0 : c < 4 || r < rows - 2;
+                } else if (pattern == 7) {
+                    // steps down to the sides
+                    keep = r <= rows - 1 - c * 0.7;
                 }
                 if (keep) {
                     let roll: number = this.rnd();
@@ -240,7 +259,7 @@ export class BreakoutGame extends ArcadeGame {
 
     // ---- balls
     private speed(): number {
-        return Math.min(9, 5 + this._level * 0.45 + this._step / 3600 * 0.3) * (this._slowT > 0 ? 0.65 : 1);
+        return Math.min(9, 4.6 + this._level * 0.5 + this._step / 3600 * 0.3) * (this._slowT > 0 ? 0.65 : 1);
     }
 
     private newBall(): void {
@@ -375,6 +394,7 @@ export class BreakoutGame extends ArcadeGame {
                 if (ball.vy > 0 && ball.y + BreakoutGame.BALL_R >= BreakoutGame.PADDLE_Y - 7 && ball.y < BreakoutGame.PADDLE_Y + 6 && Math.abs(ball.x - this._paddleX) <= this._paddleW / 2 + BreakoutGame.BALL_R * 0.6) {
                     let off: number = (ball.x - this._paddleX) / (this._paddleW / 2);
                     let a: number = (-90 + Math.max(-1, Math.min(1, off)) * 62) * Math.PI / 180;
+                    a = this.towardLast(ball, a);
                     let s: number = this.speed();
                     ball.vx = Math.cos(a) * s;
                     ball.vy = Math.sin(a) * s;
@@ -419,6 +439,25 @@ export class BreakoutGame extends ArcadeGame {
             this.newBall();
             this.updateHud();
         }
+    }
+
+    /**
+     * (29 December) The last few bricks (four or fewer): off the paddle, the ball bends a little (up to 14 degrees)
+     * toward the nearest by angle, so a level doesn't end in a minute of chasing one brick.
+     */
+    private towardLast(ball: any, a: number): number {
+        if (this._bricks.length > 4) {
+            return a;
+        }
+        let most: number = 14 * Math.PI / 180;
+        let best: number = 1e9;
+        for (let b of as3.values(this._bricks)) {
+            let d: number = Math.atan2(b.y + BreakoutGame.BH / 2 - BreakoutGame.PADDLE_Y, b.x + BreakoutGame.BW / 2 - ball.x) - a;
+            if (Math.abs(d) < Math.abs(best)) {
+                best = d;
+            }
+        }
+        return best > 1e8 ? a : a + Math.max(-most, Math.min(most, best));
     }
 
     private hitBricks(ball: any): void {
@@ -533,18 +572,35 @@ export class BreakoutGame extends ArcadeGame {
 
     private updateHud(): void {
         this._hudScore.text = CasinoUI.number(this._score);
-        let hearts: string = "";
-        let i: int = 0;
-        while (i < this._lives) {
-            hearts += "♥";
-            i++;
-        }
         let t: string = "";
         if (this._versus) {
             let left: int = Math.max(0, Math.ceil((BreakoutGame.VERSUS_STEPS - this._step) / 60)) | 0;
             t = "  ·  " + ((left / 60) | 0) + ":" + (left % 60 < 10 ? "0" : "") + left % 60;
         }
-        this._hudInfo.text = KEYS.Get("io_t3a_hud_level", { "v1": this._level }) + "   " + hearts + t;
+        this._hudInfo.text = KEYS.Get("io_t3a_hud_level", { "v1": this._level }) + t;
+        let hx: number = Math.round(ArcadeGame.GW / 2 + this._hudInfo.textWidth / 2 + 20);
+        let key: string = this._lives + "/" + hx;
+        if (key != this._heartsKey) {
+            this._heartsKey = key;
+            this._hearts.x = hx;
+            let g: any = this._hearts.graphics;
+            g.clear();
+            for (let i: int = 0; i < this._lives; i++) {
+                let x: number = i * 19;
+                g.lineStyle(1.5, 0x3A0404, 1);
+                g.beginFill(0xFF3A3A, 1);
+                g.moveTo(x, 7);
+                g.curveTo(x - 9, 1, x - 8, -4);
+                g.curveTo(x - 5, -9, x, -4);
+                g.curveTo(x + 5, -9, x + 8, -4);
+                g.curveTo(x + 9, 1, x, 7);
+                g.endFill();
+                g.lineStyle(0, 0, 0);
+                g.beginFill(0xFFFFFF, 0.6);
+                g.drawEllipse(x - 5.5, -4.5, 3, 3);
+                g.endFill();
+            }
+        }
         this._hudRival.text = this._versus ? this._rivalName + ": " + CasinoUI.number(this._rivalScore) : "";
     }
 
@@ -773,6 +829,11 @@ export class BreakoutGame extends ArcadeGame {
             return;
         }
         this.over({ "title": KEYS.Get("io_t3a_game_over"), "score": this._score, "score2": this._level, "line": KEYS.Get("io_t3a_score_n", { "v1": CasinoUI.number(this._score) }) + "\n" + KEYS.Get("io_t3a_bo_line", { "v1": this._level, "v2": this._bricksBroken }) });
+    }
+
+    /** (29 December) The score so far, for the window's "best". */
+    public override ioScore(): int {
+        return this._score;
     }
 
     public override destroy(): void {

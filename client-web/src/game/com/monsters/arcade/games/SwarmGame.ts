@@ -5,7 +5,7 @@ import { MouseEvent } from "flash/events";
 import { ColorTransform, Matrix } from "flash/geom";
 import { TextField, TextFormatAlign } from "flash/text";
 import { Keyboard } from "flash/ui";
-import { ArcadeArt, ArcadeGame, ArcadeNet, ArcadeWindow, CasinoUI, KEYS, SOUNDS } from "@game";
+import { ArcadeArt, ArcadeGame, ArcadeNet, ArcadeWindow, CasinoUI, GLOBAL, IoPinchZoom, KEYS, SOUNDS } from "@game";
 
 /**
  * Inferno-only: Spurtz Swarm (the Devil's Arcade, 7 October, the user's pick): Balthazar against the swarm, a
@@ -24,7 +24,7 @@ import { ArcadeArt, ArcadeGame, ArcadeNet, ArcadeWindow, CasinoUI, KEYS, SOUNDS 
  */
 export class SwarmGame extends ArcadeGame {
     static {
-        as3.fields(this, { _x: NaN, _y: 370, _lives: 3, _score: 0, _wave: 0, _step: 0, _shots: null, _spits: null, _foes: null, _drops: null, _bursts: null, _cool: 0, _double: 0, _rapid: 0, _shield: false, _down: false, _mouse: false, _dead: 0, _safe: 0, _nextDive: 0, _waveGap: 0, _sway: 0, _foeLayer: null, _fx: null, _sky: null, _shieldRing: null, _me: null, _hudScore: null, _hudLives: null, _hudWave: null, _hudRival: null, _stars: null, _floats: null, _flap: 0, _versus: false, _countdown: 0, _rivalName: "", _rivalScore: 0, _rivalWave: 0, _sentAt: 0, _doneSent: false, _out: false, _incoming: 0, _rngKeep: 1 });
+        as3.fields(this, { _triple: false, _finger: false, _hovers: 0, _grabX: 0, _grabY: 0, _fromX: 0, _fromY: 0, _x: NaN, _y: 370, _lives: 3, _score: 0, _wave: 0, _step: 0, _shots: null, _spits: null, _foes: null, _drops: null, _bursts: null, _cool: 0, _double: 0, _rapid: 0, _shield: false, _down: false, _mouse: false, _dead: 0, _safe: 0, _nextDive: 0, _waveGap: 0, _sway: 0, _foeLayer: null, _fx: null, _sky: null, _shieldRing: null, _me: null, _hudScore: null, _hudLives: null, _hudWave: null, _hudRival: null, _stars: null, _floats: null, _flap: 0, _versus: false, _countdown: 0, _rivalName: "", _rivalScore: 0, _rivalWave: 0, _sentAt: 0, _doneSent: false, _out: false, _incoming: 0, _rngKeep: 1 });
     }
 
     private static readonly TOP: number = 300;
@@ -45,6 +45,15 @@ export class SwarmGame extends ArcadeGame {
     private _bursts: any[];
     private _cool: int;
     private _double: int;
+    /** (29 December) Two shots at once caught again while it lasts: three. */
+    private _triple: boolean;
+    /** A finger: Balthazar moves as far as it does, from wherever it was put down (under it he was hidden). */
+    private _finger: boolean;
+    private _hovers: int;
+    private _grabX: number;
+    private _grabY: number;
+    private _fromX: number;
+    private _fromY: number;
     private _rapid: int;
     private _shield: boolean;
     private _down: boolean;
@@ -174,14 +183,26 @@ export class SwarmGame extends ArcadeGame {
     private onDown(e: MouseEvent): void {
         this._down = true;
         this._mouse = true;
+        // (a mouse is seen moving with no button down; a finger isn't)
+        this._finger = this._hovers < 3 && (GLOBAL.ioOnPhone || IoPinchZoom.touched);
+        this.grab();
         // (the button let go anywhere: let go off the game, it kept firing; 9 October)
         if (this.stage) {
             this.stage.addEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.onUp));
         }
     }
 
+    /** The finger's place and Balthazar's now: he moves from here as it does. */
+    private grab(): void {
+        this._grabX = this.mouseX;
+        this._grabY = this.mouseY;
+        this._fromX = this._x;
+        this._fromY = this._y;
+    }
+
     private onUp(e: MouseEvent): void {
         this._down = false;
+        this._hovers = 0;
         if (this.stage) {
             this.stage.removeEventListener(MouseEvent.MOUSE_UP, as3.bind(this, this.onUp));
         }
@@ -189,6 +210,11 @@ export class SwarmGame extends ArcadeGame {
 
     private onMove(e: MouseEvent): void {
         this._mouse = true;
+        if (!this._down) {
+            this._hovers++;
+            // (a finger's own first touch is told as a move too: he isn't to fly to it)
+            this._finger = this._hovers < 3 && (GLOBAL.ioOnPhone || IoPinchZoom.touched);
+        }
     }
 
     public override keyDown(code: int): void {
@@ -232,7 +258,7 @@ export class SwarmGame extends ArcadeGame {
             this._foes.push({ "kind": "grokus", "hp": 30 + this._wave * 2, "x": ArcadeGame.GW / 2, "y": -80, "hx": ArcadeGame.GW / 2, "hy": 60 + rows * 40 + 30, "state": "in", "t": -40, "sx": ArcadeGame.GW / 2, "sy": -80, "cx": ArcadeGame.GW / 2, "cy": 100, "bmp": null, "face": 90, "hit": 0, "big": true });
         }
         this.seedState(saved);
-        this._nextDive = (this._step + 160) | 0;
+        this._nextDive = (this._step + (this._wave == 1 ? 230 : 160)) | 0;
         // (QoL #235: the games' words in the player's language)
         this.banner(KEYS.Get(this._wave % 5 == 0 ? "io_t3a_sw_wave_brute" : "io_t3a_sw_wave", { "v1": this._wave }), (this._wave % 5 == 0 ? 0xFF6A1A : 0xFFD58A) >>> 0, 50);
         this.updateHud();
@@ -268,12 +294,28 @@ export class SwarmGame extends ArcadeGame {
                 this._x = ArcadeGame.GW / 2;
                 this._y = 370;
                 this._safe = 120;
+                this.grab();
             }
         } else {
             let sp: number = 6.5;
             if (this._mouse) {
-                let tx: number = Math.max(24, Math.min(ArcadeGame.GW - 24, this.mouseX));
-                let ty: number = Math.max(SwarmGame.TOP, Math.min(SwarmGame.BOTTOM, this.mouseY));
+                let mx: number = this.mouseX;
+                let my: number = this.mouseY;
+                if (this._finger) {
+                    // (a quarter further than the finger went; held against an edge, the other way starts at once)
+                    mx = this._down ? this._fromX + (mx - this._grabX) * 1.25 : this._x;
+                    my = this._down ? this._fromY + (my - this._grabY) * 1.25 : this._y;
+                    if (this._down && (mx < 24 || mx > ArcadeGame.GW - 24)) {
+                        this._fromX = Math.max(24, Math.min(ArcadeGame.GW - 24, mx));
+                        this._grabX = this.mouseX;
+                    }
+                    if (this._down && (my < SwarmGame.TOP || my > SwarmGame.BOTTOM)) {
+                        this._fromY = Math.max(SwarmGame.TOP, Math.min(SwarmGame.BOTTOM, my));
+                        this._grabY = this.mouseY;
+                    }
+                }
+                let tx: number = Math.max(24, Math.min(ArcadeGame.GW - 24, mx));
+                let ty: number = Math.max(SwarmGame.TOP, Math.min(SwarmGame.BOTTOM, my));
                 this._x += Math.max(-sp * 1.4, Math.min(sp * 1.4, (tx - this._x) * 0.35));
                 this._y += Math.max(-sp, Math.min(sp, (ty - this._y) * 0.35));
             } else {
@@ -302,9 +344,12 @@ export class SwarmGame extends ArcadeGame {
             if (firing && this._cool <= 0) {
                 this._cool = this._rapid > 0 ? 6 : 11;
                 if (this._double > 0) {
-                    this._shots.push([this._x - 10, this._y - 18], [this._x + 10, this._y - 18]);
+                    this._shots.push([this._x - 10, this._y - 18, this._triple ? -1.3 : 0], [this._x + 10, this._y - 18, this._triple ? 1.3 : 0]);
+                    if (this._triple) {
+                        this._shots.push([this._x, this._y - 22, 0]);
+                    }
                 } else {
-                    this._shots.push([this._x, this._y - 20]);
+                    this._shots.push([this._x, this._y - 20, 0]);
                 }
             }
             if (this._double > 0) {
@@ -318,6 +363,7 @@ export class SwarmGame extends ArcadeGame {
         let keep: any[] = [];
         for (let s of as3.values(this._shots)) {
             s[1] -= 11;
+            s[0] += s[2];
             if (s[1] > -10 && !this.hitFoe(s)) {
                 keep.push(s);
             }
@@ -326,7 +372,8 @@ export class SwarmGame extends ArcadeGame {
         this.moveFoes();
         // dives
         if (this._step >= this._nextDive) {
-            this._nextDive = (this._step + Math.max(25, 110 - this._wave * 7) + this.rint(40)) | 0;
+            // (29 December: the first two waves dive less often; from the third as it was)
+            this._nextDive = (this._step + (this._wave <= 1 ? 160 : (this._wave == 2 ? 125 : Math.max(25, 110 - this._wave * 7))) + this.rint(40)) | 0;
             let n: int = this._wave >= 4 && this.rnd() < 0.4 ? 2 : 1;
             while (n-- > 0) {
                 this.dive();
@@ -550,8 +597,9 @@ export class SwarmGame extends ArcadeGame {
     private take(k: string): void {
         SOUNDS.Play("chaching", 0.5);
         if (k == "double") {
+            this._triple = this._double > 0;
             this._double = (60 * 12) | 0;
-            this.float(KEYS.Get("io_t3a_sw_double"), this._x, this._y - 30, 10148095);
+            this.float(KEYS.Get(this._triple ? "io_ar3_sw_triple" : "io_t3a_sw_double"), this._x, this._y - 30, 10148095);
         } else if (k == "rapid") {
             this._rapid = (60 * 12) | 0;
             this.float(KEYS.Get("io_t3a_sw_rapid"), this._x, this._y - 30, 16747050);
@@ -679,6 +727,20 @@ export class SwarmGame extends ArcadeGame {
         this._me.visible = this._dead <= 0 && (this._safe <= 0 || ((this._safe / 5) | 0) % 2 == 0);
         // shots, embers, power-ups, bursts: each a small shape of its own, moved
         this.poolBegin();
+        for (let big of as3.values(this._foes)) {
+            // (29 December: the brute's health, under it)
+            if (big.big && !(big.state == "in" && big.t < 0)) {
+                let hb: any = this.poolShape(this._fx, "brute", SwarmGame.noDraw, Number(big.x), big.y + Number(SwarmGame.KINDS[big.kind].size) * 0.6).graphics;
+                let part: number = Math.max(0, Math.min(1, big.hp / (30 + this._wave * 2)));
+                hb.clear();
+                hb.beginFill(0x000000, 0.7);
+                hb.drawRect(-32, 0, 64, 7);
+                hb.endFill();
+                hb.beginFill((part > 0.5 ? 0x9CFF6A : (part > 0.25 ? 0xFFD040 : 0xFF5A3A)) >>> 0, 1);
+                hb.drawRect(-31, 1, 62 * part, 5);
+                hb.endFill();
+            }
+        }
         for (let s of as3.values(this._shots)) {
             this.poolShape(this._fx, "shot", SwarmGame.drawShot, Number(s[0]), Number(s[1]));
         }
@@ -801,6 +863,11 @@ export class SwarmGame extends ArcadeGame {
         } else if (t == "lost") {
             this.over({ "title": KEYS.Get("io_t3a_disconnected"), "color": 0xFF6A5A, "line": KEYS.Get("io_t3a_match_lost"), "submit": false });
         }
+    }
+
+    /** (29 December) The score so far, for the window's "best". */
+    public override ioScore(): int {
+        return this._score;
     }
 
     public override destroy(): void {

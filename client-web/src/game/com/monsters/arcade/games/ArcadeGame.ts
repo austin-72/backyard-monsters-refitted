@@ -222,6 +222,11 @@ export class ArcadeGame extends Sprite {
     public onNet(msg: any): void {
     }
 
+    /** Inferno-only (29 December): the score now, as a solo run would record it (-1: none to show), for the window's best. */
+    public ioScore(): int {
+        return -1;
+    }
+
     /** The game is over: the window shows the result. result: {score, score2, ghost, ...}. */
     protected over(result: any): void {
         if (this.ended) {

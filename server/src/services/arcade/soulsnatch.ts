@@ -8,7 +8,10 @@ import { type Body, ArenaRoom, DT } from "./arena.js";
  * carried. A dropped soul stays where it fell until it is picked up again (7 October, the user's: it went home at
  * once when one of its team touched it, the one who made the tag standing right there, or by itself after ten
  * seconds): after a moment anyone can pick it up, a raider to carry it off again, one of its own team to carry it
- * back into their base. The action key dashes. First to 3 captures wins, or the most after four minutes (level: a draw).
+ * back into their base. The action key dashes. First to 3 captures wins, or the most after three minutes (level: the
+ * next capture wins; a draw after a minute more).
+ * (29 December: two good teams never scored: whoever touched a raider caught them. A raider in the middle of a dash
+ * can't be caught now: it slips past; and one carrying a soul is slowed less, 0.8 before.)
  * Solo: the player and a bot against two bots; Live: teams of three, bots filling in.
  */
 const X0 = 20;
@@ -27,7 +30,10 @@ const JAIL = 2;
 /** A dropped soul lies this long before anyone can pick it up (so it is seen to drop). */
 const SETTLE = 1;
 const TO_WIN = 3;
-const TIME = 240;
+const TIME = 180;
+/** Level at the end: this long more for a capture to decide it. */
+const EXTRA = 60;
+const CARRY = 0.9;
 const PAUSE = 1.6;
 const ROCKS = [
   [235, 120, 24],
@@ -175,8 +181,13 @@ export class SoulSnatchRoom extends ArenaRoom {
     for (const [a, c] of this.separate()) {
       if (a.team === c.team || a.g.jail > 0 || c.g.jail > 0) continue;
       const side = this.half((a.x + c.x) / 2);
-      if (side === a.team) this.jail(c, a.i);
-      else if (side === c.team) this.jail(a, c.i);
+      const [raider, guard] = side === a.team ? [c, a] : [a, c];
+      if (raider.dash > 0) {
+        if (raider.g.slipAt !== guard.i) this.events.push({ e: "slip", i: raider.i, by: guard.i });
+        raider.g.slipAt = guard.i;
+        continue;
+      }
+      this.jail(raider, guard.i);
     }
     // the souls: carried, picked up, returned, captured
     for (let team = 0; team < 2; team++) {
@@ -214,7 +225,7 @@ export class SoulSnatchRoom extends ArenaRoom {
         if (this.souls.some((o) => o.carrier === b.i)) continue;
         s.carrier = b.i;
         s.home = false;
-        b.g.slow = 0.8;
+        b.g.slow = CARRY;
         this.events.push({ e: b.team === team ? "lift" : "grab", team, by: b.i });
         break;
       }
@@ -226,13 +237,15 @@ export class SoulSnatchRoom extends ArenaRoom {
   }
 
   protected extra() {
-    const left = this.t < 0 ? TIME : Math.max(0, Math.ceil(TIME - this.t));
+    // (-1: the extra minute, the next capture wins)
+    const left = this.t < 0 ? TIME : this.t < TIME ? Math.ceil(TIME - this.t) : -1;
     return { so: this.souls.map((s) => [Math.round(s.x), Math.round(s.y), s.home ? 1 : 0, s.carrier]), sc: this.caps, cl: left };
   }
 
   protected decided() {
     if (this.caps[0] >= TO_WIN || this.caps[1] >= TO_WIN) return { winner: this.caps[0] > this.caps[1] ? 0 : 1, reason: "caps" };
-    if (this.t >= TIME) return this.caps[0] === this.caps[1] ? { winner: -1, reason: "draw" } : { winner: this.caps[0] > this.caps[1] ? 0 : 1, reason: "time" };
+    if (this.t >= TIME && this.caps[0] !== this.caps[1]) return { winner: this.caps[0] > this.caps[1] ? 0 : 1, reason: "time" };
+    if (this.t >= TIME + EXTRA) return { winner: -1, reason: "draw" };
     return null;
   }
 
@@ -314,8 +327,9 @@ export class SoulSnatchRoom extends ArenaRoom {
         return;
       }
     }
-    // the guard: the lowest seat of the team that isn't busy
-    const guard = mates.filter((o) => theirs.carrier !== o.i).sort((p, q) => p.i - q.i)[0];
+    // the guard: the lowest seat of the team that isn't busy (29 December: one of a low level goes raiding too, at times)
+    if (Math.random() < 0.02) b.g.roam = Math.random() < (1 - b.skill) * 0.6 ? 1 : 0;
+    const guard = b.g.roam ? null : mates.filter((o) => theirs.carrier !== o.i).sort((p, q) => p.i - q.i)[0];
     if (guard === b) {
       const intruders = foes.filter((o) => this.half(o.x) === b.team);
       if (intruders.length) {
@@ -339,6 +353,11 @@ export class SoulSnatchRoom extends ArenaRoom {
       return;
     }
     this.steer(b, theirs.x, theirs.y, 95);
-    if (b.cool <= 0 && Math.hypot(theirs.x - b.x, theirs.y - b.y) < 110 && Math.random() < 0.3) this.startDash(b);
+    // (past a guard in the way with a dash: it can't be caught in one)
+    const near = foes.length ? nearestTo(b.x, b.y, foes) : null;
+    if (b.cool <= 0 && near && this.half(b.x) !== b.team && Math.hypot(near.x - b.x, near.y - b.y) < 62) {
+      this.seek(b, theirs.x, theirs.y, 0);
+      this.startDash(b);
+    }
   }
 }

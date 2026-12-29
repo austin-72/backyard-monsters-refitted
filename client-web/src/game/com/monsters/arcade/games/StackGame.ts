@@ -630,6 +630,11 @@ export class StackGame extends ArcadeGame {
         this.over({ "title": KEYS.Get("io_t3a_st_topped"), "score": this._score, "score2": this._lines, "line": KEYS.Get("io_t3a_score_n", { "v1": CasinoUI.number(this._score) }) + "\n" + KEYS.Get("io_t3a_st_line", { "v1": this._lines, "v2": this._level }) });
     }
 
+    /** (29 December) The score so far, for the window's "best". */
+    public override ioScore(): int {
+        return this._score;
+    }
+
     private updateHud(): void {
         ArcadeGame.setText(this._hudScore, CasinoUI.number(this._score));
         ArcadeGame.setText(this._hudInfo, KEYS.Get("io_t3a_hud_level", { "v1": this._level }) + "\n" + KEYS.Get("io_t3a_st_rows", { "v1": this._lines }) + (this._versus && this._incoming > 0 ? "\n" + KEYS.Get("io_t3a_st_junk_coming", { "v1": this._incoming }) : ""));

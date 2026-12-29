@@ -1,3 +1,4 @@
+import { afterMatch, skillOf } from "./botLevels.js";
 import { questArcadeWin } from "../quests/questHooks.js";
 import { logger } from "../../utils/logger.js";
 import { type Conn, Room, type Seat, everyStep, send } from "./room.js";
@@ -57,6 +58,9 @@ interface Bomber {
   /** A bot's plan: the tile it goes to and whether to lay a bomb on arriving. */
   plan: { x: number; y: number; bomb: boolean } | null;
   thinkAt: number;
+  /** A bot's: how good it is, 0 to 1 (botLevels.ts), and since when it has stood in danger (-1: it doesn't). */
+  skill: number;
+  dangerAt: number;
   diedAt: number;
 }
 
@@ -90,6 +94,8 @@ export class FusebugRoom extends Room {
   /** Steps run (sent with each state, so the games draw on the server's clock). */
   private step = 0;
   started = false;
+  /** The bots' level in a match alone, 1 to 10 (0: a live match: the bots at their best). */
+  level = 0;
   /** A live lobby: when the match starts by itself. */
   startsAt = 0;
 
@@ -141,16 +147,18 @@ export class FusebugRoom extends Room {
       alive: true,
       bombs: 1,
       fire: 2,
-      speed: SPEED,
+      speed: seat.bot && this.level ? SPEED * (0.75 + 0.25 * skillOf(this.level)) : SPEED,
       kills: 0,
       wantBomb: false,
       plan: null,
       thinkAt: 0,
+      skill: this.level ? skillOf(this.level) : 1,
+      dangerAt: -1,
       diedAt: 0,
     }));
     const players = this.seats.map((s) => ({ uid: s.uid, name: s.name, bot: s.bot }));
     this.seats.forEach((s, i) => {
-      if (!s.bot) send(s.conn, { t: "start", room: this.id, game: "fusebug", mode: this.mode, you: i, players, cols: COLS, rows: ROWS, grid: this.grid, power: this.power, cd: COUNTDOWN_MS, step: STEP_MS, shrinkAt: SHRINK_AT });
+      if (!s.bot) send(s.conn, { t: "start", room: this.id, game: "fusebug", mode: this.mode, you: i, players, cols: COLS, rows: ROWS, grid: this.grid, power: this.power, cd: COUNTDOWN_MS, step: STEP_MS, shrinkAt: SHRINK_AT, ...(this.level ? { lv: this.level } : {}) });
     });
     this.timer = everyStep(STEP_MS, () => this.tick());
     logger.info(`Arcade: Fusebug Blast ${this.mode} room ${this.id}: ${players.map((p) => p.name).join(", ")}`);
@@ -469,11 +477,15 @@ export class FusebugRoom extends Room {
     if (this.ended) return;
     this.ended = true;
     if (this.timer) clearInterval(this.timer);
-    this.broadcast({ t: "end", winner, reason, kills: this.bombers.map((b) => b.kills), tm: Math.round(this.t * 10) });
+    // (a draw only for those who burned in the very last moment with everyone else)
+    const resultOf = (b: Bomber) =>
+      winner === b.i ? "win" : (reason === "draw" && b.diedAt >= this.t - 0.001) || (reason === "time" && b.alive && !b.seat.gone) ? "draw" : "loss";
+    const you = this.bombers.find((b) => !b.seat.bot);
+    const lv = this.level && you ? afterMatch(you.seat.conn, you.seat.uid, "fusebug", resultOf(you)) : null;
+    this.broadcast({ t: "end", winner, reason, kills: this.bombers.map((b) => b.kills), tm: Math.round(this.t * 10), ...(lv ? { lv } : {}) });
     for (const b of this.bombers) {
       if (b.seat.bot) continue;
-      // (a draw only for those who burned in the very last moment with everyone else)
-      const result = winner === b.i ? "win" : (reason === "draw" && b.diedAt >= this.t - 0.001) || (reason === "time" && b.alive && !b.seat.gone) ? "draw" : "loss";
+      const result = resultOf(b);
       if (result === "win") questArcadeWin(b.seat.uid, this.bombers.filter((x) => !x.seat.bot).length >= 2);
       void recordMatch(b.seat.uid, "fusebug", this.mode, result, b.kills).catch((e) => logger.warn(`Arcade: ${e}`));
     }
@@ -562,6 +574,13 @@ export class FusebugRoom extends Room {
     const here = this.idx(tx, ty);
     const danger = this.dangerMap();
     const centred = Math.abs(b.x - tx) < 0.12 && Math.abs(b.y - ty) < 0.12;
+    // (29 December: a bot of a low level takes a moment to see it is in danger)
+    if (!danger.has(here)) b.dangerAt = -1;
+    else if (b.dangerAt < 0) b.dangerAt = this.t;
+    if (danger.has(here) && this.t - b.dangerAt < (1 - b.skill) * 0.9) {
+      b.dir = 0;
+      return;
+    }
     if (danger.has(here)) {
       // run to the nearest safe tile (through fire if there is no other way)
       const reachable = this.walk(tx, ty, b);
@@ -593,7 +612,7 @@ export class FusebugRoom extends Room {
       b.dir = this.firstStep(here, this.idx(b.plan.x, b.plan.y), b, danger);
       return;
     }
-    b.thinkAt = this.t + 0.4 + Math.random() * 0.4;
+    b.thinkAt = this.t + 0.4 + Math.random() * 0.4 + (1 - b.skill) * 0.7;
     // a bomb here would hit something worth it, and there is a way out?
     const wouldHit = (i: number) => {
       const { tiles, crates } = this.reach({ x: i % COLS, y: Math.floor(i / COLS), fire: b.fire });
@@ -609,7 +628,7 @@ export class FusebugRoom extends Room {
       return false;
     };
     const mine = [...this.bombs.values()].filter((k) => k.owner === b.i).length;
-    if (centred && mine < b.bombs && wouldHit(here) > 0 && canEscape(here) && Math.random() < 0.85) {
+    if (centred && mine < b.bombs && wouldHit(here) > 0 && (canEscape(here) || Math.random() < (1 - b.skill) * 0.3) && Math.random() < 0.3 + 0.55 * b.skill) {
       b.wantBomb = true;
       b.dir = 0;
       b.plan = null;

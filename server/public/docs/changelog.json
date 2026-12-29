@@ -1,7 +1,53 @@
 {
   "title": "Changelog",
-  "updated": "2026-12-27",
+  "updated": "2026-12-29",
   "entries": [
+    {
+      "date": "2026-12-29",
+      "headline": "Better games at the Devil's Arcade",
+      "items": [
+        {
+          "area": "Arcade",
+          "title": "Bots at your level",
+          "text": "Playing alone in Fusebug Blast, Lava Floor, Bone Brawl, Ember Hockey and Soul Snatch, the bots now have a level from 1 to 10. Win and they get better; lose and they ease off. You start at level 3, and each game keeps its own."
+        },
+        {
+          "area": "Arcade",
+          "title": "A bigger screen",
+          "text": "Games fill much more of your screen, on phones most of all. The chat folds itself away while you play if it would cover the game, and opens again after. You can still open it yourself."
+        },
+        {
+          "area": "Arcade",
+          "title": "Pause button and your best",
+          "text": "Games you play alone have a pause button at the top. Your best score shows there while you play, and turns green the moment you beat it."
+        },
+        {
+          "area": "Arcade",
+          "title": "Soul Snatch",
+          "text": "A dash now takes you past a guard. You run faster with a soul. Matches last three minutes; if they are level, the next capture within a minute wins."
+        },
+        {
+          "area": "Arcade",
+          "title": "Lava Floor",
+          "text": "Matches last longer: fallen tiles cool and come back for the first 45 seconds, shoves push less far, and nobody can shove in the first three seconds."
+        },
+        {
+          "area": "Arcade",
+          "title": "Magma Breakout",
+          "text": "You can see your lives now. There are eight kinds of wall instead of four, the first level is a little slower, and the ball leans toward the last few bricks."
+        },
+        {
+          "area": "Arcade",
+          "title": "Spurtz Swarm",
+          "text": "On a phone, drag anywhere to fly, so your finger no longer hides Balthazar. The first two waves are gentler, a second double shot makes it triple, and the brute shows its health."
+        },
+        {
+          "area": "Arcade",
+          "title": "Golf, Smash and Bone Brawl",
+          "text": "Valgos Golf: pull back from anywhere, so full power is always in reach. Spurtz Smash: a hammer comes down where you hit. Bone Brawl: the hint no longer covers your lives on phones."
+        }
+      ]
+    },
     {
       "date": "2026-12-27",
       "headline": "Packing skills count your outposts",

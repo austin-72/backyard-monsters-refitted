@@ -11,7 +11,7 @@ import { AbstractChatBox, BYMChat, Button, Button_CLIP, Chat, ChatBox_CLIP, Chat
 export class ChatBox extends AbstractChatBox implements IChatDisplay {
     static {
         as3.implement(this, [IChatDisplay]);
-        as3.fields(this, { _ioLayoutDue: false, _ioLayoutStick: false, _shell: null, _maximized: false, _open: true, _animating: false, _useAlerts: false, _mask: null, _thumb: null, _display: null, _panel: null, _thumbWidth: 15, _thumbHeight: 15, _scrollbar: null, _sendBtn: null, _headerBar: null, _alertsCounter: 0, _chatWidth: 0, _chatHistory: null, _chatMessages: null, _skinnedElements: null, _skinTag: 1, fmt_nameOffset: null, _enabled: true, _runOnce: 0, _originProps: null, _maxProps: null, _openProps: null, _closeProps: null, _chatWidthDefault: null, _chatWidthShort: null, _ioY: 0, _ioParity: 0, _ioClock: null, _ioInited: false, _ioBase: null, _ioExtra: 0, _ioLineH: 15, _ioCounter: null, _ioTabs: null, _ioTabGlobal: null, _ioTabAlliance: null, _ioWho: null, _ioFxOn: false, _ioFxAt: 0, _ioPill: null, _ioUnseen: 0, _ioUnseenMention: false, _ioChat2Hidden: false, _ioChat2Online: -1, _ioChat2Chip: null, _ioChat2TabArgs: null });
+        as3.fields(this, { _ioAway: false, _ioLayoutDue: false, _ioLayoutStick: false, _shell: null, _maximized: false, _open: true, _animating: false, _useAlerts: false, _mask: null, _thumb: null, _display: null, _panel: null, _thumbWidth: 15, _thumbHeight: 15, _scrollbar: null, _sendBtn: null, _headerBar: null, _alertsCounter: 0, _chatWidth: 0, _chatHistory: null, _chatMessages: null, _skinnedElements: null, _skinTag: 1, fmt_nameOffset: null, _enabled: true, _runOnce: 0, _originProps: null, _maxProps: null, _openProps: null, _closeProps: null, _chatWidthDefault: null, _chatWidthShort: null, _ioY: 0, _ioParity: 0, _ioClock: null, _ioInited: false, _ioBase: null, _ioExtra: 0, _ioLineH: 15, _ioCounter: null, _ioTabs: null, _ioTabGlobal: null, _ioTabAlliance: null, _ioWho: null, _ioFxOn: false, _ioFxAt: 0, _ioPill: null, _ioUnseen: 0, _ioUnseenMention: false, _ioChat2Hidden: false, _ioChat2Online: -1, _ioChat2Chip: null, _ioChat2TabArgs: null });
     }
 
     private static _popupignore: bubblepopupRight = null;
@@ -287,6 +287,10 @@ export class ChatBox extends AbstractChatBox implements IChatDisplay {
             return;
         }
         let _loc5_: number = 0.5;
+        if (param1 != null) {
+            // (by hand: his own choice again)
+            this._ioAway = false;
+        }
         if (param1 == null) {
             if (chatOpen) {
                 _loc4_ = this._openProps;
@@ -389,7 +393,7 @@ export class ChatBox extends AbstractChatBox implements IChatDisplay {
         this._scrollbar.Update();
         this._scrollbar.visible = this._shell.height > this.background.mcMask.height;
         if (!this._open) {
-            if (Chat._bymChat != null) {
+            if (Chat._bymChat != null && !this._ioAway) {
                 Chat._bymChat.toggleMinimizedStat(true);
             }
             this._scrollbar.visible = false;
@@ -420,6 +424,48 @@ export class ChatBox extends AbstractChatBox implements IChatDisplay {
         if (!this._open && !this._animating) {
             this.background.arrowUp.dispatchEvent(new MouseEvent(MouseEvent.CLICK));
         }
+    }
+
+    /** (29 December) Folded for a game of the arcade (ioFold), not by the player: his setting is left alone. */
+    private _ioAway: boolean;
+
+    /**
+     * Inferno-only (29 December): folds the open chat while an arcade game is played over it, and opens it again
+     * after. The setting kept for the next visit isn't touched. False while it is still moving (asked again). One the
+     * player has opened or folded by hand meanwhile is left as he has it.
+     */
+    public ioFold(on: boolean): boolean {
+        if (this._animating) {
+            return false;
+        }
+        if (on ? !this._open : !this._ioAway || this._open) {
+            this._ioAway = false;
+            return true;
+        }
+        this._ioAway = on;
+        this._open = !on;
+        if (Chat._bymChat != null) {
+            Chat._bymChat._open = !on;
+        }
+        this.toggleHide();
+        if (!on && Chat._bymChat != null) {
+            Chat._bymChat.ioSeen();
+        }
+        return true;
+    }
+
+    /** The open box's top right corner, on the stage. */
+    public ioCorner(): Point {
+        return this.background.localToGlobal(new Point(this._chatWidth, 0));
+    }
+
+    /** Sliding open or shut now. */
+    public get ioMoving(): boolean {
+        return this._animating;
+    }
+
+    public get ioIsOpen(): boolean {
+        return this._open;
     }
 
     public ioScrollToBottom(): void {

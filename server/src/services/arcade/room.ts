@@ -14,6 +14,8 @@ export interface Conn {
   closed: boolean;
   /** (QoL #367) the connection dropped and its seat is held for a while (hub.ts holdSeat): not dropped again. */
   held?: boolean;
+  /** The bots' levels in the games played alone, in halves of a level (botLevels.ts). */
+  bots?: Record<string, number>;
 }
 
 export interface Seat {

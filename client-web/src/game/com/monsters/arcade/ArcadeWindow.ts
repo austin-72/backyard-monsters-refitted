@@ -3,10 +3,10 @@ import { ASObject, int, uint } from "as3";
 import { DisplayObjectContainer, GradientType, MovieClip, Shape, Sprite, Stage } from "flash/display";
 import { Event, KeyboardEvent, MouseEvent, TimerEvent } from "flash/events";
 import { GlowFilter } from "flash/filters";
-import { Matrix } from "flash/geom";
+import { Matrix, Point, Rectangle } from "flash/geom";
 import { TextField, TextFormatAlign } from "flash/text";
 import { getTimer, setTimeout, Timer } from "flash/utils";
-import { IoPinchZoom, ARCADE, KEYS, ArcadeArt, ArcadeGame, ArcadeNet, BASE, BoneBrawlGame, BreakoutGame, CasinoUI, FlightGame, FusebugGame, GLOBAL, GolfGame, HockeyGame, IoChatLift, IoKit, IoSiege, IoTd, IoTd2, IoTdLink, LavaFloorGame, LOGIN, POPUPSETTINGS, RunnerGame, SmashGame, SoulSnatchGame, SOUNDS, StackGame, SwarmGame, WMATTACK, WormzerGame } from "@game";
+import { IoPinchZoom, ARCADE, KEYS, ArcadeArt, ArcadeGame, ArcadeNet, BASE, BoneBrawlGame, BreakoutGame, BYMChat, CasinoUI, Chat, FlightGame, FusebugGame, GLOBAL, GolfGame, HockeyGame, IoChatLift, IoKit, IoSiege, IoTd, IoTd2, IoTdLink, LavaFloorGame, LOGIN, POPUPSETTINGS, RunnerGame, SmashGame, SoulSnatchGame, SOUNDS, StackGame, SwarmGame, WMATTACK, WormzerGame } from "@game";
 
 /**
  * Inferno-only: the Devil's Arcade's window (from the building's info panel: DEVILSARCADE). The lobby: fifteen
@@ -27,7 +27,7 @@ import { IoPinchZoom, ARCADE, KEYS, ArcadeArt, ArcadeGame, ArcadeNet, BASE, Bone
  */
 export class ArcadeWindow extends ASObject {
     static {
-        as3.fields(this, { mc: null, _content: null, _surround: null, _toast: null, _toastT: 0, _game: null, _gameId: null, _modeId: null, _run: null, _last: 0, _waiting: null, _waitLine: null, _botButton: null, _title: null, _busy: false, _boardMode: null, _boardPanel: null, _lights: null, _glows: null, _lobbyLayers: null, _stage: null, _lightT: 0, _lobbyPage: 0, _nav: 0, _ioPaused: false, _ioPauseBox: null, _ioSound: null, _ioRankBefore: -1, _ioRankKey: null, _ioPlayers: null, _ioBackground: false, _ioBgButton: null });
+        as3.fields(this, { _ioLine: null, _ioPauseB: null, _ioBest: 0, _ioBeaten: false, _ioLevel: 0, _ioLevels: null, _ioChatFolded: false, _ioChatDone: false, _ioSize: 0, _ioGrowing: false, _ioSizeAt: 0, _ioGameAt: 0, _ioOpenAt: 0, mc: null, _content: null, _surround: null, _toast: null, _toastT: 0, _game: null, _gameId: null, _modeId: null, _run: null, _last: 0, _waiting: null, _waitLine: null, _botButton: null, _title: null, _busy: false, _boardMode: null, _boardPanel: null, _lights: null, _glows: null, _lobbyLayers: null, _stage: null, _lightT: 0, _lobbyPage: 0, _nav: 0, _ioPaused: false, _ioPauseBox: null, _ioSound: null, _ioRankBefore: -1, _ioRankKey: null, _ioPlayers: null, _ioBackground: false, _ioBgButton: null });
     }
 
     public static readonly W: int = 760;
@@ -46,7 +46,7 @@ export class ArcadeWindow extends ASObject {
      * (score2 null: runs played); games ranked by wins show Wins and Played. The lobby shows them a page at a
      * time (PAGES): the first seven and Hellgate Defense 2, then the eight added on 7 October (the user's picks), marked NEW.
      */
-    public static readonly GAMES: any[] = [{ "id": "hellgate", "name": "Hellgate Defense", "modes": [["solo", "SOLO"], ["versus", "VERSUS"], ["coop", "CO-OP"]], "touch": "Tap.", "keys": "Mouse", "score": "Waves", "text": "Wall a maze with the Yard Planner, buy towers and upgrade them, and hold the Under Hall against endless waves.<br><br><b>Solo:</b> how many waves can you survive?<br><b>Versus:</b> two arenas, waves in step. Spend gold to send monsters at your rival. Last Hall standing wins.<br><b>Co-op:</b> whatever gets through your maze runs on into your partner's. 20 lives, shared." }, { "id": "hellgate2", "name": "Hellgate Defense 2", "modes": [["solo", "CAMPAIGN"], ["daily", "DAILY"]], "touch": "Tap. Spells: the buttons over the shop.", "keys": "Mouse. Keys 1-4: spells.", "score": "Points", "score2": "Waves", "isNew": true, "text": "Twice the Hellgate: <b>4 maps</b>, <b>12 towers</b> with a fourth <b>Special</b> upgrade each, <b>spells</b>, <b>elite monsters</b>, bosses with powers and <b>the Hellgate Warden</b> at wave 40.<br><br><b>Campaign:</b> win each map on four difficulties; embers buy Hellforge perks.<br><b>Daily:</b> today's map and two modifiers, the same for everyone." }, { "id": "siege", "name": "Siege", "modes": [["daily", "DAILY"], ["duel", "DUEL"]], "touch": "Tap.", "keys": "Mouse", "score": "Wrecked", "score2": "Time", "text": "One yard, one army, the same for everyone. Fling the monsters and wreck as much as you can, as fast as you can. Your own monsters stay home: nothing is lost.<br><br><b>Daily:</b> a new yard every day, 3 tries, your best counts.<br><b>Duel:</b> challenge a player to the same yard and army. The better attack wins." }, { "id": "wormzer", "name": "Wormzer", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick, or a finger on the arena: steer. BOOST: burrow faster.", "keys": "Mouse: steer. Hold the button: burrow faster.", "score": "Length", "score2": "Kills", "text": "Steer your King Wormzer round the lava arena and eat embers to grow. Run into another Wormzer's body and you fall apart; make them run into yours.<br><br><b>Solo:</b> you and seven bots.<br><b>Live:</b> one arena for everyone online (bots fill the gaps)." }, { "id": "fusebug", "name": "Fusebug Blast", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: move. BOMB: drop a Fusebug.", "keys": "Arrows or WASD: move. Space: drop a Fusebug.", "text": "Drop Fusebugs, blow the bone crates apart for power-ups (more Fusebugs, bigger blasts, faster feet) and blast your rivals. Last one standing wins; after two minutes the lava closes in.<br><br><b>Solo:</b> against three bots.<br><b>Live:</b> two to four players (bots fill the corners)." }, { "id": "flight", "name": "Balthazar's Flight", "modes": [["solo", "SOLO"], ["race", "RACE"]], "touch": "Tap: flap.", "keys": "Click, Space or Up: flap.", "text": "Flap Balthazar through the fire vents and rock spires as far as you can. Grab embers on the way.<br><br><b>Solo:</b> race the ghosts of the best flights.<br><b>Race:</b> fly the same course as another player, at the same time." }, { "id": "smash", "name": "Spurtz Smash", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "Tap: smash.", "keys": "Mouse: smash. Keys 1-9 work too.", "text": "Sixty seconds. Smash the Spurtz as they pop out of the lava. Chains of hits multiply your score; golden Spurtz are worth five times more. Don't smash the Fusebugs!<br><br><b>Versus:</b> the same Spurtz for both of you; a golden one throws a Fusebug onto your rival's board." }, { "id": "breakout", "name": "Magma Breakout", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "Drag: move. Tap: launch.", "keys": "Mouse or arrows: move. Click or Space: launch.", "text": "Bounce the Spurtz off your obsidian paddle and break the wall, level after level. Catch what falls: a wider paddle, more balls, a fireball. Three lives.<br><br><b>Versus:</b> magma bricks you break push a new row down onto your rival's wall." }, { "id": "lavafloor", "name": "Lava Floor", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: move. SHOVE: shove.", "keys": "Arrows or WASD: move. Space: shove.", "isNew": true, "text": "The floor is crumbling into the lava: every tile you step on cracks and falls a moment later. Shove the others off, keep your feet, and be the last monster standing.<br><br><b>Solo:</b> against five bots.<br><b>Live:</b> two to six players (bots fill the gaps)." }, { "id": "bonebrawl", "name": "Bone Brawl", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: move. THROW: at the nearest. Or tap where to throw.", "keys": "Arrows or WASD: move. Mouse: aim. Click: throw a bone.", "isNew": true, "text": "Grab the bones lying about and throw them at the others. Three hits and you're out; every 30 seconds the lava closes in. Last one standing wins.<br><br><b>Solo:</b> against five bots.<br><b>Live:</b> two to six players (bots fill the gaps)." }, { "id": "hockey", "name": "Ember Hockey", "modes": [["solo", "SOLO"], ["versus", "1 V 1"], ["team", "2 V 2"]], "touch": "Stick: skate. SHOOT: shoot.", "keys": "Arrows or WASD: skate. Space: shoot.", "isNew": true, "text": "Knock the fireball into the other goal. First to 5 goals wins, or the most after three minutes.<br><br><b>Solo:</b> against a bot.<br><b>1 v 1:</b> against another player.<br><b>2 v 2:</b> teams of two (bots fill in)." }, { "id": "soulsnatch", "name": "Soul Snatch", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: run. DASH: dash.", "keys": "Arrows or WASD: run. Space: dash.", "isNew": true, "text": "Two teams, two souls. Steal the other team's soul from their base and carry it home while yours is safe. Touch a raider on your side to send them back. First to 3 captures wins.<br><br><b>Solo:</b> you and a bot against two bots.<br><b>Live:</b> teams of up to three (bots fill in)." }, { "id": "stack", "name": "Magma Stack", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "LEFT / RIGHT: move. TURN. DOWN: faster. DROP. HOLD.", "keys": "Left / Right: move. Up: turn. Down: faster. Space: drop. C: hold.", "score2": "Rows", "isNew": true, "text": "Stack the falling blocks of bone, coal, sulfur and magma. Fill a row to clear it: the more rows at once, the more points. They fall faster as you go.<br><br><b>Versus:</b> rows you clear push junk up into your rival's pit. Top out and you lose." }, { "id": "swarm", "name": "Spurtz Swarm", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "Drag: fly. A finger down: fire.", "keys": "Mouse or arrows: fly. Hold the button or Space: fire.", "score2": "Wave", "isNew": true, "text": "Balthazar against the swarm. Wave after wave of Spurtz, Zagnoids and Valgos dive at you. Grab the power-ups and keep your three lives.<br><br><b>Versus:</b> the same waves for both of you; shoot a golden Spurtz to send a swarm at your rival. The higher score wins." }, { "id": "runner", "name": "Rezghul Runner", "modes": [["solo", "SOLO"], ["race", "RACE"]], "touch": "Tap left or right of Rezghul: change lane. Above him: jump. Below: slide.", "keys": "Left / Right: change lane. Up or Space: jump. Down: slide.", "score2": "Metres", "isNew": true, "text": "Rezghul runs the endless road through the Inferno. Jump the rocks, slide under the fire bars, dodge the pillars and grab the embers. It only gets faster.<br><br><b>Race:</b> the same road as another player, at the same time. The better run wins." }, { "id": "golf", "name": "Valgos Golf", "modes": [["daily", "DAILY"], ["versus", "VERSUS"]], "touch": "Drag back from Valgos and let go to putt.", "keys": "Drag back from Valgos and let go to putt.", "score": "Strokes", "score2": "Aces", "isNew": true, "text": "Nine holes through the Inferno: bumpers, lava pools, spinning blades. Fewest strokes wins.<br><br><b>Daily:</b> the same nine holes for everyone today; your best round counts.<br><b>Versus:</b> play a course at the same time as another player." }];
+    public static readonly GAMES: any[] = [{ "id": "hellgate", "name": "Hellgate Defense", "modes": [["solo", "SOLO"], ["versus", "VERSUS"], ["coop", "CO-OP"]], "touch": "Tap.", "keys": "Mouse", "score": "Waves", "text": "Wall a maze with the Yard Planner, buy towers and upgrade them, and hold the Under Hall against endless waves.<br><br><b>Solo:</b> how many waves can you survive?<br><b>Versus:</b> two arenas, waves in step. Spend gold to send monsters at your rival. Last Hall standing wins.<br><b>Co-op:</b> whatever gets through your maze runs on into your partner's. 20 lives, shared." }, { "id": "hellgate2", "name": "Hellgate Defense 2", "modes": [["solo", "CAMPAIGN"], ["daily", "DAILY"]], "touch": "Tap. Spells: the buttons over the shop.", "keys": "Mouse. Keys 1-4: spells.", "score": "Points", "score2": "Waves", "isNew": true, "text": "Twice the Hellgate: <b>4 maps</b>, <b>12 towers</b> with a fourth <b>Special</b> upgrade each, <b>spells</b>, <b>elite monsters</b>, bosses with powers and <b>the Hellgate Warden</b> at wave 40.<br><br><b>Campaign:</b> win each map on four difficulties; embers buy Hellforge perks.<br><b>Daily:</b> today's map and two modifiers, the same for everyone." }, { "id": "siege", "name": "Siege", "modes": [["daily", "DAILY"], ["duel", "DUEL"]], "touch": "Tap.", "keys": "Mouse", "score": "Wrecked", "score2": "Time", "text": "One yard, one army, the same for everyone. Fling the monsters and wreck as much as you can, as fast as you can. Your own monsters stay home: nothing is lost.<br><br><b>Daily:</b> a new yard every day, 3 tries, your best counts.<br><b>Duel:</b> challenge a player to the same yard and army. The better attack wins." }, { "id": "wormzer", "name": "Wormzer", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick, or a finger on the arena: steer. BOOST: burrow faster.", "keys": "Mouse: steer. Hold the button: burrow faster.", "score": "Length", "score2": "Kills", "text": "Steer your King Wormzer round the lava arena and eat embers to grow. Run into another Wormzer's body and you fall apart; make them run into yours.<br><br><b>Solo:</b> you and seven bots.<br><b>Live:</b> one arena for everyone online (bots fill the gaps)." }, { "id": "fusebug", "name": "Fusebug Blast", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: move. BOMB: drop a Fusebug.", "keys": "Arrows or WASD: move. Space: drop a Fusebug.", "text": "Drop Fusebugs, blow the bone crates apart for power-ups (more Fusebugs, bigger blasts, faster feet) and blast your rivals. Last one standing wins; after two minutes the lava closes in.<br><br><b>Solo:</b> against three bots.<br><b>Live:</b> two to four players (bots fill the corners)." }, { "id": "flight", "name": "Balthazar's Flight", "modes": [["solo", "SOLO"], ["race", "RACE"]], "touch": "Tap: flap.", "keys": "Click, Space or Up: flap.", "text": "Flap Balthazar through the fire vents and rock spires as far as you can. Grab embers on the way.<br><br><b>Solo:</b> race the ghosts of the best flights.<br><b>Race:</b> fly the same course as another player, at the same time." }, { "id": "smash", "name": "Spurtz Smash", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "Tap: smash.", "keys": "Mouse: smash. Keys 1-9 work too.", "text": "Sixty seconds. Smash the Spurtz as they pop out of the lava. Chains of hits multiply your score; golden Spurtz are worth five times more. Don't smash the Fusebugs!<br><br><b>Versus:</b> the same Spurtz for both of you; a golden one throws a Fusebug onto your rival's board." }, { "id": "breakout", "name": "Magma Breakout", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "Drag: move. Tap: launch.", "keys": "Mouse or arrows: move. Click or Space: launch.", "text": "Bounce the Spurtz off your obsidian paddle and break the wall, level after level. Catch what falls: a wider paddle, more balls, a fireball. Three lives.<br><br><b>Versus:</b> magma bricks you break push a new row down onto your rival's wall." }, { "id": "lavafloor", "name": "Lava Floor", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: move. SHOVE: shove.", "keys": "Arrows or WASD: move. Space: shove.", "isNew": true, "text": "The floor is crumbling into the lava: every tile you step on cracks and falls a moment later, then cools and comes back. Shove the others off, keep your feet, and be the last monster standing.<br><br><b>Solo:</b> against five bots.<br><b>Live:</b> two to six players (bots fill the gaps)." }, { "id": "bonebrawl", "name": "Bone Brawl", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: move. THROW: at the nearest. Or tap where to throw.", "keys": "Arrows or WASD: move. Mouse: aim. Click: throw a bone.", "isNew": true, "text": "Grab the bones lying about and throw them at the others. Three hits and you're out; every 30 seconds the lava closes in. Last one standing wins.<br><br><b>Solo:</b> against five bots.<br><b>Live:</b> two to six players (bots fill the gaps)." }, { "id": "hockey", "name": "Ember Hockey", "modes": [["solo", "SOLO"], ["versus", "1 V 1"], ["team", "2 V 2"]], "touch": "Stick: skate. SHOOT: shoot.", "keys": "Arrows or WASD: skate. Space: shoot.", "isNew": true, "text": "Knock the fireball into the other goal. First to 5 goals wins, or the most after three minutes.<br><br><b>Solo:</b> against a bot.<br><b>1 v 1:</b> against another player.<br><b>2 v 2:</b> teams of two (bots fill in)." }, { "id": "soulsnatch", "name": "Soul Snatch", "modes": [["solo", "SOLO"], ["live", "LIVE"]], "touch": "Stick: run. DASH: dash.", "keys": "Arrows or WASD: run. Space: dash.", "isNew": true, "text": "Two teams, two souls. Steal the other team's soul from their base and carry it home while yours is safe. Touch a raider on your side to send them back. Dash to slip past them. First to 3 captures wins; level after three minutes, the next one does.<br><br><b>Solo:</b> you and a bot against two bots.<br><b>Live:</b> teams of up to three (bots fill in)." }, { "id": "stack", "name": "Magma Stack", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "LEFT / RIGHT: move. TURN. DOWN: faster. DROP. HOLD.", "keys": "Left / Right: move. Up: turn. Down: faster. Space: drop. C: hold.", "score2": "Rows", "isNew": true, "text": "Stack the falling blocks of bone, coal, sulfur and magma. Fill a row to clear it: the more rows at once, the more points. They fall faster as you go.<br><br><b>Versus:</b> rows you clear push junk up into your rival's pit. Top out and you lose." }, { "id": "swarm", "name": "Spurtz Swarm", "modes": [["solo", "SOLO"], ["versus", "VERSUS"]], "touch": "Drag anywhere: fly and fire.", "keys": "Mouse or arrows: fly. Hold the button or Space: fire.", "score2": "Wave", "isNew": true, "text": "Balthazar against the swarm. Wave after wave of Spurtz, Zagnoids and Valgos dive at you. Grab the power-ups and keep your three lives.<br><br><b>Versus:</b> the same waves for both of you; shoot a golden Spurtz to send a swarm at your rival. The higher score wins." }, { "id": "runner", "name": "Rezghul Runner", "modes": [["solo", "SOLO"], ["race", "RACE"]], "touch": "Tap left or right of Rezghul: change lane. Above him: jump. Below: slide.", "keys": "Left / Right: change lane. Up or Space: jump. Down: slide.", "score2": "Metres", "isNew": true, "text": "Rezghul runs the endless road through the Inferno. Jump the rocks, slide under the fire bars, dodge the pillars and grab the embers. It only gets faster.<br><br><b>Race:</b> the same road as another player, at the same time. The better run wins." }, { "id": "golf", "name": "Valgos Golf", "modes": [["daily", "DAILY"], ["versus", "VERSUS"]], "touch": "Drag back anywhere and let go to putt.", "keys": "Drag back anywhere and let go to putt.", "score": "Strokes", "score2": "Aces", "isNew": true, "text": "Nine holes through the Inferno: bumpers, lava pools, spinning blades. Fewest strokes wins.<br><br><b>Daily:</b> the same nine holes for everyone today; your best round counts.<br><b>Versus:</b> play a course at the same time as another player." }];
 
     /** The lobby's pages: which games each shows. */
     public static readonly PAGES: any[] = [[0, 8], [8, 16]];
@@ -100,6 +100,17 @@ export class ArcadeWindow extends ASObject {
     /** Inferno-only (QoL #373): waiting for a match with the window off the screen, and the waiting panel's button for it. */
     private _ioBackground: boolean;
     private _ioBgButton: Sprite;
+    /** Inferno-only (29 December): the line left of the title during a game: the player's best, or the bots' level. */
+    private _ioLine: TextField;
+    private _ioPauseB: Sprite;
+    private _ioBest: int;
+    private _ioBeaten: boolean;
+    /** The bots' level in the match under way ("start": lv), and [played, next] from its "end". */
+    private _ioLevel: int;
+    private _ioLevels: any[];
+    /** The chat folded for a game (opened again after it), and when the window opened (it grows in). */
+    private _ioChatFolded: boolean;
+    private _ioOpenAt: int;
 
     public $ctor(): void {
         this._lights = [];
@@ -132,12 +143,32 @@ export class ArcadeWindow extends ASObject {
             this._ioSound.x = ArcadeWindow.W / 2 - 80;
             this._ioSound.y = -ArcadeWindow.H / 2 + 14;
             this.mc.addChild(this._ioSound);
+            // (29 December: a pause button for the games played alone: phones have no P or Esc)
+            this._ioPauseB = ArcadeWindow.ioPauseButton((): void => {
+                this.ioPause(!this._ioPaused);
+            });
+            this._ioPauseB.x = ArcadeWindow.W / 2 - 120;
+            this._ioPauseB.y = -ArcadeWindow.H / 2 + 14;
+            this._ioPauseB.visible = false;
+            this.mc.addChild(this._ioPauseB);
+            this._ioLine = CasinoUI.label("", 13, 0xFFD58A, true, 180, TextFormatAlign.LEFT);
+            this._ioLine.name = "arcadeBestLine";
+            this._ioLine.x = -ArcadeWindow.W / 2 + 22;
+            this._ioLine.y = -ArcadeWindow.H / 2 + 24;
+            this._ioLine.mouseEnabled = false;
+            this._ioLine.filters = [new GlowFilter(0x000000, 0.9, 3, 3, 5, 2)];
+            this.mc.addChild(this._ioLine);
         }
         this.mc.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.frame));
         GLOBAL.BlockerAdd(GLOBAL._layerTop);
         GLOBAL._layerTop.addChild(this.mc);
-        POPUPSETTINGS.AlignToCenter(this.mc);
-        POPUPSETTINGS.ScaleUp(this.mc);
+        if (GLOBAL.INFERNO_ONLY) {
+            this._ioOpenAt = getTimer();
+            this.ioFit();
+        } else {
+            POPUPSETTINGS.AlignToCenter(this.mc);
+            POPUPSETTINGS.ScaleUp(this.mc);
+        }
         // (the chat stays usable over the window)
         IoChatLift.lift();
         this._stage = this.mc.stage;
@@ -461,6 +492,15 @@ export class ArcadeWindow extends ASObject {
         let now: int = getTimer();
         let ms: int = (now - this._last) | 0;
         this._last = now;
+        if (GLOBAL.INFERNO_ONLY) {
+            this.ioFit();
+            this.ioStrip();
+            // (waiting for the next match, or a moment between two runs: not opened to be folded again at once)
+            if (this._game || this._waiting) {
+                this._ioGameAt = now;
+            }
+            this.ioChat(this._game != null || this._ioChatFolded && now - this._ioGameAt < 600);
+        }
         if (this._toastT > 0 && --this._toastT == 0) {
             this._toast.text = "";
         }
@@ -479,6 +519,175 @@ export class ArcadeWindow extends ASObject {
         if (this._game && !this._ioPaused) {
             this._game.tick(ms);
         }
+    }
+
+    // ---- Inferno-only (29 December): the window as big as the screen allows, the chat out of the way, the title's line
+    /** The most the window grows (a phone's screen is filled; a big computer screen isn't). */
+    private static readonly IO_MAX: number = 1.35;
+
+    /**
+     * The window in the middle of the screen, as big as fits (at most IO_MAX times its size, never under it unless
+     * the screen is smaller): it was one size, about half of a phone's screen. Every frame: a phone turned, the
+     * window resized or the zoom changed is followed at once; nothing is set unless it changes.
+     */
+    private ioFit(): void {
+        let s: Rectangle = GLOBAL._SCREEN;
+        if (!this.mc || !s || !s.width || !s.height) {
+            return;
+        }
+        let k: number = Math.min(s.width / ArcadeWindow.W, (s.height - 6) / (ArcadeWindow.H + 4), ArcadeWindow.IO_MAX);
+        k = Math.max(0.5, Math.round(k * 100) / 100);
+        // (the chat open beside the lobby or a game's page: the window's own size, or the chat would lie over the
+        // PLAY buttons; a game folds the chat and has the room)
+        if (k > 1 && !this._game && Chat._bymChat && Chat._bymChat.chatBox && Chat._bymChat.chatBox.ioIsOpen) {
+            k = 1;
+        }
+        // (from one size to the other in a fifth of a second)
+        if (this._ioSize > 0 && Math.abs(k - this._ioSize) > 0.01 && !GLOBAL.ioReduceMotion) {
+            k = this._ioSize + (k - this._ioSize) * (1 - Math.exp(-(getTimer() - this._ioSizeAt) / 60));
+            this._ioGrowing = true;
+        } else {
+            this._ioGrowing = false;
+        }
+        this._ioSize = k;
+        this._ioSizeAt = getTimer();
+        let x: number = Math.round(s.x + s.width / 2);
+        // (above the middle where there is room, as every window: the chat and the bars along the bottom stay clear)
+        let y: number = Math.round(s.y + s.height / 2 - Math.max(0, Math.min(100, (s.height - ArcadeWindow.H * k) / 2 - 4)));
+        // (opening: it grows in, as every window does)
+        let age: number = (getTimer() - this._ioOpenAt) / 200;
+        if (age < 1 && !GLOBAL.ioReduceMotion) {
+            k *= 1 - 0.1 * (1 - age) * (1 - age);
+        }
+        if (this.mc.scaleX != k) {
+            this.mc.scaleX = this.mc.scaleY = k;
+        }
+        if (this.mc.x != x || this.mc.y != y) {
+            this.mc.x = x;
+            this.mc.y = y;
+        }
+    }
+
+    /**
+     * An open chat over the game's area is folded while a game is played (it hid the lower left quarter: Breakout's
+     * paddle, Swarm's Balthazar), and opened again after. The player's own setting is not touched; opened by hand
+     * during a game it stays open.
+     */
+    private ioChat(playing: boolean): void {
+        let c: BYMChat = Chat._bymChat;
+        if (!c || !c.chatBox || playing == this._ioChatDone) {
+            return;
+        }
+        if (!playing) {
+            this._ioChatDone = false;
+            if (this._ioChatFolded) {
+                this._ioChatFolded = false;
+                ArcadeWindow.ioUnfold(10);
+            }
+        } else if (this._ioGrowing || c.chatBox.ioMoving) {
+            // (its size first: grown, it may reach the chat; and the chat still sliding isn't where it will be)
+            return;
+        } else if (!c.chatBox.ioIsOpen || !this.ioCovers(c)) {
+            this._ioChatDone = true;
+        } else if (c.chatBox.ioFold(true)) {
+            this._ioChatDone = this._ioChatFolded = true;
+        }
+    }
+
+    private _ioChatDone: boolean;
+
+    /** The size the window has now (ioFit). */
+    private _ioSize: number;
+
+    private _ioGrowing: boolean;
+    private _ioSizeAt: int;
+    private _ioGameAt: int;
+
+    /** The chat open again (asked again while it is still sliding shut). */
+    private static ioUnfold(tries: int): void {
+        let c: BYMChat = Chat._bymChat;
+        if (c && c.chatBox && !c.chatBox.ioFold(false) && tries > 0) {
+            setTimeout(ArcadeWindow.ioUnfold, 150, (tries - 1) | 0);
+        }
+    }
+
+    /** The open chat over the window's game area. */
+    private ioCovers(c: BYMChat): boolean {
+        let corner: Point = this.mc.globalToLocal(c.chatBox.ioCorner());
+        return corner.x > ArcadeWindow.GX && corner.y < ArcadeWindow.GY + ArcadeGame.GH;
+    }
+
+    /** The title strip's left line and its pause button, as the game is now. */
+    private ioStrip(): void {
+        let can: boolean = this.ioCanPause;
+        if (this._ioPauseB.visible != can) {
+            this._ioPauseB.visible = can;
+        }
+        let g: ArcadeGame = this._game;
+        if (!g || g.ended || this._ioBest <= 0 || this._gameId == "golf") {
+            return;
+        }
+        let now: int = g.ioScore();
+        if (now > this._ioBest) {
+            if (!this._ioBeaten) {
+                this._ioBeaten = true;
+                this._ioLine.textColor = 0x9CFF6A;
+                SOUNDS.Play("chaching", 0.5);
+            }
+            CasinoUI.setText(this._ioLine, KEYS.Get("io_ar3_new_best", { "v1": CasinoUI.number(now) }));
+        }
+    }
+
+    /** A game begins: its line (the best score, or the bots' level: from "start"). */
+    private ioStripFor(id: string, mode: string, ctx: any): void {
+        this._ioBest = 0;
+        this._ioBeaten = false;
+        this._ioLevels = null;
+        this._ioLevel = ctx && ctx.lv ? ctx.lv | 0 : 0;
+        if (!this._ioLine) {
+            return;
+        }
+        this._ioLine.textColor = 0xFFD58A;
+        let t: string = "";
+        if (this._ioLevel > 0) {
+            t = KEYS.Get("io_ar3_bots", { "v1": this._ioLevel });
+        } else if (ArcadeWindow.soloRun(id, mode)) {
+            let r: any = ARCADE.record(id, mode);
+            this._ioBest = r ? r.best | 0 : 0;
+            if (this._ioBest > 0) {
+                t = id == "golf" ? KEYS.Get("io_t3a_best_strokes", { "v1": ArcadeWindow.valueOf(id, this._ioBest) }) : KEYS.Get("io_t3a_best", { "v1": CasinoUI.number(this._ioBest) });
+            }
+        }
+        this._ioLine.text = t;
+        GLOBAL.ioFitText(this._ioLine, 9);
+    }
+
+    /** "The bots go up to level 4": the result's line after a match against bots alone. */
+    public static ioLevelText(lv: any): string {
+        if (!as3.is(lv, Array) || lv.length < 2) {
+            return "";
+        }
+        let was: int = lv[0] | 0;
+        let now: int = lv[1] | 0;
+        return KEYS.Get(now > was ? "io_ar3_bots_up" : (now < was ? "io_ar3_bots_down" : "io_ar3_bots_same"), { "v1": now });
+    }
+
+    /** The pause button: two bars, as the sound switch beside it. */
+    private static ioPauseButton(fn: Function): Sprite {
+        let b: Sprite = CasinoUI.toggle("", 34, 26, (e: MouseEvent): void => {
+            fn();
+        });
+        b.name = "arcadePause";
+        let icon: Shape = new Shape();
+        icon.graphics.lineStyle(1, 0x2A1006, 0.8);
+        icon.graphics.beginFill(0xFFE0B0, 1);
+        icon.graphics.drawRect(-7, -7, 5, 14);
+        icon.graphics.drawRect(2, -7, 5, 14);
+        icon.graphics.endFill();
+        icon.x = 17;
+        icon.y = 13;
+        b.addChild(icon);
+        return b;
     }
 
     // ---- Inferno-only (QoL #369): pause in solo games
@@ -520,6 +729,8 @@ export class ArcadeWindow extends ASObject {
         let line: TextField = CasinoUI.label(KEYS.Get("io_t3a_paused_keys"), 12, CasinoUI.ASH, false, 300, TextFormatAlign.CENTER);
         line.y = 54;
         box.addChild(line);
+        // (no keys to tell of on a phone)
+        line.visible = !(GLOBAL.ioOnPhone || IoPinchZoom.touched);
         GLOBAL.ioFitText(line, 9);
         let go: Sprite = CasinoUI.button(KEYS.Get("io_t3a_go_on"), 120, 36, (e: MouseEvent): void => {
             this.ioPause(false);
@@ -1257,6 +1468,9 @@ export class ArcadeWindow extends ASObject {
             this._game = new SoulSnatchGame(this, mode, ctx);
         }
         if (this._game) {
+            if (GLOBAL.INFERNO_ONLY) {
+                this.ioStripFor(id, mode, ctx);
+            }
             this._game.name = "arcadeGame:" + id;
             this._content.addChild(this._game);
             this.lobbyLayers(false);
@@ -1438,6 +1652,10 @@ export class ArcadeWindow extends ASObject {
             send();
         } else if (result.note) {
             note.text = String(result.note);
+        } else if (this._ioLevels) {
+            // (29 December: how hard the bots are next time)
+            note.text = ArcadeWindow.ioLevelText(this._ioLevels);
+            GLOBAL.ioFitText(note, 9);
         }
         // (QoL #371: a live match: its board's place and record once the server has recorded it, a moment after the end)
         if (rankLine && live && id != "hellgate") {
@@ -1480,6 +1698,10 @@ export class ArcadeWindow extends ASObject {
                 this._game.parent.removeChild(this._game);
             }
             this._game = null;
+            this._ioLevel = 0;
+            if (this._ioLine) {
+                this._ioLine.text = "";
+            }
             this.lobbyLayers(true);
         }
     }
@@ -1651,6 +1873,9 @@ export class ArcadeWindow extends ASObject {
             return;
         }
         if (this._game) {
+            if (t == "end" && msg.lv) {
+                this._ioLevels = as3.as(msg.lv, Array);
+            }
             this._game.onNet(msg);
         }
     }
@@ -1711,6 +1936,7 @@ export class ArcadeWindow extends ASObject {
             this._stage = null;
         }
         if (this.mc) {
+            this.ioChat(false);
             this.mc.removeEventListener(Event.ENTER_FRAME, as3.bind(this, this.frame));
             if (this.mc.parent) {
                 this.mc.parent.removeChild(this.mc);
@@ -1816,7 +2042,7 @@ export class ArcadeWindow extends ASObject {
         ArcadeWindow.ioChipHide();
         GLOBAL.BlockerAdd(GLOBAL._layerTop);
         GLOBAL._layerTop.addChild(this.mc);
-        POPUPSETTINGS.AlignToCenter(this.mc);
+        this.ioFit();
         IoChatLift.lift();
         this._last = getTimer();
         this.mc.addEventListener(Event.ENTER_FRAME, as3.bind(this, this.frame));
